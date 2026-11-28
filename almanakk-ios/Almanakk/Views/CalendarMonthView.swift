@@ -45,6 +45,8 @@ struct CalendarMonthView: View {
             .clipped()
             .refreshable { await calendar.reload(around: visibleMonth) }
             }
+            // Ukene går helt ned til skjermkanten (under hjem-streken), som i Fantastical
+            .ignoresSafeArea(.container, edges: .bottom)
         }
         .overlay(alignment: .top) { accessBanner }
         .onAppear {

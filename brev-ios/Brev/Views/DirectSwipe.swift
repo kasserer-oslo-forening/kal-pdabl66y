@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 extension SwipeAction {
     var color: Color {
@@ -165,8 +166,57 @@ struct DirectSwipe: ViewModifier {
     }
 }
 
-/// Vannrett panorering som gir opp med en gang bevegelsen er mer loddrett enn vannrett.
-/// Lista venter på at denne gir opp før den begynner å rulle, så rullingen blir helt vanlig.
+/// Vannrett panorering som bestemmer seg selv, uten å stole på delegat-kall (SwiftUI kan bytte ut delegaten).
+/// Etter de første 8 punktene: tydelig sidelengs → sveip; ellers gir den opp med en gang og lista ruller.
+final class HorizontalPanRecognizer: UIPanGestureRecognizer {
+    var allows: (CGFloat) -> Bool = { _ in true }
+    private var start: CGPoint?
+    private var decided = false
+    private weak var linkedScroll: UIScrollView?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        start = touches.first?.location(in: view)
+        decided = false
+        linkScrollView()
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if !decided, state == .possible, let start, let p = touches.first?.location(in: view) {
+            let dx = p.x - start.x, dy = p.y - start.y
+            // Vent til fingeren har flyttet seg litt før vi bestemmer retning
+            guard hypot(dx, dy) >= 8 else { return }
+            decided = true
+            // Mindre enn ca. 35° fra vannrett, og det finnes en handling den veien
+            guard abs(dx) > abs(dy) * 1.4, allows(dx) else {
+                state = .failed
+                return
+            }
+        }
+        super.touchesMoved(touches, with: event)
+    }
+
+    override func reset() {
+        super.reset()
+        start = nil
+        decided = false
+    }
+
+    /// Lista skal vente på at sveipet gir opp før den ruller
+    private func linkScrollView() {
+        guard linkedScroll == nil else { return }
+        var v = view?.superview
+        while let current = v {
+            if let scroll = current as? UIScrollView {
+                scroll.panGestureRecognizer.require(toFail: self)
+                linkedScroll = scroll
+                return
+            }
+            v = current.superview
+        }
+    }
+}
+
 struct HorizontalSwipeGesture: UIGestureRecognizerRepresentable {
     let allows: (CGFloat) -> Bool
     let began: () -> Void
@@ -175,30 +225,29 @@ struct HorizontalSwipeGesture: UIGestureRecognizerRepresentable {
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> HorizontalPanRecognizer {
+        let pan = HorizontalPanRecognizer()
         pan.maximumNumberOfTouches = 1
-        pan.delegate = context.coordinator
-        context.coordinator.allows = allows
+        pan.allows = allows
         return pan
     }
 
-    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        context.coordinator.allows = allows
+    func updateUIGestureRecognizer(_ recognizer: HorizontalPanRecognizer, context: Context) {
+        recognizer.allows = allows
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ recognizer: HorizontalPanRecognizer, context: Context) {
         let view = recognizer.view
-        let dx = recognizer.translation(in: view).x - context.coordinator.startX
+        let tx = recognizer.translation(in: view).x
         switch recognizer.state {
         case .began:
-            context.coordinator.startX = recognizer.translation(in: view).x
+            context.coordinator.startX = tx
             began()
             changed(0)
         case .changed:
-            changed(dx)
+            changed(tx - context.coordinator.startX)
         case .ended:
-            ended(dx, recognizer.velocity(in: view).x)
+            ended(tx - context.coordinator.startX, recognizer.velocity(in: view).x)
         case .cancelled, .failed:
             ended(0, 0)
         default:
@@ -206,30 +255,7 @@ struct HorizontalSwipeGesture: UIGestureRecognizerRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var allows: (CGFloat) -> Bool = { _ in true }
+    final class Coordinator {
         var startX: CGFloat = 0
-
-        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            guard let pan = g as? UIPanGestureRecognizer else { return false }
-            let v = pan.velocity(in: pan.view)
-            let t = pan.translation(in: pan.view)
-            let dx = abs(t.x) > 0.5 ? t.x : v.x
-            let dy = abs(t.y) > 0.5 ? t.y : v.y
-            // Må være tydelig sidelengs (mindre enn ca. 35° fra vannrett)
-            guard abs(dx) > abs(dy) * 1.4 else { return false }
-            return allows(dx)
-        }
-
-        // Lista (og «tilbake»-sveipet) venter til vi har bestemt oss
-        func gestureRecognizer(_ g: UIGestureRecognizer,
-                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            other.view is UIScrollView
-        }
-
-        func gestureRecognizer(_ g: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            false
-        }
     }
 }

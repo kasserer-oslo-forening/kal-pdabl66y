@@ -1,0 +1,88 @@
+import SwiftUI
+
+@main
+struct BrevApp: App {
+    @StateObject private var accounts: AccountStore
+    @StateObject private var settings: SettingsStore
+    @StateObject private var mail: MailStore
+    @StateObject private var calendar: CalendarStore
+    @StateObject private var tasks: TaskStore
+    @StateObject private var weather: WeatherStore
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let store = AccountStore()
+        let prefs = SettingsStore()
+        _accounts = StateObject(wrappedValue: store)
+        _settings = StateObject(wrappedValue: prefs)
+        _mail = StateObject(wrappedValue: MailStore(accounts: store, settings: prefs))
+        _calendar = StateObject(wrappedValue: CalendarStore(accounts: store, settings: prefs))
+        _tasks = StateObject(wrappedValue: TaskStore(settings: prefs))
+        _weather = StateObject(wrappedValue: WeatherStore(settings: prefs))
+        _ = NotificationManager.shared   // gjør Brev til mottaker av varseltrykk
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(accounts)
+                .environmentObject(settings)
+                .environmentObject(mail)
+                .environmentObject(calendar)
+                .environmentObject(tasks)
+                .environmentObject(weather)
+                .tint(Theme.accent)
+                .preferredColorScheme(colorScheme)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { NotificationManager.shared.scheduleBackgroundRefresh() }
+        }
+        .backgroundTask(.appRefresh(NotificationManager.refreshTaskID)) {
+            await NotificationManager.shared.checkForNewMail(accounts: accounts, settings: settings)
+        }
+    }
+
+    private var colorScheme: ColorScheme? {
+        switch settings.appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var settings: SettingsStore
+    @EnvironmentObject var calendar: CalendarStore
+    @EnvironmentObject var tasks: TaskStore
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            if accounts.accounts.isEmpty {
+                WelcomeView()
+            } else {
+                InboxView()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, !accounts.accounts.isEmpty {
+                Task { await refreshAll() }
+            }
+        }
+        .task {
+            await NotificationManager.shared.refreshStatus()
+            if settings.eventAlerts { await calendar.ensureLoaded(around: Date()) }
+        }
+    }
+
+    private func refreshAll() async {
+        await mail.refresh()
+        await tasks.refresh(for: mail.items)
+        await tasks.autoSuggest(items: mail.items, accounts: accounts) { mail.cachedText(for: $0) }
+        NotificationManager.shared.updateBadge(unread: mail.items.filter { !$0.isSeen }.count,
+                                               enabled: settings.badgeUnread)
+    }
+}

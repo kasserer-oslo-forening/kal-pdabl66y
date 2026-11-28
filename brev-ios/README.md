@@ -1,0 +1,57 @@
+# Brev – Tors egen e-postapp
+
+En enkel og ryddig e-postapp for iPhone, inspirert av Airmail, men med eget navn, ikon og design.
+
+## Versjon 0.2 kan dette
+**Lesing**
+- E-post merkes *ikke* som lest når du åpner den (kan slås på under Innstillinger → Lesing)
+- Langt trykk på en e-post = titt på innholdet uten at den merkes som lest, med meny for svar, flagg, flytt, arkiver og slett
+- Etter arkiver/slett/flytt i lesevisningen går den rett til neste e-post (eller tilbake til lista, om du vil)
+
+**Sveip**
+- Du velger selv hva hvert sveip gjør (Innstillinger → Sveip): arkiver, slett, lest/ulest, flagg eller flytt til mappe
+- Standard: mot venstre = arkiver / slett, mot høyre = lest-ulest / flagg
+
+**Blandede innbokser**
+- Menyen øverst til venstre: Alle innbokser, Ulest, Flagget, hver konto for seg, og dine egne filtre – med antall uleste
+- Filtre er smarte postkasser på tvers av kontoene, f.eks. «Foreningen» = alt fra bestemte adresser (Innstillinger → Filtre, eller «Nytt filter …» i menyen)
+
+**Regler**
+- «Når Fra inneholder X → arkiver / slett / merk lest / flagg / flytt til mappe»
+- Kan gjelde alle kontoer eller én, med én eller flere betingelser (alle eller minst én må stemme)
+- Kjøres hver gang innboksen oppdateres, og kan kjøres med en gang fra regelen
+- NB: reglene kjører i appen, ikke på serveren – de virker når appen åpnes eller oppdateres
+
+**Ellers**
+- Felles innboks for tor@sparhell.no og torsparhell@gmail.com
+- Svar, svar alle, videresend, ny e-post, vedlegg
+- Passord i iPhone-nøkkelringen
+
+## Slik får du den på telefonen
+1. Åpne `Brev.xcodeproj` på Mac-en (dobbeltklikk).
+2. Vent til Xcode har hentet pakken SwiftMail (vises nederst i venstre kolonne).
+3. Klikk på **Brev** øverst i venstre kolonne → fanen **Signing & Capabilities** → velg ditt Apple-konto under **Team**.
+4. Koble til iPhonen, velg den øverst i Xcode og trykk ▶︎.
+5. I appen: trykk «Legg til sparhell.no», skriv passordet, trykk **Test tilkobling**, så **Lagre**. Gjør det samme for Gmail.
+
+### Gmail trenger et app-passord
+Vanlig Gmail-passord virker ikke. Gå til Google-kontoen → Sikkerhet → Totrinnsbekreftelse (må være på) → App-passord. Lag et som heter «Brev» og lim inn de 16 tegnene i appen.
+
+### Sparhell-serveren
+Satt opp med `mail.sparhell.no`, IMAP 993 og SMTP 465. Sier testen nei på sending, prøv SMTP-port 587.
+
+## Hvor ting ligger i koden
+| Fil | Hva |
+|---|---|
+| `Theme.swift` | Alle farger, avatarer og datoformat – endre utseendet her |
+| `Views/InboxView.swift` | Innboksen, sveipehandlingene og skriveknappen |
+| `Views/MessageDetailView.swift` | Lesevisningen og knappene nederst |
+| `Views/ComposeView.swift` | Skrivevinduet, svar og videresending |
+| `Views/SettingsView.swift` | Kontoer og innstillinger |
+| `Services/MailStore.swift` | Felles innboks, postkasser og kjøring av regler |
+| `Models/Rules.swift` | Hvordan regler og filtre matcher e-post |
+| `Models/SettingsStore.swift` | Innstillinger, sveip, regler og filtre (lagres på telefonen) |
+| `Views/RulesView.swift` | Skjermene for regler og filtre |
+| `Services/MailService.swift` | Snakker med e-postserveren (IMAP/SMTP) |
+
+Krever iOS 18 og Xcode 16 eller nyere.

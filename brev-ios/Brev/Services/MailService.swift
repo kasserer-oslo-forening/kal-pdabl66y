@@ -1,0 +1,182 @@
+import Foundation
+import SwiftMail
+
+enum MailError: LocalizedError {
+    case missingPassword
+    var errorDescription: String? {
+        switch self {
+        case .missingPassword: return "Passord mangler. Legg det inn under Innstillinger."
+        }
+    }
+}
+
+/// Snakker med én konto (IMAP for innboks, SMTP for sending).
+/// Holder én IMAP-tilkobling åpen og kobler til på nytt hvis den har falt ut.
+actor MailService {
+    let account: Account
+    private var imap: IMAPServer?
+
+    init(account: Account) {
+        self.account = account
+    }
+
+    // MARK: Tilkobling
+
+    private func password() throws -> String {
+        guard let p = Keychain.password(for: account.id), !p.isEmpty else { throw MailError.missingPassword }
+        return p
+    }
+
+    private func connectedServer() async throws -> IMAPServer {
+        if let imap { return imap }
+        let server = IMAPServer(host: account.imapHost, port: account.imapPort)
+        try await server.connect()
+        if account.usesGoogleLogin {
+            let id = account.id
+            let email = account.email
+            let token = try await GoogleAuth.shared.accessToken(for: id)
+            try await server.authenticateXOAUTH2(email: email, accessToken: token)
+            await server.setXOAUTH2AccessTokenProvider(email: email) {
+                try await GoogleAuth.shared.accessToken(for: id)
+            }
+        } else {
+            try await server.login(username: account.username, password: try password())
+        }
+        _ = try? await server.listSpecialUseMailboxes()
+        imap = server
+        return server
+    }
+
+    /// Kjører en operasjon med INBOX valgt. Prøver én gang til med ny tilkobling hvis den feiler.
+    private func inInbox<T>(_ operation: (IMAPServer, Mailbox.Selection) async throws -> T) async throws -> T {
+        do {
+            let server = try await connectedServer()
+            let selection = try await server.selectMailbox("INBOX")
+            return try await operation(server, selection)
+        } catch MailError.missingPassword {
+            throw MailError.missingPassword
+        } catch GoogleAuthError.needsSignIn {
+            throw GoogleAuthError.needsSignIn
+        } catch {
+            try? await imap?.disconnect()
+            imap = nil
+            let server = try await connectedServer()
+            let selection = try await server.selectMailbox("INBOX")
+            return try await operation(server, selection)
+        }
+    }
+
+    func disconnect() async {
+        try? await imap?.disconnect()
+        imap = nil
+    }
+
+    /// Brukes av «Test tilkobling» i innstillingene.
+    func testConnection() async throws -> Int {
+        await disconnect()
+        let count = try await inInbox { _, selection in selection.messageCount }
+        let smtp = SMTPServer(host: account.smtpHost, port: account.smtpPort)
+        try await smtp.connect()
+        try await loginSMTP(smtp)
+        try? await smtp.disconnect()
+        await disconnect()
+        return count
+    }
+
+    private func loginSMTP(_ smtp: SMTPServer) async throws {
+        if account.usesGoogleLogin {
+            let token = try await GoogleAuth.shared.accessToken(for: account.id)
+            try await smtp.authenticateXOAUTH2(email: account.email, accessToken: token)
+        } else {
+            try await smtp.login(username: account.username, password: try password())
+        }
+    }
+
+    // MARK: Lese
+
+    func fetchInbox(limit: Int = 60) async throws -> [MailItem] {
+        let id = account.id
+        return try await inInbox { server, selection in
+            guard let latest = selection.latest(limit) else { return [] }
+            let infos = try await server.fetchMessageInfosBulk(using: latest)
+            return infos.compactMap { MailItem(accountID: id, info: $0) }
+        }
+    }
+
+    /// Henter hele e-posten. Bruker BODY.PEEK, så den blir ikke merket som lest av seg selv.
+    func fetchMessage(_ item: MailItem) async throws -> Message {
+        try await inInbox { server, _ in
+            try await server.fetchMessage(from: item.info)
+        }
+    }
+
+    // MARK: Handlinger
+
+    private func set(_ uid: UInt32) -> UIDSet { UIDSet(UID(uid)) }
+
+    func setSeen(_ uid: UInt32, _ seen: Bool) async throws {
+        try await inInbox { server, _ in
+            try await server.store(flags: [.seen], on: self.set(uid), operation: seen ? .add : .remove)
+        }
+    }
+
+    func setFlagged(_ uid: UInt32, _ flagged: Bool) async throws {
+        try await inInbox { server, _ in
+            try await server.store(flags: [.flagged], on: self.set(uid), operation: flagged ? .add : .remove)
+        }
+    }
+
+    func archive(_ uid: UInt32) async throws {
+        try await inInbox { server, _ in
+            let ids = self.set(uid)
+            do {
+                try await server.archive(messages: ids)
+            } catch is UndefinedFolderError {
+                // Serveren har ingen arkivmappe – lag «Archive» og flytt dit
+                try? await server.createMailbox("Archive")
+                try await server.store(flags: [.seen], on: ids, operation: .add)
+                _ = try await server.move(messages: ids, to: "Archive")
+            }
+        }
+    }
+
+    func trash(_ uid: UInt32) async throws {
+        try await inInbox { server, _ in
+            try await server.moveToTrash(messages: self.set(uid))
+        }
+    }
+
+    func move(_ uid: UInt32, to folder: String) async throws {
+        try await inInbox { server, _ in
+            _ = try await server.move(messages: self.set(uid), to: folder)
+        }
+    }
+
+    /// Mappene på serveren (for «Flytt til» og regler)
+    func folders() async throws -> [String] {
+        try await inInbox { server, _ in
+            try await server.listMailboxes()
+                .filter { $0.isSelectable && $0.name.uppercased() != "INBOX" }
+                .map(\.name)
+                .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        }
+    }
+
+    // MARK: Sende
+
+    func send(_ email: Email) async throws {
+        let smtp = SMTPServer(host: account.smtpHost, port: account.smtpPort)
+        try await smtp.connect()
+        try await loginSMTP(smtp)
+        _ = try await smtp.sendEmail(email)
+        try? await smtp.disconnect()
+
+        if !account.serverSavesSent {
+            // Legg en kopi i Sendt, så den vises der i andre e-postprogrammer også
+            try? await inInbox { server, _ in
+                let sent = (try? await server.sentFolder.name) ?? "Sent"
+                _ = try await server.append(email: email, to: sent, flags: [.seen])
+            }
+        }
+    }
+}

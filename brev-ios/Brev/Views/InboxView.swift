@@ -1,0 +1,529 @@
+import SwiftUI
+
+struct InboxView: View {
+    @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var settings: SettingsStore
+    @State private var compose: ComposeContext?
+    @State private var showSettings = false
+    @State private var newFilter: SmartFilter?
+    @State private var moving: MailItem?
+    @State private var path: [MailItem] = []
+    @State private var showCalendar = false
+    @State private var newEvent: EventDraft?
+    @State private var taskCompose: TaskComposeRequest?
+    @State private var showCalendars = false
+    @EnvironmentObject var tasks: TaskStore
+    @ObservedObject private var notifications = NotificationManager.shared
+    @EnvironmentObject var calendar: CalendarStore
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Group {
+                if showCalendar {
+                    CalendarMonthView(newEvent: $newEvent)
+                } else {
+                    mailList
+                }
+            }
+            .navigationTitle(showCalendar ? "" : title)
+            .navigationBarTitleDisplayMode(showCalendar ? .inline : .large)
+            .navigationDestination(for: MailItem.self) { item in
+                MessageDetailView(itemID: item.id, compose: $compose, path: $path)
+            }
+            .toolbar {
+                // Rekkefølge i sidemenyen, ovenfra: e-post/kalender, (kalendersett), innstillinger, ny
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showCalendar.toggle() }
+                    } label: {
+                        Image(systemName: showCalendar ? "tray.full" : "calendar")
+                    }
+                    .accessibilityLabel(showCalendar ? "Innboks" : "Kalender")
+                }
+                if showCalendar {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) { calendarSetMenu }
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Innstillinger")
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        if showCalendar {
+                            newEvent = EventDraft.at(Date())
+                        } else {
+                            compose = ComposeContext.new(accountID: mail.defaultAccountID)
+                        }
+                    } label: {
+                        Image(systemName: showCalendar ? "plus" : "square.and.pencil")
+                    }
+                    .accessibilityLabel(showCalendar ? "Ny hendelse" : "Ny e-post")
+                }
+            }
+            .task {
+                if mail.items.isEmpty { await refresh() }
+            }
+            .sheet(item: $taskCompose) { request in
+                TaskComposerView(item: request.item, suggestion: request.suggestion)
+            }
+            .sheet(isPresented: $showCalendars) {
+                CalendarsSheet()
+                    .presentationDetents([.large, .medium])
+            }
+            .task(id: notifications.openItemID) { await openFromNotification() }
+            .sheet(item: $compose) { context in
+                ComposeView(context: context)
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+            }
+            .sheet(item: $newFilter) { filter in
+                NavigationStack { FilterEditView(filter: filter, isNew: true) }
+            }
+            .sheet(item: $moving) { item in
+                FolderPicker(accountID: item.accountID) { folder in
+                    Task { await mail.move(item, to: folder) }
+                }
+            }
+            .alert("Det gikk ikke", isPresented: Binding(
+                get: { mail.actionError != nil },
+                set: { if !$0 { mail.actionError = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(mail.actionError ?? "")
+            }
+        }
+    }
+
+    private var mailList: some View {
+        List {
+            ForEach(errorBanners) { banner in
+                Label(banner.text, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .listRowBackground(Color.red.opacity(0.08))
+            }
+
+            ForEach(mail.visibleItems) { item in
+                NavigationLink(value: item) {
+                    MessageRow(item: item, account: accounts.account(item.accountID),
+                               showAccount: showAccountDots,
+                               hasSuggestion: mail.suggestion(for: item.id) != nil,
+                               task: tasks.task(for: item))
+                }
+                .modifier(DirectSwipe(enabled: settings.directSwipe,
+                                      left: settings.swipeLeftFirst,
+                                      right: settings.swipeRightFirst,
+                                      perform: { perform($0, on: item) }))
+                .listRowInsets(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
+                .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeLeftFirst != .none) {
+                    if !settings.directSwipe {
+                        swipeButton(settings.swipeLeftFirst, item)
+                        swipeButton(settings.swipeLeftSecond, item)
+                    }
+                }
+                .swipeActions(edge: .leading, allowsFullSwipe: settings.swipeRightFirst != .none) {
+                    if !settings.directSwipe {
+                        swipeButton(settings.swipeRightFirst, item)
+                        swipeButton(settings.swipeRightSecond, item)
+                    }
+                }
+                .contextMenu {
+                    MessageActions(item: item, compose: $compose, moving: $moving, taskCompose: $taskCompose)
+                } preview: {
+                    MessagePeek(item: item)
+                        .environmentObject(mail)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .animation(.default, value: mail.visibleItems.map(\.id))
+        .refreshable { await refresh() }
+        .overlay {
+            if mail.visibleItems.isEmpty {
+                if mail.isLoading {
+                    ProgressView("Henter e-post …")
+                } else {
+                    ContentUnavailableView(emptyTitle, systemImage: "tray",
+                                           description: Text("Dra ned for å oppdatere."))
+                }
+            }
+        }
+    }
+
+    // MARK: Sveip
+
+    private func perform(_ action: SwipeAction, on item: MailItem) {
+        switch action {
+        case .none: break
+        case .archive: Task { await mail.archive(item) }
+        case .trash: Task { await mail.trash(item) }
+        case .toggleRead: Task { await mail.toggleSeen(item) }
+        case .flag: Task { await mail.toggleFlag(item) }
+        case .move: moving = item
+        case .task: taskCompose = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item))
+        }
+    }
+
+    @ViewBuilder
+    private func swipeButton(_ action: SwipeAction, _ item: MailItem) -> some View {
+        switch action {
+        case .none:
+            EmptyView()
+        case .archive:
+            Button { Task { await mail.archive(item) } } label: {
+                Label("Arkiver", systemImage: "archivebox.fill")
+            }.tint(Theme.archive)
+        case .trash:
+            Button { Task { await mail.trash(item) } } label: {
+                Label("Slett", systemImage: "trash.fill")
+            }.tint(.red)
+        case .toggleRead:
+            Button { Task { await mail.toggleSeen(item) } } label: {
+                Label(item.isSeen ? "Ulest" : "Lest",
+                      systemImage: item.isSeen ? "envelope.badge.fill" : "envelope.open.fill")
+            }.tint(Theme.accent)
+        case .flag:
+            Button { Task { await mail.toggleFlag(item) } } label: {
+                Label(item.isFlagged ? "Fjern flagg" : "Flagg",
+                      systemImage: item.isFlagged ? "flag.slash.fill" : "flag.fill")
+            }.tint(Theme.flag)
+        case .move:
+            Button { moving = item } label: {
+                Label("Flytt", systemImage: "folder.fill")
+            }.tint(.indigo)
+        case .task:
+            Button { taskCompose = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item)) } label: {
+                Label("Gjøremål", systemImage: "checklist")
+            }.tint(.teal)
+        }
+    }
+
+    // MARK: Oppdatering og varsler
+
+    private func refresh() async {
+        await mail.refresh()
+        await tasks.refresh(for: mail.items)
+        await tasks.autoSuggest(items: mail.items, accounts: accounts) { mail.cachedText(for: $0) }
+        NotificationManager.shared.updateBadge(unread: mail.items.filter { !$0.isSeen }.count,
+                                               enabled: settings.badgeUnread)
+    }
+
+    /// Trykk på et e-postvarsel: åpne den e-posten
+    private func openFromNotification() async {
+        guard let id = notifications.openItemID else { return }
+        if mail.item(id) == nil { await mail.refresh() }
+        if let item = mail.item(id) {
+            showCalendar = false
+            path = [item]
+        }
+        notifications.openItemID = nil
+    }
+
+    // MARK: Kalendersett
+
+    private var calendarSetMenu: some View {
+        Button { showCalendars = true } label: {
+            Image(systemName: "square.stack.3d.up")
+        }
+        .accessibilityLabel("Kalendersett: \(calendar.activeSetName)")
+    }
+
+    // MARK: Postkasser
+
+    private var showAccountDots: Bool {
+        if case .account = mail.scope { return false }
+        return accounts.accounts.count > 1
+    }
+
+    private var title: String {
+        switch mail.scope {
+        case .all: return "Innboks"
+        case .unread: return "Ulest"
+        case .flagged: return "Flagget"
+        case .account(let id): return accounts.account(id)?.label ?? "Innboks"
+        case .filter(let id): return settings.filter(id)?.name ?? "Filter"
+        }
+    }
+
+    private var emptyTitle: String {
+        mail.scope == .all ? "Innboksen er tom" : "Ingen e-post her"
+    }
+
+    private func scopeButton(_ scope: MailboxScope, _ title: String, _ icon: String) -> some View {
+        let count = mail.unreadCount(in: scope)
+        return Button {
+            mail.scope = scope
+            path = []
+        } label: {
+            Label(count > 0 ? "\(title) (\(count))" : title,
+                  systemImage: mail.scope == scope ? "checkmark" : icon)
+        }
+    }
+
+    private var scopeMenu: some View {
+        Menu {
+            Section {
+                scopeButton(.all, "Alle innbokser", "tray.2")
+                scopeButton(.unread, "Ulest", "envelope.badge")
+                scopeButton(.flagged, "Flagget", "flag")
+            }
+            if accounts.accounts.count > 1 {
+                Section("Kontoer") {
+                    ForEach(accounts.accounts) { acc in
+                        scopeButton(.account(acc.id), acc.label, "tray")
+                    }
+                }
+            }
+            Section("Filtre") {
+                ForEach(settings.filters) { f in
+                    scopeButton(.filter(f.id), f.name, f.icon)
+                }
+                Button { newFilter = SmartFilter() } label: {
+                    Label("Nytt filter …", systemImage: "plus")
+                }
+            }
+        } label: {
+            Image(systemName: "tray.2")
+        }
+    }
+
+    private struct Banner: Identifiable {
+        let id: UUID
+        let text: String
+    }
+
+    private var errorBanners: [Banner] {
+        mail.accountErrors
+            .filter { id, _ in
+                if case .account(let shown) = mail.scope { return id == shown }
+                return true
+            }
+            .map { Banner(id: $0.key, text: "\(accounts.account($0.key)?.label ?? "Konto"): \($0.value)") }
+            .sorted { $0.text < $1.text }
+    }
+}
+
+/// Handlingene i menyen ved langt trykk (og i lesevisningen)
+struct MessageActions: View {
+    let item: MailItem
+    @Binding var compose: ComposeContext?
+    @Binding var moving: MailItem?
+    @Binding var taskCompose: TaskComposeRequest?
+    @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var tasks: TaskStore
+
+    var body: some View {
+        Button {
+            Task {
+                let message = try? await mail.message(for: item)
+                compose = .reply(item, message, all: false)
+            }
+        } label: { Label("Svar", systemImage: "arrowshape.turn.up.left") }
+        Button {
+            Task {
+                let message = try? await mail.message(for: item)
+                compose = .forward(item, message)
+            }
+        } label: { Label("Videresend", systemImage: "arrowshape.turn.up.right") }
+        Divider()
+        Button { Task { await mail.toggleSeen(item) } } label: {
+            Label(item.isSeen ? "Merk som ulest" : "Merk som lest",
+                  systemImage: item.isSeen ? "envelope.badge" : "envelope.open")
+        }
+        Button { Task { await mail.toggleFlag(item) } } label: {
+            Label(item.isFlagged ? "Fjern flagg" : "Flagg", systemImage: item.isFlagged ? "flag.slash" : "flag")
+        }
+        Button { taskCompose = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item)) } label: {
+            Label(tasks.task(for: item) == nil ? "Lag gjøremål" : "Lag nytt gjøremål", systemImage: "checklist")
+        }
+        Button { moving = item } label: { Label("Flytt til …", systemImage: "folder") }
+        Button { Task { await mail.archive(item) } } label: { Label("Arkiver", systemImage: "archivebox") }
+        Button(role: .destructive) { Task { await mail.trash(item) } } label: { Label("Slett", systemImage: "trash") }
+    }
+}
+
+/// Tittevisning ved langt trykk. Merker aldri e-posten som lest.
+struct MessagePeek: View {
+    let item: MailItem
+    @EnvironmentObject var mail: MailStore
+    @State private var text: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Avatar(name: item.senderName, key: item.senderAddress, size: 34)
+                VStack(alignment: .leading) {
+                    Text(item.senderName).font(.headline).lineLimit(1)
+                    Text(DateText.list(item.date)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text(item.subject).font(.subheadline.weight(.semibold))
+            Divider()
+            if let text {
+                Text(text).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding()
+        .frame(width: 360, height: 460, alignment: .topLeading)
+        .task {
+            text = await mail.plainText(for: item) ?? item.preview ?? ""
+        }
+    }
+}
+
+/// Velg mappe å flytte til
+struct FolderPicker: View {
+    let accountID: UUID
+    let onPick: (String) -> Void
+    @EnvironmentObject var mail: MailStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var folders: [String]?
+    @State private var search = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let folders {
+                    ForEach(folders.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) { f in
+                        Button {
+                            onPick(f)
+                            dismiss()
+                        } label: {
+                            Label(f, systemImage: "folder")
+                        }
+                    }
+                } else {
+                    ProgressView()
+                }
+            }
+            .searchable(text: $search, prompt: "Søk etter mappe")
+            .navigationTitle("Flytt til")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+            }
+            .task { folders = await mail.folders(for: accountID) }
+        }
+    }
+}
+
+/// Kalenderikon med dagens dato (som i Spark)
+struct CalendarButtonIcon: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Color.primary).frame(height: 4)
+            Text("\(CalendarMath.day(Date()))")
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
+                .frame(maxHeight: .infinity)
+        }
+        .frame(width: 26, height: 26)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary, lineWidth: 2))
+    }
+}
+
+struct MessageRow: View {
+    let item: MailItem
+    let account: Account?
+    var showAccount: Bool
+    var hasSuggestion = false
+    var task: GjorelisteAPI.LinkedTask?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack(alignment: .bottomTrailing) {
+                Avatar(name: item.senderName, key: item.senderAddress.isEmpty ? item.senderName : item.senderAddress)
+                if showAccount, let account {
+                    Circle()
+                        .fill(account.color)
+                        .frame(width: 12, height: 12)
+                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+                        .offset(x: 2, y: 2)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(item.senderName)
+                        .font(.body.weight(item.isSeen ? .regular : .semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let task {
+                        Image(systemName: task.done == true ? "checkmark.circle.fill" : "checklist")
+                            .font(.caption)
+                            .foregroundStyle(task.done == true ? Theme.archive : Color.teal)
+                    }
+                    if hasSuggestion {
+                        Image(systemName: "calendar.badge.plus").font(.caption).foregroundStyle(Theme.accent)
+                    }
+                    if item.isFlagged {
+                        Image(systemName: "flag.fill").font(.caption).foregroundStyle(Theme.flag)
+                    }
+                    Text(DateText.list(item.date))
+                        .font(.caption)
+                        .foregroundStyle(item.isSeen ? Color.secondary : Theme.accent)
+                }
+                Text(item.subject)
+                    .font(.subheadline.weight(item.isSeen ? .regular : .medium))
+                    .foregroundStyle(item.isSeen ? Color.secondary : Color.primary)
+                    .lineLimit(1)
+                Text(item.preview ?? " ")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .redacted(reason: item.preview == nil ? .placeholder : [])
+            }
+        }
+        .overlay(alignment: .leading) {
+            if !item.isSeen {
+                Circle().fill(Theme.unreadDot).frame(width: 8, height: 8).offset(x: -11)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct WelcomeView: View {
+    @State private var editing: Account?
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Spacer()
+            Image(systemName: "paperplane.circle.fill")
+                .font(.system(size: 84))
+                .foregroundStyle(Theme.accent.gradient)
+            Text("Brev").font(.largeTitle.bold())
+            Text("Legg til en konto for å komme i gang.")
+                .foregroundStyle(.secondary)
+            VStack(spacing: 12) {
+                Button { editing = .sparhell() } label: {
+                    Label("Legg til sparhell.no", systemImage: "envelope").frame(maxWidth: .infinity)
+                }
+                Button { editing = .gmail() } label: {
+                    Label("Legg til Gmail", systemImage: "envelope").frame(maxWidth: .infinity)
+                }
+                Button { editing = .blank() } label: {
+                    Label("Annen konto", systemImage: "plus").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .padding(.horizontal, 32)
+            Spacer()
+        }
+        .sheet(item: $editing) { account in
+            NavigationStack { AccountEditView(account: account, isNew: true) }
+        }
+    }
+}

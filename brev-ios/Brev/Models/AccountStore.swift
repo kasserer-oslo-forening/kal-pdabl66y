@@ -1,0 +1,44 @@
+import Foundation
+
+@MainActor
+final class AccountStore: ObservableObject {
+    @Published private(set) var accounts: [Account] = []
+    private let key = "brev.accounts"
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let saved = try? JSONDecoder().decode([Account].self, from: data) {
+            accounts = saved
+        }
+    }
+
+    func account(_ id: UUID) -> Account? {
+        accounts.first { $0.id == id }
+    }
+
+    func upsert(_ account: Account) {
+        if let i = accounts.firstIndex(where: { $0.id == account.id }) {
+            accounts[i] = account
+        } else {
+            accounts.append(account)
+        }
+        save()
+    }
+
+    func delete(_ account: Account) {
+        accounts.removeAll { $0.id == account.id }
+        Keychain.deletePassword(for: account.id)
+        save()
+    }
+
+    func move(from source: IndexSet, to destination: Int) {
+        accounts.move(fromOffsets: source, toOffset: destination)
+        save()
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(accounts) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+}

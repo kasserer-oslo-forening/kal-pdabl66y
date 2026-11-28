@@ -1,0 +1,123 @@
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+/// Finner møter, avtaler og datoer i e-post – helt på telefonen.
+/// Bruker Apples innebygde språkmodell når den finnes, ellers vanlig datogjenkjenning.
+enum EventDetector {
+
+    static func detect(subject: String, body: String, sender: String, received: Date) async -> EventSuggestion? {
+        let text = String(body.prefix(3500))
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            if case .available = SystemLanguageModel.default.availability {
+                return await detectWithModel(subject: subject, body: text, sender: sender, received: received)
+            }
+        }
+        #endif
+        return detectWithDataDetector(subject: subject, body: text)
+    }
+
+    // MARK: Apple Intelligence
+
+    #if canImport(FoundationModels)
+    @available(iOS 26.0, *)
+    private static func detectWithModel(subject: String, body: String, sender: String, received: Date) async -> EventSuggestion? {
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "nb_NO")
+        day.dateFormat = "EEEE d. MMMM yyyy (yyyy-MM-dd)"
+
+        let instructions = """
+        Du leser e-poster for en person og finner ut om e-posten foreslår, avtaler eller inviterer til \
+        et konkret møte, en avtale eller en hendelse på en bestemt dag. Svar found = false for nyhetsbrev, \
+        reklame, kvitteringer, fakturaer, forfallsdatoer og datoer som allerede har vært. \
+        Regn ut riktig dato ut fra når e-posten ble sendt (f.eks. «tirsdag» = førstkommende tirsdag etter sendedatoen).
+        """
+        let prompt = """
+        E-posten ble sendt \(day.string(from: received)).
+        Fra: \(sender)
+        Emne: \(subject)
+
+        \(body)
+        """
+        do {
+            let session = LanguageModelSession(instructions: instructions)
+            let response = try await session.respond(to: prompt, generating: DetectedEvent.self)
+            return convert(response.content, subject: subject)
+        } catch {
+            return detectWithDataDetector(subject: subject, body: body)
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private static func convert(_ e: DetectedEvent, subject: String) -> EventSuggestion? {
+        guard e.found else { return nil }
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.timeZone = .current
+        df.dateFormat = "yyyy-MM-dd"
+        guard let day = df.date(from: e.date.trimmingCharacters(in: .whitespaces)) else { return nil }
+
+        var start = day
+        var allDay = true
+        let parts = e.time.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: ".", with: ":")
+            .split(separator: ":").compactMap { Int($0) }
+        if let hour = parts.first, (0..<24).contains(hour) {
+            let minute = parts.count > 1 ? min(max(parts[1], 0), 59) : 0
+            start = CalendarMath.cal.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+            allDay = false
+        }
+        let minutes = (15...(12 * 60)).contains(e.durationMinutes) ? e.durationMinutes : 60
+        let end = allDay ? start : start.addingTimeInterval(Double(minutes) * 60)
+
+        // Ikke foreslå ting som allerede har vært
+        let finished = allDay ? CalendarMath.add(.day, 1, to: start) : end
+        guard finished > Date() else { return nil }
+
+        let title = e.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return EventSuggestion(title: title.isEmpty ? subject : title,
+                               start: start, end: end, allDay: allDay,
+                               location: e.location.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+    #endif
+
+    // MARK: Reserve: vanlig datogjenkjenning
+
+    private static func detectWithDataDetector(subject: String, body: String) -> EventSuggestion? {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return nil }
+        let text = subject + "\n" + body
+        let ns = text as NSString
+        let now = Date()
+        for match in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            guard let date = match.date, date > now, date < now.addingTimeInterval(365 * 86400) else { continue }
+            // Bare treff som har et klokkeslett – ellers blir det for mange falske forslag (forfallsdatoer o.l.)
+            let found = ns.substring(with: match.range).lowercased()
+            guard found.contains(":") || found.contains("kl") else { continue }
+            let duration = match.duration > 0 ? match.duration : 3600
+            return EventSuggestion(title: subject, start: date, end: date.addingTimeInterval(duration),
+                                   allDay: false, location: "")
+        }
+        return nil
+    }
+}
+
+#if canImport(FoundationModels)
+@available(iOS 26.0, *)
+@Generable
+struct DetectedEvent {
+    @Guide(description: "true bare hvis e-posten foreslår, avtaler eller inviterer til et konkret møte, en avtale eller en hendelse på en bestemt dag")
+    var found: Bool
+    @Guide(description: "Kort tittel til kalenderen på norsk, f.eks. «Møte med Kari Hansen»")
+    var title: String
+    @Guide(description: "Datoen i formatet yyyy-MM-dd")
+    var date: String
+    @Guide(description: "Starttid i formatet HH:mm, eller tom tekst hvis det gjelder hele dagen eller klokkeslett ikke er nevnt")
+    var time: String
+    @Guide(description: "Varighet i minutter, 60 hvis ukjent")
+    var durationMinutes: Int
+    @Guide(description: "Sted eller møterom, eller tom tekst")
+    var location: String
+}
+#endif

@@ -1,0 +1,315 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var settings: SettingsStore
+    @EnvironmentObject var calendar: CalendarStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var adding: Account?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Kontoer") {
+                    ForEach(accounts.accounts) { acc in
+                        NavigationLink {
+                            AccountEditView(account: acc, isNew: false)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Circle().fill(acc.color).frame(width: 12, height: 12)
+                                VStack(alignment: .leading) {
+                                    Text(acc.label)
+                                    Text(acc.email).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        for i in offsets {
+                            let acc = accounts.accounts[i]
+                            accounts.delete(acc)
+                            mail.reset(acc.id)
+                        }
+                    }
+                    .onMove { accounts.move(from: $0, to: $1) }
+
+                    Menu {
+                        Button("sparhell.no") { adding = .sparhell() }
+                        Button("Gmail") { adding = .gmail() }
+                        Button("Annen IMAP-konto") { adding = .blank() }
+                    } label: {
+                        Label("Legg til konto", systemImage: "plus.circle.fill")
+                    }
+                }
+
+                Section {
+                    Toggle("Merk som lest når jeg åpner", isOn: $settings.markReadOnOpen)
+                    Picker("Etter arkiver/slett", selection: $settings.afterAction) {
+                        ForEach(AfterAction.allCases) { Text($0.title).tag($0) }
+                    }
+                } header: {
+                    Text("Lesing")
+                } footer: {
+                    Text("Langt trykk på en e-post lar deg titte på den uten at den blir merket som lest – uansett hva som er valgt her.")
+                }
+
+                Section {
+                    Toggle("Gjør handlingen med en gang", isOn: $settings.directSwipe)
+                    if settings.directSwipe {
+                        swipePicker("Sveip mot venstre", $settings.swipeLeftFirst)
+                        swipePicker("Sveip mot høyre", $settings.swipeRightFirst)
+                    } else {
+                        swipePicker("Mot venstre (helt over)", $settings.swipeLeftFirst)
+                        swipePicker("Mot venstre (ekstra knapp)", $settings.swipeLeftSecond)
+                        swipePicker("Mot høyre (helt over)", $settings.swipeRightFirst)
+                        swipePicker("Mot høyre (ekstra knapp)", $settings.swipeRightSecond)
+                    }
+                } header: {
+                    Text("Sveip")
+                } footer: {
+                    if settings.directSwipe {
+                        Text("Et kort sveip holder – når fargen blir sterk, skjer handlingen idet du slipper. Ingen knapper.")
+                    } else {
+                        Text("Sveiper du helt over, skjer handlingen med en gang. Sveiper du litt, ser du begge knappene.")
+                    }
+                }
+
+                Section {
+                    Toggle("Foreslå hendelser fra e-post", isOn: $settings.suggestEvents)
+                    NavigationLink {
+                        CalendarSettingsView()
+                    } label: {
+                        Text("Kalendere")
+                    }
+                } header: {
+                    Text("Kalender")
+                } footer: {
+                    Text("Brev leser e-posten på telefonen (ingenting sendes noe sted) og foreslår en kalenderhendelse når noen foreslår et møte, en avtale eller en dato.")
+                }
+
+                Section {
+                    AppearancePicker()
+                } header: {
+                    Text("Utseende")
+                }
+
+                Section {
+                    NavigationLink {
+                        NotificationSettingsView()
+                    } label: {
+                        Label("Varsler", systemImage: "bell.badge")
+                    }
+                    NavigationLink {
+                        WeatherSettingsView()
+                    } label: {
+                        LabeledContent {
+                            Text(settings.showWeather ? "Yr" : "Av")
+                        } label: {
+                            Label("Vær", systemImage: "cloud.sun")
+                        }
+                    }
+                }
+
+                Section {
+                    Toggle("Foreslå gjøremål fra e-post", isOn: $settings.suggestTasks)
+                } header: {
+                    Text("Gjøremål")
+                } footer: {
+                    Text("Eksperimentelt. Brev leser nye e-poster på telefonen og foreslår et gjøremål når noen ber deg om noe. Forslaget lagres i gjørelista som et forslag du godkjenner, endrer eller avviser. Du kan alltid lage et gjøremål selv fra en e-post (hold inne, eller menyen i e-posten).")
+                }
+
+                Section("Sortering") {
+                    NavigationLink {
+                        RulesListView()
+                    } label: {
+                        LabeledContent("Regler", value: "\(settings.rules.filter(\.enabled).count) på")
+                    }
+                    NavigationLink {
+                        FiltersListView()
+                    } label: {
+                        LabeledContent("Filtre", value: "\(settings.filters.count)")
+                    }
+                }
+
+                Section {
+                    LabeledContent("Versjon", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
+                }
+            }
+            .navigationTitle("Innstillinger")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) { EditButton() }
+            }
+            .sheet(item: $adding) { acc in
+                NavigationStack { AccountEditView(account: acc, isNew: true) }
+            }
+        }
+    }
+    private func swipePicker(_ title: String, _ value: Binding<SwipeAction>) -> some View {
+        Picker(title, selection: value) {
+            ForEach(SwipeAction.allCases) { Text($0.title).tag($0) }
+        }
+    }
+}
+
+struct AccountEditView: View {
+    @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var mail: MailStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var account: Account
+    @State private var password: String
+    @State private var testing = false
+    @State private var testResult: String?
+    @State private var signingIn = false
+    let isNew: Bool
+
+    init(account: Account, isNew: Bool) {
+        _account = State(initialValue: account)
+        _password = State(initialValue: Keychain.password(for: account.id) ?? "")
+        self.isNew = isNew
+    }
+
+    var body: some View {
+        Form {
+            Section("Konto") {
+                TextField("Kort navn (f.eks. Sparhell)", text: $account.label)
+                TextField("Ditt navn (avsender)", text: $account.displayName)
+                TextField("E-postadresse", text: $account.email)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onChange(of: account.email) { old, new in
+                        if account.username.isEmpty || account.username == old { account.username = new }
+                    }
+                Picker("Farge", selection: $account.colorIndex) {
+                    ForEach(Theme.accountColors.indices, id: \.self) { i in
+                        Image(systemName: "circle.fill").foregroundStyle(Theme.accountColors[i]).tag(i)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            if account.usesGoogleLogin {
+                Section {
+                    Button {
+                        Task { await signInWithGoogle() }
+                    } label: {
+                        HStack {
+                            Image(systemName: password.isEmpty ? "person.badge.key" : "checkmark.seal.fill")
+                                .foregroundStyle(password.isEmpty ? Theme.accent : Theme.archive)
+                            Text(password.isEmpty ? "Logg inn med Google" : "Logget inn – logg inn på nytt")
+                            Spacer()
+                            if signingIn { ProgressView() }
+                        }
+                    }
+                    .disabled(signingIn)
+                } header: {
+                    Text("Innlogging")
+                } footer: {
+                    Text("Første gang sier Google at appen «ikke er bekreftet». Det er normalt for en app bare du bruker: trykk «Fortsett».")
+                }
+            } else {
+                Section("Innlogging") {
+                    TextField("Brukernavn", text: $account.username)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("Passord", text: $password)
+                }
+            }
+
+            if !account.usesGoogleLogin {
+            Section("Innkommende (IMAP)") {
+                TextField("Server", text: $account.imapHost)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("Port", value: $account.imapPort, format: .number.grouping(.never))
+                    .keyboardType(.numberPad)
+            }
+
+            Section {
+                TextField("Server", text: $account.smtpHost)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("Port", value: $account.smtpPort, format: .number.grouping(.never))
+                    .keyboardType(.numberPad)
+            } header: {
+                Text("Utgående (SMTP)")
+            } footer: {
+                Text("Port 465 bruker kryptering fra start, 587 bruker STARTTLS.")
+            }
+            }
+
+            Section {
+                Button {
+                    Task { await test() }
+                } label: {
+                    HStack {
+                        Text("Test tilkobling")
+                        Spacer()
+                        if testing { ProgressView() }
+                    }
+                }
+                .disabled(testing || !isComplete)
+                if let testResult {
+                    Text(testResult).font(.footnote)
+                }
+            }
+        }
+        .navigationTitle(isNew ? "Ny konto" : account.label)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if isNew {
+                ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Lagre") { save(); dismiss() }.disabled(!isComplete)
+            }
+        }
+    }
+
+    private var isComplete: Bool {
+        !account.email.isEmpty && !account.username.isEmpty && !password.isEmpty
+            && !account.imapHost.isEmpty && !account.smtpHost.isEmpty
+    }
+
+    private func save() {
+        if account.label.isEmpty { account.label = account.email }
+        Keychain.setPassword(password, for: account.id)
+        accounts.upsert(account)
+        mail.reset(account.id)
+        Task { await mail.refresh() }
+    }
+
+    private func signInWithGoogle() async {
+        signingIn = true
+        testResult = nil
+        defer { signingIn = false }
+        do {
+            let result = try await GoogleAuth.signIn(hint: account.email)
+            account.email = result.email
+            account.username = result.email
+            password = result.refreshToken
+            Keychain.setPassword(result.refreshToken, for: account.id)
+            await GoogleAuth.shared.remember(result, for: account.id)
+            testResult = "✅ Logget inn som \(result.email). Trykk Lagre."
+        } catch GoogleAuthError.cancelled {
+            // brukeren lukket vinduet – ingen melding
+        } catch {
+            testResult = "❌ " + MailStore.describe(error)
+        }
+    }
+
+    private func test() async {
+        testing = true
+        testResult = nil
+        defer { testing = false }
+        Keychain.setPassword(password, for: account.id)
+        do {
+            let count = try await MailService(account: account).testConnection()
+            testResult = "✅ Virker. \(count) e-poster i innboksen, og sending er godkjent."
+        } catch {
+            testResult = "❌ " + MailStore.describe(error)
+        }
+    }
+}

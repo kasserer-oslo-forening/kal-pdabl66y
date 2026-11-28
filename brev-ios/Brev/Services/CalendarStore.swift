@@ -1,0 +1,325 @@
+import Foundation
+
+/// Hvor mye av en gjentakende serie en endring eller sletting gjelder.
+enum EditScope {
+    case this, following, all
+}
+
+/// Kalenderdata for månedsvisningen og forslag fra e-post.
+@MainActor
+final class CalendarStore: ObservableObject {
+    @Published private(set) var calendars: [GCalendar] = []
+    /// Hendelser per dag (starten av dagen), alle kalendere – filtreres på kalendersett når de vises
+    @Published private(set) var byDay: [Date: [CalEvent]] = [:]
+    /// Kontoer der Brev må få tilgang til kalenderen (ny Google-innlogging)
+    @Published private(set) var needsAccess: Set<UUID> = []
+    @Published var error: String?
+    @Published private(set) var isLoading = false
+
+    let accounts: AccountStore
+    let settings: SettingsStore
+
+    private var allEvents: [String: CalEvent] = [:]
+    private var loadedMonths: Set<String> = []
+    private var loadingMonths: Set<String> = []
+    private var calendarsLoaded = false
+    private var lastMonth = CalendarMath.startOfMonth(Date())
+    private var masterCache: [String: [String]] = [:]
+
+    init(accounts: AccountStore, settings: SettingsStore) {
+        self.accounts = accounts
+        self.settings = settings
+    }
+
+    var googleAccounts: [Account] { accounts.accounts.filter(\.usesGoogleLogin) }
+
+    func calendar(_ key: String) -> GCalendar? { calendars.first { $0.id == key } }
+
+    var writableCalendars: [GCalendar] { calendars.filter(\.writable) }
+
+    var defaultCalendar: GCalendar? {
+        if let key = settings.defaultCalendar, let c = calendar(key), c.writable { return c }
+        return writableCalendars.first(where: \.primary) ?? writableCalendars.first
+    }
+
+    // MARK: Kalendersett
+
+    var activeSet: CalendarSet? {
+        settings.calendarSets.first { $0.id == settings.activeCalendarSet }
+    }
+
+    var activeSetName: String { activeSet?.name ?? "Alle kalendere" }
+
+    func events(on day: Date) -> [CalEvent] {
+        let list = byDay[CalendarMath.cal.startOfDay(for: day)] ?? []
+        guard let set = activeSet else { return list }
+        let keys = Set(set.calendarKeys)
+        return list.filter { keys.contains($0.calendarKey) }
+    }
+
+    func event(_ id: String) -> CalEvent? { allEvents[id] }
+
+    // MARK: Hente
+
+    func loadCalendarsIfNeeded() async {
+        if !calendarsLoaded { await loadCalendars() }
+    }
+
+    func loadCalendars() async {
+        var result: [GCalendar] = []
+        for account in googleAccounts {
+            do {
+                result += try await GoogleCalendarAPI.calendars(for: account.id)
+                needsAccess.remove(account.id)
+            } catch CalendarAPIError.needsCalendarAccess {
+                needsAccess.insert(account.id)
+            } catch {
+                self.error = MailStore.describe(error)
+            }
+        }
+        calendars = result
+        calendarsLoaded = true
+    }
+
+    /// Sørger for at måneden før, denne og to fram er hentet.
+    func ensureLoaded(around month: Date) async {
+        let start = CalendarMath.startOfMonth(month)
+        lastMonth = start
+        let months = (-1...2).map { CalendarMath.add(.month, $0, to: start) }
+        let missing = months.filter {
+            let key = CalendarMath.monthKey($0)
+            return !loadedMonths.contains(key) && !loadingMonths.contains(key)
+        }
+        guard let first = missing.min(), let last = missing.max() else { return }
+        await loadCalendarsIfNeeded()
+        let keys = missing.map(CalendarMath.monthKey)
+        keys.forEach { loadingMonths.insert($0) }
+        isLoading = true
+        defer { isLoading = false }
+
+        let from = first
+        let to = CalendarMath.add(.month, 1, to: last)
+        let list = calendars
+        var failed = false
+        await withTaskGroup(of: [CalEvent]?.self) { group in
+            for c in list {
+                group.addTask { try? await GoogleCalendarAPI.events(in: c, from: from, to: to) }
+            }
+            for await events in group {
+                if let events {
+                    for e in events { allEvents[e.id] = e }
+                } else {
+                    failed = true
+                }
+            }
+        }
+        keys.forEach {
+            loadingMonths.remove($0)
+            if !failed { loadedMonths.insert($0) }
+        }
+        rebuild()
+    }
+
+    /// Hent alt på nytt (dra ned for å oppdatere)
+    func reload(around month: Date) async {
+        loadedMonths = []
+        allEvents = [:]
+        masterCache = [:]
+        calendarsLoaded = false
+        await ensureLoaded(around: month)
+    }
+
+    /// Hent på nytt etter endringer i en serie (forekomstene kan ha endret seg)
+    private func reloadEvents() async {
+        loadedMonths = []
+        allEvents = [:]
+        masterCache = [:]
+        await ensureLoaded(around: lastMonth)
+    }
+
+    // MARK: Gjentakelse
+
+    /// Gjentakelsesregelen for serien en hendelse tilhører
+    func recurrence(for event: CalEvent) async -> RecurrenceRule? {
+        guard let rid = event.recurringEventID, let cal = calendar(event.calendarKey) else { return nil }
+        let key = cal.id + "|" + rid
+        if let lines = masterCache[key] { return Self.rule(from: lines) }
+        guard let master = try? await GoogleCalendarAPI.get(rid, in: cal) else { return nil }
+        masterCache[key] = master.recurrence
+        return Self.rule(from: master.recurrence)
+    }
+
+    private static func rule(from lines: [String]) -> RecurrenceRule? {
+        lines.first { $0.uppercased().hasPrefix("RRULE") }.flatMap { RecurrenceRule(rrule: $0) }
+    }
+
+    // MARK: Lagre
+
+    /// Lagrer en ny eller endret hendelse. Returnerer hendelsens id, eller nil når serien er hentet på nytt.
+    func save(_ draft: EventDraft, in target: GCalendar, scope: EditScope, send: Bool) async throws -> String? {
+        let ruleLines = draft.recurrence.map { [$0.rrule(allDay: draft.allDay)] }
+        var fields = GoogleCalendarAPI.fields(for: draft, start: draft.start, end: draft.end)
+
+        // Ny hendelse
+        guard let existing = draft.existing else {
+            if let ruleLines { fields["recurrence"] = ruleLines }
+            let created = try await GoogleCalendarAPI.create(fields, in: target, send: send)
+            if ruleLines != nil { await reloadEvents(); return nil }
+            allEvents[created.id] = created
+            rebuild()
+            return created.id
+        }
+        guard let source = calendar(existing.calendarKey) else { throw CalendarAPIError.server("fant ikke kalenderen") }
+
+        // Enkelt hendelse (ikke del av en serie)
+        guard let rid = existing.recurringEventID else {
+            if let ruleLines { fields["recurrence"] = ruleLines }
+            var cal = source
+            if source.id != target.id {
+                if source.accountID == target.accountID {
+                    _ = try await GoogleCalendarAPI.move(existing.eventID, from: source, to: target, send: false)
+                    cal = target
+                } else {
+                    let created = try await GoogleCalendarAPI.create(fields, in: target, send: send)
+                    try await GoogleCalendarAPI.delete(existing.eventID, in: source, send: false)
+                    allEvents[existing.id] = nil
+                    allEvents[created.id] = created
+                    rebuild()
+                    return created.id
+                }
+            }
+            let updated = try await GoogleCalendarAPI.patch(existing.eventID, in: cal, fields: fields, send: send)
+            allEvents[existing.id] = nil
+            if ruleLines != nil { await reloadEvents(); return nil }
+            allEvents[updated.id] = updated
+            rebuild()
+            return updated.id
+        }
+
+        // Del av en serie
+        switch scope {
+        case .this:
+            let updated = try await GoogleCalendarAPI.patch(existing.eventID, in: source, fields: fields, send: send)
+            allEvents[existing.id] = nil
+            allEvents[updated.id] = updated
+            rebuild()
+            return updated.id
+
+        case .all, .following:
+            let master = try await GoogleCalendarAPI.get(rid, in: source)
+            let isFirst = abs(existing.start.timeIntervalSince(master.event.start)) < 60
+            if scope == .all || isFirst {
+                var cal = source
+                if source.id != target.id && source.accountID == target.accountID {
+                    _ = try await GoogleCalendarAPI.move(rid, from: source, to: target, send: false)
+                    cal = target
+                }
+                // Flytt hele serien like mye som denne forekomsten ble flyttet
+                let delta = draft.start.timeIntervalSince(existing.start)
+                let newStart = master.event.start.addingTimeInterval(delta)
+                let newEnd = newStart.addingTimeInterval(draft.end.timeIntervalSince(draft.start))
+                var seriesFields = GoogleCalendarAPI.fields(for: draft, start: newStart, end: newEnd)
+                seriesFields["recurrence"] = ruleLines ?? master.recurrence
+                _ = try await GoogleCalendarAPI.patch(rid, in: cal, fields: seriesFields, send: send)
+            } else {
+                // Avslutt den gamle serien rett før denne forekomsten …
+                guard var old = Self.rule(from: master.recurrence) else {
+                    throw CalendarAPIError.server("fant ikke gjentakelsen")
+                }
+                let hadCount = old.count != nil
+                old.count = nil
+                old.until = existing.allDay
+                    ? CalendarMath.add(.day, -1, to: CalendarMath.cal.startOfDay(for: existing.start))
+                    : existing.start.addingTimeInterval(-1)
+                let otherLines = master.recurrence.filter { !$0.uppercased().hasPrefix("RRULE") }
+                _ = try await GoogleCalendarAPI.patch(rid, in: source,
+                                                      fields: ["recurrence": [old.rrule(allDay: existing.allDay)] + otherLines],
+                                                      send: send)
+                // … og start en ny serie herfra med endringene
+                var newRule = draft.recurrence ?? Self.rule(from: master.recurrence)
+                if hadCount && draft.recurrence == nil { newRule?.count = nil }
+                if let newRule { fields["recurrence"] = [newRule.rrule(allDay: draft.allDay)] }
+                _ = try await GoogleCalendarAPI.create(fields, in: target, send: send)
+            }
+            await reloadEvents()
+            return nil
+        }
+    }
+
+    // MARK: Slette
+
+    func delete(_ event: CalEvent, scope: EditScope, send: Bool) async throws {
+        guard let source = calendar(event.calendarKey) else { throw CalendarAPIError.server("fant ikke kalenderen") }
+        guard let rid = event.recurringEventID, scope != .this else {
+            try await GoogleCalendarAPI.delete(event.eventID, in: source, send: send)
+            allEvents[event.id] = nil
+            rebuild()
+            return
+        }
+        let master = try await GoogleCalendarAPI.get(rid, in: source)
+        let isFirst = abs(event.start.timeIntervalSince(master.event.start)) < 60
+        if scope == .all || isFirst {
+            try await GoogleCalendarAPI.delete(rid, in: source, send: send)
+        } else {
+            guard var rule = Self.rule(from: master.recurrence) else { throw CalendarAPIError.server("fant ikke gjentakelsen") }
+            rule.count = nil
+            rule.until = event.allDay
+                ? CalendarMath.add(.day, -1, to: CalendarMath.cal.startOfDay(for: event.start))
+                : event.start.addingTimeInterval(-1)
+            let otherLines = master.recurrence.filter { !$0.uppercased().hasPrefix("RRULE") }
+            _ = try await GoogleCalendarAPI.patch(rid, in: source,
+                                                  fields: ["recurrence": [rule.rrule(allDay: event.allDay)] + otherLines],
+                                                  send: send)
+        }
+        await reloadEvents()
+    }
+
+    /// Ny Google-innlogging som også gir tilgang til kalenderen
+    func grantAccess(_ account: Account) async {
+        do {
+            let result = try await GoogleAuth.signIn(hint: account.email)
+            Keychain.setPassword(result.refreshToken, for: account.id)
+            await GoogleAuth.shared.remember(result, for: account.id)
+            needsAccess.remove(account.id)
+            loadedMonths = []
+            await loadCalendars()
+        } catch GoogleAuthError.cancelled {
+        } catch {
+            self.error = MailStore.describe(error)
+        }
+    }
+
+    // MARK: Indeks per dag
+
+    private func rebuild() {
+        let cal = CalendarMath.cal
+        var map: [Date: [CalEvent]] = [:]
+        for event in allEvents.values {
+            let firstDay = cal.startOfDay(for: event.start)
+            let endDay = cal.startOfDay(for: event.end)
+            var lastDay = (event.allDay || event.end == endDay) ? CalendarMath.add(.day, -1, to: endDay) : endDay
+            if lastDay < firstDay { lastDay = firstDay }
+            var day = firstDay
+            var count = 0
+            while day <= lastDay && count < 62 {
+                map[day, default: []].append(event)
+                day = CalendarMath.add(.day, 1, to: day)
+                count += 1
+            }
+        }
+        for key in map.keys {
+            map[key]?.sort { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
+        }
+        byDay = map
+        if settings.eventAlerts { Task { await scheduleAlerts() } }
+    }
+
+    /// Planlegger kalendervarsler for kalenderne i settet som vises
+    func scheduleAlerts() async {
+        let visible = activeSet.map { Set($0.calendarKeys) }
+        let events = allEvents.values.filter { visible?.contains($0.calendarKey) ?? true }
+        await NotificationManager.shared.scheduleEventAlerts(Array(events),
+                                                             minutesBefore: settings.eventAlertMinutes,
+                                                             enabled: settings.eventAlerts)
+    }
+}

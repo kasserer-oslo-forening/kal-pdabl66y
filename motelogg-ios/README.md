@@ -4,7 +4,7 @@ Tar opp møter (også med låst skjerm), transkriberer med Gemini omtrent hvert 
 
 ## Bygg i skyen og installer via TestFlight (anbefalt)
 
-`.github/workflows/referat-ios.yml` bygger appen og sender den til TestFlight hver gang noe i `motelogg-ios/` endres på `main`. Den bruker de samme hemmelighetene som Gjøreliste (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Appen heter Referat i App Store Connect, med bundle-ID `no.sparhell.referat` (widget: `no.sparhell.referat.widget`). Installer den fra TestFlight-appen på iPhonen.
+`.github/workflows/referat-ios.yml` bygger appen og sender den til TestFlight hver gang noe i `motelogg-ios/` endres på `main`. Den bruker de samme hemmelighetene som Gjøreliste (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Appen heter Referat i App Store Connect, med bundle-ID `no.sparhell.motelogg` (widget: `no.sparhell.motelogg.widget`) – samme ID som den gamle Møtelogg-appen, så TestFlight-versjonen erstatter den på telefonen. Installer den fra TestFlight-appen på iPhonen.
 
 ## Slik bygger du appen på Mac (gammel måte, gratis Apple-ID)
 

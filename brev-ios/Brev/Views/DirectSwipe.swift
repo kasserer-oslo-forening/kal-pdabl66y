@@ -30,88 +30,206 @@ extension SwipeAction {
     var removesRow: Bool { self == .archive || self == .trash }
 }
 
-/// Sveip som gjør handlingen med en gang du slipper – uten knapper.
-/// Et kort sveip (forbi terskelen) holder; fargen blir sterk når handlingen er «låst».
+/// Sveip som gjør handlingen med en gang du slipper – uten knapper, som i Spark og Airmail.
+///
+/// Sveipet er en UIKit-gest som bare starter når fingeren beveger seg mest sidelengs. Går den
+/// mest nedover (også på skrå), gir gesten opp med en gang og lista ruller helt som vanlig.
+/// Raden følger fingeren, og slipper du raskt eller forbi terskelen, glir den ut med fart.
 struct DirectSwipe: ViewModifier {
     let enabled: Bool
     /// Handling ved sveip mot venstre
     let left: SwipeAction
     /// Handling ved sveip mot høyre
     let right: SwipeAction
+    var insets = EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
     let perform: (SwipeAction) -> Void
 
     @State private var offset: CGFloat = 0
     @State private var armed = false
-    private let threshold: CGFloat = 60
+    @State private var width: CGFloat = 390
+    @State private var committed = false
+
+    private var threshold: CGFloat { max(72, width * 0.22) }
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if enabled {
             content
+                .padding(insets)
+                // Bare tett bakgrunn mens raden er dratt (ellers vises trykk-markeringen i lista)
+                .background(offset == 0 ? Color.clear : Color(.systemBackground))
                 .offset(x: offset)
                 .background { indicator }
-                .simultaneousGesture(drag)
+                .clipped()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .gesture(HorizontalSwipeGesture(
+                    allows: { dx in !committed && action(for: dx) != .none },
+                    began: { began() },
+                    changed: { dx in changed(dx) },
+                    ended: { dx, vx in ended(dx, vx) }))
+                .listRowInsets(EdgeInsets())
         } else {
-            content
+            content.listRowInsets(insets)
         }
     }
 
     private func action(for dx: CGFloat) -> SwipeAction { dx < 0 ? left : right }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onChanged { value in
-                let dx = value.translation.width
-                // Bare vannrette sveip – loddrette er rulling
-                guard abs(dx) > abs(value.translation.height) * 1.4,
-                      action(for: dx) != .none else { return }
-                offset = dx
-                let nowArmed = abs(dx) > threshold
-                if nowArmed != armed {
-                    armed = nowArmed
-                    if nowArmed { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                }
-            }
-            .onEnded { value in
-                let dx = value.translation.width
-                let chosen = action(for: dx)
-                let horizontal = abs(dx) > abs(value.translation.height)
-                if horizontal, abs(dx) > threshold, chosen != .none {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    if chosen.removesRow {
-                        withAnimation(.easeIn(duration: 0.18)) { offset = dx < 0 ? -700 : 700 }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                            perform(chosen)
-                            offset = 0
-                            armed = false
-                        }
-                    } else {
-                        withAnimation(.spring(duration: 0.25)) { offset = 0 }
-                        armed = false
-                        perform(chosen)
-                    }
-                } else {
-                    withAnimation(.spring(duration: 0.25)) { offset = 0 }
-                    armed = false
-                }
-            }
+    // MARK: Gest
+
+    @State private var haptic = UIImpactFeedbackGenerator(style: .medium)
+
+    private func began() {
+        haptic.prepare()
     }
+
+    private func changed(_ dx: CGFloat) {
+        // Mot en side uten handling: gummistrikk
+        var x = dx
+        if action(for: dx) == .none { x = dx / 4 }
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { offset = x }
+        let nowArmed = abs(x) > threshold && action(for: x) != .none
+        if nowArmed != armed {
+            withAnimation(.snappy(duration: 0.18)) { armed = nowArmed }
+            haptic.impactOccurred(intensity: nowArmed ? 1 : 0.5)
+            haptic.prepare()
+        }
+    }
+
+    private func ended(_ dx: CGFloat, _ vx: CGFloat) {
+        let chosen = action(for: dx)
+        // Et raskt kast i samme retning teller, selv om raden ikke er dratt langt
+        let flick = abs(vx) > 700 && (vx < 0) == (dx < 0) && abs(dx) > 24
+        let reversing = abs(vx) > 300 && (vx < 0) != (dx < 0)
+        guard chosen != .none, (armed || flick), !reversing else {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                offset = 0
+                armed = false
+            }
+            return
+        }
+        if !armed { haptic.impactOccurred() }
+        if chosen.removesRow {
+            committed = true
+            let target = (dx < 0 ? -1 : 1) * (width + 40)
+            // Farten fra fingeren tas med, så raden glir ut i samme tempo som du slapp den
+            let remaining = max(abs(target - dx), 1)
+            let velocity = min(abs(vx) / remaining, 12)
+            withAnimation(.interpolatingSpring(mass: 1, stiffness: 170, damping: 26, initialVelocity: velocity)) {
+                offset = target
+                armed = true
+            } completion: {
+                perform(chosen)
+                // Feilet handlingen og raden står igjen, kommer den tilbake
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    committed = false
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { offset = 0; armed = false }
+                }
+            }
+        } else {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                offset = 0
+                armed = false
+            }
+            perform(chosen)
+        }
+    }
+
+    // MARK: Bakgrunn
 
     @ViewBuilder
     private var indicator: some View {
         let current = action(for: offset)
         if offset != 0, current != .none {
+            let progress = min(abs(offset) / threshold, 1)
             ZStack(alignment: offset < 0 ? .trailing : .leading) {
-                Rectangle().fill(current.color.opacity(armed ? 1 : 0.35))
+                Rectangle().fill(armed ? current.color : Color(.systemGray3))
                 Image(systemName: current.icon)
-                    .font(.title3.weight(.semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
-                    .scaleEffect(armed ? 1.15 : 0.9)
-                    .padding(.horizontal, 22)
+                    .scaleEffect(armed ? 1.1 : 0.6 + 0.4 * progress)
+                    .opacity(Double(0.3 + 0.7 * progress))
+                    // Ikonet holder seg like ved kanten av raden når den dras langt
+                    .offset(x: iconShift)
+                    .padding(.horizontal, 26)
             }
-            .padding(.horizontal, -14)
-            .padding(.vertical, -10)
-            .animation(.easeOut(duration: 0.12), value: armed)
+        }
+    }
+
+    private var iconShift: CGFloat {
+        let beyond = abs(offset) - (threshold + 0)
+        guard beyond > 0 else { return 0 }
+        return offset < 0 ? -beyond : beyond
+    }
+}
+
+/// Vannrett panorering som gir opp med en gang bevegelsen er mer loddrett enn vannrett.
+/// Lista venter på at denne gir opp før den begynner å rulle, så rullingen blir helt vanlig.
+struct HorizontalSwipeGesture: UIGestureRecognizerRepresentable {
+    let allows: (CGFloat) -> Bool
+    let began: () -> Void
+    let changed: (CGFloat) -> Void
+    let ended: (CGFloat, CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        context.coordinator.allows = allows
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.allows = allows
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let view = recognizer.view
+        let dx = recognizer.translation(in: view).x - context.coordinator.startX
+        switch recognizer.state {
+        case .began:
+            context.coordinator.startX = recognizer.translation(in: view).x
+            began()
+            changed(0)
+        case .changed:
+            changed(dx)
+        case .ended:
+            ended(dx, recognizer.velocity(in: view).x)
+        case .cancelled, .failed:
+            ended(0, 0)
+        default:
+            break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var allows: (CGFloat) -> Bool = { _ in true }
+        var startX: CGFloat = 0
+
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return false }
+            let v = pan.velocity(in: pan.view)
+            let t = pan.translation(in: pan.view)
+            let dx = abs(t.x) > 0.5 ? t.x : v.x
+            let dy = abs(t.y) > 0.5 ? t.y : v.y
+            // Må være tydelig sidelengs (mindre enn ca. 35° fra vannrett)
+            guard abs(dx) > abs(dy) * 1.4 else { return false }
+            return allows(dx)
+        }
+
+        // Lista (og «tilbake»-sveipet) venter til vi har bestemt oss
+        func gestureRecognizer(_ g: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other.view is UIScrollView
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            false
         }
     }
 }

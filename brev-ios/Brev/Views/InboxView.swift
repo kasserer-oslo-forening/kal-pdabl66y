@@ -110,17 +110,16 @@ struct InboxView: View {
             }
 
             ForEach(mail.visibleItems) { item in
-                NavigationLink(value: item) {
-                    MessageRow(item: item, account: accounts.account(item.accountID),
-                               showAccount: showAccountDots,
-                               hasSuggestion: mail.suggestion(for: item.id) != nil,
-                               task: tasks.task(for: item))
-                }
+                // Usynlig lenke under raden: ingen pil til høyre, som i Mail
+                MessageRow(item: item, account: accounts.account(item.accountID),
+                           showAccount: showAccountDots,
+                           hasSuggestion: mail.suggestion(for: item.id) != nil,
+                           task: tasks.task(for: item))
+                    .background { NavigationLink(value: item) { EmptyView() }.opacity(0) }
                 .modifier(DirectSwipe(enabled: settings.directSwipe,
                                       left: settings.swipeLeftFirst,
                                       right: settings.swipeRightFirst,
                                       perform: { perform($0, on: item) }))
-                .listRowInsets(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
                 .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeLeftFirst != .none) {
                     if !settings.directSwipe {
                         swipeButton(settings.swipeLeftFirst, item)
@@ -144,6 +143,7 @@ struct InboxView: View {
         .listStyle(.plain)
         .animation(.default, value: mail.visibleItems.map(\.id))
         .refreshable { await refresh() }
+        .animation(.smooth(duration: 0.32), value: mail.visibleItems.map(\.id))
         .overlay {
             if mail.visibleItems.isEmpty {
                 if mail.isLoading {

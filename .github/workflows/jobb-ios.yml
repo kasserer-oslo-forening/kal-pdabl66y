@@ -78,7 +78,7 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
 
-      - name: Bygg arkiv (signeres automatisk i skyen)
+      - name: Bygg arkiv (usignert – signeres med Apples skysertifikat ved opplasting)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -97,10 +97,14 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
 
+      # Arkivet bygges uten signering, og signeres ved opplasting med det skyadministrerte
+      # distribusjonssertifikatet. Da lages det ikke et nytt utviklersertifikat for hvert bygg
+      # (Apple har et tak, og hvert bygg på en ny maskin laget et nytt).
       - name: Last opp til TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

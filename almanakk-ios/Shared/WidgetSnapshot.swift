@@ -1,7 +1,8 @@
 import Foundation
 import SwiftUI
+import Security
 
-/// Data appen legger igjen til widgetene (i den delte App Group-mappa).
+/// Data appen legger igjen til widgetene (i en delt nøkkelring – krever ingen App Group hos Apple).
 /// Widgetene henter ikke fra Google selv – de viser det appen sist hentet.
 struct WidgetSnapshot: Codable {
     struct Cal: Codable, Hashable {
@@ -39,27 +40,40 @@ struct WidgetSnapshot: Codable {
     var events: [Event]
     var weather: [Weather]
 
-    static let appGroup = "group.no.sparhell.almanakk"
+    /// Delt nøkkelring-gruppe (team-prefiks + navn). Står også i begge .entitlements-filene.
+    static let accessGroup = "58JTXHRBED.no.sparhell.almanakk.shared"
     static let kind = "AlmanakkEventList"
+    private static let account = "widget-snapshot"
 
-    private static var url: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
-            .appendingPathComponent("widget-snapshot.json")
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "no.sparhell.almanakk",
+         kSecAttrAccount as String: account,
+         kSecAttrAccessGroup as String: accessGroup]
     }
 
     static func load() -> WidgetSnapshot? {
-        guard let url, let data = try? Data(contentsOf: url) else { return nil }
+        var q = query
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         return try? decoder.decode(WidgetSnapshot.self, from: data)
     }
 
     func save() {
-        guard let url = Self.url else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        if let data = try? encoder.encode(self) {
-            try? data.write(to: url, options: .atomic)
+        guard let data = try? encoder.encode(self) else { return }
+        let update: [String: Any] = [kSecValueData as String: data,
+                                     kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+        if SecItemUpdate(Self.query as CFDictionary, update as CFDictionary) == errSecItemNotFound {
+            var add = Self.query
+            add.merge(update) { $1 }
+            SecItemAdd(add as CFDictionary, nil)
         }
     }
 

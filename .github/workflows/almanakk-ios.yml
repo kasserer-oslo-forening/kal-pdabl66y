@@ -78,7 +78,7 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
 
-      # Arkivet bygges usignert (som Jobb og Brev). Så legges rettighetene (App Group for widgetene)
+      # Arkivet bygges usignert (som Jobb og Brev). Så legges rettighetene (delt nøkkelring for widgetene)
       # inn med en enkel lokal signatur, slik at opplastingen tar dem med når den signerer i skyen.
       - name: Bygg arkiv (usignert – signeres med Apples skysertifikat ved opplasting)
         env:
@@ -98,15 +98,15 @@ jobs:
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
 
-      - name: Legg App Group-rettighetene inn i arkivet
+      - name: Legg rettighetene (delt nøkkelring) inn i arkivet
         run: |
           APP="$ARCHIVE/Products/Applications/Almanakk.app"
           codesign --force --sign - --generate-entitlement-der \
             --entitlements almanakk-ios/AlmanakkWidgets.entitlements "$APP/PlugIns/AlmanakkWidgets.appex"
           codesign --force --sign - --generate-entitlement-der \
             --entitlements almanakk-ios/Almanakk.entitlements "$APP"
-          codesign -d --entitlements - "$APP" 2>&1 | grep -A2 application-groups
-          codesign -d --entitlements - "$APP/PlugIns/AlmanakkWidgets.appex" 2>&1 | grep -A2 application-groups
+          codesign -d --entitlements - "$APP" 2>&1 | grep -A2 keychain-access-groups
+          codesign -d --entitlements - "$APP/PlugIns/AlmanakkWidgets.appex" 2>&1 | grep -A2 keychain-access-groups
 
       - name: Last opp til TestFlight
         env:

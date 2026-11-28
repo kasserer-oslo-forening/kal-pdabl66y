@@ -9,7 +9,7 @@ Henter rett fra Google-kalenderne til kontoene som er logget inn (flere Google-k
 - **Widgets** (fra 0.4):
   - Hjemskjermen: «Hendelsesliste» (liten, middels og stor). Velg kalendersett («Som i appen», «Alle kalendere» eller et sett) og om været skal vises.
   - Låseskjermen: «Neste hendelse» (rektangel, linje og rund med dato).
-  - Widgetene viser det appen sist hentet (App Group `group.no.sparhell.almanakk`). Åpne appen for å oppdatere.
+  - Widgetene viser det appen sist hentet. Dataene deles i nøkkelringen (`58JTXHRBED.no.sparhell.almanakk.shared`), ikke App Group – App Groups kan ikke slås på fra skyen med nøkkelen vi har. Åpne appen for å oppdatere.
 
 ## Mapper
 | Mappe | Innhold |

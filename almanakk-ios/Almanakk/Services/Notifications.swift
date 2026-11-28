@@ -1,0 +1,63 @@
+import Foundation
+import UIKit
+import UserNotifications
+
+/// Varsler før kalenderhendelser.
+@MainActor
+final class NotificationManager: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationManager()
+
+    @Published private(set) var authorized = false
+    private let center = UNUserNotificationCenter.current()
+
+    override init() {
+        super.init()
+        center.delegate = self
+    }
+
+    func refreshStatus() async {
+        let status = await center.notificationSettings().authorizationStatus
+        authorized = status == .authorized || status == .provisional
+    }
+
+    @discardableResult
+    func requestPermission() async -> Bool {
+        let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        authorized = granted
+        return granted
+    }
+
+    /// Planlegger varsler for hendelser de neste sju dagene (iOS tillater maks 64 ventende varsler)
+    func scheduleEventAlerts(_ events: [CalEvent], minutesBefore: Int, enabled: Bool) async {
+        let pending = await center.pendingNotificationRequests()
+        center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("event-") })
+        guard enabled, authorized else { return }
+        let now = Date()
+        let limit = now.addingTimeInterval(7 * 86400)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "nb_NO")
+        f.dateFormat = "HH:mm"
+        var count = 0
+        for event in events.sorted(by: { $0.start < $1.start }) where event.start > now && event.start < limit {
+            let fire: Date = event.allDay
+                ? (CalendarMath.cal.date(bySettingHour: 9, minute: 0, second: 0, of: event.start) ?? event.start)
+                : event.start.addingTimeInterval(Double(-minutesBefore * 60))
+            guard fire > now else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = event.title
+            content.body = event.allDay ? "I dag" : "\(f.string(from: event.start))–\(f.string(from: event.end))"
+                + ((event.location?.isEmpty == false) ? " · \(event.location!)" : "")
+            content.sound = .default
+            let comps = CalendarMath.cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+            let request = UNNotificationRequest(identifier: "event-" + event.id, content: content,
+                                                trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
+            try? await center.add(request)
+            count += 1
+            if count >= 50 { break }
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+}

@@ -1,0 +1,300 @@
+import Foundation
+import SwiftUI
+
+/// Én Google-kalender (fra en Gmail-konto med Google-innlogging).
+struct GCalendar: Identifiable, Hashable, Sendable {
+    let accountID: UUID
+    let calendarID: String
+    var name: String
+    var colorHex: String
+    var writable: Bool
+    var primary: Bool
+
+    var id: String { accountID.uuidString + "|" + calendarID }
+    var color: Color { Color(hex: colorHex) }
+    /// Mørkere utgave av fargen, så tekst er lesbar på lys bakgrunn
+    var textColor: Color { Color(hex: colorHex, factor: 0.62) }
+    /// Lysere tekst for mørk modus
+    var lightTextColor: Color { Color(hex: colorHex, factor: 1.0) }
+    func text(for scheme: ColorScheme) -> Color { scheme == .dark ? lightTextColor : textColor }
+}
+
+/// Én hendelse i kalenderen.
+struct CalEvent: Identifiable, Hashable, Sendable {
+    let id: String
+    let calendarKey: String
+    /// Googles id for hendelsen (for endring og sletting)
+    let eventID: String
+    var title: String
+    var start: Date
+    var end: Date
+    var allDay: Bool
+    var location: String?
+    var notes: String?
+    /// Satt når hendelsen er én forekomst av en gjentakende serie
+    var recurringEventID: String?
+    var attendees: [Attendee] = []
+
+    var recurring: Bool { recurringEventID != nil }
+
+    /// «fra 23:55 fre. 27. nov. 2026 / til 08:00 lør. 28. nov. 2026» eller «hele dagen …»
+    var whenText: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "nb_NO")
+        if allDay {
+            f.dateFormat = "EEEE d. MMMM yyyy"
+            let last = CalendarMath.add(.day, -1, to: end)
+            if CalendarMath.cal.isDate(last, inSameDayAs: start) || last < start {
+                return "Hele dagen, " + f.string(from: start)
+            }
+            return "Hele dagen\nfra " + f.string(from: start) + "\ntil " + f.string(from: last)
+        }
+        f.dateFormat = "HH:mm EEE d. MMM yyyy"
+        return "fra " + f.string(from: start) + "\ntil " + f.string(from: end)
+    }
+}
+
+/// En hendelse som skal opprettes (fra «+» eller fra et forslag i en e-post).
+struct EventDraft: Identifiable {
+    let id = UUID()
+    var title = ""
+    var start: Date
+    var end: Date
+    var allDay = false
+    var location = ""
+    var notes = ""
+    /// E-posten forslaget kom fra (forslaget fjernes når hendelsen er lagret)
+    var sourceItemID: String?
+    /// Hendelsen som endres (nil = ny hendelse)
+    var existing: CalEvent?
+    var recurrence: RecurrenceRule?
+    var attendees: [Attendee] = []
+
+    static func editing(_ e: CalEvent, recurrence: RecurrenceRule? = nil) -> EventDraft {
+        // Heldags-hendelser lagres med slutt dagen etter; vis siste dag i skjemaet
+        let end = e.allDay ? max(e.start, CalendarMath.add(.day, -1, to: e.end)) : e.end
+        return EventDraft(title: e.title, start: e.start, end: end, allDay: e.allDay,
+                          location: e.location ?? "", notes: e.notes ?? "", existing: e,
+                          recurrence: recurrence, attendees: e.attendees)
+    }
+
+    static func at(_ day: Date) -> EventDraft {
+        let start = CalendarMath.cal.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day
+        return EventDraft(start: start, end: start.addingTimeInterval(3600))
+    }
+}
+
+/// En deltaker i et møte.
+struct Attendee: Codable, Hashable, Identifiable, Sendable {
+    var email: String
+    var name: String?
+    var status: String?
+    var organizer = false
+    var isSelf = false
+
+    var id: String { email.lowercased() }
+    var displayName: String { (name?.isEmpty == false ? name : nil) ?? email }
+
+    var statusText: String {
+        switch status {
+        case "accepted": return "Kommer"
+        case "declined": return "Kommer ikke"
+        case "tentative": return "Kanskje"
+        default: return "Ikke svart"
+        }
+    }
+}
+
+/// En pakke med kalendere som vises sammen (f.eks. «Bare batblib»).
+struct CalendarSet: Codable, Identifiable, Hashable, Sendable {
+    var id = UUID()
+    var name: String
+    var calendarKeys: [String]
+}
+
+enum RecurrenceFrequency: String, CaseIterable, Codable, Identifiable, Sendable {
+    case daily = "DAILY", weekly = "WEEKLY", monthly = "MONTHLY", yearly = "YEARLY"
+    var id: String { rawValue }
+    var unit: String {
+        switch self {
+        case .daily: return "dag"
+        case .weekly: return "uke"
+        case .monthly: return "måned"
+        case .yearly: return "år"
+        }
+    }
+    var title: String {
+        switch self {
+        case .daily: return "Dager"
+        case .weekly: return "Uker"
+        case .monthly: return "Måneder"
+        case .yearly: return "År"
+        }
+    }
+}
+
+/// Gjentakelse etter iCalendar-standarden (RRULE), slik Google bruker den.
+struct RecurrenceRule: Codable, Hashable, Sendable {
+    var frequency: RecurrenceFrequency
+    var interval = 1
+    var until: Date?
+    var count: Int?
+    var byDay: [String] = []
+    /// Andre deler av regelen (f.eks. BYMONTHDAY) som beholdes uendret
+    var extra: [String: String] = [:]
+
+    init(frequency: RecurrenceFrequency, interval: Int = 1) {
+        self.frequency = frequency
+        self.interval = interval
+    }
+
+    init?(rrule: String) {
+        var text = rrule.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.uppercased().hasPrefix("RRULE:") { text = String(text.dropFirst(6)) }
+        var parts: [String: String] = [:]
+        for part in text.split(separator: ";") {
+            let kv = part.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { parts[kv[0].uppercased()] = kv[1] }
+        }
+        guard let f = parts.removeValue(forKey: "FREQ"), let freq = RecurrenceFrequency(rawValue: f.uppercased()) else { return nil }
+        frequency = freq
+        interval = Int(parts.removeValue(forKey: "INTERVAL") ?? "") ?? 1
+        count = Int(parts.removeValue(forKey: "COUNT") ?? "")
+        if let u = parts.removeValue(forKey: "UNTIL") { until = Self.parseUntil(u) }
+        if let d = parts.removeValue(forKey: "BYDAY") { byDay = d.split(separator: ",").map(String.init) }
+        parts.removeValue(forKey: "WKST")
+        extra = parts
+    }
+
+    func rrule(allDay: Bool) -> String {
+        var parts = ["FREQ=\(frequency.rawValue)"]
+        if interval > 1 { parts.append("INTERVAL=\(interval)") }
+        if !byDay.isEmpty { parts.append("BYDAY=" + byDay.joined(separator: ",")) }
+        for (k, v) in extra.sorted(by: { $0.key < $1.key }) { parts.append("\(k)=\(v)") }
+        if let until {
+            parts.append("UNTIL=" + (allDay ? Self.dateFormat.string(from: until) : Self.utcFormat.string(from: until)))
+        } else if let count {
+            parts.append("COUNT=\(count)")
+        }
+        return "RRULE:" + parts.joined(separator: ";")
+    }
+
+    /// «Hver 6. uke til 27. nov. 2026»
+    var description: String {
+        var text: String
+        switch interval {
+        case 1: text = "Hver \(frequency.unit)"
+        case 2: text = "Annenhver \(frequency.unit)"
+        default: text = "Hver \(interval). \(frequency.unit)"
+        }
+        if frequency == .yearly && interval == 1 { text = "Hvert år" }
+        if frequency == .weekly, !byDay.isEmpty {
+            let names = ["MO": "man", "TU": "tir", "WE": "ons", "TH": "tor", "FR": "fre", "SA": "lør", "SU": "søn"]
+            text += " (" + byDay.compactMap { names[String($0.suffix(2))] }.joined(separator: ", ") + ")"
+        }
+        if let until {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "nb_NO")
+            f.dateFormat = "d. MMM yyyy"
+            text += " til " + f.string(from: until)
+        } else if let count {
+            text += ", \(count) ganger"
+        }
+        return text
+    }
+
+    private static let utcFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        return f
+    }()
+
+    private static let dateFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyyMMdd"
+        return f
+    }()
+
+    private static func parseUntil(_ s: String) -> Date? {
+        if s.count <= 8 { return dateFormat.date(from: s) }
+        if s.hasSuffix("Z") { return utcFormat.date(from: s) }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyyMMdd'T'HHmmss"
+        return f.date(from: s)
+    }
+}
+
+/// En hendelse Brev har funnet i en e-post.
+struct EventSuggestion: Codable, Hashable, Sendable {
+    var title: String
+    var start: Date
+    var end: Date
+    var allDay: Bool
+    var location: String
+
+    var whenText: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "nb_NO")
+        f.dateFormat = allDay ? "EEEE d. MMMM" : "EEEE d. MMMM 'kl.' HH:mm"
+        return f.string(from: start).capitalizedFirst
+    }
+
+    func draft(from itemID: String, subject: String, sender: String) -> EventDraft {
+        EventDraft(title: title, start: start, end: end, allDay: allDay, location: location,
+                   notes: "Fra e-post: «\(subject)» – \(sender)", sourceItemID: itemID)
+    }
+}
+
+enum CalendarMath {
+    static let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.locale = Locale(identifier: "nb_NO")
+        c.firstWeekday = 2
+        c.minimumDaysInFirstWeek = 4
+        c.timeZone = .current
+        return c
+    }()
+
+    static func startOfMonth(_ d: Date) -> Date {
+        cal.date(from: cal.dateComponents([.year, .month], from: d)) ?? d
+    }
+
+    static func monday(of d: Date) -> Date {
+        cal.dateInterval(of: .weekOfYear, for: d)?.start ?? cal.startOfDay(for: d)
+    }
+
+    static func add(_ component: Calendar.Component, _ n: Int, to d: Date) -> Date {
+        cal.date(byAdding: component, value: n, to: d) ?? d
+    }
+
+    static func monthKey(_ d: Date) -> String {
+        let c = cal.dateComponents([.year, .month], from: d)
+        return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
+    }
+
+    static func weekNumber(_ d: Date) -> Int { cal.component(.weekOfYear, from: d) }
+    static func day(_ d: Date) -> Int { cal.component(.day, from: d) }
+    static func sameMonth(_ a: Date, _ b: Date) -> Bool { cal.isDate(a, equalTo: b, toGranularity: .month) }
+}
+
+extension String {
+    var capitalizedFirst: String { String(self.prefix(1)).uppercased() + String(self.dropFirst()) }
+}
+
+extension Color {
+    /// «#4285F4» → farge. factor < 1 gjør fargen mørkere.
+    init(hex: String, factor: Double = 1) {
+        var s = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
+        if s.count == 3 { s = s.map { "\($0)\($0)" }.joined() }
+        let v = UInt64(s, radix: 16) ?? 0x4285F4
+        self.init(red: Double((v >> 16) & 0xff) / 255 * factor,
+                  green: Double((v >> 8) & 0xff) / 255 * factor,
+                  blue: Double(v & 0xff) / 255 * factor)
+    }
+}

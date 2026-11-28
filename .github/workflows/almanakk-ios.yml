@@ -78,35 +78,29 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
 
-      # Signert arkiv (ikke usignert som Jobb), så App Group-tilgangen til widgetene blir med.
-      - name: Bygg arkiv (signeres automatisk i skyen)
+      # Arkivet signeres «ad hoc» (uten sertifikat), så rettighetene (App Group for widgetene) følger med.
+      # Den ekte signeringen skjer i skyen ved opplasting, som for Jobb og Brev.
+      - name: Bygg arkiv (ad hoc – signeres i skyen ved opplasting)
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
-          # Første gang lager Xcode profiler for app og widget samtidig og kan snuble i sin egen nedlasting.
-          # Andre forsøk finner profilene på plass, så vi prøver opptil to ganger.
-          for forsok in 1 2; do
           xcodebuild archive \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$ARCHIVE" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGNING_REQUIRED=NO \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
-          [ -d "$ARCHIVE" ] && break
-          echo "Forsøk $forsok feilet, prøver igjen …"
-          done
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision|entitle)|ARCHIVE (SUCCEEDED|FAILED)" || true
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
+          echo "Rettigheter i appen:"
+          codesign -d --entitlements - "$ARCHIVE/Products/Applications/Almanakk.app" 2>&1 | grep -A3 application-groups || echo "(ingen App Group funnet)"
 
       - name: Last opp til TestFlight
         env:

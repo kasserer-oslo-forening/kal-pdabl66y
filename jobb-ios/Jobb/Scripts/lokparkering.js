@@ -38,9 +38,11 @@
   .sec { display: flex; align-items: baseline; gap: 8px; margin: 14px 2px 6px; }
   .sec b { font-size: 17px; }
   .sec span { font-size: 12px; color: var(--dim); }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-  .card { border-radius: 10px; padding: 8px 10px; color: #fff; min-height: 58px; }
-  .card .no { font-size: 20px; font-weight: 800; letter-spacing: .01em; }
+  /* 5–6 lok per spor: tre i bredden, nummer i rekkefølge fra venstre */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 5px; }
+  .card { border-radius: 10px; padding: 6px 8px; color: #fff; min-height: 52px; position: relative; overflow: hidden; }
+  .card .pos { position: absolute; top: 4px; right: 6px; font-size: 11px; font-weight: 800; opacity: .75; }
+  .card .no { font-size: 18px; font-weight: 800; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 14px; }
   .card .l { font-size: 13px; opacity: .92; }
   .card .flag { font-size: 11px; font-weight: 700; text-transform: uppercase; opacity: .85; }
   .empty { color: var(--dim); font-size: 14px; padding: 4px 2px; }
@@ -49,6 +51,12 @@
   let host, root, mainEl, infoEl;
 
   // Finn spor/grupper ut fra overskriftene siden viser (R52, R53 …, Tømmer, Sarpsborg, Fuel)
+  // For appen Jobb: hvor står lokene? [{ spor, lok: ['16-2202', …] }] (venstre → høyre)
+  window.__jobbLokBoard = () => {
+    const gs = readBoard();
+    return gs ? gs.map((g) => ({ spor: g.name, lok: g.cards.map((c) => c.no), merknad: g.cards.map((c) => c.flag || '') })) : null;
+  };
+
   function readBoard() {
     const labels = [...document.querySelectorAll('main span, main div, main p, main h2, main h3')]
       .filter((e) => e.children.length === 0 && /^(R\d{2,3}|[A-ZÆØÅ][a-zæøåA-ZÆØÅ ]{2,20})$/.test(e.textContent.trim()))
@@ -120,7 +128,7 @@
     const gs = readBoard();
     if (!gs) { mainEl.innerHTML = '<div class="empty">Venter på siden …</div>'; return; }
     mainEl.innerHTML = gs.map((g) => `<div class="sec"><b>${esc(g.name)}</b><span>${g.cards.length ? g.cards.length + ' lok' + (g.track ? ' · venstre → høyre' : '') : ''}</span></div>` +
-      (g.cards.length ? `<div class="cards">${g.cards.map((c) => `<div class="card" style="background:${esc(c.bg || '#3a4148')}">${c.flag ? `<div class="flag">${esc(c.flag)}</div>` : ''}<div class="no">${esc(c.no)}</div>${c.rest.map((l) => `<div class="l">${esc(l)}</div>`).join('')}</div>`).join('')}</div>` : '<div class="empty">Tomt</div>')).join('');
+      (g.cards.length ? `<div class="cards">${g.cards.map((c, i) => `<div class="card" style="background:${esc(c.bg || '#3a4148')}">${g.track && g.cards.length > 1 ? `<span class="pos">${i + 1}</span>` : ''}${c.flag ? `<div class="flag">${esc(c.flag)}</div>` : ''}<div class="no">${esc(c.no)}</div>${c.rest.map((l) => `<div class="l">${esc(l)}</div>`).join('')}</div>`).join('')}</div>` : '<div class="empty">Tomt</div>')).join('');
   }
 
   function mount() {

@@ -102,6 +102,14 @@ jobs:
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
 
+      # Rettigheten til den delte nøkkelringen med Almanakk (private avtaler i kalenderen)
+      # må ligge i arkivet; den tas med når appen signeres i skyen ved opplasting.
+      - name: Legg rettighetene (delt nøkkelring) inn i arkivet
+        run: |
+          APP="$ARCHIVE/Products/Applications/Jobb.app"
+          codesign --force --sign - --generate-entitlement-der --entitlements jobb-ios/Jobb.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | grep -A2 keychain-access-groups
+
       # Arkivet bygges uten signering, og signeres ved opplasting med det skyadministrerte
       # distribusjonssertifikatet. Da lages det ikke et nytt utviklersertifikat for hvert bygg
       # (Apple har et tak, og hvert bygg på en ny maskin laget et nytt).

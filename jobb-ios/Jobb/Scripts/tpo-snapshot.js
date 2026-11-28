@@ -66,13 +66,13 @@ return (async () => {
     } catch (e) { /* datoen er ikke tilgjengelig */ }
   }
 
-  // Ledige tjenester på stasjoneringsstedet neste 7 dager
+  // Ledige tjenester på stasjoneringsstedet neste 31 dager (samme periode som kalenderen)
   let ledige = [];
   try {
     const pubDoc = await svc('get-duty-publications-data-for-period', {
       worker_id: user, include_tasks_p: 'true',
       predicates: [{ predicate: { type: 'filter', groups: [{ group: { values: [
-        { value: { operator: 'between', internal_name: 'duty_date', options: [{ option: ymd(today) }, { option: ymd(addDays(today, 6)) }] } },
+        { value: { operator: 'between', internal_name: 'duty_date', options: [{ option: ymd(today) }, { option: ymd(addDays(today, 31)) }] } },
         { value: { operator: '=', internal_name: 'personnel_type', options: [{ option: 'Drivers' }] } },
         { value: { operator: 'in', internal_name: 'personnel_base_id', options: [{ option: base }] } },
       ] } }] } }],

@@ -7,6 +7,7 @@ import WebKit
 struct ContentView: View {
     @StateObject private var store = WebStore()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var backgroundSince: Date?
 
     /// Trykk på fanen du allerede står i = gå til startsiden for den siden.
     private var selection: Binding<Site> {
@@ -27,7 +28,19 @@ struct ContentView: View {
         }
         // Telefonlisten hentes fra SharePoint av seg selv (én gang i døgnet)
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { store.refreshPhonebook() }
+            if phase == .active {
+                store.refreshPhonebook()
+                store.wakeUp(after: Date().timeIntervalSince(backgroundSince ?? .distantPast))
+            } else if phase == .background {
+                backgroundSince = Date()
+            }
+        }
+        // Se etter vognopptaket jevnlig (det legges ut like før avgang)
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10 * 60))
+                store.runBriefing()
+            }
         }
     }
 

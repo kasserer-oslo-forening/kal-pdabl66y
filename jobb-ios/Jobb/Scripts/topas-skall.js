@@ -71,9 +71,55 @@
   };
   const isToday = (p) => !!p && isoDate(p.date) === osloToday();
 
+  // ---------- ATC-tabell (CargoNet C-70-GEN-0001 rev. 13.1, 05.09.2025) ----------
+  // Lengde: still inn = hundre-meter (1–9). Tilsetningstid (T): etter lengde og bremsegruppe.
+  // Retardasjon (R): etter bremseprosent og bremsegruppe. Største hastighet: km/t / 10.
+  const ATC_T = [[100, 5, 12], [200, 6, 13], [300, 7, 14], [400, 8, 15], [460, 9, 16], [520, 10, 17], [570, 11, 18], [620, 12, 19], [670, 13, 20], [710, 14, 21], [750, 15, 22]];
+  const ATC_R = [ // [fra %, til %, P-R, G]
+    [30, 34, 29, 36], [35, 39, 33, 41], [40, 43, 36, 45], [44, 48, 39, 50], [49, 51, 42, 55], [52, 52, 44, 58], [53, 54, 45, 59], [55, 55, 46, 61],
+    [56, 57, 47, 62], [58, 58, 48, 64], [59, 60, 49, 65], [61, 61, 50, 66], [62, 62, 51, 67], [63, 64, 52, 68], [65, 65, 53, 70], [66, 67, 54, 71],
+    [68, 68, 55, 73], [69, 70, 56, 74], [71, 71, 57, 76], [72, 73, 58, 77], [74, 74, 59, 79], [75, 76, 60, 80], [77, 77, 61, 82], [78, 79, 62, 83],
+    [80, 80, 63, 85], [81, 82, 64, 86], [83, 83, 65, 88], [84, 84, 66, 89], [85, 86, 67, 90], [87, 87, 68, 92], [88, 89, 69, 93], [90, 90, 70, 95],
+    [91, 92, 71, 96], [93, 93, 72, 98], [94, 95, 73, 99], [96, 96, 74, 100], [97, 98, 75, null], [99, 99, 76, null], [100, 101, 77, null], [102, 102, 78, null],
+    [103, 104, 79, null], [105, 106, 80, null], [107, 109, 82, null], [110, 112, 84, null], [113, 115, 86, null], [116, 118, 88, null], [119, 121, 90, null],
+    [122, 124, 92, null], [125, 127, 94, null], [128, 130, 96, null], [131, 133, 98, null], [134, 136, 100, null], [137, 139, 102, null], [140, 142, 104, null]];
+  const ATC_LOS = [ // løslokomotiv: type, brutto, dynamisk, bremset G/P/R, bremseprosent P/R
+    ['BR 185', 84, 92, 77, 90, 126, 97, 136], ['BR 187', 86, 94, 78, 97, 132, 103, 140], ['BR 261', 80, 85, 70, 84, null, 99, null],
+    ['BR 744.1', 80, 85, 63, 77, null, 90, null], ['CD 312/T68', 120, 133, 80, 86, null, 65, null], ['Di8', 82, 87, 49, 55, 68, 63, 78],
+    ['ED 159', 123, 134, 122, 145, null, 108, null], ['El 14', 105, 130, 82, 90, null, 69, null], ['El 16', 84, 95, 62, 80, 125, 84, 131],
+    ['El 18', 88, 96, 92, 104, 104, 108, 108], ['Skd 224', 36, 38, 34, 36, null, 94, null], ['Skd 226', 32, 34, 24, 51, null, 150, null],
+    ['TME', 115, 120, 75, 78, 112, 65, 93]];
+  const pad2 = (n) => String(n).padStart(2, '0'), pad3 = (n) => String(n).padStart(3, '0');
+  function atc(v) {
+    if (!v) return null;
+    const g = /^G/i.test(v.bremsegruppe || '') ? 'G' : 'P';
+    const out = { gruppe: g };
+    if (v.sth) out.sth = pad2(Math.min(12, Math.floor(v.sth / 10)));
+    if (v.lengde) {
+      out.lengde = v.lengde > 900 ? null : String(Math.ceil(v.lengde / 100));
+      const t = ATC_T.find((r) => v.lengde <= r[0]);
+      out.t = t ? pad2(g === 'G' ? t[2] : t[1]) : null;
+    }
+    if (v.bremseprosent) {
+      const r = ATC_R.find((x) => v.bremseprosent >= x[0] && v.bremseprosent <= x[1]);
+      const val = r ? (g === 'G' ? r[3] : r[2]) : null;
+      out.r = val == null ? null : pad3(val);
+      if (v.bremseprosent > 142) out.r = pad3(104);
+      if (v.bremseprosent < 30) out.rLav = true;
+    }
+    return out;
+  }
+  function atcTable() {
+    const row = (c) => '<tr>' + c.map((x) => `<td>${x == null ? '' : esc(x)}</td>`).join('') + '</tr>';
+    return `<div class="atct"><b>Tilsetningstid (T)</b><table><tr><th>Meter</th><th>P-R</th><th>G</th></tr>${ATC_T.map((r, i) => row([(i ? ATC_T[i - 1][0] + 1 : 1) + '–' + r[0], pad2(r[1]), pad2(r[2])])).join('')}</table>
+      <b>Retardasjon (R)</b><table><tr><th>Brems-%</th><th>P-R</th><th>G</th></tr>${ATC_R.map((r) => row([r[0] === r[1] ? r[0] : r[0] + '–' + r[1], pad3(r[2]), r[3] == null ? '' : pad3(r[3])])).join('')}</table>
+      <b>Løslokomotiv</b><table><tr><th>Type</th><th>Brutto</th><th>Dyn.</th><th>G</th><th>P</th><th>R</th><th>%P</th><th>%R</th></tr>${ATC_LOS.map(row).join('')}</table>
+      <div class="xs dim">Lengde: still inn hundremeter (1–100 m = 1 … 801–900 m = 9). Største hastighet: km/t ÷ 10 (10 = 01 … 120 = 12). CargoNet C-70-GEN-0001 rev. 13.1.</div></div>`;
+  }
+
   // ---------- tilstand ----------
   const S = {
-    view: APP || 'dag', day: 'curr', dayAuto: true, plan: null, planAt: 0,
+    view: APP || 'dag', day: 'curr', dayAuto: true, info: {}, showAtc: false, plan: null, planAt: 0,
     trains: {}, // key `${id}|${date}` -> { data, at }
     train: null, // { id, date }
     circs: null, circQ: '', circFilter: 'naa',
@@ -118,6 +164,24 @@
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--surf2); border-radius: 10px; padding: 3px; margin: 2px 0 8px; }
   .seg button { height: 32px; border-radius: 8px; font-size: 13px; color: var(--mut); }
   .seg button.on { background: var(--acc); color: var(--bg); font-weight: 700; }
+  .circban { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 14px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
+  .circban b { font-size: 16px; } .circban .grow { font-size: 13px; opacity: .85; }
+  .lokban { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 11px 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 15px; }
+  .info { background: var(--surf); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
+  .irow { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
+  .ilab { width: 40px; flex-shrink: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--mut); }
+  .tk.sm { height: 32px; padding: 0 10px; font-size: 13px; }
+  .atc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 2px; }
+  .atc div { background: var(--surf2); border-radius: 10px; padding: 6px 4px; text-align: center; }
+  .atc span { display: block; font-size: 11px; color: var(--mut); }
+  .atc b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .atcbtn { margin-top: 8px; font-size: 13px; color: var(--acc); font-weight: 600; }
+  .atct { margin-top: 8px; font-size: 12px; } .atct b { display: block; margin: 8px 0 4px; }
+  .atct table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .atct td, .atct th { border-bottom: 1px solid var(--line); padding: 3px 4px; text-align: left; }
+  .rest { margin: 4px 0 20px; }
+  .rrow { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .rrow .rt { width: 92px; font-variant-numeric: tabular-nums; color: var(--mut); font-size: 13px; }
   .warn { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; background: var(--warnbg); color: var(--warntx); margin: 4px 0 8px; font-size: 13px; width: 100%; text-align: left; }
   .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   .task { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 10px; border-radius: 10px; width: 100%; text-align: left; }
@@ -257,6 +321,7 @@
       const k = ['prev', 'curr', 'next'].find((x) => isToday(S.plan && S.plan[x]));
       S.day = k || 'curr';
     }
+    tellAppNext();
   }
 
   function curPlan() { return S.plan && S.plan[S.day]; }
@@ -290,7 +355,14 @@
     try { S.events = await api('/api/events'); S.eventsAt = now(); } catch (e) { /* driftsmeldinger er valgfrie */ }
   }
 
-  async function loadCircs() { if (!S.circs) S.circs = await api('/api/circulars'); }
+  async function loadCircs() { if (!S.circs || now() - (S.circsAt || 0) > 10 * 60e3) { S.circs = await api('/api/circulars'); S.circsAt = now(); } }
+  // Samme regel som TOPAS: sirkulærer du er mottaker av og ikke har kvittert
+  const unackCircs = () => (S.circs || []).filter((c) => c.isRecipient && !(c.circularAck && c.circularAck.isAcknowledged));
+  function circBanner() {
+    const u = unackCircs();
+    if (!u.length) return '';
+    return `<button class="circban" data-act="orig" data-path="/resources/order-control"><b>${u.length} ${u.length === 1 ? 'sirkulære' : 'sirkulærer'} må kvitteres</b><span class="grow">${esc(u.map((c) => c.circularId).join(', '))}</span>Les ›</button>`;
+  }
 
   function trainStatus(data) {
     if (!data || !data.stops) return null;
@@ -424,6 +496,53 @@
     return null;
   }
 
+  // Lok (fra vendingsliste, lokparkering og GTPS) og vognopptak med ATC-verdier – fylles av appen
+  function infoCard(d) {
+    const inf = S.info[String(d.trainId)] || {};
+    let h = '<section class="info">';
+    if (inf.lok) {
+      const l = inf.lok;
+      h += `<div class="irow"><span class="ilab">Lok</span><span class="grow"><b>${esc(l.tekst || '')}</b>${l.sted ? `<div class="xs mut">${esc(l.sted)}</div>` : ''}${l.kilde ? `<div class="xs dim">${esc(l.kilde)}</div>` : ''}</span>${l.kart ? `<button class="tk sm" data-act="kart" data-v="${esc(l.kart)}">Kart</button>` : ''}</div>`;
+    } else if (APP) {
+      h += `<div class="irow"><span class="ilab">Lok</span><span class="grow mut sm">${esc(inf.lokStatus || 'Leter i vendingslista …')}</span></div>`;
+    }
+    const v = inf.vogn;
+    if (v) {
+      const a = atc(v) || {};
+      h += `<div class="irow"><span class="ilab">Tog</span><span class="grow"><b>${v.lengde ? v.lengde + ' m' : '–'} · ${v.vekt ? v.vekt + ' t' : '–'}</b>
+        <div class="xs mut">Brems ${v.bremseprosent ? v.bremseprosent + ' %' : '–'} ${esc(v.bremsegruppe || '')} · sth ${v.sth || '–'}${v.loktype ? ' · ' + esc(v.loktype) : ''}</div></span></div>
+        <div class="atc"><div><span>Sth</span><b>${a.sth || '–'}</b></div><div><span>Lengde</span><b>${a.lengde || '–'}</b></div><div><span>T</span><b>${a.t || '–'}</b></div><div><span>R</span><b>${a.r || (a.rLav ? '&lt;30 %' : '–')}</b></div></div>
+        <div class="xs dim" style="padding:2px 2px 0">ATC-verdier for bremsegruppe ${a.gruppe === 'G' ? 'G' : 'P-R'} fra vognopptaket${v.laget ? ' (laget ' + esc(v.laget) + ')' : ''}. Kontroller mot vognopptaket.</div>`;
+    } else if (APP) {
+      h += `<div class="irow"><span class="ilab">Tog</span><span class="grow mut sm">${esc(inf.vognStatus || 'Vognopptaket er ikke klart ennå')}</span></div>`;
+    }
+    h += `<button class="atcbtn" data-act="atc">${S.showAtc ? 'Skjul ATC-tabell' : 'ATC-tabell'}</button>${S.showAtc ? atcTable() : ''}</section>`;
+    return (inf.lok || v || APP) ? h : '';
+  }
+
+  // Dagsverk-siden: hvilket lok du skal ha til neste tog, og hvor det står
+  function lokBanner() {
+    const t = pickTrain();
+    const l = t && S.info[t.id] && S.info[t.id].lok;
+    if (!l) return '';
+    return `<button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow"><b>${esc(t.id)}: ${esc(l.tekst)}</b>${l.sted ? `<span class="xs"> · ${esc(l.sted)}</span>` : ''}</span>›</button>`;
+  }
+
+  // Resten av dagsverket etter dette toget
+  function restOfDuty(leg) {
+    if (!leg) return '';
+    let plan = null;
+    for (const k of ['prev', 'curr', 'next']) if (tasksOf(S.plan && S.plan[k]).includes(leg)) plan = S.plan[k];
+    const rest = tasksOf(plan).filter((t) => new Date(t.startTime) >= new Date(leg.endTime) && t !== leg);
+    if (!rest.length) return '<div class="xs dim" style="padding:4px 6px 16px">Ingen flere oppgaver i dagsverket etter dette toget.</div>';
+    return `<section class="rest"><div class="xs dim" style="padding:0 2px 4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em">Resten av dagsverket</div>` +
+      rest.map((t) => {
+        const drive = t.type === 'DRIVING.TRAIN';
+        const inner = `<span class="rt">${hm(t.startTime)}–${hm(t.endTime)}</span><span class="grow">${esc(taskTitle(t))}</span>`;
+        return drive ? `<button class="rrow" data-act="train" data-id="${esc(trainNo(t.display))}" data-date="${esc(isoDate(plan.date))}">${inner}<span class="mut">›</span></button>` : `<div class="rrow">${inner}</div>`;
+      }).join('') + '</section>';
+  }
+
   function renderTrafikk(d) {
     const t = S.traffic[S.train.id + '|' + S.train.date];
     if (!t) return '<div class="empty">Henter trafikk …</div>';
@@ -483,6 +602,7 @@
       const txt = (e.texts && e.texts.nB && (e.texts.nB.driver || e.texts.nB.conductor)) || '';
       if (txt) h += `<div class="ev">${esc(txt)}</div>`;
     }
+    h += infoCard(d);
     h += `<div class="cols"><span style="width:8px"></span><span class="grow">Stasjon</span><span style="width:22px;text-align:right">Sp</span><span style="width:42px;text-align:right">Plan</span><span style="width:42px;text-align:right">Fakt.</span><span style="width:28px;text-align:right">Avv</span></div><ol class="list" style="gap:0;padding-top:2px">`;
     stops.forEach((s, i) => {
       const passed = i < ts.last, cur = i === ts.last && !ts.finished;
@@ -507,6 +627,7 @@
         <span class="c-dv ${dv > 0 ? 'late' : 'early'}">${actIso ? fmtDelay(dv) : ''}</span></li>`;
     });
     h += `</ol><div class="xs dim" style="padding:8px 6px">Fet = stopp · kursiv = beregnet · rødt spor = sporendring · oppdatert ${hm(new Date(c.at).toISOString())}</div>`;
+    h += restOfDuty(leg);
     return h;
   }
 
@@ -579,7 +700,9 @@
   function render() {
     if (!root) return;
     const scroll = mainEl.scrollTop;
-    const html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
+    let html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
+    if (S.view === 'dag') html = lokBanner() + html;
+    if (S.view === 'dag' || S.view === 'tog') html = circBanner() + html;
     // behold fokus i søkefeltet
     const active = root.activeElement && root.activeElement.dataset && root.activeElement.dataset.inp;
     const caret = active ? root.activeElement.selectionStart : 0;
@@ -604,6 +727,7 @@
     S.err = '';
     S.loading = true;
     try {
+      loadCircs().then(() => render()).catch(() => null); // for banneret om ukvitterte sirkulærer
       if (S.view === 'dag') {
         await loadPlan(force);
         render();
@@ -626,12 +750,38 @@
   }
 
   // velg toget som pågår eller er neste i dagens dagsverk
+  function allDrives() {
+    const out = [];
+    for (const k of ['prev', 'curr', 'next']) {
+      const p = S.plan && S.plan[k];
+      if (!p) continue;
+      for (const t of tasksOf(p)) if (t.type === 'DRIVING.TRAIN') out.push({ t, p });
+    }
+    const seen = new Set();
+    return out.filter((x) => { const key = x.t.display + x.t.startTime; if (seen.has(key)) return false; seen.add(key); return true; })
+      .sort((a, b) => new Date(a.t.startTime) - new Date(b.t.startTime));
+  }
+  // Toget du kjører nå, ellers det neste. Det forrige bare når det er mer enn 24 t til neste.
   function pickTrain() {
-    const p = (S.plan && ['prev', 'curr', 'next'].map((k) => S.plan[k]).find(isToday)) || (S.plan && S.plan.curr);
-    const drives = tasksOf(p).filter((t) => t.type === 'DRIVING.TRAIN');
+    const all = allDrives(), t0 = now();
+    if (!all.length) return null;
+    const pick = (x) => ({ id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime });
+    const cur = all.find((x) => new Date(x.t.startTime) <= t0 && new Date(x.t.endTime) > t0);
+    if (cur) return pick(cur);
+    const next = all.find((x) => new Date(x.t.startTime) > t0);
+    const prev = [...all].reverse().find((x) => new Date(x.t.endTime) <= t0);
+    if (next && (new Date(next.t.startTime) - t0 <= 24 * 3600e3 || !prev)) return pick(next);
+    return prev ? pick(prev) : null;
+  }
+  // Fortell appen hvilket tog som er ditt neste (for FIDO, lok og vognopptak)
+  let lastToldNext = '';
+  function tellAppNext() {
+    if (!APP) return;
     const t0 = now();
-    const t = drives.find((x) => new Date(x.endTime) > t0) || drives[drives.length - 1];
-    return t ? { id: trainNo(t.display), date: isoDate(p.date) } : null;
+    const list = allDrives().filter((x) => new Date(x.t.endTime) > t0).slice(0, 4)
+      .map((x) => ({ id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime }));
+    const key = JSON.stringify(list);
+    if (key !== lastToldNext && list.length) { lastToldNext = key; toApp({ next: list }); }
   }
 
   function onClick(e) {
@@ -645,6 +795,8 @@
     else if (a === 'train') { S.train = { id: b.dataset.id, date: b.dataset.date }; S.view = 'tog'; S.togFane = 'sanntid'; render(); refresh(false); }
     else if (a === 'cf') { S.circFilter = v; render(); }
     else if (a === 'togmeny') { S.togMeny = !S.togMeny; render(); }
+    else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
+    else if (a === 'kart') { toApp({ kart: v }); }
     else if (a === 'togfane') { S.togFane = v; render(); refresh(false); }
     else if (a === 'addtel') { S.editTel = b.dataset.emp; render(); const i = root.querySelector('[data-telinp]'); if (i) i.focus(); }
     else if (a === 'savetel') {
@@ -690,6 +842,10 @@
     if (host) { pendingScroll = true; refresh(true); return true; }
     return false;
   };
+
+  window.__jobbSetInfo = (all) => { S.info = all || {}; if (host) render(); };
+  // Etter en stund borte: vis toget du kjører nå / skal kjøre (som ved første åpning)
+  window.__jobbResetTrain = () => { S.train = null; S.togFane = 'sanntid'; if (host) { pendingScroll = true; refresh(true); } };
 
   window.__jobbShowTrain = (id, date) => {
     S.train = { id: String(id), date: String(date) }; S.togFane = 'sanntid';

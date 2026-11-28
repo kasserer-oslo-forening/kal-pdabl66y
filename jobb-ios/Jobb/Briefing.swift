@@ -1,0 +1,326 @@
+import Foundation
+import WebKit
+import PDFKit
+import Vision
+import CoreLocation
+
+// MARK: - Data som vises på Tog-siden
+
+struct NextTrain: Equatable {
+    var id: String
+    var date: String   // ÅÅÅÅ-MM-DD
+    var start: String
+    var end: String
+}
+
+struct LokInfo: Codable, Equatable {
+    var tekst: String       // «lok 185-696 + 185-697»
+    var sted: String        // «Alnabru, spor R52 (2. fra venstre)» / «Nær Hønefoss»
+    var kilde: String       // hvor opplysningene kommer fra
+    var kart: String?       // GTPS-id for «Kart»-knappen
+}
+
+struct VognInfo: Codable, Equatable {
+    var lengde: Int?
+    var vekt: Int?
+    var bremseprosent: Int?
+    var bremsegruppe: String?
+    var sth: Int?
+    var loktype: String?
+    var laget: String?
+}
+
+struct TrainInfo: Codable, Equatable {
+    var lok: LokInfo?
+    var lokStatus: String?
+    var vogn: VognInfo?
+    var vognStatus: String?
+}
+
+struct GTPSVehicle: Decodable {
+    var id: String
+    var navn: String
+    var tog: String
+    var lat: Double
+    var lng: Double
+    var ved: String
+    var forrige: String
+    var neste: String
+    var fart: Double
+    var tid: Double
+}
+
+// MARK: - Henting
+
+/// «Brief» før jobb: finner neste tog fra TOPAS, og henter vognopptak, lok fra
+/// vendingslista, hvor loket står (lokparkering, ellers GTPS) – og viser det på Tog-siden.
+@MainActor
+extension WebStore {
+
+    /// Kalles når TOPAS-skallet melder hvilke tog som er neste.
+    func trainsChanged(_ list: [NextTrain]) {
+        guard !list.isEmpty else { return }
+        let changed = list != nextTrains
+        nextTrains = list
+        if changed { runBriefing(force: true) }
+    }
+
+    /// Kjør henting (hvis ikke en pågår). `force` henter alt på nytt.
+    func runBriefing(force: Bool = false) {
+        guard !briefingRunning, let first = nextTrains.first else { return }
+        if !force, let last = lastBriefing, Date().timeIntervalSince(last) < 9 * 60 {
+            // vognopptaket dukker opp nær avgang: se etter det oftere til det er funnet
+            if trainInfo[first.id]?.vogn != nil { return }
+        }
+        briefingRunning = true
+        lastBriefing = Date()
+        Task {
+            defer { briefingRunning = false }
+            openFIDODefault(first)
+            await briefing(first)
+            // vognopptak for de andre togene i dag
+            for t in nextTrains.dropFirst() where t.date == first.date {
+                await fetchVognopptak(t, withVending: false)
+            }
+        }
+    }
+
+    private func setInfo(_ id: String, _ change: (inout TrainInfo) -> Void) {
+        var i = trainInfo[id] ?? TrainInfo()
+        change(&i)
+        trainInfo[id] = i
+        pushInfoToTopas()
+    }
+
+    func pushInfoToTopas() {
+        guard let data = try? JSONEncoder().encode(trainInfo), let json = String(data: data, encoding: .utf8) else { return }
+        for site in [Site.tog, .dagsverk] {
+            views[site]?.evaluateJavaScript("window.__jobbSetInfo && window.__jobbSetInfo(\(json))", in: nil, in: .page, completionHandler: nil)
+        }
+    }
+
+    // MARK: Hovedløp for neste tog
+
+    private func briefing(_ t: NextTrain) async {
+        // 1. Vognopptak og vendingslister fra SharePoint
+        let vending = await fetchVognopptak(t, withVending: true)
+
+        // 2. Lok fra vendingslista (håndskrevet, leses med tekstgjenkjenning)
+        var shorts: [String] = []
+        for v in vending {
+            shorts = await Self.lokFromVendingsliste(pdf: v.data, train: t.id)
+            if !shorts.isEmpty { break }
+        }
+
+        // 3. Alle lok i GTPS (fullt nummer, posisjon)
+        var vehicles: [GTPSVehicle] = []
+        if let raw = try? await runJS(.gtps, file: "gtps-lok", world: .page, ready: { $0.path.hasPrefix("/main.page") }),
+           let data = try? JSONSerialization.data(withJSONObject: raw) {
+            vehicles = (try? JSONDecoder().decode([GTPSVehicle].self, from: data)) ?? []
+        }
+        // GTPS vet også hvilket lok som går i toget når det er i gang
+        if shorts.isEmpty, let inTrain = vehicles.first(where: { $0.tog == t.id }) {
+            shorts = [inTrain.navn]
+        }
+        guard !shorts.isEmpty else {
+            setInfo(t.id) { $0.lokStatus = vending.isEmpty ? "Fant ingen vendingsliste for dagen" : "Fant ikke tog \(t.id) i vendingslista" }
+            return
+        }
+        let full: [(navn: String, v: GTPSVehicle?)] = shorts.map { s in
+            let match = vehicles.filter { $0.navn == s || $0.navn.hasSuffix("-" + s) || $0.navn.replacingOccurrences(of: "-", with: "").hasSuffix(s) }
+            return match.count == 1 ? (match[0].navn, match[0]) : (s, nil)
+        }
+        let tekst = "lok " + full.map(\.navn).joined(separator: " + ")
+
+        // 4. Står det på Alnabru? (lokparkering)
+        var sted = ""
+        var kilde = "Vendingslista"
+        if let board = try? await runJS(.lok, file: nil, inline: "return window.__jobbLokBoard ? window.__jobbLokBoard() : null", world: .defaultClient, ready: { _ in true }) as? [[String: Any]] {
+            for g in board {
+                let spor = g["spor"] as? String ?? ""
+                let lok = g["lok"] as? [String] ?? []
+                if let i = lok.firstIndex(where: { card in shorts.contains { card.contains($0) } }) {
+                    sted = "Alnabru, \(spor.hasPrefix("R") ? "spor " + spor : spor)" + (lok.count > 1 ? " (\(i + 1). fra venstre av \(lok.count))" : "")
+                    kilde += " · lokparkering"
+                    break
+                }
+            }
+        }
+        // 5. Ellers: GTPS-posisjon
+        if sted.isEmpty, let v = full.compactMap(\.v).first {
+            sted = await Self.describe(v)
+            kilde += " · GTPS"
+        }
+        let kart = full.compactMap(\.v).first?.id
+        setInfo(t.id) { $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart); $0.lokStatus = nil }
+        if let kart { openGTPSDefault(kart) }
+        lokSummary = "\(t.id): \(tekst)" + (sted.isEmpty ? "" : " (\(sted))")
+    }
+
+    /// Henter vognopptaket for et tog (og vendingslistene hvis bedt om). Gir vendingslistene tilbake.
+    @discardableResult
+    func fetchVognopptak(_ t: NextTrain, withVending: Bool) async -> [(navn: String, data: Data)] {
+        guard let res = try? await runJS(.vognopptak, file: "sp-filer", world: .page,
+                                         args: ["tog": t.id, "dato": t.date, "medVending": withVending],
+                                         ready: { $0.host?.lowercased() == "nsbas.sharepoint.com" }) as? [String: Any] else {
+            setInfo(t.id) { if $0.vogn == nil { $0.vognStatus = "Fikk ikke kontakt med SharePoint (innlogget?)" } }
+            return []
+        }
+        if let vo = res["vognopptak"] as? [String: Any], let b64 = vo["data"] as? String, let data = Data(base64Encoded: b64) {
+            let navn = vo["navn"] as? String ?? ""
+            let info = Self.parseVognopptak(data: data, fileName: navn)
+            setInfo(t.id) { $0.vogn = info; $0.vognStatus = nil }
+        } else {
+            setInfo(t.id) { if $0.vogn == nil { $0.vognStatus = "Vognopptaket er ikke lagt ut ennå – sjekker igjen" } }
+        }
+        let list = (res["vending"] as? [[String: Any]]) ?? []
+        return list.compactMap { v in
+            guard let b64 = v["data"] as? String, let d = Data(base64Encoded: b64) else { return nil }
+            return (v["navn"] as? String ?? "", d)
+        }
+    }
+
+    // MARK: Standardvisning i FIDO og GTPS
+
+    private func openFIDODefault(_ t: NextTrain) {
+        guard !fidoUserNavigated else { return }
+        let p = t.date.split(separator: "-")
+        guard p.count == 3, let url = URL(string: "https://fido.banenor.no/Rolle/Rute/\(p[2]).\(p[1]).\(p[0])/\(t.id)") else { return }
+        let v = view(for: .fido)
+        if v.url != url { v.load(URLRequest(url: url)) }
+    }
+
+    private func openGTPSDefault(_ id: String) {
+        guard !gtpsUserNavigated, let url = URL(string: "https://gtps2.cargonet.no/main.page?currentLocationId=\(id)") else { return }
+        view(for: .gtps).load(URLRequest(url: url))
+    }
+
+    /// «Kart»-knappen på Tog-siden
+    func showOnMap(_ id: String) {
+        guard let url = URL(string: "https://gtps2.cargonet.no/main.page?currentLocationId=\(id)") else { return }
+        open(url, in: .gtps)
+    }
+
+    // MARK: Kjøre skript i en fane når den er klar
+
+    enum World { case page, defaultClient }
+
+    func runJS(_ site: Site, file: String?, inline: String? = nil, world: World, args: [String: Any] = [:],
+               ready: @escaping (URL) -> Bool) async throws -> Any? {
+        let js: String
+        if let inline { js = inline }
+        else {
+            guard let file,
+                  let url = Bundle.main.url(forResource: file, withExtension: "js") ?? Bundle.main.url(forResource: file, withExtension: "js", subdirectory: "Scripts"),
+                  let s = try? String(contentsOf: url, encoding: .utf8) else { throw NSError(domain: "Jobb", code: 3) }
+            js = s
+        }
+        let v = view(for: site)
+        // vent til siden er lastet på riktig sted (maks 25 s)
+        for _ in 0..<50 {
+            if !v.isLoading, let u = v.url, ready(u) { break }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        guard !v.isLoading, let u = v.url, ready(u) else { throw NSError(domain: "Jobb", code: 4, userInfo: [NSLocalizedDescriptionKey: "\(site.title) er ikke innlogget"]) }
+        return try await v.callAsyncJavaScript(js, arguments: args, in: nil, contentWorld: world == .page ? .page : .defaultClient)
+    }
+
+    // MARK: Lesing av PDF-er
+
+    /// Vognopptak (CargoNet «Godsvognopptak til lokfører»): summene på «Totalt for toget».
+    nonisolated static func parseVognopptak(data: Data, fileName: String) -> VognInfo {
+        let text = PDFDocument(data: data)?.string ?? ""
+        func num(_ label: String) -> Int? {
+            guard let r = text.range(of: label + #"[^\d\n]{0,40}(\d+)"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+            let digits = text[r].reversed().prefix { $0.isNumber }.reversed()
+            return Int(String(digits))
+        }
+        var v = VognInfo()
+        v.lengde = num(#"Sum lengde inkl\.? lok"#)
+        v.vekt = num(#"Sum togvekt inkl\.? lok"#)
+        v.bremseprosent = num(#"Bremseprosent inkl\.? lok"#)
+        v.sth = num(#"Største tillatte hastighet"#)
+        if let r = text.range(of: #"Bremsegruppe:?\s*([GPR])\b"#, options: .regularExpression) {
+            v.bremsegruppe = String(text[r].last!)
+        }
+        if let r = text.range(of: #"\b(BR-?\s?\d{3}(\.\d)?|EL\s?\d{2}|El\s?\d{2}|Di\s?\d|ED\s?\d{3}|CD\s?\d{3}|T68|TME)\b"#, options: .regularExpression) {
+            v.loktype = String(text[r])
+        }
+        if let r = fileName.range(of: #"Laget [\d.]+ [\d.]+"#, options: .regularExpression) {
+            let parts = fileName[r].split(separator: " ")
+            if parts.count == 3 { v.laget = parts[1] + " kl. " + parts[2].replacingOccurrences(of: ".", with: ":") }
+        }
+        return v
+    }
+
+    /// Vendingslista er skannet med håndskrevne loknummer. Finn raden der toget står under
+    /// «Til tog» og les loknummeret til venstre for det.
+    nonisolated static func lokFromVendingsliste(pdf: Data, train: String) async -> [String] {
+        guard let doc = PDFDocument(data: pdf) else { return [] }
+        for i in 0..<doc.pageCount {
+            guard let page = doc.page(at: i) else { continue }
+            let box = page.bounds(for: .mediaBox)
+            let scale = 2400 / max(box.width, box.height)
+            let img = page.thumbnail(of: CGSize(width: box.width * scale, height: box.height * scale), for: .mediaBox)
+            guard let cg = img.cgImage else { continue }
+            let obs = await recognize(cg)
+            let trainRe = try? NSRegularExpression(pattern: "(^|[^0-9])" + NSRegularExpression.escapedPattern(for: train) + "([^0-9]|$)")
+            let hits = obs.filter { o in trainRe?.firstMatch(in: o.text, range: NSRange(o.text.startIndex..., in: o.text)) != nil }
+            // «Til tog» står i høyre halvdel av tabellen
+            guard let til = hits.max(by: { $0.box.midX < $1.box.midX }), til.box.midX > 0.4 else { continue }
+            let rowH = max(til.box.height, 0.008)
+            let cands = obs.filter { o in
+                abs(o.box.midY - til.box.midY) < rowH * 0.9 &&
+                o.box.maxX <= til.box.minX + 0.01 && o.box.minX >= til.box.minX - 0.13 && o !== til
+            }
+            var numbers: [String] = []
+            for c in cands.sorted(by: { $0.box.minX < $1.box.minX }) {
+                // klokkeslett (ank.) kan bli lest sammen med loknummeret: ta dem bort først
+                let cleaned = c.text.replacing(#/\d{1,2}[:.]\d{2}/#, with: " ")
+                    .replacingOccurrences(of: "O", with: "0").replacingOccurrences(of: "o", with: "0")
+                    .replacingOccurrences(of: "l", with: "1").replacingOccurrences(of: "I", with: "1")
+                for m in cleaned.matches(of: #/\d{3,4}/#) { numbers.append(String(m.output)) }
+            }
+            if !numbers.isEmpty { return numbers }
+        }
+        return []
+    }
+
+    final class OCRBox { let text: String; let box: CGRect; init(_ t: String, _ b: CGRect) { text = t; box = b } }
+
+    nonisolated static func recognize(_ image: CGImage) async -> [OCRBox] {
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        req.recognitionLanguages = ["nb-NO", "en-US"]
+        do { try VNImageRequestHandler(cgImage: image).perform([req]) } catch { return [] }
+        // Vision har origo nede til venstre; snu til oppe til venstre
+        return (req.results ?? []).compactMap { o in
+            guard let t = o.topCandidates(1).first?.string else { return nil }
+            let b = o.boundingBox
+            return OCRBox(t, CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height))
+        }
+    }
+
+    /// «Ved Hønefoss», «Mellom Drammen og Hokksund» eller «Nær Hønefoss» (stedsnavn fra posisjonen)
+    nonisolated static func describe(_ v: GTPSVehicle) async -> String {
+        var s = ""
+        if !v.ved.isEmpty { s = "Ved \(v.ved)" }
+        else if !v.forrige.isEmpty && !v.neste.isEmpty { s = "Mellom \(v.forrige) og \(v.neste)" }
+        else if v.lat != 0 {
+            let loc = CLLocation(latitude: v.lat, longitude: v.lng)
+            if let p = try? await CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "nb_NO")).first {
+                s = "Nær " + (p.locality ?? p.subAdministrativeArea ?? p.name ?? "ukjent sted")
+            }
+        }
+        if v.fart > 2 { s += s.isEmpty ? "I fart" : " · i fart" }
+        if v.tid > 0 {
+            let d = Date(timeIntervalSince1970: v.tid / 1000)
+            if Date().timeIntervalSince(d) > 2 * 3600 {
+                let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "d. MMM 'kl.' HH:mm"
+                s += " (posisjon fra \(f.string(from: d)))"
+            }
+        }
+        return s
+    }
+}

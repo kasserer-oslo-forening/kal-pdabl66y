@@ -74,6 +74,8 @@
 
   /* ---------- vognopptak ---------- */
   vognopptak { display: block; margin: 0 !important; padding: 0 !important; }
+  /* Vognopptaket skjult til du ber om det (knappen «vognopptak» øverst) */
+  html:not(.fd-vo) vognopptak, html:not(.fd-vo) #vognopptak { display: none !important; }
   #vognopptak { margin: 0 !important; padding: 2px 10px 6px !important; }
   #vognopptak caption { font-size: 14px !important; font-weight: 700 !important; text-align: left !important; padding: 0 0 2px !important; }
   #rutesegment-table { width: 100% !important; border-collapse: collapse !important; margin: 0 !important; }
@@ -221,6 +223,15 @@
   }
 
   // Tallfelt i vognopptaket: gi talltastatur. Endrer ikke verdier.
+  // Vognopptaket er skjult til du trykker på vognopptak-knappen første gang. Det første
+  // trykket viser det (uten at FIDO selv merker noe); etter det styrer FIDO knappen som før.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('input.visVognopptak, button.visVognopptak');
+    if (!b || document.documentElement.classList.contains('fd-vo')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    document.documentElement.classList.add('fd-vo');
+  }, true);
+
   function tuneInputs() {
     if (off()) return;
     document.querySelectorAll('#rutesegment-table td').forEach((td) => {

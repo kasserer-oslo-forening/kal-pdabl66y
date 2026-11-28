@@ -216,12 +216,21 @@ struct TPOPage: View {
                 }
                 .pickerStyle(.segmented)
             }
-            HStack {
-                Label("\(rader.count) på jobb", systemImage: "person.2")
-                Spacer()
-                Label("Ramme \(rader.filter(\.erRamme).count)", systemImage: "person.badge.clock")
+            let ramme = rader.filter(\.erRamme)
+            if ramme.isEmpty {
+                Text("Ramme: ingen").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                ForEach(ramme) { r in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Ramme:").bold().foregroundStyle(.orange)
+                        Text(r.navn).bold()
+                        Spacer()
+                        Text("\(r.start)–\(r.slutt)").monospacedDigit()
+                    }
+                }
             }
-            .font(.footnote).foregroundStyle(.secondary)
+            Label("\(rader.count) på jobb", systemImage: "person.2")
+                .font(.footnote).foregroundStyle(.secondary)
             TextField("Søk navn, lok, tog …", text: $sok)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             ForEach(vis) { r in
@@ -245,18 +254,18 @@ struct TPOPage: View {
     }
 
     @ViewBuilder private func ledigeSection(_ s: TPOSnapshot) -> some View {
-        Section("Ledige tjenester (\(s.ledige.count))") {
-            if s.ledige.isEmpty { Text("Ingen ledige tjenester neste 7 dager").foregroundStyle(.secondary) }
-            ForEach(s.ledige) { v in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text("\(TPOFormat.dayLabel(String(v.start.prefix(10)))) · Dv \(v.id)").bold()
-                        Spacer()
-                        Text("\(TPOFormat.hm(v.start))–\(TPOFormat.hm(v.slutt))").monospacedDigit()
-                    }
-                    if !v.oppgaver.isEmpty { Text(v.oppgaver.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary) }
+        Section {
+            NavigationLink {
+                LedigeKalender(snap: s)
+            } label: {
+                HStack {
+                    Label("Ledige tjenester", systemImage: "calendar.badge.plus")
+                    Spacer()
+                    Text("\(s.ledige.count) neste 31 dager").foregroundStyle(.secondary)
                 }
             }
+        } footer: {
+            Text("Kalender med dine dagsverk, ledige tjenester og private avtaler fra Almanakk – og hva som krasjer.")
         }
     }
 
@@ -278,5 +287,187 @@ struct TPOPage: View {
                 .font(.subheadline)
             }
         }
+    }
+}
+
+
+// MARK: - Kalender for ledige tjenester
+
+enum TPOTime {
+    static let tz = TimeZone(identifier: "Europe/Oslo")!
+    static var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = tz; c.firstWeekday = 2; c.minimumDaysInFirstWeek = 4; return c }
+    static func date(_ iso: String) -> Date? {
+        let f = DateFormatter(); f.timeZone = tz; f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = iso.count > 16 ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd'T'HH:mm"
+        return f.date(from: iso)
+    }
+    static func ymd(_ d: Date) -> String {
+        let c = cal.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+    static func hm(_ d: Date) -> String {
+        let f = DateFormatter(); f.timeZone = tz; f.dateFormat = "HH:mm"; return f.string(from: d)
+    }
+}
+
+/// Én ledig tjeneste vurdert mot dagsverkene dine og private avtaler.
+struct LedigVurdering {
+    enum Nivaa { case passer, advarsel, krasj }
+    var nivaa: Nivaa
+    var tekst: String
+}
+
+struct LedigeKalender: View {
+    let snap: TPOSnapshot
+    @State private var privat = PrivateCalendar.load()
+    @State private var valgt = TPOFormat.today()
+
+    private var mineDV: [(id: String, s: Date, e: Date)] {
+        snap.mine.flatMap { d in d.dagsverk.compactMap { v in
+            guard let s = TPOTime.date(v.start), let e = TPOTime.date(v.slutt) else { return nil }
+            return (v.id, s, e)
+        } }
+    }
+
+    func vurder(_ v: TPODagsverk) -> LedigVurdering {
+        guard let s = TPOTime.date(v.start), let e = TPOTime.date(v.slutt) else { return .init(nivaa: .advarsel, tekst: "Ukjent tid") }
+        for m in mineDV {
+            if s < m.e && e > m.s { return .init(nivaa: .krasj, tekst: "Krasjer med dagsverk \(m.id)") }
+        }
+        for m in mineDV {
+            let hvileFor = s.timeIntervalSince(m.e), hvileEtter = m.s.timeIntervalSince(e)
+            if hvileFor >= 0 && hvileFor < 11 * 3600 { return .init(nivaa: .advarsel, tekst: String(format: "%.0f t hvile etter dagsverk %@", hvileFor / 3600, m.id)) }
+            if hvileEtter >= 0 && hvileEtter < 11 * 3600 { return .init(nivaa: .advarsel, tekst: String(format: "%.0f t hvile før dagsverk %@", hvileEtter / 3600, m.id)) }
+        }
+        for p in privat?.visibleEvents ?? [] {
+            if p.allDay {
+                let pd = TPOTime.ymd(p.start)
+                if pd == TPOTime.ymd(s) || pd == TPOTime.ymd(e) { return .init(nivaa: .advarsel, tekst: "Samme dag: \(p.title)") }
+            } else if s < p.end && e > p.start {
+                return .init(nivaa: .krasj, tekst: "Krasjer med \(p.title) \(TPOTime.hm(p.start))")
+            }
+        }
+        return .init(nivaa: .passer, tekst: "Passer")
+    }
+
+    private var dager: [Date] {
+        let cal = TPOTime.cal
+        let today = cal.startOfDay(for: Date())
+        let start = cal.date(from: cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: today))!
+        let end = cal.date(byAdding: .day, value: 32, to: today)!
+        var d = start, out: [Date] = []
+        while d < end || cal.component(.weekday, from: d) != 2 { out.append(d); d = cal.date(byAdding: .day, value: 1, to: d)! }
+        return out
+    }
+
+    var body: some View {
+        let cal = TPOTime.cal
+        let weeks = stride(from: 0, to: dager.count, by: 7).map { Array(dager[$0..<min($0 + 7, dager.count)]) }
+        ScrollView {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Text("Uke").frame(width: 30)
+                    ForEach(["ma", "ti", "on", "to", "fr", "lø", "sø"], id: \.self) { Text($0).frame(maxWidth: .infinity) }
+                }
+                .font(.caption2.bold()).foregroundStyle(.secondary).padding(.vertical, 4)
+                ForEach(weeks, id: \.first) { w in
+                    HStack(spacing: 0) {
+                        Text("\(cal.component(.weekOfYear, from: w[0]))").font(.caption2).foregroundStyle(.secondary).frame(width: 30)
+                        ForEach(w, id: \.self) { d in dagCelle(d) }
+                    }
+                    Divider()
+                }
+            }
+            .padding(.horizontal, 6)
+            dagDetalj.padding(.horizontal, 12).padding(.top, 10)
+            if privat == nil {
+                Text("Fant ingen private avtaler. Åpne Almanakk én gang, så kan Jobb se kalenderen din.")
+                    .font(.footnote).foregroundStyle(.secondary).padding()
+            } else if let p = privat {
+                Text("Private avtaler fra Almanakk, hentet \(TPOFormat.ago(p.updated)).")
+                    .font(.footnote).foregroundStyle(.secondary).padding()
+            }
+        }
+        .navigationTitle("Ledige tjenester")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { privat = PrivateCalendar.load() }
+    }
+
+    @ViewBuilder private func dagCelle(_ d: Date) -> some View {
+        let key = TPOTime.ymd(d)
+        let mine = snap.mine.first { $0.dato == key }
+        let ledige = snap.ledige.filter { $0.start.hasPrefix(key) }
+        let priv = (privat?.visibleEvents ?? []).filter { TPOTime.ymd($0.start) == key }
+        let past = key < TPOFormat.today()
+        Button { valgt = key } label: {
+            VStack(spacing: 2) {
+                Text("\(TPOTime.cal.component(.day, from: d))")
+                    .font(.subheadline.weight(key == TPOFormat.today() ? .heavy : .regular))
+                    .foregroundStyle(key == TPOFormat.today() ? Color.orange : Color.primary)
+                if let v = mine?.dagsverk.first {
+                    Text(v.id).font(.system(size: 9, weight: .bold)).lineLimit(1)
+                        .padding(.horizontal, 3).background(Color.blue.opacity(0.25), in: RoundedRectangle(cornerRadius: 3))
+                } else if mine?.fri == true {
+                    Text("fri").font(.system(size: 9)).foregroundStyle(.secondary)
+                } else { Text(" ").font(.system(size: 9)) }
+                if !ledige.isEmpty {
+                    let ok = ledige.contains { vurder($0).nivaa == .passer }
+                    Text("\(ledige.count) ledig").font(.system(size: 9, weight: .bold)).lineLimit(1)
+                        .padding(.horizontal, 3)
+                        .background((ok ? Color.green : Color.gray).opacity(0.35), in: RoundedRectangle(cornerRadius: 3))
+                } else { Text(" ").font(.system(size: 9)) }
+                HStack(spacing: 2) {
+                    ForEach(priv.prefix(3)) { e in Circle().fill(privat?.color(e.calendarKey) ?? .gray).frame(width: 5, height: 5) }
+                }.frame(height: 5)
+            }
+            .frame(maxWidth: .infinity, minHeight: 62)
+            .background(valgt == key ? Color.orange.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            .opacity(past ? 0.4 : 1)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var dagDetalj: some View {
+        let mine = snap.mine.first { $0.dato == valgt }
+        let ledige = snap.ledige.filter { $0.start.hasPrefix(valgt) }
+        let priv = (privat?.visibleEvents ?? []).filter { TPOTime.ymd($0.start) == valgt || ($0.allDay && TPOTime.ymd($0.start) <= valgt && TPOTime.ymd($0.end.addingTimeInterval(-1)) >= valgt) }
+        VStack(alignment: .leading, spacing: 10) {
+            Text(TPOFormat.dayLabel(valgt)).font(.title3.bold())
+            if let m = mine {
+                ForEach(m.dagsverk) { v in
+                    Label("Ditt dagsverk \(v.id)  \(TPOFormat.hm(v.start))–\(TPOFormat.hm(v.slutt))", systemImage: "tram.fill").foregroundStyle(.blue)
+                }
+                if m.dagsverk.isEmpty { Label(m.fri ? "Fri" + (m.kode.isEmpty ? "" : " (\(m.kode))") : (m.kode.isEmpty ? m.type : m.kode), systemImage: "moon.zzz").foregroundStyle(.secondary) }
+            }
+            ForEach(priv) { e in
+                HStack {
+                    Circle().fill(privat?.color(e.calendarKey) ?? .gray).frame(width: 8, height: 8)
+                    Text(e.title)
+                    Spacer()
+                    Text(e.allDay ? "hele dagen" : "\(TPOTime.hm(e.start))–\(TPOTime.hm(e.end))").foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            if ledige.isEmpty {
+                Text("Ingen ledige tjenester denne dagen").foregroundStyle(.secondary)
+            }
+            ForEach(ledige) { v in
+                let r = vurder(v)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text("Ledig dagsverk \(v.id)").bold()
+                        Spacer()
+                        Text("\(v.fra) \(TPOFormat.hm(v.start))–\(v.til) \(TPOFormat.hm(v.slutt))").monospacedDigit()
+                    }
+                    if !v.oppgaver.isEmpty { Text(v.oppgaver.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary) }
+                    Label(r.tekst, systemImage: r.nivaa == .passer ? "checkmark.circle.fill" : r.nivaa == .krasj ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                        .font(.footnote.bold())
+                        .foregroundStyle(r.nivaa == .passer ? Color.green : r.nivaa == .krasj ? Color.red : Color.orange)
+                }
+                .padding(10)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+            }
+            Text("Søk på ledige tjenester gjør du i TPO.").font(.footnote).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

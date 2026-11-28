@@ -19,6 +19,16 @@ final class WebStore: NSObject, ObservableObject {
     private var tpoPending = false
     private var tpoURLWatch: NSKeyValueObservation?
 
+    // Brief før jobb (Briefing.swift)
+    var nextTrains: [NextTrain] = []
+    @Published var trainInfo: [String: TrainInfo] = [:]
+    @Published var lokSummary: String = ""
+    var briefingRunning = false
+    var lastBriefing: Date?
+    /// Har du selv gått et annet sted i FIDO/GTPS? Da lar appen den være.
+    var fidoUserNavigated = false
+    var gtpsUserNavigated = false
+
     func view(for site: Site) -> WKWebView {
         if let v = views[site] { return v }
         let v = makeWebView(for: site)
@@ -142,6 +152,20 @@ final class WebStore: NSObject, ObservableObject {
         }
     }
 
+    /// Appen kommer fram etter en stund borte (på vei til jobb): vis toget du skal kjøre
+    /// i Tog og FIDO, oppdater TOPAS og hent lok/vognopptak på nytt.
+    func wakeUp(after seconds: TimeInterval) {
+        if seconds > 30 * 60 {
+            fidoUserNavigated = false
+            gtpsUserNavigated = false
+            views[.tog]?.evaluateJavaScript("window.__jobbResetTrain && window.__jobbResetTrain()", in: nil, in: .page, completionHandler: nil)
+            views[.dagsverk]?.evaluateJavaScript("window.__jobbRefresh && window.__jobbRefresh()", in: nil, in: .page, completionHandler: nil)
+            runBriefing(force: true)
+        } else {
+            runBriefing()
+        }
+    }
+
     /// Etter ny telefonliste: bygg skriptene på nytt og last TOPAS på nytt.
     func phonebookChanged() {
         phonebookCount = Phonebook.load().count
@@ -163,7 +187,8 @@ final class WebStore: NSObject, ObservableObject {
         installScripts(in: cfg.userContentController, for: site)
         cfg.userContentController.add(MessageProxy(self), name: "jobb")
 
-        let v = WKWebView(frame: .zero, configuration: cfg)
+        // Sidene må få en størrelse selv om fanen ikke vises (lokparkering leses ut fra oppsettet)
+        let v = WKWebView(frame: CGRect(x: 0, y: 0, width: 393, height: 852), configuration: cfg)
         v.navigationDelegate = self
         v.uiDelegate = self
         v.allowsBackForwardNavigationGestures = true
@@ -214,6 +239,14 @@ final class WebStore: NSObject, ObservableObject {
     /// Meldinger fra TOPAS-skallet: bytt fane, eller vis et tog i Tog-fanen.
     func handle(_ body: Any) {
         guard let msg = body as? [String: Any] else { return }
+        if let list = msg["next"] as? [[String: Any]] {
+            trainsChanged(list.compactMap { d in
+                guard let id = d["id"] as? String, let date = d["date"] as? String else { return nil }
+                return NextTrain(id: id, date: date, start: d["start"] as? String ?? "", end: d["end"] as? String ?? "")
+            })
+            return
+        }
+        if let kart = msg["kart"] as? String { showOnMap(kart); return }
         if let go = msg["go"] as? String, let target = Site.fromTopasView(go) {
             selected = target
         } else if let t = msg["train"] as? [String: Any],
@@ -249,6 +282,12 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
             return decisionHandler(.cancel)
         }
 
+        // Du har selv navigert i FIDO/GTPS: ikke flytt deg tilbake til neste tog
+        if action.navigationType == .linkActivated || action.navigationType == .formSubmitted, let here = site(of: webView) {
+            if here == .fido { fidoUserNavigated = true }
+            if here == .gtps { gtpsUserNavigated = true }
+        }
+
         // Lenke til en annen jobbside: bytt til den fanen i stedet
         let isMain = action.targetFrame?.isMainFrame ?? true
         if isMain, action.navigationType == .linkActivated,
@@ -276,6 +315,12 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let s = site(of: webView) else { return }
         loading[s] = false
+        // TOPAS-skallet starter litt etter at siden er lastet: gi det lok-/vognopptaksinfo
+        if s.topasView != nil, !trainInfo.isEmpty {
+            Task { @MainActor in
+                for delay in [1.5, 5.0] { try? await Task.sleep(for: .seconds(delay)); self.pushInfoToTopas() }
+            }
+        }
         if s == .tpo, isTPOLoggedIn(webView.url) {
             if tpoPending || (tpo?.hentetDato).map({ Date().timeIntervalSince($0) > 15 * 60 }) ?? true {
                 tpoPending = true

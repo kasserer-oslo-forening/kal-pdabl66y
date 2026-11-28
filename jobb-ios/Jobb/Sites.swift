@@ -29,7 +29,7 @@ enum Site: String, CaseIterable, Identifiable {
         case .tpo: "person.2.badge.gearshape"
         case .vognopptak: "folder"
         case .gtps: "map"
-        case .lok: "square.grid.3x2"
+        case .lok: "parkingsign.circle"
         }
     }
 

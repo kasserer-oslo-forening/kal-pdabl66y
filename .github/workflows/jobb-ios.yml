@@ -63,6 +63,14 @@ jobs:
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
 
+      - name: Kompiler uten signering (fanger kodefeil før signeringen)
+        run: |
+          set -o pipefail
+          xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          test "${PIPESTATUS[0]}" = 0
+
       - name: Legg API-nøkkelen på plass
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

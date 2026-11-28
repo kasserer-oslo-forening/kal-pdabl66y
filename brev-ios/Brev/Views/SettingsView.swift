@@ -8,6 +8,15 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var adding: Account?
 
+    private func setPaused(_ acc: Account, _ paused: Bool) {
+        accounts.setPaused(acc.id, paused)
+        if paused {
+            mail.pause(acc.id)
+        } else {
+            Task { await mail.refresh() }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -17,12 +26,25 @@ struct SettingsView: View {
                             AccountEditView(account: acc, isNew: false)
                         } label: {
                             HStack(spacing: 12) {
-                                Circle().fill(acc.color).frame(width: 12, height: 12)
+                                Circle().fill(acc.isPaused ? Color(.systemGray3) : acc.color).frame(width: 12, height: 12)
                                 VStack(alignment: .leading) {
-                                    Text(acc.label)
+                                    Text(acc.label).foregroundStyle(acc.isPaused ? .secondary : .primary)
                                     Text(acc.email).font(.caption).foregroundStyle(.secondary)
                                 }
+                                Spacer()
+                                if acc.isPaused {
+                                    Text("Pauset").font(.subheadline).foregroundStyle(.secondary)
+                                }
                             }
+                        }
+                        .swipeActions(edge: .leading) {
+                            Button {
+                                setPaused(acc, !acc.isPaused)
+                            } label: {
+                                Label(acc.isPaused ? "Fortsett" : "Pause",
+                                      systemImage: acc.isPaused ? "play.fill" : "pause.fill")
+                            }
+                            .tint(acc.isPaused ? .green : .orange)
                         }
                     }
                     .onDelete { offsets in
@@ -198,6 +220,20 @@ struct AccountEditView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+            }
+
+            if !isNew {
+                Section {
+                    Toggle("Pause kontoen", isOn: Binding(
+                        get: { account.isPaused },
+                        set: { paused in
+                            account.paused = paused ? true : nil
+                            accounts.setPaused(account.id, paused)
+                            if paused { mail.pause(account.id) } else { Task { await mail.refresh() } }
+                        }))
+                } footer: {
+                    Text("En pauset konto hentes ikke, og e-posten fra den vises ikke i Brev. Ingenting slettes på serveren, og innstillingene beholdes. Slå av pausen for å hente e-posten igjen.")
+                }
             }
 
             if account.usesGoogleLogin {

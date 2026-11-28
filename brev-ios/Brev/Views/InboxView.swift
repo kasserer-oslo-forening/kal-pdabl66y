@@ -28,9 +28,9 @@ struct InboxView: View {
                 }
             }
             .navigationTitle(showCalendar ? "" : title)
-            .navigationBarTitleDisplayMode(showCalendar ? .inline : .large)
-            // Trykk på tittelen («Innboks ⌄») for å bytte postkasse, som i Spark og Apple Mail
-            .toolbarTitleMenu { if !showCalendar { mailboxMenu } }
+            .navigationBarTitleDisplayMode(.inline)
+            // Tittelen vises som meny øverst til venstre (som i Spark), ikke midt på
+            .toolbar(removing: .title)
             .onChange(of: mail.scope) { _, scope in
                 if case .folder(let folder) = scope { Task { await mail.loadFolder(folder) } }
             }
@@ -39,6 +39,12 @@ struct InboxView: View {
                 MessageDetailView(itemID: item.id, compose: $compose, path: $path)
             }
             .toolbar {
+                if !showCalendar {
+                    // ☰ = hvilke innbokser, «Innboks ⌄» = hvilken mappe
+                    ToolbarItem(placement: .topBarLeading) { accountMenu }
+                    ToolbarItem(placement: .topBarLeading) { folderMenu }
+                        .sharedBackgroundVisibility(.hidden)
+                }
                 // Rekkefølge i sidemenyen, ovenfra: e-post/kalender, (kalendersett), innstillinger, ny
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -253,7 +259,60 @@ struct InboxView: View {
 
     private var showAccountDots: Bool {
         if case .account = mail.scope { return false }
-        return accounts.accounts.count > 1
+        return mail.accountFilter == nil && accounts.active.count > 1
+    }
+
+    /// ☰-menyen: alle innbokser eller én konto
+    private var accountMenu: some View {
+        Menu {
+            Section("Innbokser") {
+                accountButton(nil, "Alle innbokser", "tray.2")
+                ForEach(accounts.active) { acc in
+                    accountButton(acc.id, acc.label, "tray")
+                }
+            }
+            if accounts.accounts.contains(where: \.isPaused) {
+                Section("Pauset") {
+                    ForEach(accounts.accounts.filter(\.isPaused)) { acc in
+                        Text(acc.label)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal")
+        }
+        .accessibilityLabel("Velg innboks")
+    }
+
+    private func accountButton(_ id: UUID?, _ name: String, _ icon: String) -> some View {
+        let count = mail.unreadInbox(id)
+        return Button {
+            mail.accountFilter = id
+            path = []
+        } label: {
+            Label(count > 0 ? "\(name) (\(count))" : name,
+                  systemImage: mail.accountFilter == id ? "checkmark" : icon)
+        }
+    }
+
+    /// «Innboks ⌄»: Innboks, Ulest, Festet, Utsatt, Kladd, Sendt …
+    private var folderMenu: some View {
+        Menu {
+            mailboxMenu
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(title).font(.title3.weight(.bold))
+                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                if let id = mail.accountFilter, let acc = accounts.account(id) {
+                    Text(acc.label).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .foregroundStyle(.primary)
+            .fixedSize()
+        }
+        .accessibilityLabel("Postkasse: \(title)")
     }
 
     private var title: String {
@@ -301,13 +360,6 @@ struct InboxView: View {
                 scopeButton(.folder(folder), folder.title, folder.icon)
             }
         }
-        if accounts.accounts.count > 1 {
-            Section("Kontoer") {
-                ForEach(accounts.accounts) { acc in
-                    scopeButton(.account(acc.id), acc.label, "tray")
-                }
-            }
-        }
         if !settings.filters.isEmpty {
             Section("Filtre") {
                 ForEach(settings.filters) { f in
@@ -329,33 +381,6 @@ struct InboxView: View {
         } label: {
             Label(count > 0 ? "\(title) (\(count))" : title,
                   systemImage: mail.scope == scope ? "checkmark" : icon)
-        }
-    }
-
-    private var scopeMenu: some View {
-        Menu {
-            Section {
-                scopeButton(.all, "Alle innbokser", "tray.2")
-                scopeButton(.unread, "Ulest", "envelope.badge")
-                scopeButton(.flagged, "Flagget", "flag")
-            }
-            if accounts.accounts.count > 1 {
-                Section("Kontoer") {
-                    ForEach(accounts.accounts) { acc in
-                        scopeButton(.account(acc.id), acc.label, "tray")
-                    }
-                }
-            }
-            Section("Filtre") {
-                ForEach(settings.filters) { f in
-                    scopeButton(.filter(f.id), f.name, f.icon)
-                }
-                Button { newFilter = SmartFilter() } label: {
-                    Label("Nytt filter …", systemImage: "plus")
-                }
-            }
-        } label: {
-            Image(systemName: "tray.2")
         }
     }
 

@@ -22,6 +22,9 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     var colorIndex: Int = 0
     /// Signatur som settes inn nederst i nye e-poster og svar
     var signature: String?
+    /// Pauset konto: hentes ikke, og e-posten vises ikke i Brev (lagres som valgfri for eldre data)
+    var paused: Bool?
+    var isPaused: Bool { paused == true }
 
     var color: Color { Theme.accountColors[colorIndex % Theme.accountColors.count] }
 

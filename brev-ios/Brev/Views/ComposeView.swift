@@ -89,7 +89,7 @@ struct ComposeView: View {
     }
 
     private var account: Account? {
-        context.accountID.flatMap { accounts.account($0) } ?? accounts.accounts.first
+        context.accountID.flatMap { accounts.account($0) } ?? accounts.active.first
     }
 
     private var canSend: Bool {
@@ -117,13 +117,13 @@ struct ComposeView: View {
                             .autocorrectionDisabled()
                     }
                 }
-                if accounts.accounts.count > 1 {
+                if accounts.active.count > 1 {
                     field("Fra") {
                         Picker("Fra", selection: Binding(
                             get: { account?.id ?? UUID() },
                             set: { context.accountID = $0 })
                         ) {
-                            ForEach(accounts.accounts) { acc in
+                            ForEach(accounts.active) { acc in
                                 Text(acc.email).tag(acc.id)
                             }
                         }

@@ -12,6 +12,15 @@ final class AccountStore: ObservableObject {
         }
     }
 
+    /// Kontoene som ikke er pauset (de som hentes og vises)
+    var active: [Account] { accounts.filter { !$0.isPaused } }
+
+    func setPaused(_ id: UUID, _ paused: Bool) {
+        guard var acc = account(id) else { return }
+        acc.paused = paused ? true : nil
+        upsert(acc)
+    }
+
     func account(_ id: UUID) -> Account? {
         accounts.first { $0.id == id }
     }

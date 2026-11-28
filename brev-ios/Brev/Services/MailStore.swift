@@ -12,6 +12,8 @@ final class MailStore: ObservableObject {
     @Published var actionError: String?
     /// Hvilken postkasse som vises (alle innbokser, ulest, en konto, et filter …)
     @Published var scope: MailboxScope = .all
+    /// Vis bare én konto (velges i menyen øverst til venstre). nil = alle innbokser
+    @Published var accountFilter: UUID?
     /// E-post i spesialmappene (Kladd, Sendt, Arkiv, Søppelpost), hentet når mappen åpnes
     @Published private(set) var folderItems: [SpecialFolder: [MailItem]] = [:]
     @Published private(set) var loadingFolder: SpecialFolder?
@@ -42,6 +44,13 @@ final class MailStore: ObservableObject {
     var visibleItems: [MailItem] { items(in: scope) }
 
     func items(in scope: MailboxScope) -> [MailItem] {
+        let active = Set(accounts.active.map(\.id))
+        return unfiltered(in: scope).filter { item in
+            active.contains(item.accountID) && (accountFilter == nil || item.accountID == accountFilter)
+        }
+    }
+
+    private func unfiltered(in scope: MailboxScope) -> [MailItem] {
         let now = Date()
         let awake = items.filter { (snoozed[$0.id] ?? .distantPast) <= now }
         switch scope {
@@ -59,6 +68,16 @@ final class MailStore: ObservableObject {
         }
     }
 
+    /// Uleste i innboksen til én konto (for menyen øverst til venstre)
+    func unreadInbox(_ accountID: UUID?) -> Int {
+        let now = Date()
+        let active = Set(accounts.active.map(\.id))
+        return items.filter {
+            !$0.isSeen && active.contains($0.accountID) && (accountID == nil || $0.accountID == accountID)
+                && (snoozed[$0.id] ?? .distantPast) <= now
+        }.count
+    }
+
     func unreadCount(in scope: MailboxScope) -> Int {
         items(in: scope).filter { !$0.isSeen }.count
     }
@@ -67,7 +86,8 @@ final class MailStore: ObservableObject {
     var defaultAccountID: UUID? {
         if case .account(let id) = scope { return id }
         if case .filter(let fid) = scope, let id = settings.filter(fid)?.accountID { return id }
-        return accounts.accounts.first?.id
+        if let accountFilter { return accountFilter }
+        return accounts.active.first?.id
     }
 
     /// E-posten som kommer etter denne i lista som vises (brukes av «gå til neste»)
@@ -89,7 +109,7 @@ final class MailStore: ObservableObject {
         loadingFolder = folder
         defer { if loadingFolder == folder { loadingFolder = nil } }
         var fetched: [MailItem] = []
-        let list = accounts.accounts.map { ($0.id, service(for: $0)) }
+        let list = accounts.active.map { ($0.id, service(for: $0)) }
         await withTaskGroup(of: FetchResult.self) { group in
             for (id, svc) in list {
                 group.addTask {
@@ -179,6 +199,16 @@ final class MailStore: ObservableObject {
         }
     }
 
+    /// Pauser en konto: kobler fra og fjerner e-posten fra appen (ingenting slettes på serveren)
+    func pause(_ accountID: UUID) {
+        items.removeAll { $0.accountID == accountID }
+        for folder in folderItems.keys { folderItems[folder]?.removeAll { $0.accountID == accountID } }
+        bodies = bodies.filter { !$0.key.hasPrefix(accountID.uuidString) }
+        accountErrors[accountID] = nil
+        if accountFilter == accountID { accountFilter = nil }
+        if let old = services.removeValue(forKey: accountID) { Task { await old.disconnect() } }
+    }
+
     // MARK: Hente
 
     func refresh() async {
@@ -193,7 +223,7 @@ final class MailStore: ObservableObject {
 
         var fetched: [MailItem] = []
         var failed: Set<UUID> = []
-        let list = accounts.accounts.map { ($0.id, service(for: $0)) }
+        let list = accounts.active.map { ($0.id, service(for: $0)) }
 
         await withTaskGroup(of: FetchResult.self) { group in
             for (id, svc) in list {

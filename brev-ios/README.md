@@ -57,7 +57,11 @@ Satt opp med `mail.sparhell.no`, IMAP 993 og SMTP 465. Sier testen nei på sendi
 Krever iOS 18 og Xcode 16 eller nyere.
 
 ## Postkasser, utsett og signatur (0.6)
-- Trykk på tittelen («Innboks ⌄») for å bytte til Ulest, Festet, Utsatt, Kladd, Sendt, Arkiv, Søppelpost eller Papirkurv.
+- ☰ øverst til venstre velger innboks: alle innbokser eller én konto.
+- Trykk på «Innboks ⌄» ved siden av for å bytte til Ulest, Festet, Utsatt, Kladd, Sendt, Arkiv, Søppelpost eller Papirkurv.
 - «Fest» er det samme som flagg/stjerne på serveren, så det synkes med Gmail og andre e-postprogrammer.
 - «Utsett» lagres bare på telefonen. E-posten blir liggende i innboksen på serveren, men er skjult i Brev til tiden er ute, og da kommer et varsel.
 - Signatur per konto: Innstillinger → Signatur.
+
+## Pause en konto (0.7)
+Innstillinger → kontoen → «Pause kontoen» (eller sveip mot høyre på kontoen). Kontoen hentes ikke og e-posten skjules i Brev. Ingenting slettes på serveren.

@@ -121,11 +121,11 @@ actor MailService {
         }
         let info: Mailbox.Info
         switch folder {
-        case .drafts: info = try server.draftsFolder
-        case .sent: info = try server.sentFolder
-        case .archive: info = try server.archiveFolder
-        case .junk: info = try server.junkFolder
-        case .trash: info = try server.trashFolder
+        case .drafts: info = try await server.draftsFolder
+        case .sent: info = try await server.sentFolder
+        case .archive: info = try await server.archiveFolder
+        case .junk: info = try await server.junkFolder
+        case .trash: info = try await server.trashFolder
         }
         specialNames[folder] = info.name
         return info.name

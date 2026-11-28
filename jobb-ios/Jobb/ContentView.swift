@@ -21,7 +21,7 @@ struct ContentView: View {
         TabView(selection: selection) {
             ForEach(Site.allCases) { site in
                 Tab(site.title, systemImage: site.symbol, value: site) {
-                    SitePage(site: site, store: store)
+                    if site == .tpo { TPOPage(store: store) } else { SitePage(site: site, store: store) }
                 }
             }
         }

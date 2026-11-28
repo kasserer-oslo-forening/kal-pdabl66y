@@ -3,7 +3,7 @@ import Foundation
 /// Jobbsidene appen samler. Hver side har sin egen fane og sitt eget nettvindu,
 /// men alle deler innlogging (samme lagring for informasjonskapsler).
 enum Site: String, CaseIterable, Identifiable {
-    case dagsverk, tog, fido, vognopptak, sirkulaerer, gtps, lok
+    case dagsverk, tog, fido, tpo, vognopptak, sirkulaerer, gtps, lok
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum Site: String, CaseIterable, Identifiable {
         case .tog: "Tog"
         case .sirkulaerer: "Sirkulærer"
         case .fido: "FIDO"
+        case .tpo: "TPO"
         case .vognopptak: "SharePoint"
         case .gtps: "GTPS"
         case .lok: "Lok"
@@ -25,6 +26,7 @@ enum Site: String, CaseIterable, Identifiable {
         case .tog: "tram.fill"
         case .sirkulaerer: "doc.richtext"
         case .fido: "checklist"
+        case .tpo: "person.2.badge.gearshape"
         case .vognopptak: "folder"
         case .gtps: "map"
         case .lok: "square.grid.3x2"
@@ -49,6 +51,7 @@ enum Site: String, CaseIterable, Identifiable {
         switch self {
         case .dagsverk, .tog, .sirkulaerer: URL(string: "https://tog.personell.vy.no/")!
         case .fido: URL(string: "https://fido.banenor.no/Rolle/Foerer")!
+        case .tpo: URL(string: "https://tpowebservice.nsb.no:8512/app/dashboard")!
         case .vognopptak: URL(string: "https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN")!
         case .gtps: URL(string: "https://gtps2.cargonet.no/main.page")!
         case .lok: URL(string: "https://alnabru.cnlok.org/")!
@@ -62,6 +65,7 @@ enum Site: String, CaseIterable, Identifiable {
         switch host {
         case "tog.personell.vy.no": return .dagsverk
         case "fido.banenor.no": return .fido
+        case "tpowebservice.nsb.no": return .tpo
         case "nsbas.sharepoint.com": return .vognopptak
         case "gtps2.cargonet.no": return .gtps
         default:

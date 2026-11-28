@@ -13,11 +13,26 @@ final class WebStore: NSObject, ObservableObject {
     private var pendingTrain: (id: String, date: String)?
     private var phonebookPending = false
     @Published var phonebookStatus: String = ""
+    @Published var tpo: TPOSnapshot? = TPOStore.load()
+    @Published var tpoStatus: String = ""
+    @Published var tpoFetchedAt: Date?
+    private var tpoPending = false
+    private var tpoURLWatch: NSKeyValueObservation?
 
     func view(for site: Site) -> WKWebView {
         if let v = views[site] { return v }
         let v = makeWebView(for: site)
         views[site] = v
+        if site == .tpo {
+            // TPO er en enkeltside-app: etter innlogging byttes adressen uten ny sidelasting
+            tpoURLWatch = v.observe(\.url, options: [.new]) { [weak self] wv, _ in
+                Task { @MainActor in
+                    guard let self, self.tpoPending, self.isTPOLoggedIn(wv.url) else { return }
+                    try? await Task.sleep(for: .seconds(1)) // la TPO lagre innloggingen først
+                    self.runTPOFetch(in: wv)
+                }
+            }
+        }
         v.load(URLRequest(url: site.home))
         return v
     }
@@ -81,6 +96,47 @@ final class WebStore: NSObject, ObservableObject {
                     }
                 case .failure(let error):
                     self.phonebookStatus = "Telefonliste: \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
+    // MARK: TPO
+
+    /// Hent et nytt øyeblikksbilde fra TPO så snart TPO-vinduet er innlogget.
+    func refreshTPO(force: Bool = false) {
+        if !force, let d = tpo?.hentetDato, Date().timeIntervalSince(d) < 15 * 60 { return }
+        tpoPending = true
+        let v = view(for: .tpo)
+        if !v.isLoading, isTPOLoggedIn(v.url) { runTPOFetch(in: v) }
+        else { tpoStatus = "Logg inn i TPO, så henter appen dataene med en gang." }
+    }
+
+    private func isTPOLoggedIn(_ url: URL?) -> Bool {
+        guard let url, url.host?.lowercased() == "tpowebservice.nsb.no" else { return false }
+        return url.path.hasPrefix("/app/") && !url.path.hasPrefix("/app/login")
+    }
+
+    private func runTPOFetch(in v: WKWebView) {
+        guard tpoPending, let js = TPOStore.script else { return }
+        tpoPending = false
+        tpoStatus = "Henter fra TPO …"
+        v.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] result in
+            Task { @MainActor in
+                guard let self else { return }
+                switch result {
+                case .success(let value):
+                    do {
+                        guard let json = value as? String else { throw NSError(domain: "Jobb", code: 2) }
+                        self.tpo = try TPOStore.save(json: json)
+                        self.tpoStatus = "Lagret fra TPO \(TPOFormat.ago(Date()))"
+                        self.tpoFetchedAt = Date()
+                    } catch {
+                        self.tpoStatus = "Klarte ikke lese svaret fra TPO"
+                    }
+                case .failure(let error):
+                    self.tpoStatus = "TPO: \(error.localizedDescription)"
+                    self.tpoPending = true // prøv igjen når du har logget inn
                 }
             }
         }
@@ -220,6 +276,12 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let s = site(of: webView) else { return }
         loading[s] = false
+        if s == .tpo, isTPOLoggedIn(webView.url) {
+            if tpoPending || (tpo?.hentetDato).map({ Date().timeIntervalSince($0) > 15 * 60 }) ?? true {
+                tpoPending = true
+                runTPOFetch(in: webView)
+            }
+        }
         if s == .vognopptak, phonebookPending, webView.url?.host?.lowercased() == "nsbas.sharepoint.com" {
             runPhonebookFetch(in: webView)
         }

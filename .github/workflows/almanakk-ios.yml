@@ -78,9 +78,9 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
 
-      # Arkivet signeres «ad hoc» (uten sertifikat), så rettighetene (App Group for widgetene) følger med.
-      # Den ekte signeringen skjer i skyen ved opplasting, som for Jobb og Brev.
-      - name: Bygg arkiv (ad hoc – signeres i skyen ved opplasting)
+      # Arkivet bygges usignert (som Jobb og Brev). Så legges rettighetene (App Group for widgetene)
+      # inn med en enkel lokal signatur, slik at opplastingen tar dem med når den signerer i skyen.
+      - name: Bygg arkiv (usignert – signeres med Apples skysertifikat ved opplasting)
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
@@ -92,15 +92,21 @@ jobs:
             -destination "generic/platform=iOS" \
             -archivePath "$ARCHIVE" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="-" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision|entitle)|ARCHIVE (SUCCEEDED|FAILED)" || true
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
-          echo "Rettigheter i appen:"
-          codesign -d --entitlements - "$ARCHIVE/Products/Applications/Almanakk.app" 2>&1 | grep -A3 application-groups || echo "(ingen App Group funnet)"
+
+      - name: Legg App Group-rettighetene inn i arkivet
+        run: |
+          APP="$ARCHIVE/Products/Applications/Almanakk.app"
+          codesign --force --sign - --generate-entitlement-der \
+            --entitlements almanakk-ios/AlmanakkWidgets.entitlements "$APP/PlugIns/AlmanakkWidgets.appex"
+          codesign --force --sign - --generate-entitlement-der \
+            --entitlements almanakk-ios/Almanakk.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | grep -A2 application-groups
+          codesign -d --entitlements - "$APP/PlugIns/AlmanakkWidgets.appex" 2>&1 | grep -A2 application-groups
 
       - name: Last opp til TestFlight
         env:

@@ -45,7 +45,7 @@ struct ReferatLockWidget: Widget {
 
 struct StartRecordingControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "no.sparhell.motelogg.start") {
+        StaticControlConfiguration(kind: "no.sparhell.referat.start") {
             ControlWidgetButton(action: StartRecordingIntent()) {
                 Label("Start opptak", systemImage: "record.circle")
             }

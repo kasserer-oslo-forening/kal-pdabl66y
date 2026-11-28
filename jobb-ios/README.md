@@ -1,0 +1,32 @@
+# Jobb for iPhone
+
+Én app for jobbsidene. Den erstatter Userscripts i Safari, så skriptene trenger ikke ligge lagret på telefonen.
+
+| Fane | Side | Hva appen legger på |
+|---|---|---|
+| TOPAS | tog.personell.vy.no | TOPAS-skallet: dagsverk, tog (sanntid, trafikk, FIDO-knapp), sirkulærer og kollegaer med telefonnummer |
+| FIDO | fido.banenor.no | FIDO-drakten: kompakt rute og kunngjøringer. Appen sender aldri noe og trykker aldri på noe selv |
+| SharePoint | nsbas.sharepoint.com (Operativ driftsinformasjon CN) | Mappetre, vognopptak for dine tog og søk |
+| GTPS | gtps2.cargonet.no | Fullskjermkart som ikke zoomer ut av seg selv, og lok-søk |
+| Lok | alnabru.cnlok.org | Lokparkering som mobilliste |
+
+- **Innlogging:** alle fanene deler innlogging, og den huskes mellom gangene. Passord taster du selv. iCloud-nøkkelringen foreslår passordene som i Safari.
+- **Lenker mellom sidene** åpnes i riktig fane. Trykker du på «FIDO for 5071» i TOPAS, havner du i FIDO-fanen.
+- **Trykk på aktiv fane** for å gå til startsiden. Under **Mer** finner du last inn på nytt, tilbake, åpne i Safari og telefonliste.
+- **Telefonlisten** ligger ikke i koden, fordi dette repoet er offentlig. Importer den én gang under *Mer → Importer telefonliste*. Fila skal være en tekstfil med én person per linje på formen `etternavn;fornavn;telefon;depot`. Den lagres bare på telefonen.
+
+## Skriptene
+
+Skriptene ligger i `Jobb/Scripts/` og er de samme som Safari-versjonene. Appen legger dem inn selv og sjekker vertsnavnet før hvert skript kjører (se `PageScript.all` i `Sites.swift`). For å endre utseendet på en side endrer du skriptet og bygger på nytt.
+
+## Bygge og installere
+
+**Med betalt Apple Developer Program (anbefalt):** `.github/workflows/jobb-ios.yml` bygger appen og sender den til TestFlight når noe i `jobb-ios/` endres på `main`. Den bruker de samme hemmelighetene som Gjøreliste (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Appen må først opprettes i App Store Connect med bundle-ID `no.sparhell.jobb`.
+
+**Med gratis Apple-ID (fra Mac):**
+
+1. Åpne `jobb-ios/Jobb.xcodeproj` i Xcode.
+2. Velg *Signing & Capabilities* → *Team* → din Apple-ID.
+3. Koble til iPhonen, velg den øverst og trykk ▶︎.
+
+Med gratis Apple-ID må appen installeres på nytt hver 7. dag.

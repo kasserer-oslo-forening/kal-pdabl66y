@@ -1,0 +1,86 @@
+import Foundation
+
+/// Jobbsidene appen samler. Hver side har sin egen fane og sitt eget nettvindu,
+/// men alle deler innlogging (samme lagring for informasjonskapsler).
+enum Site: String, CaseIterable, Identifiable {
+    case topas, fido, vognopptak, gtps, lok
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .topas: "TOPAS"
+        case .fido: "FIDO"
+        case .vognopptak: "SharePoint"
+        case .gtps: "GTPS"
+        case .lok: "Lok"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .topas: "tram.fill"
+        case .fido: "list.bullet.rectangle"
+        case .vognopptak: "doc.text"
+        case .gtps: "map"
+        case .lok: "square.grid.3x2"
+        }
+    }
+
+    var home: URL {
+        switch self {
+        case .topas: URL(string: "https://tog.personell.vy.no/")!
+        case .fido: URL(string: "https://fido.banenor.no/Rolle/Foerer")!
+        case .vognopptak: URL(string: "https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN")!
+        case .gtps: URL(string: "https://gtps2.cargonet.no/main.page")!
+        case .lok: URL(string: "https://alnabru.cnlok.org/")!
+        }
+    }
+
+    /// Hvilken fane en adresse hører hjemme i. Innloggingssider (Microsoft o.l.)
+    /// hører ikke til noen fane og åpnes der du er.
+    static func owner(of url: URL) -> Site? {
+        guard let host = url.host?.lowercased() else { return nil }
+        switch host {
+        case "tog.personell.vy.no": return .topas
+        case "fido.banenor.no": return .fido
+        case "nsbas.sharepoint.com": return .vognopptak
+        case "gtps2.cargonet.no": return .gtps
+        default:
+            if host == "cnlok.org" || host.hasSuffix(".cnlok.org") { return .lok }
+            return nil
+        }
+    }
+}
+
+/// Skriptene fra Safari-utvidelsen, nå bygd inn i appen.
+/// `world: .page` = kjører sammen med sidens egne skript (trenger sidens variabler).
+/// `world: .isolated` = egen verden (som «inject-into content» i Userscripts).
+struct PageScript {
+    enum World { case page, isolated }
+    let file: String
+    let atStart: Bool
+    let world: World
+    /// JavaScript-uttrykk som må være sant for at skriptet skal kjøre (erstatter @match).
+    let guardJS: String
+
+    static let all: [PageScript] = [
+        PageScript(file: "topas-skall", atStart: false, world: .page,
+                   guardJS: "location.hostname === 'tog.personell.vy.no'"),
+        PageScript(file: "fido-drakt", atStart: true, world: .page,
+                   guardJS: "location.hostname === 'fido.banenor.no'"),
+        PageScript(file: "sharepoint-snarvei", atStart: false, world: .isolated,
+                   guardJS: "location.hostname === 'nsbas.sharepoint.com' && !/\\.pdf/i.test(location.pathname)"),
+        PageScript(file: "gtps-mobil", atStart: false, world: .page,
+                   guardJS: "location.hostname === 'gtps2.cargonet.no' && location.pathname.indexOf('/main.page') === 0"),
+        PageScript(file: "lokparkering", atStart: false, world: .isolated,
+                   guardJS: "/(^|\\.)cnlok\\.org$/.test(location.hostname)"),
+    ]
+
+    var source: String? {
+        let url = Bundle.main.url(forResource: file, withExtension: "js")
+            ?? Bundle.main.url(forResource: file, withExtension: "js", subdirectory: "Scripts")
+        guard let url, let js = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return "if (\(guardJS)) {\n\(js)\n}"
+    }
+}

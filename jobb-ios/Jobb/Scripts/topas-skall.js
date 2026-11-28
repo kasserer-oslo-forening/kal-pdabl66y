@@ -1,0 +1,663 @@
+// ==UserScript==
+// @name         TOPAS-skall
+// @description  Kompakt mobilvisning av dagsverk, sanntid og sirkulærer i TOPAS
+// @version      0.7.0
+// @match        https://tog.personell.vy.no/*
+// @match        https://tog.personell.vy.no/
+// @run-at       document-idle
+// @inject-into  page
+// @noframes
+// ==/UserScript==
+
+(function () {
+  'use strict';
+  if (window.__topasSkall) return;
+  window.__topasSkall = true;
+
+  const OFF_KEY = 'topas-skall-av';
+  const TZ = 'Europe/Oslo';
+
+  // ---------- hjelpere ----------
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '');
+  const dayLabel = (iso) => (iso ? new Date(iso).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : '');
+  const isoDate = (iso) => (iso || '').slice(0, 10);
+  const shortName = (n) => String(n || '').replace(/\s+stasjon$/i, '').replace(/\s+godsterminal$/i, '');
+  const dur = (a, b) => { const m = Math.round((new Date(b) - new Date(a)) / 60000); return m > 0 ? `${Math.floor(m / 60)} t ${m % 60} m` : ''; };
+  const fmtDelay = (d) => (d == null ? '' : d === 0 ? '0' : d > 0 ? '+' + d : '−' + Math.abs(d));
+  const trainNo = (s) => String(s || '').replace(/\D/g, '');
+  const now = () => Date.now();
+
+  async function api(path) {
+    const r = await fetch(path, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+    if (!r.ok) throw new Error(path + ' ' + r.status);
+    const ct = r.headers.get('content-type') || '';
+    if (!ct.includes('json')) throw new Error(path + ' ikke JSON');
+    return r.json();
+  }
+
+
+  // ---------- telefonliste ----------
+  // Kilde: «250219 Telefonliste lokpersonale Sør Norge.pdf» på CargoNets SharePoint (Operativ driftsinformasjon CN),
+  // supplert med en kopi i «Dokumenter for togframføring». Lest 28.11.2026. Ligger bare i denne filen på telefonen din.
+  const PHONEBOOK_DATE = '28.11.2026';
+  // I appen Jobb kommer telefonlisten fra appen selv (importert fil), ikke fra skriptet.
+  const PHONEBOOK = String(window.__jobbTlf || '').trim().split('\n').filter(Boolean).map((l) => { const [ln, fn, tel, depot] = l.split(';'); return { ln, fn, tel, depot }; });
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/ö/g, 'ø').replace(/[éè]/g, 'e').replace(/ä/g, 'æ').replace(/[.\-]/g, ' ').replace(/\s+/g, ' ').trim();
+  // Finn telefonnummer for et navn fra TOPAS (fornavn kan ha flere ledd, liste kan ha forkortelser)
+  function lookupPhone(firstName, lastName) {
+    const ln = norm(lastName), fnTokens = norm(firstName).split(' ').filter(Boolean);
+    const cands = PHONEBOOK.filter((p) => norm(p.ln) === ln || norm(p.ln).split(' ').includes(ln) || ln.split(' ').includes(norm(p.ln)));
+    if (!cands.length) return null;
+    const score = (p) => { const t = norm(p.fn).split(' ').filter(Boolean); if (t[0] && t[0] === fnTokens[0]) return 2; return t.some((x) => x.length > 1 && fnTokens.includes(x)) ? 1 : 0; };
+    const ranked = cands.map((p) => ({ p, s: score(p) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
+    if (!ranked.length) return null;
+    if (ranked.length > 1 && ranked[0].s === ranked[1].s) return null; // tvetydig: ikke gjett
+    return ranked[0].p;
+  }
+
+  // ---------- tilstand ----------
+  const S = {
+    view: 'dag', day: 'curr', plan: null, planAt: 0,
+    trains: {}, // key `${id}|${date}` -> { data, at }
+    train: null, // { id, date }
+    circs: null, circQ: '', circFilter: 'naa',
+    events: null, eventsAt: 0,
+    err: '', loading: false,
+    editTel: null, togMeny: false, togFane: 'sanntid', traffic: {}, // ansattnummer som får nytt telefonnummer nå
+  };
+
+  // Telefonnumre du selv legger inn. Lagres bare i Safari på denne telefonen.
+  const TEL_KEY = 'topas-skall-tlf';
+  const tels = (() => { try { return JSON.parse(localStorage.getItem(TEL_KEY) || '{}'); } catch (e) { return {}; } })();
+  const saveTels = () => { try { localStorage.setItem(TEL_KEY, JSON.stringify(tels)); } catch (e) { /* privat modus */ } };
+  const telHref = (n) => 'tel:' + String(n).replace(/[^\d+]/g, '');
+
+  // ---------- stil ----------
+  const CSS = `
+  :host { all: initial; }
+  * { box-sizing: border-box; }
+  .app {
+    --bg:#f3f6f5; --surf:#ffffff; --surf2:#e6eeeb; --hi:#d5ebe4; --line:#d3dfdb;
+    --tx:#10201c; --mut:#4d615c; --dim:#6f827d; --acc:#0a6b58; --early:#0a6b58; --late:#a84d00;
+    --warnbg:#fdf0dc; --warntx:#6b3d05; --you:#fff6c7; --youtx:#5b4a00; --badge:#ece3a3;
+    position: fixed; inset: 0; z-index: 2147483000; background: var(--bg); color: var(--tx);
+    font: 400 14px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; display: flex; flex-direction: column;
+    padding-top: env(safe-area-inset-top); -webkit-text-size-adjust: 100%;
+  }
+  @media (prefers-color-scheme: dark) {
+    .app {
+      --bg:#0b1816; --surf:#13241f; --surf2:#13241f; --hi:#1e3a33; --line:#1d332d;
+      --tx:#e4eeeb; --mut:#a3b8b3; --dim:#7f9792; --acc:#7fd8c2; --early:#7fd8c2; --late:#f2a65a;
+      --warnbg:#3a2a12; --warntx:#f6c98a; --you:#2a2a16; --youtx:#f3e27a; --badge:#3b3f22;
+    }
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 10px 12px; }
+  .hdr { display: flex; align-items: center; gap: 10px; padding: 10px 6px 6px; }
+  .hdr h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  .grow { flex: 1; min-width: 0; }
+  .mut { color: var(--mut); } .dim { color: var(--dim); } .sm { font-size: 12px; } .xs { font-size: 11px; }
+  .iconbtn { width: 40px; height: 40px; border-radius: 10px; background: var(--surf2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--surf2); border-radius: 10px; padding: 3px; margin: 2px 0 8px; }
+  .seg button { height: 32px; border-radius: 8px; font-size: 13px; color: var(--mut); }
+  .seg button.on { background: var(--acc); color: var(--bg); font-weight: 700; }
+  .warn { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; background: var(--warnbg); color: var(--warntx); margin: 4px 0 8px; font-size: 13px; width: 100%; text-align: left; }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .task { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 10px; border-radius: 10px; width: 100%; text-align: left; }
+  .task.drive { background: var(--surf); }
+  .task.now { background: var(--hi); }
+  .task.done { opacity: .55; }
+  .t-time { width: 44px; flex-shrink: 0; display: flex; flex-direction: column; line-height: 1.15; }
+  .t-time b { font-size: 14px; } .t-time span { font-size: 11px; color: var(--dim); }
+  .t-main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+  .t-main b, .t-main span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-main b { font-size: 14px; } .t-main span { font-size: 12px; color: var(--mut); }
+  .t-main b.light { font-weight: 500; }
+  .live { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+  .live b { font-size: 13px; } .live span { font-size: 11px; color: var(--mut); }
+  .pill { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: var(--acc); color: var(--bg); }
+  .early { color: var(--early); } .late { color: var(--late); }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--badge); color: var(--youtx); }
+  .cols, .stop { display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+  .cols { height: 24px; font-size: 11px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
+  .stop { height: 28px; border-radius: 8px; }
+  .stop.pass { color: var(--dim); }
+  .stop.cur { background: var(--hi); font-weight: 600; }
+  .stop.you { background: var(--you); color: var(--youtx); }
+  .dot { width: 8px; height: 8px; border-radius: 4px; flex-shrink: 0; }
+  .c-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+  .c-sp { width: 22px; text-align: right; font-size: 13px; color: var(--mut); }
+  .c-pl { width: 42px; text-align: right; font-size: 13px; color: var(--mut); }
+  .c-ac { width: 42px; text-align: right; font-size: 14px; font-weight: 600; }
+  .c-dv { width: 28px; text-align: right; font-size: 13px; font-weight: 700; }
+  .strike { text-decoration: line-through; }
+  .ev { background: var(--warnbg); color: var(--warntx); border-radius: 10px; padding: 8px 12px; margin: 4px 0 8px; font-size: 13px; white-space: pre-line; }
+  .search { width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surf); color: var(--tx); font: inherit; font-size: 16px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .chips button { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--surf2); color: var(--mut); font-size: 13px; }
+  .chips button.on { background: var(--acc); color: var(--bg); font-weight: 700; }
+  .circ { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--surf); width: 100%; text-align: left; }
+  .circ .top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--dim); }
+  .circ b { font-size: 14px; } .circ span.rest { font-size: 12px; color: var(--mut); }
+  .tabs { flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); background: var(--surf); padding-bottom: env(safe-area-inset-bottom); }
+  .tabs button { height: 52px; font-size: 13px; color: var(--mut); }
+  .tabs button.on { color: var(--acc); font-weight: 700; }
+  .tseg { display: flex; background: var(--surf2); border-radius: 10px; padding: 3px; margin: 0 0 8px; }
+  .tseg button { flex: 1; height: 32px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--mut); background: none; }
+  .tseg button.on { background: var(--acc); color: var(--bg); }
+  .trafikk { border-left: 3px solid var(--acc); margin-left: 6px; }
+  .tr-st { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 0 2px 10px; position: relative; }
+  .tr-st::before { content: ''; position: absolute; left: -6px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--acc); }
+  .tr-st.pass::before { width: 5px; height: 5px; left: -4px; margin-top: -2.5px; }
+  .tr-st.pass .tr-nm { font-style: italic; font-weight: 400; color: var(--mut); }
+  .tr-st.here { background: var(--hi); border-radius: 0 8px 8px 0; }
+  .tr-nm { flex: 0 0 104px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr-ch, .tr-gap { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tr-gap { padding: 3px 0 3px 122px; position: relative; }
+  .tr-gap::before { content: 'mellom'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--dim); }
+  .tr-gap .mt { border-style: dashed; }
+  .mt { height: 26px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--surf); color: var(--tx); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+  .mt .pil { font-size: 10px; color: var(--acc); }
+  .mt.mot .pil { color: var(--late); }
+  .mt.me { border: 2px solid #f0b400; }
+  .togknapper { display: flex; gap: 6px; margin: 0 0 8px; }
+  .tk { height: 40px; padding: 0 14px; border-radius: 10px; background: var(--surf2); color: var(--tx); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+  .tk-fido { flex: 1; background: var(--acc); color: var(--bg); }
+  .togmeny { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 0 0 10px; }
+  .vo-link { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; margin: 0 0 8px; border-radius: 10px; background: var(--surf); color: var(--tx); text-decoration: none; font-size: 14px; }
+  .vo-link span:nth-child(2) { flex: 1; color: var(--mut); }
+  .people { background: var(--surf); border-radius: 12px; padding: 8px 10px; margin: 0 0 8px; display: flex; flex-direction: column; gap: 8px; }
+  .person { display: flex; align-items: center; gap: 10px; }
+  .person b { font-size: 14px; }
+  .call, .addtel { flex-shrink: 0; min-width: 56px; height: 36px; padding: 0 12px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; text-decoration: none; }
+  .call { background: var(--acc); color: var(--bg); }
+  .addtel { background: var(--surf2); color: var(--acc); border: 1px solid var(--line); }
+  .empty { padding: 24px 12px; text-align: center; color: var(--mut); }
+  .err { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: var(--warnbg); color: var(--warntx); font-size: 13px; }
+  `;
+
+  // ---------- DOM ----------
+  let host, root, mainEl;
+  function mount() {
+    host = document.createElement('div');
+    host.id = 'topas-skall';
+    root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<style>${CSS}</style><div class="app"><div class="main"></div><nav class="tabs" aria-label="Meny">
+      <button data-act="tab" data-v="dag">Dagsverk</button>
+      <button data-act="tab" data-v="tog">Tog</button>
+      <button data-act="tab" data-v="sirk">Sirkulærer</button>
+      <button data-act="tab" data-v="lenker">Lenker</button></nav></div>`;
+    document.documentElement.appendChild(host);
+    mainEl = root.querySelector('.main');
+    root.addEventListener('click', onClick);
+    root.addEventListener('input', onInput);
+    document.documentElement.style.overflow = 'hidden';
+  }
+
+  function unmount() {
+    if (host) host.remove();
+    host = null;
+    document.documentElement.style.overflow = '';
+    showReturnPill();
+  }
+
+  // Liten knapp i original-TOPAS for å gå tilbake til skallet (viser også feil)
+  function showReturnPill(text) {
+    const old = document.getElementById('topas-skall-pill');
+    if (old) { old.textContent = text || 'Skall'; return; }
+    if (!document.body) return;
+    const b = document.createElement('button');
+    b.id = 'topas-skall-pill';
+    b.textContent = text || 'Skall';
+    b.setAttribute('aria-label', 'Tilbake til kompakt visning');
+    b.style.cssText = 'position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:2147483000;height:40px;padding:0 16px;border-radius:20px;border:0;background:#0a6b58;color:#fff;font:600 14px -apple-system,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3)';
+    b.onclick = () => { sessionStorage.removeItem(OFF_KEY); b.remove(); start(); };
+    document.body.appendChild(b);
+  }
+
+  function openOriginal(path) {
+    sessionStorage.setItem(OFF_KEY, '1');
+    unmount();
+    if (path) {
+      if (location.pathname + location.hash === path) return;
+      location.href = path;
+    }
+  }
+
+  // ---------- data ----------
+  async function loadPlan(force) {
+    if (!force && S.plan && now() - S.planAt < 60000) return;
+    S.plan = await api('/api/day-plan');
+    S.planAt = now();
+  }
+
+  function curPlan() { return S.plan && S.plan[S.day]; }
+
+  function tasksOf(plan) {
+    const out = [];
+    for (const d of (plan && plan.dutyAggregates) || []) for (const t of d.taskAggregates || []) out.push(t);
+    return out.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+  }
+
+  async function loadTrain(id, date, force) {
+    const k = id + '|' + date;
+    const c = S.trains[k];
+    if (!force && c && now() - c.at < 30000) return c.data;
+    const data = await api(`/api/departure?trainId=${encodeURIComponent(id)}&date=${encodeURIComponent(date)}`);
+    S.trains[k] = { data, at: now() };
+    return data;
+  }
+
+  async function loadTraffic(id, date, force) {
+    const k = id + '|' + date;
+    const c = S.traffic[k];
+    if (!force && c && now() - c.at < 30000) return c.data;
+    const data = await api(`/api/stretch-overview?trainId=${encodeURIComponent(id)}&countryCode=NO&nominalDate=${encodeURIComponent(date)}`);
+    S.traffic[k] = { data, at: now() };
+    return data;
+  }
+
+  async function loadEvents() {
+    if (S.events && now() - S.eventsAt < 300000) return;
+    try { S.events = await api('/api/events'); S.eventsAt = now(); } catch (e) { /* driftsmeldinger er valgfrie */ }
+  }
+
+  async function loadCircs() { if (!S.circs) S.circs = await api('/api/circulars'); }
+
+  function trainStatus(data) {
+    if (!data || !data.stops) return null;
+    let last = -1;
+    data.stops.forEach((s, i) => { if (s.actualDepartureTime || s.actualArrivalTime) last = i; });
+    const finished = last === data.stops.length - 1;
+    return { last, finished, started: last >= 0, pos: last >= 0 ? shortName(data.stops[last].stopName) : '', delay: data.delayInMinutes };
+  }
+
+  // ---------- visninger ----------
+  function taskTitle(t) {
+    const d = t.display || '';
+    switch (t.type) {
+      case 'DRIVING.TRAIN': return 'Kjør ' + d;
+      case 'P1.PREPARATION.TASK': return 'Uttak ' + String(t.display2 || '').replace(/[[\]]/g, '');
+      case 'D2.DISPOSAL.TASK': return 'Innsett ' + String(t.display2 || '').replace(/[[\]]/g, '');
+      default: return d || t.externalType || t.type;
+    }
+  }
+  function taskSub(t) {
+    const a = shortName(t.startStationName || t.startStation), b = shortName(t.endStationName || t.endStation);
+    let s = a && b && a !== b ? `${a} → ${b}` : a || b;
+    if (t.type === 'ATTENDANCE.TASK' && t.display2) s += ' · ' + String(t.display2).replace(/[[\]]/g, '').replace('-', ' → ');
+    return s;
+  }
+
+  // Kollegaer på togene dine denne dagen: fra dagsverket og fra sanntid per tog
+  function colleagues(p) {
+    if (!p) return [];
+    const me = p.employeeId;
+    const date = isoDate(p.date);
+    const mine = tasksOf(p).filter((t) => t.type === 'DRIVING.TRAIN');
+    const seen = new Map();
+    const add = (x) => {
+      if (!x || !x.employeeNumber || x.employeeNumber === me) return;
+      const key = x.employeeNumber + '|' + x.trainId;
+      if (seen.has(key)) return;
+      const leg = mine.find((t) => trainNo(t.display) === trainNo(x.trainId));
+      let rel = 'på ' + x.trainId;
+      if (leg && x.endStation === leg.startStation) rel = `kjører ${x.trainId} før deg, du tar over på ${shortName(leg.startStationName)}`;
+      else if (leg && x.startStation === leg.endStation) rel = `tar over ${x.trainId} etter deg på ${shortName(leg.endStationName)}`;
+      else if (x.startStation && x.endStation) rel = `${x.trainId} ${x.startStation}–${x.endStation}`;
+      const hit = lookupPhone(x.firstName, x.lastName);
+      seen.set(key, { emp: x.employeeNumber, name: [x.firstName, x.lastName].filter(Boolean).join(' '), role: x.roleOnBoard || '', duty: x.dutyId || '', gsmr: x.gsmrNumber || '', listTel: hit ? hit.tel : '', rel, verne: x.isVerneombud, akan: x.isAkanContact });
+    };
+    for (const t of tasksOf(p)) { const s = t.staffOnboardAggregate; (Array.isArray(s) ? s : s ? [s] : []).forEach(add); }
+    for (const t of mine) { const c = S.trains[trainNo(t.display) + '|' + date]; ((c && c.data && c.data.staffOnboardAggregate) || []).forEach(add); }
+    return [...seen.values()];
+  }
+
+  function renderPeople(list) {
+    if (!list.length) return '';
+    return `<section class="people" aria-label="Kollegaer"><div class="xs dim" style="padding:0 2px 4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em">Jobber med deg · ${list.length}</div>` + list.map((c) => {
+      const own = tels[c.emp] || c.listTel;
+      const editing = S.editTel === c.emp;
+      const badges = (c.verne ? ' · verneombud' : '') + (c.akan ? ' · AKAN' : '');
+      let right = '';
+      if (editing) right = '';
+      else if (own) right = `<a class="call" href="${esc(telHref(own))}">Ring</a>`;
+      else if (c.gsmr) right = `<a class="call" href="${esc(telHref(c.gsmr))}">GSM-R</a>`;
+      else right = `<button class="addtel" data-act="addtel" data-emp="${esc(c.emp)}">+ nr</button>`;
+      return `<div class="person"><div class="grow"><b>${esc(c.name || 'Ukjent')}</b>
+        <div class="xs mut">${esc(c.role)}${c.duty ? ' · dagsverk ' + esc(c.duty) : ''}${esc(badges)}</div>
+        <div class="xs mut">${esc(c.rel)}</div>
+        ${own && !editing ? `<div class="xs"><a href="${esc(telHref(own))}" style="color:var(--acc)">${esc(own)}</a> <button class="xs dim" data-act="addtel" data-emp="${esc(c.emp)}" style="text-decoration:underline">endre</button></div>` : ''}
+        ${editing ? `<div style="display:flex;gap:6px;margin-top:6px"><input class="search" style="height:36px" type="tel" inputmode="tel" placeholder="Mobilnummer" value="${esc(own || '')}" data-telinp="1" aria-label="Mobilnummer til ${esc(c.name)}"><button class="addtel" data-act="savetel" data-emp="${esc(c.emp)}">Lagre</button></div>` : ''}
+        </div>${right}</div>`;
+    }).join('') + '</section>';
+  }
+
+  function renderDag() {
+    const p = curPlan();
+    const tasks = tasksOf(p);
+    const duties = (p && p.dutyAggregates) || [];
+    const first = duties[0], lastD = duties[duties.length - 1];
+    const label = { prev: 'Forrige', curr: 'I dag', next: 'Neste' };
+    let h = `<div class="hdr"><div class="grow"><h1>${duties.length ? 'Dagsverk ' + esc(duties.map((d) => d.dutyId).join(', ')) : 'Dagsverk'}</h1>
+      <div class="sm mut">${esc(dayLabel(p && p.date))}${first ? ` · ${esc(shortName(first.startStationName))} ${hm(first.startTime)}–${hm(lastD.endTime)} · ${dur(first.startTime, lastD.endTime)}` : ''}</div></div>
+      <button class="iconbtn" data-act="refresh" aria-label="Oppdater">${ICON_REFRESH}</button></div>
+      <div class="seg">${['prev', 'curr', 'next'].map((k) => `<button data-act="day" data-v="${k}" class="${S.day === k ? 'on' : ''}">${label[k]}</button>`).join('')}</div>`;
+    if (S.err) h += `<div class="err">${esc(S.err)}</div>`;
+    if (p && p.requiresAcknowledgement) h += `<button class="warn" data-act="orig" data-path="/"><b>Dagsverket må kvitteres</b><span class="grow"></span>Åpne TOPAS</button>`;
+    if (p && p.note) h += `<div class="ev">${esc(p.note)}</div>`;
+    if (!tasks.length) return h + `<div class="empty">${S.loading ? 'Henter …' : 'Ingen oppgaver denne dagen.'}</div>`;
+    // Snarvei til vognopptakene for dagens tog på SharePoint (åpnes med SharePoint-snarveien)
+    const voTog = [...new Set(tasks.filter((t) => t.type === 'DRIVING.TRAIN').map((t) => trainNo(t.display)).filter(Boolean))];
+    if (voTog.length) {
+      const url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + voTog.join(',') + '&dato=' + isoDate(p.date);
+      h += `<a class="vo-link" href="${esc(url)}" target="_blank" rel="noopener"><b>Vognopptak</b><span>${esc(voTog.join(', '))}</span><span aria-hidden="true">›</span></a>`;
+    }
+    h += renderPeople(colleagues(p));
+    const t0 = now();
+    let curIdx = -1;
+    if (S.day === 'curr') {
+      curIdx = tasks.findIndex((t) => t0 >= new Date(t.startTime).getTime() && t0 < new Date(t.endTime).getTime());
+      if (curIdx < 0) curIdx = tasks.findIndex((t) => new Date(t.startTime).getTime() > t0);
+    }
+    h += '<ol class="list">' + tasks.map((t, ti) => {
+      const st = new Date(t.startTime).getTime(), et = new Date(t.endTime).getTime();
+      const isNow = S.day === 'curr' && t0 >= st && t0 < et;
+      const done = S.day === 'curr' && t0 >= et;
+      const drive = t.type === 'DRIVING.TRAIN';
+      let live = '';
+      if (drive) {
+        const c = S.trains[trainNo(t.display) + '|' + isoDate(p.date)];
+        const ts = c && trainStatus(c.data);
+        if (ts && ts.started && !ts.finished) {
+          const cls = ts.delay > 0 ? 'late' : 'early';
+          live = `<div class="live"><b class="${cls}">${ts.delay === 0 ? 'i rute' : fmtDelay(ts.delay) + ' min'}</b><span>ved ${esc(ts.pos)}</span></div>`;
+        }
+      }
+      const cls = ['task', drive ? 'drive' : '', isNow ? 'now' : '', done && !isNow ? 'done' : ''].join(' ');
+      const attrs = drive ? `data-act="train" data-id="${esc(trainNo(t.display))}" data-date="${esc(isoDate(p.date))}"` : '';
+      return `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
+        <div class="t-time"><b>${hm(t.startTime)}</b><span>${hm(t.endTime)}</span></div>
+        <div class="t-main"><b class="${drive ? '' : 'light'}">${esc(taskTitle(t))}</b><span>${esc(taskSub(t))}</span></div>
+        ${live}${isNow ? '<span class="pill">NÅ</span>' : ''}</button></li>`;
+    }).join('') + '</ol>';
+    h += `<div class="xs dim" style="padding:8px 6px">Oppdatert ${hm(new Date(S.planAt).toISOString())}</div>`;
+    return h;
+  }
+
+  function myLegFor(id) {
+    const p = S.plan && S.plan.curr;
+    for (const k of ['curr', 'next', 'prev']) {
+      const t = tasksOf(S.plan && S.plan[k]).find((x) => x.type === 'DRIVING.TRAIN' && trainNo(x.display) === id);
+      if (t) return t;
+    }
+    return null;
+  }
+
+  function renderTrafikk(d) {
+    const t = S.traffic[S.train.id + '|' + S.train.date];
+    if (!t) return '<div class="empty">Henter trafikk …</div>';
+    const stops = (t.data && t.data.stopsWithMeetingTrains) || [];
+    if (!stops.length) return '<div class="empty">Ingen trafikkdata for toget.</div>';
+    const own = String(d.trainId);
+    const chip = (m) => {
+      const me = String(m.trainId) === own;
+      const dl = m.delay == null ? '' : m.delay > 0 ? `<b class="late">+${m.delay}</b>` : m.delay < 0 ? `<b class="early">${m.delay}</b>` : '<b class="dim">0</b>';
+      return `<button class="mt${me ? ' me' : ''}${m.direction === 'OPPOSITE' ? ' mot' : ''}" data-act="train" data-id="${esc(m.trainId)}" data-date="${esc(isoDate(m.nominalDate))}"${me ? ' data-cur' : ''}>` +
+        `<span class="pil">${m.direction === 'OPPOSITE' ? '▲' : '▼'}</span>${esc(m.trainId)} ${dl}${m.track ? ` <span class="dim">(${esc(m.track)})</span>` : ''}</button>`;
+    };
+    const gap = (list) => list.length ? `<div class="tr-gap">${list.map(chip).join('')}</div>` : '';
+    let h = '<div class="trafikk">';
+    for (const st of stops) {
+      const ms = st.meetingTrains || [];
+      const at = ms.filter((m) => m.position === 'AT_STOP');
+      h += gap(ms.filter((m) => m.position === 'BEFORE_RELATIVE_TO_SELECTED_ROUTE'));
+      h += `<div class="tr-st${st.justPassingThrough ? ' pass' : ''}${at.some((m) => String(m.trainId) === own) ? ' here' : ''}"><span class="tr-nm">${esc(shortName(st.stopName))}</span><span class="tr-ch">${at.map(chip).join('')}</span></div>`;
+      h += gap(ms.filter((m) => m.position === 'AFTER_RELATIVE_TO_SELECTED_ROUTE'));
+    }
+    return h + '</div><div class="xs dim" style="padding:8px 4px">▼ samme retning · ▲ motgående · (spor) · trykk et tog for sanntid</div>';
+  }
+
+  function renderTog() {
+    if (!S.train) return `<div class="hdr"><h1>Tog</h1></div><div class="empty">Ingen tog valgt. Trykk på en kjøreoppgave i dagsverket.</div>`;
+    const c = S.trains[S.train.id + '|' + S.train.date];
+    const d = c && c.data;
+    let h = `<div class="hdr"><button class="iconbtn" data-act="tab" data-v="dag" aria-label="Tilbake">${ICON_BACK}</button>`;
+    if (!d) return h + `<div class="grow"><h1>${esc(S.train.id)}</h1></div></div>` + (S.err ? `<div class="err">${esc(S.err)}</div>` : '<div class="empty">Henter …</div>');
+    const ts = trainStatus(d);
+    const stops = d.stops || [];
+    const leg = myLegFor(S.train.id);
+    const dcls = d.delayInMinutes > 0 ? 'late' : 'early';
+    h += `<div class="grow"><div style="display:flex;align-items:baseline;gap:8px"><h1>${esc(d.trainId)}</h1>
+      ${d.trainCompany ? `<span class="badge">${esc(d.trainCompany)}</span>` : ''}
+      <span class="sm mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(shortName(stops[0] && stops[0].stopName))} → ${esc(shortName(stops[stops.length - 1] && stops[stops.length - 1].stopName))}</span></div>
+      <div class="xs mut">${ts.finished ? 'Framme' : ts.started ? 'Ved ' + esc(ts.pos) : 'Ikke startet'}${leg ? ` · du kjører ${esc(shortName(leg.startStationName))} ${hm(leg.startTime)} → ${esc(shortName(leg.endStationName))}` : ''}</div></div>
+      <div style="text-align:right;line-height:1.1"><div class="${dcls}" style="font-size:20px;font-weight:700">${d.cancelled === 'Y' ? 'Innst.' : fmtDelay(d.delayInMinutes)}</div><div class="xs dim">min</div></div></div>`;
+    // FIDO for dette toget, og meny med TOPAS' andre togsider
+    const [yy, mm, dd] = S.train.date.split('-');
+    const fidoUrl = `https://fido.banenor.no/Rolle/Rute/${dd}.${mm}.${yy}/${encodeURIComponent(trainNo(d.trainId) || S.train.id)}`;
+    h += `<div class="togknapper"><a class="tk tk-fido" href="${esc(fidoUrl)}" target="_blank" rel="noopener">FIDO for ${esc(d.trainId)}</a>
+      <button class="tk" data-act="togmeny" aria-expanded="${S.togMeny ? 'true' : 'false'}">Mer ${S.togMeny ? '▴' : '▾'}</button></div>`;
+    if (S.togMeny) {
+      const nominal = new Date(S.train.date + 'T00:00:00').toISOString();
+      const hash = '#trainId=' + encodeURIComponent(d.trainId) + '&nominalDate=' + encodeURIComponent(nominal);
+      const sider = [['Sanntid (TOPAS)', '/train-info/realtime/timetable'], ['APC', '/train-info/realtime/apc'], ['Hendelser', '/train-info/events'], ['Kjøretøy', '/train-info/rollingstock'], ['Personell', '/train-info/personnel']];
+      h += `<div class="togmeny">${sider.map(([t, path]) => `<button class="tk" data-act="orig" data-path="${esc(path + hash)}">${esc(t)}</button>`).join('')}</div>`;
+    }
+    h += `<div class="tseg">${[['sanntid', 'Sanntid'], ['trafikk', 'Trafikk']].map(([v, t]) => `<button data-act="togfane" data-v="${v}"${S.togFane === v ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
+    if (S.err) h += `<div class="err">${esc(S.err)}</div>`;
+    if (S.togFane === 'trafikk') return h + renderTrafikk(d);
+    // driftsmeldinger for toget
+    const evs = ((S.events && S.events.operationalInformationEvents) || []).filter((e) => (e.affectedTrains || []).some((t) => String(t.trainId) === String(d.trainId) && isoDate(t.nominalDate) === S.train.date));
+    for (const e of evs) {
+      const txt = (e.texts && e.texts.nB && (e.texts.nB.driver || e.texts.nB.conductor)) || '';
+      if (txt) h += `<div class="ev">${esc(txt)}</div>`;
+    }
+    h += `<div class="cols"><span style="width:8px"></span><span class="grow">Stasjon</span><span style="width:22px;text-align:right">Sp</span><span style="width:42px;text-align:right">Plan</span><span style="width:42px;text-align:right">Fakt.</span><span style="width:28px;text-align:right">Avv</span></div><ol class="list" style="gap:0;padding-top:2px">`;
+    stops.forEach((s, i) => {
+      const passed = i < ts.last, cur = i === ts.last && !ts.finished;
+      const you = leg && (s.stopId === leg.startStation || s.stopId === leg.endStation);
+      const plan = s.scheduledDepartureTime || s.scheduledArrivalTime;
+      const actIso = s.actualDepartureTime || s.actualArrivalTime;
+      const estIso = s.estimatedDepartureTime || s.estimatedArrivalTime;
+      const act = actIso ? hm(actIso) : estIso ? hm(estIso) : '';
+      const dv = s.departureDelay ?? s.arrivalDelay;
+      const trackChanged = s.actualTrack && s.scheduledTrack && s.actualTrack !== s.scheduledTrack;
+      const cls = ['stop', passed ? 'pass' : '', cur ? 'cur' : '', you && !cur ? 'you' : ''].join(' ');
+      const dot = cur ? 'var(--acc)' : you ? 'var(--youtx)' : passed ? 'var(--line)' : 'transparent';
+      const stopping = !s.justPassingThrough;
+      let name = shortName(s.stopName);
+      if (leg && s.stopId === leg.startStation) name += ' · du tar over';
+      else if (leg && s.stopId === leg.endStation) name += ' · du går av';
+      h += `<li class="${cls}" ${cur ? 'data-cur="1"' : ''}><span class="dot" style="background:${dot}"></span>
+        <span class="c-name" style="font-weight:${stopping ? 700 : 400}${s.cancelled === 'Y' ? ';text-decoration:line-through' : ''}">${esc(name)}</span>
+        <span class="c-sp" style="${trackChanged ? 'color:var(--late);font-weight:700' : ''}">${esc(s.actualTrack || s.plannedTrack || '')}</span>
+        <span class="c-pl">${hm(plan)}</span>
+        <span class="c-ac" style="${actIso ? '' : 'font-style:italic;font-weight:400'}">${act}</span>
+        <span class="c-dv ${dv > 0 ? 'late' : 'early'}">${actIso ? fmtDelay(dv) : ''}</span></li>`;
+    });
+    h += `</ol><div class="xs dim" style="padding:8px 6px">Fet = stopp · kursiv = beregnet · rødt spor = sporendring · oppdatert ${hm(new Date(c.at).toISOString())}</div>`;
+    return h;
+  }
+
+  function renderSirk() {
+    let h = `<div class="hdr"><div class="grow"><h1>Sirkulærer</h1></div><span class="sm mut">${S.circs ? S.circs.length + ' publisert' : ''}</span></div>
+      <button class="warn" data-act="orig" data-path="/resources/order-control"><b>Kvittering</b><span class="grow">gjøres i TOPAS</span>Åpne ›</button>
+      <input class="search" type="search" placeholder="Søk: stasjon, bane eller nummer" value="${esc(S.circQ)}" data-inp="circQ" aria-label="Søk i sirkulærer">
+      <div class="chips">${[['naa', 'Gjelder nå'], ['meg', 'Til meg'], ['fav', 'Favoritter'], ['alle', 'Alle']].map(([k, l]) => `<button data-act="cf" data-v="${k}" class="${S.circFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    if (S.err) h += `<div class="err">${esc(S.err)}</div>`;
+    if (!S.circs) return h + '<div class="empty">Henter …</div>';
+    const t0 = now(), q = S.circQ.trim().toLowerCase();
+    let list = S.circs.filter((c) => {
+      if (S.circFilter === 'naa' && !(new Date(c.validFrom) <= t0 && (!c.validTo || new Date(c.validTo).getTime() + 86400000 > t0))) return false;
+      if (S.circFilter === 'meg' && !c.isRecipient) return false;
+      if (S.circFilter === 'fav' && !c.isFavorite) return false;
+      if (q && !(c.circularId + ' ' + c.title).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    list.sort((a, b) => new Date((b.publication && b.publication.publishedFrom) || b.validFrom) - new Date((a.publication && a.publication.publishedFrom) || a.validFrom));
+    const shown = list.slice(0, 150);
+    const d = (s) => (s ? new Date(s).toLocaleDateString('nb-NO', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' }) : '');
+    h += '<ol class="list">' + shown.map((c) => {
+      const lines = String(c.title || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      // Titler kommer i STORE BOKSTAVER: gjør dem lesbare, men behold forkortelser og tognummer
+      const ACR = /^\(?(SJN|TJN|ORV|FIDO|ETCS|STM|ERTMS|ATC|DSB|NSB|CN|GMB|OSLO S|S|V|DR)\)?[.,:]?$/;
+      const SMALL = /^(i|og|på|til|av|for|fra|med|ved|om|en|et|kl\.?)$/;
+      const fixWord = (w, title) => {
+        if (/\d/.test(w) || ACR.test(w)) return w;
+        const l = w.toLowerCase();
+        return title && !SMALL.test(l) ? l.charAt(0).toUpperCase() + l.slice(1) : l;
+      };
+      const sentence = (s) => { const t = s.split(' ').map((w) => fixWord(w, false)).join(' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+      const titled = (s) => s.split(' ').map((w) => fixWord(w, true)).join(' ');
+      const multi = lines.length > 1;
+      const head = multi ? lines.slice(0, 2).map(titled).join(' · ') : sentence(lines[0] || '');
+      const rest = lines.slice(2).map(sentence).join('. ');
+      return `<li><button class="circ" data-act="circ" data-id="${esc(c.circularId)}"><div class="top"><span>${esc(c.circularId)}${c.isFavorite ? ' ★' : ''}</span><span>${d(c.validFrom)}–${d(c.validTo)}</span></div>
+        <b>${esc(head)}</b>${rest ? `<span class="rest">${esc(rest)}</span>` : ''}</button></li>`;
+    }).join('') + '</ol>';
+    if (!list.length) h += '<div class="empty">Ingen treff.</div>';
+    if (list.length > shown.length) h += `<div class="empty sm">Viser 150 av ${list.length}. Søk for å snevre inn.</div>`;
+    return h;
+  }
+
+  // Snarveier du bruker ofte på jobb
+  function renderLenker() {
+    const p = S.plan && S.plan.curr;
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+    const sp = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN';
+    const tog = [...new Set(tasksOf(p).filter((t) => t.type === 'DRIVING.TRAIN').map((t) => trainNo(t.display)).filter(Boolean))];
+    const links = [
+      { t: 'Vognopptak', s: tog.length ? 'Dine tog i dag: ' + tog.join(', ') : 'SharePoint', u: sp + '#fd-tog=' + tog.join(',') + '&dato=' + isoDate(p && p.date) },
+      { t: 'Vendingsliste i dag', s: dd, u: sp + '/Delte%20dokumenter/Forms/AllItems.aspx?id=' + encodeURIComponent('/sites/OperativdriftsinformasjonCN/Delte dokumenter/Vendingslister/' + dd) },
+      { t: 'FIDO', s: 'Bane NOR', u: 'https://fido.banenor.no/Rolle/Foerer' },
+      { t: 'GTPS', s: 'Lokposisjoner', u: 'https://gtps2.cargonet.no/login.page' },
+      { t: 'Lokparkering', s: 'Alnabru', u: 'https://alnabru.cnlok.org' },
+      { t: 'SharePoint', s: 'Operativ driftsinformasjon CN', u: sp },
+    ];
+    return `<div class="hdr"><div class="grow"><h1>Lenker</h1></div></div><ol class="list">` + links.map((l) => `<li><a class="task drive" href="${esc(l.u)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
+      <div class="t-main"><b>${esc(l.t)}</b><span>${esc(l.s)}</span></div><span style="font-size:20px;opacity:.5">›</span></a></li>`).join('')
+      + `<li style="margin-top:12px"><button class="task" data-act="orig"><div class="t-main"><b class="light">Vanlig TOPAS</b><span>Åpne den originale siden</span></div></button></li></ol>`;
+  }
+
+  const ICON_BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+  const ICON_REFRESH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
+
+  let lastView = '';
+  let pendingScroll = true;
+  function render() {
+    if (!root) return;
+    const scroll = mainEl.scrollTop;
+    const html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
+    // behold fokus i søkefeltet
+    const active = root.activeElement && root.activeElement.dataset && root.activeElement.dataset.inp;
+    const caret = active ? root.activeElement.selectionStart : 0;
+    const telEl = root.querySelector('[data-telinp]');
+    const telVal = telEl ? telEl.value : null;
+    mainEl.innerHTML = html;
+    if (telVal != null) { const n = root.querySelector('[data-telinp]'); if (n) { n.value = telVal; n.focus(); } }
+    root.querySelectorAll('.tabs button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view));
+    if (active) { const el = root.querySelector(`[data-inp="${active}"]`); if (el) { el.focus(); el.setSelectionRange(caret, caret); } }
+    const key = S.view + (S.train ? S.train.id : '') + S.day + S.togFane;
+    if (key !== lastView) { lastView = key; pendingScroll = true; mainEl.scrollTop = 0; }
+    else mainEl.scrollTop = scroll;
+    // Som vanlig TOPAS: hopp til der du er (pågående oppgave / togets posisjon) så snart det finnes
+    if (pendingScroll) {
+      const cur = mainEl.querySelector('[data-cur]');
+      if (cur) { cur.scrollIntoView({ block: 'center' }); pendingScroll = false; }
+    }
+  }
+
+  // ---------- oppdatering ----------
+  async function refresh(force) {
+    S.err = '';
+    S.loading = true;
+    try {
+      if (S.view === 'dag') {
+        await loadPlan(force);
+        render();
+        const p = curPlan();
+        const drives = tasksOf(p).filter((t) => t.type === 'DRIVING.TRAIN');
+        await Promise.all(drives.map((t) => loadTrain(trainNo(t.display), isoDate(p.date), force).catch(() => null)));
+      } else if (S.view === 'tog') {
+        if (!S.plan) await loadPlan(false).catch(() => null);
+        if (!S.train) S.train = pickTrain();
+        if (S.train) { await Promise.all([loadTrain(S.train.id, S.train.date, force), loadEvents(), S.togFane === 'trafikk' ? loadTraffic(S.train.id, S.train.date, force) : null]); }
+      } else if (S.view === 'sirk') {
+        if (force) S.circs = null;
+        await loadCircs();
+      }
+    } catch (e) {
+      S.err = 'Klarte ikke hente data (' + e.message + '). Er du fortsatt innlogget?';
+    }
+    S.loading = false;
+    render();
+  }
+
+  // velg toget som pågår eller er neste i dagens dagsverk
+  function pickTrain() {
+    const p = S.plan && S.plan.curr;
+    const drives = tasksOf(p).filter((t) => t.type === 'DRIVING.TRAIN');
+    const t0 = now();
+    const t = drives.find((x) => new Date(x.endTime) > t0) || drives[drives.length - 1];
+    return t ? { id: trainNo(t.display), date: isoDate(p.date) } : null;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const a = b.dataset.act, v = b.dataset.v;
+    if (a === 'tab') { S.view = v; render(); refresh(false); }
+    else if (a === 'day') { S.day = v; render(); refresh(false); }
+    else if (a === 'refresh') refresh(true);
+    else if (a === 'train') { S.train = { id: b.dataset.id, date: b.dataset.date }; S.view = 'tog'; S.togFane = 'sanntid'; render(); refresh(false); }
+    else if (a === 'cf') { S.circFilter = v; render(); }
+    else if (a === 'togmeny') { S.togMeny = !S.togMeny; render(); }
+    else if (a === 'togfane') { S.togFane = v; render(); refresh(false); }
+    else if (a === 'addtel') { S.editTel = b.dataset.emp; render(); const i = root.querySelector('[data-telinp]'); if (i) i.focus(); }
+    else if (a === 'savetel') {
+      const i = root.querySelector('[data-telinp]');
+      const val = i ? i.value.trim() : '';
+      if (val) tels[b.dataset.emp] = val; else delete tels[b.dataset.emp];
+      saveTels(); S.editTel = null; render();
+    }
+    else if (a === 'circ') { const id = b.dataset.id; openOriginal(`/resources/circulars#pdfId=${encodeURIComponent(id)}&pdfOrigin=documentdistribution-circulars&pdfName=${encodeURIComponent(id)}`); }
+    else if (a === 'orig') openOriginal(b.dataset.path || '');
+  }
+  let qTimer;
+  function onInput(e) {
+    const k = e.target.dataset && e.target.dataset.inp;
+    if (!k) return;
+    S[k] = e.target.value;
+    clearTimeout(qTimer);
+    qTimer = setTimeout(render, 150);
+  }
+
+  let timer, starting = false, lastTry = 0;
+  async function start() {
+    if (host || starting) return;
+    if (/^\/login/.test(location.pathname)) return; // la innloggingen være i fred
+    starting = true; lastTry = now();
+    try { await loadPlan(true); } catch (e) {
+      starting = false;
+      showReturnPill('Skall: ' + (/40[13]/.test(e.message) ? 'logg inn' : 'feil – trykk'));
+      return;
+    }
+    starting = false;
+    const pill = document.getElementById('topas-skall-pill');
+    if (pill) pill.remove();
+    mount();
+    render();
+    refresh(false);
+    clearInterval(timer);
+    timer = setInterval(() => { if (host && document.visibilityState === 'visible') refresh(S.view !== 'sirk'); }, 30000);
+  }
+
+  document.addEventListener('visibilitychange', () => { if (host && document.visibilityState === 'visible') refresh(true); });
+
+  if (sessionStorage.getItem(OFF_KEY)) showReturnPill();
+  else start();
+})();

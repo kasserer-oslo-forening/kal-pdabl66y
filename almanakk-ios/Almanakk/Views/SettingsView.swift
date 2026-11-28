@@ -68,6 +68,17 @@ struct SettingsView: View {
                     }
                 }
 
+                Section {
+                    Stepper(value: $settings.visibleWeeks, in: 2...6) {
+                        LabeledContent("Uker på skjermen", value: "\(settings.visibleWeeks)")
+                    }
+                    Toggle("Skjul bursdager", isOn: $settings.hideBirthdays)
+                } header: {
+                    Text("Månedsvisning")
+                } footer: {
+                    Text("Færre uker gir høyere dagsruter med plass til flere hendelser. Bursdager er hendelser med «bursdag» i navnet eller beskrivelsen.")
+                }
+
                 Section("Utseende") {
                     AppearancePicker()
                 }

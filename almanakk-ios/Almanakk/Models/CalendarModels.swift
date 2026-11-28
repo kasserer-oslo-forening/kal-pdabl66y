@@ -14,8 +14,8 @@ struct GCalendar: Identifiable, Hashable, Sendable {
     var color: Color { Color(hex: colorHex) }
     /// Mørkere utgave av fargen, så tekst er lesbar på lys bakgrunn
     var textColor: Color { Color(hex: colorHex, factor: 0.62) }
-    /// Lysere tekst for mørk modus
-    var lightTextColor: Color { Color(hex: colorHex, factor: 1.0) }
+    /// Lys pastell for tekst i mørk modus (godt lesbar oppå den mørke fargede bakgrunnen)
+    var lightTextColor: Color { Color(hex: colorHex, mix: 0.6) }
     func text(for scheme: ColorScheme) -> Color { scheme == .dark ? lightTextColor : textColor }
 }
 
@@ -36,6 +36,12 @@ struct CalEvent: Identifiable, Hashable, Sendable {
     var attendees: [Attendee] = []
 
     var recurring: Bool { recurringEventID != nil }
+
+    /// Bursdager: «bursdag» i tittelen eller beskrivelsen
+    var isBirthday: Bool {
+        title.localizedCaseInsensitiveContains("bursdag")
+            || (notes?.localizedCaseInsensitiveContains("bursdag") ?? false)
+    }
 
     /// «fra 23:55 fre. 27. nov. 2026 / til 08:00 lør. 28. nov. 2026» eller «hele dagen …»
     var whenText: String {
@@ -288,13 +294,15 @@ extension String {
 }
 
 extension Color {
-    /// «#4285F4» → farge. factor < 1 gjør fargen mørkere.
-    init(hex: String, factor: Double = 1) {
+    /// «#4285F4» → farge. factor < 1 gjør fargen mørkere, mix > 0 blander inn hvitt.
+    init(hex: String, factor: Double = 1, mix: Double = 0) {
         var s = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
         if s.count == 3 { s = s.map { "\($0)\($0)" }.joined() }
         let v = UInt64(s, radix: 16) ?? 0x4285F4
-        self.init(red: Double((v >> 16) & 0xff) / 255 * factor,
-                  green: Double((v >> 8) & 0xff) / 255 * factor,
-                  blue: Double(v & 0xff) / 255 * factor)
+        func c(_ x: UInt64) -> Double {
+            let base = Double(x & 0xff) / 255 * factor
+            return base + (1 - base) * mix
+        }
+        self.init(red: c(v >> 16), green: c(v >> 8), blue: c(v))
     }
 }

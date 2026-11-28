@@ -18,6 +18,10 @@ final class SettingsStore: ObservableObject {
     /// Varsler før hendelser
     @Published var eventAlerts: Bool { didSet { save() } }
     @Published var eventAlertMinutes: Int { didSet { save() } }
+    /// Antall uker som vises på skjermen (styrer høyden på dagsrutene)
+    @Published var visibleWeeks: Int { didSet { save() } }
+    /// Skjul bursdager i kalenderen
+    @Published var hideBirthdays: Bool { didSet { save() } }
 
     private struct Stored: Codable {
         var hiddenCalendars: [String]? = nil
@@ -29,6 +33,8 @@ final class SettingsStore: ObservableObject {
         var weatherPlace: WeatherPlace? = nil
         var eventAlerts: Bool? = nil
         var eventAlertMinutes: Int? = nil
+        var visibleWeeks: Int? = nil
+        var hideBirthdays: Bool? = nil
     }
 
     private let key = "almanakk.settings"
@@ -49,6 +55,8 @@ final class SettingsStore: ObservableObject {
         weatherPlace = s.weatherPlace
         eventAlerts = s.eventAlerts ?? false
         eventAlertMinutes = s.eventAlertMinutes ?? 10
+        visibleWeeks = s.visibleWeeks ?? 4
+        hideBirthdays = s.hideBirthdays ?? false
         loading = false
     }
 
@@ -57,7 +65,8 @@ final class SettingsStore: ObservableObject {
         let s = Stored(hiddenCalendars: Array(hiddenCalendars), defaultCalendar: defaultCalendar,
                        calendarSets: calendarSets, activeCalendarSet: activeCalendarSet,
                        appearance: appearance, showWeather: showWeather, weatherPlace: weatherPlace,
-                       eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes)
+                       eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes,
+                       visibleWeeks: visibleWeeks, hideBirthdays: hideBirthdays)
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: key)
         }

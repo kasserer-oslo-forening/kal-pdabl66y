@@ -19,13 +19,13 @@ struct CalendarMonthView: View {
         return (0..<80).map { CalendarMath.add(.weekOfYear, $0, to: first) }
     }()
 
-    private let rowHeight: CGFloat = 116
-
     var body: some View {
         VStack(spacing: 0) {
             header
             weekdayRow
             Divider()
+            GeometryReader { geo in
+            let rowHeight = max(80, floor(geo.size.height / CGFloat(max(2, settings.visibleWeeks))))
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(weeks, id: \.self) { monday in
@@ -39,6 +39,7 @@ struct CalendarMonthView: View {
             }
             .scrollPosition(id: $topWeek, anchor: .top)
             .refreshable { await calendar.reload(around: visibleMonth) }
+            }
         }
         .overlay(alignment: .top) { accessBanner }
         .onAppear {
@@ -153,6 +154,29 @@ struct EventRef: Identifiable {
 
 // MARK: Uke og dag
 
+/// Mål for linjene i en dagsrute
+enum CellMetrics {
+    static let header: CGFloat = 30
+    static let line: CGFloat = 17
+    static let bar: CGFloat = 15
+
+    static func lines(for height: CGFloat) -> Int { max(1, Int((height - header - 4) / line)) }
+
+    /// Heldags- og flerdagshendelser tegnes som bånd over dagene
+    static func isSpanning(_ e: CalEvent) -> Bool {
+        e.allDay || e.end.timeIntervalSince(e.start) >= 20 * 3600
+    }
+}
+
+/// Et bånd for én hendelse innen én uke
+struct WeekSpan: Identifiable {
+    let event: CalEvent
+    let startCol: Int
+    let endCol: Int
+    var lane = 0
+    var id: String { event.id }
+}
+
 struct WeekRow: View {
     let monday: Date
     let displayedMonth: Date
@@ -160,32 +184,91 @@ struct WeekRow: View {
     let onTap: (Date) -> Void
     let onEventTap: (CalEvent) -> Void
     @EnvironmentObject var calendar: CalendarStore
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let days = (0..<7).map { CalendarMath.add(.day, $0, to: monday) }
+        let dayEvents = days.map { calendar.events(on: $0) }
+        let spans = Self.layout(dayEvents)
+        let totalLines = CellMetrics.lines(for: height)
+
         GeometryReader { geo in
         let cellWidth = geo.size.width / 7
-        HStack(spacing: 0) {
-            ForEach(0..<7, id: \.self) { i in
-                let day = CalendarMath.add(.day, i, to: monday)
-                DayCell(day: day,
-                        weekNumber: i == 0 ? CalendarMath.weekNumber(day) : nil,
-                        inMonth: CalendarMath.sameMonth(day, displayedMonth),
-                        events: calendar.events(on: day),
-                        border: monthBorder(day, index: i),
-                        onEventTap: onEventTap)
-                    // Fast bredde: lange navn klippes inne i ruta i stedet for å gjøre kolonnen bredere
-                    .frame(width: cellWidth, height: height, alignment: .topLeading)
+        ZStack(alignment: .topLeading) {
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    let day = days[i]
+                    let covering = spans.filter { $0.startCol <= i && $0.endCol >= i }
+                    let lanes = covering.map { $0.lane + 1 }.max() ?? 0
+                    DayCell(day: day,
+                            weekNumber: i == 0 ? CalendarMath.weekNumber(day) : nil,
+                            inMonth: CalendarMath.sameMonth(day, displayedMonth),
+                            timedEvents: dayEvents[i].filter { !CellMetrics.isSpanning($0) },
+                            reservedLanes: min(lanes, totalLines),
+                            hiddenSpans: covering.filter { $0.lane >= totalLines }.count,
+                            totalLines: totalLines,
+                            border: monthBorder(day, index: i),
+                            onEventTap: onEventTap)
+                        .frame(width: cellWidth, height: height, alignment: .topLeading)
+                        .clipped()
+                        .contentShape(Rectangle())
+                        .onTapGesture { onTap(day) }
+                        .overlay(alignment: .leading) {
+                            if i > 0 { Rectangle().fill(Color(.separator).opacity(0.5)).frame(width: 0.5) }
+                        }
+                }
+            }
+
+            // Bånd for heldags- og flerdagshendelser: ett bånd med navnet én gang
+            ForEach(spans.filter { $0.lane < totalLines }) { span in
+                let cal = calendar.calendar(span.event.calendarKey)
+                let color = cal?.color ?? Theme.accent
+                let width = CGFloat(span.endCol - span.startCol + 1) * cellWidth - 3
+                Text(span.event.title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(cal?.text(for: scheme) ?? color)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 4)
+                    .frame(width: width, height: CellMetrics.bar, alignment: .leading)
                     .clipped()
+                    .background(color.opacity(scheme == .dark ? 0.30 : 0.22),
+                                in: RoundedRectangle(cornerRadius: 3))
                     .contentShape(Rectangle())
-                    .onTapGesture { onTap(day) }
-                    .overlay(alignment: .leading) {
-                        if i > 0 { Rectangle().fill(Color(.separator).opacity(0.5)).frame(width: 0.5) }
-                    }
+                    .onTapGesture { onEventTap(span.event) }
+                    .offset(x: CGFloat(span.startCol) * cellWidth + 1.5,
+                            y: CellMetrics.header + CGFloat(span.lane) * CellMetrics.line)
             }
         }
         }
         .frame(height: height)
         .overlay(alignment: .bottom) { Rectangle().fill(Color(.separator).opacity(0.6)).frame(height: 0.5) }
+    }
+
+    /// Fordeler båndene på linjer, så de ikke overlapper (lengste først)
+    static func layout(_ dayEvents: [[CalEvent]]) -> [WeekSpan] {
+        var spans: [WeekSpan] = []
+        var seen = Set<String>()
+        for i in 0..<7 {
+            for e in dayEvents[i] where CellMetrics.isSpanning(e) && !seen.contains(e.id) {
+                seen.insert(e.id)
+                var last = i
+                while last < 6 && dayEvents[last + 1].contains(where: { $0.id == e.id }) { last += 1 }
+                spans.append(WeekSpan(event: e, startCol: i, endCol: last))
+            }
+        }
+        spans.sort { ($0.startCol, $1.endCol - $1.startCol, $0.event.title) < ($1.startCol, $0.endCol - $0.startCol, $1.event.title) }
+        var laneEnds: [Int] = []
+        for k in spans.indices {
+            if let l = laneEnds.firstIndex(where: { $0 < spans[k].startCol }) {
+                spans[k].lane = l
+                laneEnds[l] = spans[k].endCol
+            } else {
+                spans[k].lane = laneEnds.count
+                laneEnds.append(spans[k].endCol)
+            }
+        }
+        return spans
     }
 
     /// Kantene der måneden som vises grenser mot en annen måned (blå linje som i Fantastical)
@@ -231,51 +314,51 @@ struct DayCell: View {
     let day: Date
     let weekNumber: Int?
     let inMonth: Bool
-    let events: [CalEvent]
+    /// Hendelser med klokkeslett (heldags og flerdags tegnes som bånd av WeekRow)
+    let timedEvents: [CalEvent]
+    /// Linjer øverst som båndene bruker
+    let reservedLanes: Int
+    /// Bånd som ikke fikk plass
+    let hiddenSpans: Int
+    let totalLines: Int
     var border: Edge.Set = []
     var onEventTap: (CalEvent) -> Void = { _ in }
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var weather: WeatherStore
 
-    private let maxLines = 4
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .top, spacing: 0) {
-                if let weekNumber {
-                    VStack(alignment: .leading, spacing: -1) {
-                        Text("CW").font(.system(size: 8, weight: .medium))
-                        Text("\(weekNumber)").font(.system(size: 10, weight: .bold))
-                    }
-                    .foregroundStyle(isCurrentWeek ? Theme.accent : .secondary)
-                }
-                Spacer(minLength: 0)
-                if let w = weather.weather(on: day) {
-                    Image(systemName: w.icon)
-                        .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 10))
-                        .padding(.trailing, 2)
-                }
-                dayLabel
+        let free = max(0, totalLines - reservedLanes)
+        let fits = timedEvents.count + hiddenSpans <= free
+        let shown = fits ? timedEvents : Array(timedEvents.prefix(max(0, free - 1)))
+        let hidden = timedEvents.count - shown.count + hiddenSpans
+
+        VStack(alignment: .leading, spacing: 0) {
+            // Datolinja: hvis det ikke er plass til været, droppes været – datoen kuttes aldri
+            ViewThatFits(in: .horizontal) {
+                headerLine(withWeather: true)
+                headerLine(withWeather: false)
             }
             .padding(.horizontal, 3)
-            .frame(height: 24)
+            .frame(height: CellMetrics.header - 4)
+            .padding(.top, 4)
 
-            let shown = events.count > maxLines ? Array(events.prefix(maxLines - 1)) : events
+            Color.clear.frame(height: CGFloat(reservedLanes) * CellMetrics.line)
+
             ForEach(shown) { event in
                 EventLine(event: event, calendar: calendar.calendar(event.calendarKey))
+                    .frame(height: CellMetrics.line)
                     .contentShape(Rectangle())
                     .onTapGesture { onEventTap(event) }
             }
-            if events.count > maxLines {
-                Text("\(events.count - shown.count) til …")
+            if hidden > 0 {
+                Text("\(hidden) til …")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 3)
+                    .frame(height: CellMetrics.line)
             }
             Spacer(minLength: 0)
         }
-        .padding(.top, 4)
         .background(inMonth ? Color(.systemBackground) : Color(.secondarySystemBackground),
                     ignoresSafeAreaEdges: [])
         .overlay { MonthBorder(edges: border) }
@@ -285,13 +368,36 @@ struct DayCell: View {
     private var isToday: Bool { CalendarMath.cal.isDateInToday(day) }
     private var isCurrentWeek: Bool { CalendarMath.cal.isDate(day, equalTo: Date(), toGranularity: .weekOfYear) }
 
+    private func headerLine(withWeather: Bool) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            if let weekNumber {
+                VStack(alignment: .leading, spacing: -1) {
+                    Text("CW").font(.system(size: 8, weight: .medium))
+                    Text("\(weekNumber)").font(.system(size: 10, weight: .bold))
+                }
+                .foregroundStyle(isCurrentWeek ? Theme.accent : .secondary)
+                .fixedSize()
+            }
+            Spacer(minLength: 2)
+            if withWeather, let w = weather.weather(on: day) {
+                Image(systemName: w.icon)
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: 10))
+                    .padding(.trailing, 2)
+                    .fixedSize()
+            }
+            dayLabel.fixedSize()
+        }
+    }
+
     @ViewBuilder
     private var dayLabel: some View {
         let number = CalendarMath.day(day)
         if isToday {
-            Text("\(number)")
+            Text(number == 1 ? Self.firstOfMonth.string(from: day) : "\(number)")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(.white)
+                .padding(.horizontal, number == 1 ? 5 : 0)
                 .frame(minWidth: 22, minHeight: 22)
                 .background(Theme.accent, in: Capsule())
         } else if number == 1 {

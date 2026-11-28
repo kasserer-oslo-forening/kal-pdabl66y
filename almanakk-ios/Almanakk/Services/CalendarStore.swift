@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 /// Hvor mye av en gjentakende serie en endring eller sletting gjelder.
 enum EditScope {
@@ -26,9 +27,15 @@ final class CalendarStore: ObservableObject {
     private var lastMonth = CalendarMath.startOfMonth(Date())
     private var masterCache: [String: [String]] = [:]
 
+    private var bag = Set<AnyCancellable>()
+
     init(accounts: AccountStore, settings: SettingsStore) {
         self.accounts = accounts
         self.settings = settings
+        // Visningen tegnes på nytt når innstillingene endres (f.eks. skjul bursdager)
+        settings.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &bag)
     }
 
     var googleAccounts: [Account] { accounts.accounts.filter(\.usesGoogleLogin) }
@@ -51,7 +58,8 @@ final class CalendarStore: ObservableObject {
     var activeSetName: String { activeSet?.name ?? "Alle kalendere" }
 
     func events(on day: Date) -> [CalEvent] {
-        let list = byDay[CalendarMath.cal.startOfDay(for: day)] ?? []
+        var list = byDay[CalendarMath.cal.startOfDay(for: day)] ?? []
+        if settings.hideBirthdays { list.removeAll(where: \.isBirthday) }
         guard let set = activeSet else { return list }
         let keys = Set(set.calendarKeys)
         return list.filter { keys.contains($0.calendarKey) }

@@ -77,6 +77,9 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
+          # Første gang lager Xcode profiler for app og widget samtidig og kan snuble i sin egen nedlasting.
+          # Andre forsøk finner profilene på plass, så vi prøver opptil to ganger.
+          for forsok in 1 2; do
           xcodebuild archive \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
@@ -91,6 +94,9 @@ jobs:
             CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
+          [ -d "$ARCHIVE" ] && break
+          echo "Forsøk $forsok feilet, prøver igjen …"
+          done
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
 
       - name: Last opp til TestFlight

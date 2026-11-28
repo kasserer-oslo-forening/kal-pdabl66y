@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     env:
       PROJECT: gjoreliste-ios/Gjoreliste.xcodeproj
@@ -53,11 +53,11 @@ jobs:
             exit 1
           fi
 
-      - name: Velg nyeste Xcode 26 eller nyere
+      - name: Velg nyeste Xcode 27 eller nyere
         run: |
-          XC=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          XC=$(ls -d /Applications/Xcode_2[7-9]*.app /Applications/Xcode_[3-9][0-9]*.app 2>/dev/null | sort -V | tail -1)
           if [ -z "$XC" ]; then
-            echo "::error::Fant ingen Xcode 26 eller nyere på byggemaskinen. Tilgjengelig:"; ls -d /Applications/Xcode*.app
+            echo "::error::Fant ingen Xcode 27 eller nyere på byggemaskinen. Tilgjengelig:"; ls -d /Applications/Xcode*.app
             exit 1
           fi
           sudo xcode-select -s "$XC/Contents/Developer"

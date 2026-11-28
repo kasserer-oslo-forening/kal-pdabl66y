@@ -221,3 +221,51 @@ struct WeatherSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+// MARK: Signatur
+
+/// Én signatur per konto, som i Apple Mail (Innstillinger → Mail → Signatur)
+struct SignaturesView: View {
+    @EnvironmentObject var accounts: AccountStore
+
+    var body: some View {
+        Form {
+            ForEach(accounts.accounts) { account in
+                Section {
+                    SignatureEditor(account: account)
+                } header: {
+                    Text(account.label.isEmpty ? account.email : account.label)
+                }
+            }
+            Section {
+            } footer: {
+                Text("Signaturen settes inn nederst i nye e-poster og over sitatet når du svarer eller videresender. Bytter du «Fra», byttes signaturen også.")
+            }
+        }
+        .navigationTitle("Signatur")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SignatureEditor: View {
+    let account: Account
+    @EnvironmentObject var accounts: AccountStore
+    @State private var text = ""
+
+    var body: some View {
+        TextEditor(text: $text)
+            .frame(minHeight: 90)
+            .overlay(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text("Ingen signatur").foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5)
+                        .allowsHitTesting(false)
+                }
+            }
+            .onAppear { text = account.signature ?? "" }
+            .onChange(of: text) { _, new in
+                guard var updated = accounts.account(account.id) else { return }
+                updated.signature = new.isEmpty ? nil : new
+                accounts.upsert(updated)
+            }
+    }
+}

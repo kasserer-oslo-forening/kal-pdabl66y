@@ -186,7 +186,7 @@ struct MessageDetailView: View {
                 Button {
                     Task { await mail.toggleFlag(item) }
                 } label: {
-                    Image(systemName: item.isFlagged ? "flag.fill" : "flag")
+                    Image(systemName: item.isFlagged ? "pin.fill" : "pin")
                 }
                 .tint(Theme.flag)
             }
@@ -223,6 +223,11 @@ struct MessageDetailView: View {
                     Divider()
                     Button { composingTask = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item)) } label: {
                         Label("Lag gjøremål", systemImage: "checklist")
+                    }
+                    Menu {
+                        SnoozeMenuItems(item: item) { if !path.isEmpty { path.removeLast() } }
+                    } label: {
+                        Label("Utsett", systemImage: "clock")
                     }
                 } label: {
                     Image(systemName: "arrowshape.turn.up.right")

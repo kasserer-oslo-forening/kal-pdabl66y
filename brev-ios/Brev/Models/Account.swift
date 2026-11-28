@@ -20,6 +20,8 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     var smtpPort: Int = 465
     var kind: AccountKind = .imap
     var colorIndex: Int = 0
+    /// Signatur som settes inn nederst i nye e-poster og svar
+    var signature: String?
 
     var color: Color { Theme.accountColors[colorIndex % Theme.accountColors.count] }
 

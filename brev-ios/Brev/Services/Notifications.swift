@@ -88,6 +88,29 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         Task { try? await center.setBadgeCount(enabled ? unread : 0) }
     }
 
+    // MARK: Utsatt e-post
+
+    /// Varsel når en utsatt e-post kommer tilbake i innboksen
+    func scheduleSnoozeReturn(_ item: MailItem, at date: Date) {
+        Task {
+            if !authorized { await requestPermission() }
+            let content = UNMutableNotificationContent()
+            content.title = item.senderName
+            content.subtitle = item.subject
+            content.body = "Tilbake i innboksen"
+            content.sound = .default
+            content.userInfo = ["itemID": item.id]
+            let comps = CalendarMath.cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            let request = UNNotificationRequest(identifier: "snooze-" + item.id, content: content,
+                                                trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
+            try? await center.add(request)
+        }
+    }
+
+    func cancelSnoozeReturn(_ item: MailItem) {
+        center.removePendingNotificationRequests(withIdentifiers: ["snooze-" + item.id])
+    }
+
     // MARK: Kalendervarsler
 
     /// Planlegger varsler for hendelser de neste sju dagene (iOS tillater maks 64 ventende varsler)
@@ -124,7 +147,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // E-postvarsler vises ikke mens appen er åpen (du ser e-posten i lista); kalendervarsler vises
-        notification.request.identifier.hasPrefix("event-") ? [.banner, .sound] : []
+        let id = notification.request.identifier
+        return id.hasPrefix("event-") || id.hasPrefix("snooze-") ? [.banner, .sound] : []
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

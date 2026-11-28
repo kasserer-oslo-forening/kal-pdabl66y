@@ -47,11 +47,16 @@ actor MailService {
         return server
     }
 
-    /// Kjører en operasjon med INBOX valgt. Prøver én gang til med ny tilkobling hvis den feiler.
+    /// Kjører en operasjon med INBOX valgt.
     private func inInbox<T>(_ operation: (IMAPServer, Mailbox.Selection) async throws -> T) async throws -> T {
+        try await inMailbox("INBOX", operation)
+    }
+
+    /// Kjører en operasjon med en mappe valgt. Prøver én gang til med ny tilkobling hvis den feiler.
+    private func inMailbox<T>(_ name: String, _ operation: (IMAPServer, Mailbox.Selection) async throws -> T) async throws -> T {
         do {
             let server = try await connectedServer()
-            let selection = try await server.selectMailbox("INBOX")
+            let selection = try await server.selectMailbox(name)
             return try await operation(server, selection)
         } catch MailError.missingPassword {
             throw MailError.missingPassword
@@ -61,7 +66,7 @@ actor MailService {
             try? await imap?.disconnect()
             imap = nil
             let server = try await connectedServer()
-            let selection = try await server.selectMailbox("INBOX")
+            let selection = try await server.selectMailbox(name)
             return try await operation(server, selection)
         }
     }
@@ -103,9 +108,47 @@ actor MailService {
         }
     }
 
+    /// Navnet på en spesialmappe hos denne kontoen (Gmail: «[Gmail]/Sent Mail» osv.)
+    private var specialNames: [SpecialFolder: String] = [:]
+    private var listedAll = false
+
+    func folderName(_ folder: SpecialFolder) async throws -> String {
+        if let known = specialNames[folder] { return known }
+        let server = try await connectedServer()
+        if !listedAll {
+            _ = try? await server.listMailboxes()
+            listedAll = true
+        }
+        let info: Mailbox.Info
+        switch folder {
+        case .drafts: info = try server.draftsFolder
+        case .sent: info = try server.sentFolder
+        case .archive: info = try server.archiveFolder
+        case .junk: info = try server.junkFolder
+        case .trash: info = try server.trashFolder
+        }
+        specialNames[folder] = info.name
+        return info.name
+    }
+
+    /// De nyeste e-postene i en spesialmappe
+    func fetchFolder(_ folder: SpecialFolder, limit: Int = 50) async throws -> [MailItem] {
+        let id = account.id
+        let name = try await folderName(folder)
+        return try await inMailbox(name) { server, selection in
+            guard let latest = selection.latest(limit) else { return [] }
+            let infos = try await server.fetchMessageInfosBulk(using: latest)
+            return infos.compactMap { info -> MailItem? in
+                var item = MailItem(accountID: id, info: info)
+                item?.folder = name
+                return item
+            }
+        }
+    }
+
     /// Henter hele e-posten. Bruker BODY.PEEK, så den blir ikke merket som lest av seg selv.
     func fetchMessage(_ item: MailItem) async throws -> Message {
-        try await inInbox { server, _ in
+        try await inMailbox(item.folder) { server, _ in
             try await server.fetchMessage(from: item.info)
         }
     }
@@ -114,20 +157,20 @@ actor MailService {
 
     private func set(_ uid: UInt32) -> UIDSet { UIDSet(UID(uid)) }
 
-    func setSeen(_ uid: UInt32, _ seen: Bool) async throws {
-        try await inInbox { server, _ in
+    func setSeen(_ uid: UInt32, _ seen: Bool, in mailbox: String = "INBOX") async throws {
+        try await inMailbox(mailbox) { server, _ in
             try await server.store(flags: [.seen], on: self.set(uid), operation: seen ? .add : .remove)
         }
     }
 
-    func setFlagged(_ uid: UInt32, _ flagged: Bool) async throws {
-        try await inInbox { server, _ in
+    func setFlagged(_ uid: UInt32, _ flagged: Bool, in mailbox: String = "INBOX") async throws {
+        try await inMailbox(mailbox) { server, _ in
             try await server.store(flags: [.flagged], on: self.set(uid), operation: flagged ? .add : .remove)
         }
     }
 
-    func archive(_ uid: UInt32) async throws {
-        try await inInbox { server, _ in
+    func archive(_ uid: UInt32, in mailbox: String = "INBOX") async throws {
+        try await inMailbox(mailbox) { server, _ in
             let ids = self.set(uid)
             do {
                 try await server.archive(messages: ids)
@@ -140,14 +183,14 @@ actor MailService {
         }
     }
 
-    func trash(_ uid: UInt32) async throws {
-        try await inInbox { server, _ in
+    func trash(_ uid: UInt32, in mailbox: String = "INBOX") async throws {
+        try await inMailbox(mailbox) { server, _ in
             try await server.moveToTrash(messages: self.set(uid))
         }
     }
 
-    func move(_ uid: UInt32, to folder: String) async throws {
-        try await inInbox { server, _ in
+    func move(_ uid: UInt32, to folder: String, in mailbox: String = "INBOX") async throws {
+        try await inMailbox(mailbox) { server, _ in
             _ = try await server.move(messages: self.set(uid), to: folder)
         }
     }

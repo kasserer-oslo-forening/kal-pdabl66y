@@ -94,7 +94,7 @@ enum RuleAction: String, Codable, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .markRead: return "Merk som lest"
-        case .flag: return "Flagg"
+        case .flag: return "Fest"
         case .archive: return "Arkiver"
         case .trash: return "Slett"
         case .move: return "Flytt til mappe"
@@ -103,7 +103,7 @@ enum RuleAction: String, Codable, CaseIterable, Identifiable, Sendable {
     var icon: String {
         switch self {
         case .markRead: return "envelope.open"
-        case .flag: return "flag"
+        case .flag: return "pin"
         case .archive: return "archivebox"
         case .trash: return "trash"
         case .move: return "folder"
@@ -163,6 +163,36 @@ struct SmartFilter: Codable, Identifiable, Hashable, Sendable, ConditionSet {
 
 enum MailboxScope: Hashable, Sendable {
     case all, unread, flagged
+    case snoozed
     case account(UUID)
     case filter(UUID)
+    case folder(SpecialFolder)
+}
+
+/// Spesialmappene på serveren (finnes med andre navn hos Gmail, f.eks. «[Gmail]/Sent Mail»)
+enum SpecialFolder: String, CaseIterable, Hashable, Sendable, Codable {
+    case drafts, sent, archive, junk, trash
+
+    var title: String {
+        switch self {
+        case .drafts: return "Kladd"
+        case .sent: return "Sendt"
+        case .archive: return "Arkiv"
+        case .junk: return "Søppelpost"
+        case .trash: return "Papirkurv"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .drafts: return "doc"
+        case .sent: return "paperplane"
+        case .archive: return "archivebox"
+        case .junk: return "xmark.bin"
+        case .trash: return "trash"
+        }
+    }
+
+    /// Mappe der lista skal vise mottaker i stedet for avsender
+    var showsRecipient: Bool { self == .sent || self == .drafts }
 }

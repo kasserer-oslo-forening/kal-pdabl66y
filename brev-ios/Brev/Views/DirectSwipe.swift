@@ -12,6 +12,7 @@ extension SwipeAction {
         case .flag: return Theme.flag
         case .move: return .indigo
         case .task: return .teal
+        case .snooze: return .purple
         }
     }
 
@@ -21,9 +22,10 @@ extension SwipeAction {
         case .archive: return "archivebox.fill"
         case .trash: return "trash.fill"
         case .toggleRead: return "envelope.open.fill"
-        case .flag: return "flag.fill"
+        case .flag: return "pin.fill"
         case .move: return "folder.fill"
         case .task: return "checklist"
+        case .snooze: return "clock.fill"
         }
     }
 

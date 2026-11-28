@@ -13,6 +13,7 @@ struct InboxView: View {
     @State private var newEvent: EventDraft?
     @State private var taskCompose: TaskComposeRequest?
     @State private var showCalendars = false
+    @State private var snoozing: MailItem?
     @EnvironmentObject var tasks: TaskStore
     @ObservedObject private var notifications = NotificationManager.shared
     @EnvironmentObject var calendar: CalendarStore
@@ -28,6 +29,12 @@ struct InboxView: View {
             }
             .navigationTitle(showCalendar ? "" : title)
             .navigationBarTitleDisplayMode(showCalendar ? .inline : .large)
+            // Trykk på tittelen («Innboks ⌄») for å bytte postkasse, som i Spark og Apple Mail
+            .toolbarTitleMenu { if !showCalendar { mailboxMenu } }
+            .onChange(of: mail.scope) { _, scope in
+                if case .folder(let folder) = scope { Task { await mail.loadFolder(folder) } }
+            }
+            .modifier(SnoozeDialog(item: $snoozing))
             .navigationDestination(for: MailItem.self) { item in
                 MessageDetailView(itemID: item.id, compose: $compose, path: $path)
             }
@@ -113,6 +120,8 @@ struct InboxView: View {
                 // Usynlig lenke under raden: ingen pil til høyre, som i Mail
                 MessageRow(item: item, account: accounts.account(item.accountID),
                            showAccount: showAccountDots,
+                           showRecipient: showsRecipient,
+                           snoozedUntil: mail.snoozeDate(for: item),
                            hasSuggestion: mail.suggestion(for: item.id) != nil,
                            task: tasks.task(for: item))
                     .background { NavigationLink(value: item) { EmptyView() }.opacity(0) }
@@ -146,7 +155,7 @@ struct InboxView: View {
         .animation(.smooth(duration: 0.32), value: mail.visibleItems.map(\.id))
         .overlay {
             if mail.visibleItems.isEmpty {
-                if mail.isLoading {
+                if mail.isLoading || (isFolderScope && mail.loadingFolder != nil) {
                     ProgressView("Henter e-post …")
                 } else {
                     ContentUnavailableView(emptyTitle, systemImage: "tray",
@@ -167,6 +176,8 @@ struct InboxView: View {
         case .flag: Task { await mail.toggleFlag(item) }
         case .move: moving = item
         case .task: taskCompose = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item))
+        case .snooze:
+            if mail.snoozeDate(for: item) != nil { mail.unsnooze(item) } else { snoozing = item }
         }
     }
 
@@ -190,13 +201,17 @@ struct InboxView: View {
             }.tint(Theme.accent)
         case .flag:
             Button { Task { await mail.toggleFlag(item) } } label: {
-                Label(item.isFlagged ? "Fjern flagg" : "Flagg",
-                      systemImage: item.isFlagged ? "flag.slash.fill" : "flag.fill")
+                Label(item.isFlagged ? "Løsne" : "Fest",
+                      systemImage: item.isFlagged ? "pin.slash.fill" : "pin.fill")
             }.tint(Theme.flag)
         case .move:
             Button { moving = item } label: {
                 Label("Flytt", systemImage: "folder.fill")
             }.tint(.indigo)
+        case .snooze:
+            Button { perform(.snooze, on: item) } label: {
+                Label("Utsett", systemImage: "clock.fill")
+            }.tint(.purple)
         case .task:
             Button { taskCompose = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item)) } label: {
                 Label("Gjøremål", systemImage: "checklist")
@@ -245,18 +260,69 @@ struct InboxView: View {
         switch mail.scope {
         case .all: return "Innboks"
         case .unread: return "Ulest"
-        case .flagged: return "Flagget"
+        case .flagged: return "Festet"
+        case .snoozed: return "Utsatt"
         case .account(let id): return accounts.account(id)?.label ?? "Innboks"
         case .filter(let id): return settings.filter(id)?.name ?? "Filter"
+        case .folder(let folder): return folder.title
         }
     }
 
     private var emptyTitle: String {
-        mail.scope == .all ? "Innboksen er tom" : "Ingen e-post her"
+        switch mail.scope {
+        case .all: return "Innboksen er tom"
+        case .flagged: return "Ingen festede e-poster"
+        case .snoozed: return "Ingen utsatte e-poster"
+        default: return "Ingen e-post her"
+        }
+    }
+
+    private var isFolderScope: Bool {
+        if case .folder = mail.scope { return true }
+        return false
+    }
+
+    private var showsRecipient: Bool {
+        if case .folder(let folder) = mail.scope { return folder.showsRecipient }
+        return false
+    }
+
+    /// Menyen bak tittelen
+    @ViewBuilder
+    private var mailboxMenu: some View {
+        Section {
+            scopeButton(.all, "Innboks", "tray")
+            scopeButton(.unread, "Ulest", "envelope.badge")
+            scopeButton(.flagged, "Festet", "pin")
+            scopeButton(.snoozed, "Utsatt", "clock")
+        }
+        Section {
+            ForEach([SpecialFolder.drafts, .sent, .archive, .junk, .trash], id: \.self) { folder in
+                scopeButton(.folder(folder), folder.title, folder.icon)
+            }
+        }
+        if accounts.accounts.count > 1 {
+            Section("Kontoer") {
+                ForEach(accounts.accounts) { acc in
+                    scopeButton(.account(acc.id), acc.label, "tray")
+                }
+            }
+        }
+        if !settings.filters.isEmpty {
+            Section("Filtre") {
+                ForEach(settings.filters) { f in
+                    scopeButton(.filter(f.id), f.name, f.icon)
+                }
+            }
+        }
     }
 
     private func scopeButton(_ scope: MailboxScope, _ title: String, _ icon: String) -> some View {
-        let count = mail.unreadCount(in: scope)
+        let count: Int = {
+            if case .folder = scope { return 0 }
+            if scope == .snoozed { return mail.items(in: .snoozed).count }
+            return mail.unreadCount(in: scope)
+        }()
         return Button {
             mail.scope = scope
             path = []
@@ -337,10 +403,15 @@ struct MessageActions: View {
                   systemImage: item.isSeen ? "envelope.badge" : "envelope.open")
         }
         Button { Task { await mail.toggleFlag(item) } } label: {
-            Label(item.isFlagged ? "Fjern flagg" : "Flagg", systemImage: item.isFlagged ? "flag.slash" : "flag")
+            Label(item.isFlagged ? "Løsne" : "Fest", systemImage: item.isFlagged ? "pin.slash" : "pin")
         }
         Button { taskCompose = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item)) } label: {
             Label(tasks.task(for: item) == nil ? "Lag gjøremål" : "Lag nytt gjøremål", systemImage: "checklist")
+        }
+        Menu {
+            SnoozeMenuItems(item: item)
+        } label: {
+            Label(mail.snoozeDate(for: item) == nil ? "Utsett" : "Utsatt", systemImage: "clock")
         }
         Button { moving = item } label: { Label("Flytt til …", systemImage: "folder") }
         Button { Task { await mail.archive(item) } } label: { Label("Arkiver", systemImage: "archivebox") }
@@ -436,13 +507,18 @@ struct MessageRow: View {
     let item: MailItem
     let account: Account?
     var showAccount: Bool
+    /// Sendt/Kladd: vis mottaker i stedet for avsender
+    var showRecipient = false
+    var snoozedUntil: Date?
     var hasSuggestion = false
     var task: GjorelisteAPI.LinkedTask?
+
+    private var personName: String { showRecipient ? item.recipientName : item.senderName }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
-                Avatar(name: item.senderName, key: item.senderAddress.isEmpty ? item.senderName : item.senderAddress)
+                Avatar(name: personName, key: showRecipient ? personName : (item.senderAddress.isEmpty ? item.senderName : item.senderAddress))
                 if showAccount, let account {
                     Circle()
                         .fill(account.color)
@@ -454,7 +530,7 @@ struct MessageRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(item.senderName)
+                    Text(personName)
                         .font(.body.weight(item.isSeen ? .regular : .semibold))
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -467,11 +543,17 @@ struct MessageRow: View {
                         Image(systemName: "calendar.badge.plus").font(.caption).foregroundStyle(Theme.accent)
                     }
                     if item.isFlagged {
-                        Image(systemName: "flag.fill").font(.caption).foregroundStyle(Theme.flag)
+                        Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.flag)
                     }
-                    Text(DateText.list(item.date))
-                        .font(.caption)
-                        .foregroundStyle(item.isSeen ? Color.secondary : Theme.accent)
+                    if let snoozedUntil {
+                        Label(SnoozeOption.describe(snoozedUntil), systemImage: "clock")
+                            .font(.caption)
+                            .foregroundStyle(.purple)
+                    } else {
+                        Text(DateText.list(item.date))
+                            .font(.caption)
+                            .foregroundStyle(item.isSeen ? Color.secondary : Theme.accent)
+                    }
                 }
                 Text(item.subject)
                     .font(.subheadline.weight(item.isSeen ? .regular : .medium))

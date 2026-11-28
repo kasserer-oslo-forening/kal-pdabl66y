@@ -12,6 +12,11 @@ final class MailStore: ObservableObject {
     @Published var actionError: String?
     /// Hvilken postkasse som vises (alle innbokser, ulest, en konto, et filter …)
     @Published var scope: MailboxScope = .all
+    /// E-post i spesialmappene (Kladd, Sendt, Arkiv, Søppelpost), hentet når mappen åpnes
+    @Published private(set) var folderItems: [SpecialFolder: [MailItem]] = [:]
+    @Published private(set) var loadingFolder: SpecialFolder?
+    /// Utsatte e-poster: MailItem.id → når den skal tilbake i innboksen (lagres på telefonen)
+    @Published private(set) var snoozed: [String: Date] = MailStore.loadSnoozed()
 
     typealias FetchResult = (UUID, Result<[MailItem], Error>)
 
@@ -37,14 +42,20 @@ final class MailStore: ObservableObject {
     var visibleItems: [MailItem] { items(in: scope) }
 
     func items(in scope: MailboxScope) -> [MailItem] {
+        let now = Date()
+        let awake = items.filter { (snoozed[$0.id] ?? .distantPast) <= now }
         switch scope {
-        case .all: return items
-        case .unread: return items.filter { !$0.isSeen }
+        case .all: return awake
+        case .unread: return awake.filter { !$0.isSeen }
         case .flagged: return items.filter(\.isFlagged)
-        case .account(let id): return items.filter { $0.accountID == id }
+        case .snoozed:
+            return items.filter { (snoozed[$0.id] ?? .distantPast) > now }
+                .sorted { (snoozed[$0.id] ?? now) < (snoozed[$1.id] ?? now) }
+        case .account(let id): return awake.filter { $0.accountID == id }
         case .filter(let id):
             guard let f = settings.filter(id) else { return [] }
-            return items.filter { f.includes($0) }
+            return awake.filter { f.includes($0) }
+        case .folder(let folder): return folderItems[folder] ?? []
         }
     }
 
@@ -67,7 +78,79 @@ final class MailStore: ObservableObject {
         return i > 0 ? list[i - 1] : nil
     }
 
-    func item(_ id: String) -> MailItem? { items.first { $0.id == id } }
+    func item(_ id: String) -> MailItem? {
+        items.first { $0.id == id } ?? folderItems.values.lazy.flatMap { $0 }.first { $0.id == id }
+    }
+
+    // MARK: Spesialmapper
+
+    /// Henter Kladd/Sendt/Arkiv/Søppelpost fra alle kontoer
+    func loadFolder(_ folder: SpecialFolder) async {
+        loadingFolder = folder
+        defer { if loadingFolder == folder { loadingFolder = nil } }
+        var fetched: [MailItem] = []
+        let list = accounts.accounts.map { ($0.id, service(for: $0)) }
+        await withTaskGroup(of: FetchResult.self) { group in
+            for (id, svc) in list {
+                group.addTask {
+                    do { return (id, .success(try await svc.fetchFolder(folder))) }
+                    catch { return (id, .failure(error)) }
+                }
+            }
+            for await (_, result) in group {
+                if case .success(let mails) = result { fetched += mails }
+            }
+        }
+        let previews = Dictionary((folderItems[folder] ?? []).compactMap { i in i.preview.map { (i.id, $0) } },
+                                  uniquingKeysWith: { a, _ in a })
+        folderItems[folder] = fetched.map { var i = $0; i.preview = previews[i.id]; return i }
+            .sorted { $0.date > $1.date }
+        // Forhåndsvisning for de øverste
+        for item in (folderItems[folder] ?? []).prefix(25) where item.preview == nil {
+            guard let svc = service(item.accountID), let message = try? await svc.fetchMessage(item) else { continue }
+            bodies[item.id] = message
+            update(item.id) { $0.preview = Self.preview(of: message) }
+        }
+    }
+
+    // MARK: Utsett
+
+    func snooze(_ item: MailItem, until date: Date) {
+        snoozed[item.id] = date
+        saveSnoozed()
+        NotificationManager.shared.scheduleSnoozeReturn(item, at: date)
+    }
+
+    func unsnooze(_ item: MailItem) {
+        snoozed[item.id] = nil
+        saveSnoozed()
+        NotificationManager.shared.cancelSnoozeReturn(item)
+    }
+
+    func snoozeDate(for item: MailItem) -> Date? {
+        guard let d = snoozed[item.id], d > Date() else { return nil }
+        return d
+    }
+
+    /// Fjerner utløpte utsettelser (kalles ved oppdatering)
+    private func wakeSnoozed() {
+        let now = Date()
+        let before = snoozed.count
+        snoozed = snoozed.filter { $0.value > now }
+        if snoozed.count != before { saveSnoozed() }
+    }
+
+    private static let snoozeKey = "brev.snoozed"
+
+    private static func loadSnoozed() -> [String: Date] {
+        guard let data = UserDefaults.standard.data(forKey: snoozeKey),
+              let map = try? JSONDecoder().decode([String: Date].self, from: data) else { return [:] }
+        return map
+    }
+
+    private func saveSnoozed() {
+        if let data = try? JSONEncoder().encode(snoozed) { UserDefaults.standard.set(data, forKey: Self.snoozeKey) }
+    }
 
     // MARK: Tjenester
 
@@ -99,6 +182,11 @@ final class MailStore: ObservableObject {
     // MARK: Hente
 
     func refresh() async {
+        if case .folder(let folder) = scope {
+            await loadFolder(folder)
+            return
+        }
+        wakeSnoozed()
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
@@ -186,27 +274,27 @@ final class MailStore: ObservableObject {
 
     private func setSeen(_ item: MailItem, _ seen: Bool) async {
         update(item.id) { $0.isSeen = seen }
-        do { try await service(item.accountID)?.setSeen(item.uid, seen) }
+        do { try await service(item.accountID)?.setSeen(item.uid, seen, in: item.folder) }
         catch { update(item.id) { $0.isSeen = !seen }; actionError = Self.describe(error) }
     }
 
     func toggleFlag(_ item: MailItem) async {
         let flagged = !item.isFlagged
         update(item.id) { $0.isFlagged = flagged }
-        do { try await service(item.accountID)?.setFlagged(item.uid, flagged) }
+        do { try await service(item.accountID)?.setFlagged(item.uid, flagged, in: item.folder) }
         catch { update(item.id) { $0.isFlagged = !flagged }; actionError = Self.describe(error) }
     }
 
     func archive(_ item: MailItem, quiet: Bool = false) async {
-        await remove(item, quiet: quiet) { try await $0.archive(item.uid) }
+        await remove(item, quiet: quiet) { try await $0.archive(item.uid, in: item.folder) }
     }
 
     func trash(_ item: MailItem, quiet: Bool = false) async {
-        await remove(item, quiet: quiet) { try await $0.trash(item.uid) }
+        await remove(item, quiet: quiet) { try await $0.trash(item.uid, in: item.folder) }
     }
 
     func move(_ item: MailItem, to folder: String, quiet: Bool = false) async {
-        await remove(item, quiet: quiet) { try await $0.move(item.uid, to: folder) }
+        await remove(item, quiet: quiet) { try await $0.move(item.uid, to: folder, in: item.folder) }
     }
 
     func folders(for accountID: UUID) async -> [String] {
@@ -299,15 +387,31 @@ final class MailStore: ObservableObject {
     }
 
     private func remove(_ item: MailItem, quiet: Bool = false, _ action: (MailService) async throws -> Void) async {
-        guard let svc = service(item.accountID),
-              let index = items.firstIndex(where: { $0.id == item.id }) else { return }
-        let removed = items.remove(at: index)
-        do {
-            try await action(svc)
-            bodies[item.id] = nil
-        } catch {
-            items.insert(removed, at: min(index, items.count))
-            if !quiet { actionError = Self.describe(error) }
+        guard let svc = service(item.accountID) else { return }
+        if let index = items.firstIndex(where: { $0.id == item.id }) {
+            let removed = items.remove(at: index)
+            do {
+                try await action(svc)
+                bodies[item.id] = nil
+                if snoozed[item.id] != nil { unsnooze(removed) }
+            } catch {
+                items.insert(removed, at: min(index, items.count))
+                if !quiet { actionError = Self.describe(error) }
+            }
+            return
+        }
+        // E-post i en spesialmappe
+        for (folder, list) in folderItems {
+            guard let index = list.firstIndex(where: { $0.id == item.id }) else { continue }
+            let removed = folderItems[folder]!.remove(at: index)
+            do {
+                try await action(svc)
+                bodies[item.id] = nil
+            } catch {
+                folderItems[folder]!.insert(removed, at: min(index, folderItems[folder]!.count))
+                if !quiet { actionError = Self.describe(error) }
+            }
+            return
         }
     }
 
@@ -321,8 +425,16 @@ final class MailStore: ObservableObject {
     // MARK: Hjelpere
 
     private func update(_ id: String, _ change: (inout MailItem) -> Void) {
-        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
-        change(&items[i])
+        if let i = items.firstIndex(where: { $0.id == id }) {
+            change(&items[i])
+            return
+        }
+        for folder in folderItems.keys {
+            if let i = folderItems[folder]?.firstIndex(where: { $0.id == id }) {
+                change(&folderItems[folder]![i])
+                return
+            }
+        }
     }
 
     static func preview(of message: Message) -> String {

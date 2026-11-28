@@ -1,16 +1,17 @@
 import Foundation
 
 enum SwipeAction: String, Codable, CaseIterable, Identifiable, Sendable {
-    case none, archive, trash, toggleRead, flag, move, task
+    case none, archive, trash, toggleRead, flag, move, task, snooze
     var id: String { rawValue }
     var title: String {
         switch self {
         case .task: return "Lag gjøremål"
+        case .snooze: return "Utsett"
         case .none: return "Ingen"
         case .archive: return "Arkiver"
         case .trash: return "Slett"
         case .toggleRead: return "Lest/ulest"
-        case .flag: return "Flagg"
+        case .flag: return "Fest"
         case .move: return "Flytt …"
         }
     }

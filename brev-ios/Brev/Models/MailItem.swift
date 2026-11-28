@@ -9,8 +9,22 @@ struct MailItem: Identifiable, Hashable, Sendable {
     var preview: String?
     var isSeen: Bool
     var isFlagged: Bool
+    /// IMAP-mappen e-posten ligger i (INBOX for innboksen)
+    var folder: String = "INBOX"
 
-    var id: String { "\(accountID.uuidString)-\(uid)" }
+    /// Innboksen beholder den gamle ID-en (varsler og hurtigbuffer bruker den)
+    var id: String {
+        folder == "INBOX" ? "\(accountID.uuidString)-\(uid)" : "\(accountID.uuidString)-\(folder)-\(uid)"
+    }
+
+    /// Mottakerne, til Sendt og Kladd
+    var recipientName: String {
+        let list = Self.all(info.toAddresses)
+        guard let first = list.first else { return "(Ingen mottaker)" }
+        let name = first.name?.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) ?? ""
+        let shown = name.isEmpty ? first.address : name
+        return list.count > 1 ? "\(shown) +\(list.count - 1)" : shown
+    }
 
     init?(accountID: UUID, info: MessageInfo) {
         guard let uid = info.uid else { return nil }

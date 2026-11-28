@@ -44,6 +44,14 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        SignaturesView()
+                    } label: {
+                        Label("Signatur", systemImage: "signature")
+                    }
+                }
+
+                Section {
                     Toggle("Merk som lest når jeg åpner", isOn: $settings.markReadOnOpen)
                     Picker("Etter arkiver/slett", selection: $settings.afterAction) {
                         ForEach(AfterAction.allCases) { Text($0.title).tag($0) }

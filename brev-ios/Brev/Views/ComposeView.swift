@@ -77,6 +77,8 @@ struct ComposeView: View {
     @State private var showCc = false
     @State private var sending = false
     @State private var error: String?
+    /// Signaturen som står i teksten nå (så den kan byttes når «Fra» endres)
+    @State private var insertedSignature: String?
     @FocusState private var focus: Field?
 
     private enum Field { case to, subject, body }
@@ -156,8 +158,10 @@ struct ComposeView: View {
                 }
             }
             .onAppear {
+                if insertedSignature == nil { applySignature() }
                 focus = context.to.isEmpty ? .to : .body
             }
+            .onChange(of: context.accountID) { _, _ in applySignature() }
             .alert("Ikke sendt", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -165,6 +169,18 @@ struct ComposeView: View {
             }
             .interactiveDismissDisabled(!context.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
+    }
+
+    /// Setter inn (eller bytter) signaturen over sitatet
+    private func applySignature() {
+        let text = account?.signature?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let block = text.isEmpty ? "" : "\n\n-- \n" + text
+        if let old = insertedSignature, !old.isEmpty, let range = context.body.range(of: old) {
+            context.body.replaceSubrange(range, with: block)
+        } else if insertedSignature == nil || insertedSignature == "" {
+            context.body = block + context.body
+        }
+        insertedSignature = block
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {

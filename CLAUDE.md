@@ -21,6 +21,27 @@ Flere Claude-chatter jobber i dette repoet samtidig, gjerne én per app. Jobb ba
 - **Supabase-skjemaet** for tabeller du ikke eier, og `config`-radene `instruks`, `fakta`, `arshjul` og `tody-token-sha256`.
 - **`DEVELOPMENT_TEAM = 58JTXHRBED`** og `CODE_SIGN_STYLE = Automatic`.
 
+## Design: appene skal føles som Apples egne apper
+Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det gjelder oppførselen, ikke bare utseendet: rulling, sveip, sprett og respons skal være som i Mail, Påminnelser, Kalender, Notater og Innstillinger. Følg Apples Human Interface Guidelines. Spør deg selv: «Hvordan ville Apple laget denne skjermen?» Finn den nærmeste Apple-appen og gjør det likt.
+
+**Bruk systemets egne komponenter, ikke hjemmelagde etterligninger:**
+- Navigasjon med `NavigationStack` (UIKit: `UINavigationController`). Store titler krymper når du ruller, og sveip fra venstre kant går alltid tilbake. Ingen egne tilbake-knapper eller hamburgermenyer.
+- Lister som `List`/`.insetGrouped` (UIKit: `UICollectionView` med list-layout). Sprett og «gummistrikk» ved enden skal virke. Ingen egne scroll-implementasjoner som tar det bort.
+- Handlinger på rader med `swipeActions`, både fra høyre og venstre og med fullt sveip (UIKit: `UIContextualAction`), som i Mail.
+- `contextMenu` med forhåndsvisning ved langt trykk, ark (`sheet`) med `presentationDetents` og håndtak, `confirmationDialog` for valg og sletting, `.searchable` for søk, `.refreshable` for dra-for-å-oppdatere, verktøylinje og fanelinje fra systemet.
+- Systemanimasjoner med fjær (spring) som kan avbrytes midt i, og navigasjonsoverganger fra systemet. Respekter «Reduser bevegelse».
+- Haptikk (`sensoryFeedback`, UIKit: `UIFeedbackGenerator`) når noe blir fullført, slettet eller valgt, med samme mønster som Apples apper. Ikke overdriv.
+
+**Utseende:**
+- Systemskrift (SF) med Dynamic Type, systemfarger (`label`, `secondaryLabel`, `systemBackground`, appens `tint`), SF Symbols og mørk modus.
+- La systemkomponentene gi materialene og «Liquid Glass». Ikke etterlign dem med egne skygger, gradienter eller avrundede kort.
+- Ingen Material Design- eller nettsidemønstre: ingen flytende «+»-knapp (FAB), snackbars, egne toasts, kort med tunge skygger eller hamburgermeny.
+- Trykkflater på minst 44 × 44 pt, og VoiceOver-etiketter på knapper uten tekst.
+
+**SwiftUI eller UIKit:** Bruk SwiftUI med systemkomponentene først. Bruk UIKit (eller `UIViewRepresentable`) der SwiftUI ikke gir riktig følelse, for eksempel ved veldig lange lister, presise sveip eller avansert tekstredigering. Brev er bygget om i UIKit (0.4), og der fortsetter du i UIKit.
+
+**Omfang:** Alt nytt du lager og alt du endrer, skal følge dette. Skriv ikke om en hel app eller store skjermer som ikke er en del av oppgaven, uten at Tor ber om det. Ser du noe som bryter tydelig med dette, så foreslå det for Tor.
+
 ## Bygg og TestFlight
 - Hver app har en workflow som bygger og sender til TestFlight når noe i appens mappe endres på `main`. Den kan også kjøres manuelt (Actions → Run workflow).
 - Workflowene bruker `runs-on: xcode-27`. Apple krever iOS 27 SDK fra april 2027, og `macos-26` har bare Xcode 26.6.

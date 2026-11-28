@@ -4,7 +4,7 @@
 
 | Fane | Side | Hva appen legger på |
 |---|---|---|
-| TOPAS | tog.personell.vy.no | TOPAS-skallet: dagsverk, tog (sanntid, trafikk, FIDO-knapp), sirkulærer og kollegaer med telefonnummer |
+| Dagsverk, Tog, Sirkulærer | tog.personell.vy.no | TOPAS-skallet delt i tre faner: dagsverk med kollegaer og telefonnummer; tog med sanntid, trafikk og FIDO-knapp; sirkulærer. Trykker du på et tog i Dagsverk, åpnes det i Tog-fanen |
 | FIDO | fido.banenor.no | FIDO-drakten: kompakt rute og kunngjøringer. Appen sender aldri noe og trykker aldri på noe selv |
 | SharePoint | nsbas.sharepoint.com (Operativ driftsinformasjon CN) | Mappetre, vognopptak for dine tog og søk |
 | GTPS | gtps2.cargonet.no | Fullskjermkart som ikke zoomer ut av seg selv, og lok-søk |

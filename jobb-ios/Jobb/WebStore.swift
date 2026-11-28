@@ -5,15 +5,16 @@ import WebKit
 /// uten at sidene lastes på nytt.
 @MainActor
 final class WebStore: NSObject, ObservableObject {
-    @Published var selected: Site = .topas
+    @Published var selected: Site = .dagsverk
     @Published var loading: [Site: Bool] = [:]
     @Published var phonebookCount: Int = Phonebook.load().count
 
     private(set) var views: [Site: WKWebView] = [:]
+    private var pendingTrain: (id: String, date: String)?
 
     func view(for site: Site) -> WKWebView {
         if let v = views[site] { return v }
-        let v = makeWebView()
+        let v = makeWebView(for: site)
         views[site] = v
         v.load(URLRequest(url: site.home))
         return v
@@ -34,21 +35,22 @@ final class WebStore: NSObject, ObservableObject {
     func phonebookChanged() {
         phonebookCount = Phonebook.load().count
         for (site, v) in views {
-            installScripts(in: v.configuration.userContentController)
-            if site == .topas { v.reload() }
+            installScripts(in: v.configuration.userContentController, for: site)
+            if site.topasView != nil { v.reload() }
         }
     }
 
     // MARK: - Oppsett
 
-    private func makeWebView() -> WKWebView {
+    private func makeWebView(for site: Site) -> WKWebView {
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .default() // felles og varig innlogging for alle fanene
         cfg.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1"
         cfg.allowsInlineMediaPlayback = true
         cfg.defaultWebpagePreferences.preferredContentMode = .mobile
         cfg.dataDetectorTypes = [.phoneNumber]
-        installScripts(in: cfg.userContentController)
+        installScripts(in: cfg.userContentController, for: site)
+        cfg.userContentController.add(MessageProxy(self), name: "jobb")
 
         let v = WKWebView(frame: .zero, configuration: cfg)
         v.navigationDelegate = self
@@ -59,8 +61,14 @@ final class WebStore: NSObject, ObservableObject {
         return v
     }
 
-    private func installScripts(in ucc: WKUserContentController) {
+    private func installScripts(in ucc: WKUserContentController, for site: Site) {
         ucc.removeAllUserScripts()
+        // Hvilken TOPAS-visning denne fanen skal vise (skallet skjuler da sin egen meny)
+        if let view = site.topasView {
+            ucc.addUserScript(WKUserScript(
+                source: "if (location.hostname === 'tog.personell.vy.no') { window.__jobbView = '\(view)'; }",
+                injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        }
         // Telefonlisten legges klar før TOPAS-skallet starter.
         let tlf = Phonebook.load().joined(separator: "\n")
         let tlfJSON = (try? String(data: JSONEncoder().encode(tlf), encoding: .utf8)) ?? "\"\""
@@ -81,6 +89,32 @@ final class WebStore: NSObject, ObservableObject {
     private func site(of webView: WKWebView) -> Site? {
         views.first(where: { $0.value === webView })?.key
     }
+
+    /// Meldinger fra TOPAS-skallet: bytt fane, eller vis et tog i Tog-fanen.
+    func handle(_ body: Any) {
+        guard let msg = body as? [String: Any] else { return }
+        if let go = msg["go"] as? String, let target = Site.fromTopasView(go) {
+            selected = target
+        } else if let t = msg["train"] as? [String: Any],
+                  let id = t["id"] as? String, let date = t["date"] as? String {
+            selected = .tog
+            if let v = views[.tog], !v.isLoading {
+                showTrain(id: id, date: date, in: v)
+            } else {
+                pendingTrain = (id, date)
+                _ = view(for: .tog)
+            }
+        }
+    }
+
+    private func showTrain(id: String, date: String, in v: WKWebView) {
+        let js = "window.__jobbShowTrain && window.__jobbShowTrain(\(jsString(id)), \(jsString(date)))"
+        v.evaluateJavaScript(js, in: nil, in: .page, completionHandler: nil)
+    }
+
+    private func jsString(_ s: String) -> String {
+        (try? String(data: JSONEncoder().encode(s), encoding: .utf8)) ?? "\"\""
+    }
 }
 
 extension WebStore: WKNavigationDelegate, WKUIDelegate {
@@ -97,7 +131,7 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
         // Lenke til en annen jobbside: bytt til den fanen i stedet
         let isMain = action.targetFrame?.isMainFrame ?? true
         if isMain, action.navigationType == .linkActivated,
-           let target = Site.owner(of: url), let here = site(of: webView), target != here {
+           let target = Site.owner(of: url), let here = site(of: webView), !target.sameSite(as: here) {
             decisionHandler(.cancel)
             open(url, in: target)
             return
@@ -109,7 +143,7 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
-            if let target = Site.owner(of: url) { open(url, in: target) }
+            if let target = Site.owner(of: url), let here = site(of: webView), !target.sameSite(as: here) { open(url, in: target) }
             else { webView.load(action.request) }
         }
         return nil
@@ -119,7 +153,12 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
         if let s = site(of: webView) { loading[s] = true }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if let s = site(of: webView) { loading[s] = false }
+        guard let s = site(of: webView) else { return }
+        loading[s] = false
+        if s == .tog, let t = pendingTrain {
+            pendingTrain = nil
+            showTrain(id: t.id, date: t.date, in: webView)
+        }
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         if let s = site(of: webView) { loading[s] = false }
@@ -150,5 +189,15 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
         var top = root
         while let p = top.presentedViewController { top = p }
         top.present(a, animated: true)
+    }
+}
+
+/// Holder svak referanse til WebStore, så meldingskanalen ikke holder den i live.
+final class MessageProxy: NSObject, WKScriptMessageHandler {
+    weak var store: WebStore?
+    init(_ store: WebStore) { self.store = store }
+    func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage) {
+        let body = message.body
+        Task { @MainActor in self.store?.handle(body) }
     }
 }

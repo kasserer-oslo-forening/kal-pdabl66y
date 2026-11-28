@@ -3,13 +3,15 @@ import Foundation
 /// Jobbsidene appen samler. Hver side har sin egen fane og sitt eget nettvindu,
 /// men alle deler innlogging (samme lagring for informasjonskapsler).
 enum Site: String, CaseIterable, Identifiable {
-    case topas, fido, vognopptak, gtps, lok
+    case dagsverk, tog, fido, vognopptak, sirkulaerer, gtps, lok
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .topas: "TOPAS"
+        case .dagsverk: "Dagsverk"
+        case .tog: "Tog"
+        case .sirkulaerer: "Sirkulærer"
         case .fido: "FIDO"
         case .vognopptak: "SharePoint"
         case .gtps: "GTPS"
@@ -19,17 +21,33 @@ enum Site: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .topas: "tram.fill"
-        case .fido: "list.bullet.rectangle"
-        case .vognopptak: "doc.text"
+        case .dagsverk: "list.bullet.clipboard"
+        case .tog: "tram.fill"
+        case .sirkulaerer: "doc.richtext"
+        case .fido: "checklist"
+        case .vognopptak: "folder"
         case .gtps: "map"
         case .lok: "square.grid.3x2"
         }
     }
 
+    /// Visningen i TOPAS-skallet for sidene som hentes fra TOPAS.
+    var topasView: String? {
+        switch self {
+        case .dagsverk: "dag"
+        case .tog: "tog"
+        case .sirkulaerer: "sirk"
+        default: nil
+        }
+    }
+
+    static func fromTopasView(_ v: String) -> Site? {
+        allCases.first { $0.topasView == v }
+    }
+
     var home: URL {
         switch self {
-        case .topas: URL(string: "https://tog.personell.vy.no/")!
+        case .dagsverk, .tog, .sirkulaerer: URL(string: "https://tog.personell.vy.no/")!
         case .fido: URL(string: "https://fido.banenor.no/Rolle/Foerer")!
         case .vognopptak: URL(string: "https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN")!
         case .gtps: URL(string: "https://gtps2.cargonet.no/main.page")!
@@ -42,7 +60,7 @@ enum Site: String, CaseIterable, Identifiable {
     static func owner(of url: URL) -> Site? {
         guard let host = url.host?.lowercased() else { return nil }
         switch host {
-        case "tog.personell.vy.no": return .topas
+        case "tog.personell.vy.no": return .dagsverk
         case "fido.banenor.no": return .fido
         case "nsbas.sharepoint.com": return .vognopptak
         case "gtps2.cargonet.no": return .gtps
@@ -50,6 +68,11 @@ enum Site: String, CaseIterable, Identifiable {
             if host == "cnlok.org" || host.hasSuffix(".cnlok.org") { return .lok }
             return nil
         }
+    }
+
+    /// Sider som deler nettsted (Dagsverk, Tog og Sirkulærer er alle TOPAS).
+    func sameSite(as other: Site) -> Bool {
+        self == other || (topasView != nil && other.topasView != nil)
     }
 }
 

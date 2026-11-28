@@ -56,9 +56,24 @@
     return ranked[0].p;
   }
 
+  // ---------- Jobb-appen ----------
+  // I appen er Dagsverk, Tog og Sirkulærer egne faner (egne nettvinduer). Appen setter
+  // window.__jobbView før skriptet starter; da låses visningen og skallets egen meny skjules.
+  const APP = typeof window.__jobbView === 'string' ? window.__jobbView : null;
+  const toApp = (msg) => { try { window.webkit.messageHandlers.jobb.postMessage(msg); return true; } catch (e) { return false; } };
+
+  // Dagens dato i Norge. TOPAS sin «curr» kan være neste dagsverk når dagens er ferdig.
+  const osloToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+  const relLabel = (iso) => {
+    if (!iso) return '';
+    const d = Math.round((Date.parse(isoDate(iso)) - Date.parse(osloToday())) / 86400000);
+    return d === 0 ? 'I dag' : d === -1 ? 'I går' : d === 1 ? 'I morgen' : dayLabel(iso);
+  };
+  const isToday = (p) => !!p && isoDate(p.date) === osloToday();
+
   // ---------- tilstand ----------
   const S = {
-    view: 'dag', day: 'curr', plan: null, planAt: 0,
+    view: APP || 'dag', day: 'curr', dayAuto: true, plan: null, planAt: 0,
     trains: {}, // key `${id}|${date}` -> { data, at }
     train: null, // { id, date }
     circs: null, circQ: '', circFilter: 'naa',
@@ -184,7 +199,7 @@
     host = document.createElement('div');
     host.id = 'topas-skall';
     root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${CSS}</style><div class="app"><div class="main"></div><nav class="tabs" aria-label="Meny">
+    root.innerHTML = APP ? `<style>${CSS}</style><div class="app"><div class="main"></div></div>` : `<style>${CSS}</style><div class="app"><div class="main"></div><nav class="tabs" aria-label="Meny">
       <button data-act="tab" data-v="dag">Dagsverk</button>
       <button data-act="tab" data-v="tog">Tog</button>
       <button data-act="tab" data-v="sirk">Sirkulærer</button>
@@ -231,6 +246,11 @@
     if (!force && S.plan && now() - S.planAt < 60000) return;
     S.plan = await api('/api/day-plan');
     S.planAt = now();
+    // Velg dagen som faktisk er i dag, så lenge du ikke selv har valgt en annen
+    if (S.dayAuto) {
+      const k = ['prev', 'curr', 'next'].find((x) => isToday(S.plan && S.plan[x]));
+      S.day = k || 'curr';
+    }
   }
 
   function curPlan() { return S.plan && S.plan[S.day]; }
@@ -340,7 +360,8 @@
     const tasks = tasksOf(p);
     const duties = (p && p.dutyAggregates) || [];
     const first = duties[0], lastD = duties[duties.length - 1];
-    const label = { prev: 'Forrige', curr: 'I dag', next: 'Neste' };
+    const label = {};
+    for (const k of ['prev', 'curr', 'next']) label[k] = relLabel(S.plan && S.plan[k] && S.plan[k].date) || { prev: 'Forrige', curr: 'Denne', next: 'Neste' }[k];
     let h = `<div class="hdr"><div class="grow"><h1>${duties.length ? 'Dagsverk ' + esc(duties.map((d) => d.dutyId).join(', ')) : 'Dagsverk'}</h1>
       <div class="sm mut">${esc(dayLabel(p && p.date))}${first ? ` · ${esc(shortName(first.startStationName))} ${hm(first.startTime)}–${hm(lastD.endTime)} · ${dur(first.startTime, lastD.endTime)}` : ''}</div></div>
       <button class="iconbtn" data-act="refresh" aria-label="Oppdater">${ICON_REFRESH}</button></div>
@@ -358,14 +379,15 @@
     h += renderPeople(colleagues(p));
     const t0 = now();
     let curIdx = -1;
-    if (S.day === 'curr') {
+    const today = isToday(p);
+    if (today) {
       curIdx = tasks.findIndex((t) => t0 >= new Date(t.startTime).getTime() && t0 < new Date(t.endTime).getTime());
       if (curIdx < 0) curIdx = tasks.findIndex((t) => new Date(t.startTime).getTime() > t0);
     }
     h += '<ol class="list">' + tasks.map((t, ti) => {
       const st = new Date(t.startTime).getTime(), et = new Date(t.endTime).getTime();
-      const isNow = S.day === 'curr' && t0 >= st && t0 < et;
-      const done = S.day === 'curr' && t0 >= et;
+      const isNow = today && t0 >= st && t0 < et;
+      const done = today && t0 >= et;
       const drive = t.type === 'DRIVING.TRAIN';
       let live = '';
       if (drive) {
@@ -424,7 +446,7 @@
     if (!S.train) return `<div class="hdr"><h1>Tog</h1></div><div class="empty">Ingen tog valgt. Trykk på en kjøreoppgave i dagsverket.</div>`;
     const c = S.trains[S.train.id + '|' + S.train.date];
     const d = c && c.data;
-    let h = `<div class="hdr"><button class="iconbtn" data-act="tab" data-v="dag" aria-label="Tilbake">${ICON_BACK}</button>`;
+    let h = APP ? '<div class="hdr">' : `<div class="hdr"><button class="iconbtn" data-act="tab" data-v="dag" aria-label="Tilbake">${ICON_BACK}</button>`;
     if (!d) return h + `<div class="grow"><h1>${esc(S.train.id)}</h1></div></div>` + (S.err ? `<div class="err">${esc(S.err)}</div>` : '<div class="empty">Henter …</div>');
     const ts = trainStatus(d);
     const stops = d.stops || [];
@@ -599,7 +621,7 @@
 
   // velg toget som pågår eller er neste i dagens dagsverk
   function pickTrain() {
-    const p = S.plan && S.plan.curr;
+    const p = (S.plan && ['prev', 'curr', 'next'].map((k) => S.plan[k]).find(isToday)) || (S.plan && S.plan.curr);
     const drives = tasksOf(p).filter((t) => t.type === 'DRIVING.TRAIN');
     const t0 = now();
     const t = drives.find((x) => new Date(x.endTime) > t0) || drives[drives.length - 1];
@@ -610,9 +632,10 @@
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const a = b.dataset.act, v = b.dataset.v;
-    if (a === 'tab') { S.view = v; render(); refresh(false); }
-    else if (a === 'day') { S.day = v; render(); refresh(false); }
+    if (a === 'tab') { if (APP && v !== APP && toApp({ go: v })) return; S.view = v; render(); refresh(false); }
+    else if (a === 'day') { S.day = v; S.dayAuto = false; render(); refresh(false); }
     else if (a === 'refresh') refresh(true);
+    else if (a === 'train' && APP && APP !== 'tog' && toApp({ train: { id: b.dataset.id, date: b.dataset.date } })) return;
     else if (a === 'train') { S.train = { id: b.dataset.id, date: b.dataset.date }; S.view = 'tog'; S.togFane = 'sanntid'; render(); refresh(false); }
     else if (a === 'cf') { S.circFilter = v; render(); }
     else if (a === 'togmeny') { S.togMeny = !S.togMeny; render(); }
@@ -655,6 +678,14 @@
     clearInterval(timer);
     timer = setInterval(() => { if (host && document.visibilityState === 'visible') refresh(S.view !== 'sirk'); }, 30000);
   }
+
+  window.__jobbShowTrain = (id, date) => {
+    S.train = { id: String(id), date: String(date) }; S.togFane = 'sanntid';
+    if (host) { render(); refresh(false); }
+  };
+  // Ny dag (appen har stått åpen over natta): velg dagens dagsverk igjen
+  let lastDay = osloToday();
+  setInterval(() => { if (osloToday() !== lastDay) { lastDay = osloToday(); S.dayAuto = true; S.planAt = 0; if (host) refresh(true); } }, 60000);
 
   document.addEventListener('visibilitychange', () => { if (host && document.visibilityState === 'visible') refresh(true); });
 

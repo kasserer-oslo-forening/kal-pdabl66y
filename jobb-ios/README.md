@@ -13,7 +13,7 @@
 - **Innlogging:** alle fanene deler innlogging, og den huskes mellom gangene. Passord taster du selv. iCloud-nøkkelringen foreslår passordene som i Safari.
 - **Lenker mellom sidene** åpnes i riktig fane. Trykker du på «FIDO for 5071» i TOPAS, havner du i FIDO-fanen.
 - **Fanene og knappene** ligger i Apples egne beholdere (TabView, NavigationStack og verktøylinje). Derfor flytter iOS dem ut på høyre side på iPhone Duo, mens de ligger nederst og øverst på vanlige iPhoner. Trykker du på fanen du står i, går du til startsiden. Under **Mer** (⋯) finner du åpne i Safari og telefonliste.
-- **Telefonlisten** ligger ikke i koden, fordi dette repoet er offentlig. Importer den én gang under *Mer → Importer telefonliste*. Fila skal være en tekstfil med én person per linje på formen `etternavn;fornavn;telefon;depot`. Den lagres bare på telefonen.
+- **Telefonlisten** hentes automatisk fra SharePoint én gang i døgnet. Kilden er den nyeste PDF-en «Telefonliste lokpersonale», som leses i SharePoint-fanen der du er innlogget. Navn og numre lagres bare på telefonen, ikke i koden. Under *Mer → Oppdater telefonliste* kan du hente den på nytt.
 
 ## Skriptene
 

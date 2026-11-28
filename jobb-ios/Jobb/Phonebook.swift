@@ -1,7 +1,8 @@
 import Foundation
 
-/// Telefonlisten for lokførere ligger bare på telefonen (importert fil),
-/// aldri i koden eller på GitHub. Format per linje: etternavn;fornavn;telefon;depot
+/// Telefonlisten for lokførere hentes automatisk fra SharePoint (PDF-en «Telefonliste
+/// lokpersonale») og lagres bare på telefonen, aldri i koden eller på GitHub.
+/// Format per linje: etternavn;fornavn;telefon;depot
 enum Phonebook {
     private static var file: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -30,6 +31,33 @@ enum Phonebook {
         guard !lines.isEmpty else { throw NSError(domain: "Jobb", code: 1, userInfo: [NSLocalizedDescriptionKey: "Fant ingen linjer på formen etternavn;fornavn;telefon;depot."]) }
         try lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
         return lines.count
+    }
+
+    /// Lagrer linjene fra SharePoint. Gir true hvis lista faktisk endret seg.
+    @discardableResult
+    static func save(_ lines: [String], source: String) -> Bool {
+        let clean = parse(lines.joined(separator: "\n"))
+        guard !clean.isEmpty else { return false }
+        let changed = clean != load()
+        if changed { try? clean.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8) }
+        UserDefaults.standard.set(Date(), forKey: "telefonliste.hentet")
+        UserDefaults.standard.set(source, forKey: "telefonliste.kilde")
+        return changed
+    }
+
+    static var lastFetched: Date? { UserDefaults.standard.object(forKey: "telefonliste.hentet") as? Date }
+
+    /// Hent på nytt én gang i døgnet (eller når lista mangler).
+    static var isStale: Bool {
+        guard let d = lastFetched, !load().isEmpty else { return true }
+        return Date().timeIntervalSince(d) > 24 * 3600
+    }
+
+    /// Skriptet som leser PDF-en i SharePoint-fanen.
+    static var extractorJS: String? {
+        let url = Bundle.main.url(forResource: "telefonliste", withExtension: "js")
+            ?? Bundle.main.url(forResource: "telefonliste", withExtension: "js", subdirectory: "Scripts")
+        return url.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
     }
 
     static func clear() { try? FileManager.default.removeItem(at: file) }

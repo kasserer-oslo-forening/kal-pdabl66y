@@ -1,14 +1,12 @@
 import SwiftUI
 import WebKit
-import UniformTypeIdentifiers
 
 /// Bruker Apples egne beholdere (TabView + NavigationStack med .toolbar), slik at
 /// iOS selv legger fanene og knappene på høyre side på iPhone Duo og nederst/øverst
 /// på vanlige iPhoner. En hjemmelaget fanelinje ville blitt liggende i bunnen.
 struct ContentView: View {
     @StateObject private var store = WebStore()
-    @State private var importing = false
-    @State private var message: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Trykk på fanen du allerede står i = gå til startsiden for den siden.
     private var selection: Binding<Site> {
@@ -23,31 +21,16 @@ struct ContentView: View {
         TabView(selection: selection) {
             ForEach(Site.allCases) { site in
                 Tab(site.title, systemImage: site.symbol, value: site) {
-                    SitePage(site: site, store: store, importing: $importing)
+                    SitePage(site: site, store: store)
                 }
             }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .commaSeparatedText, .text]) { result in
-            importPhonebook(result)
-        }
-        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("OK", role: .cancel) {}
+        // Telefonlisten hentes fra SharePoint av seg selv (én gang i døgnet)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { store.refreshPhonebook() }
         }
     }
 
-    private func importPhonebook(_ result: Result<URL, Error>) {
-        do {
-            let url = try result.get()
-            let ok = url.startAccessingSecurityScopedResource()
-            defer { if ok { url.stopAccessingSecurityScopedResource() } }
-            let text = try String(contentsOf: url, encoding: .utf8)
-            let n = try Phonebook.importText(text)
-            store.phonebookChanged()
-            message = "Telefonlisten er lagret på telefonen (\(n) personer)."
-        } catch {
-            message = "Klarte ikke lese fila: \(error.localizedDescription)"
-        }
-    }
 }
 
 /// Én jobbside med sine knapper. Knappene ligger i systemets verktøylinje, så de
@@ -55,7 +38,6 @@ struct ContentView: View {
 struct SitePage: View {
     let site: Site
     @ObservedObject var store: WebStore
-    @Binding var importing: Bool
 
     var body: some View {
         NavigationStack {
@@ -81,10 +63,11 @@ struct SitePage: View {
                                 Button { UIApplication.shared.open(url) } label: { Label("Åpne i Safari", systemImage: "safari") }
                             }
                             Divider()
-                            Button { importing = true } label: {
-                                Label(store.phonebookCount > 0 ? "Bytt telefonliste (\(store.phonebookCount))" : "Importer telefonliste",
-                                      systemImage: "person.crop.circle.badge.plus")
+                            Button { store.refreshPhonebook(force: true) } label: {
+                                Label(store.phonebookCount > 0 ? "Oppdater telefonliste (\(store.phonebookCount))" : "Hent telefonliste",
+                                      systemImage: "person.crop.circle.badge.checkmark")
                             }
+                            if !store.phonebookStatus.isEmpty { Text(store.phonebookStatus) }
                         } label: {
                             Label("Mer", systemImage: "ellipsis.circle")
                         }

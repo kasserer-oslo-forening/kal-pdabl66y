@@ -19,6 +19,10 @@
   /* ---------- generelt: mindre død plass, ingen sidelengs scrolling ---------- */
   html, body { overflow-x: hidden !important; max-width: 100% !important; }
   #wrapper, #container, #tabs, .ruteContainer, .tableContainer { max-width: 100% !important; box-sizing: border-box !important; }
+  /* FIDO ber om liggende telefon på smale, stående skjermer: den legger «Roter enheten»
+     over ruten og skjuler fanene og skiftlinjen. Drakten er laget for stående format. */
+  span#roter, span#roter.snu { display: none !important; }
+  #tabs, #skift { display: block !important; }
   #wrapper, #container { width: auto !important; }
   .header2Ombordpersonale #fontsize { display: none !important; }
   #wrapper, #container { padding-top: 0 !important; margin-top: 0 !important; }

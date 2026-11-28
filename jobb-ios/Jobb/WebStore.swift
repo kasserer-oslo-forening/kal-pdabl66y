@@ -11,6 +11,8 @@ final class WebStore: NSObject, ObservableObject {
 
     private(set) var views: [Site: WKWebView] = [:]
     private var pendingTrain: (id: String, date: String)?
+    private var phonebookPending = false
+    @Published var phonebookStatus: String = ""
 
     func view(for site: Site) -> WKWebView {
         if let v = views[site] { return v }
@@ -27,9 +29,62 @@ final class WebStore: NSObject, ObservableObject {
         if v.url != url { v.load(URLRequest(url: url)) }
     }
 
-    func goHome(_ site: Site) { view(for: site).load(URLRequest(url: site.home)) }
-    func reload(_ site: Site) { view(for: site).reload() }
+    func goHome(_ site: Site) {
+        if site.topasView != nil { return refreshTopas(site, fallback: site.home) }
+        view(for: site).load(URLRequest(url: site.home))
+    }
+    func reload(_ site: Site) {
+        if site.topasView != nil { return refreshTopas(site, fallback: nil) }
+        view(for: site).reload()
+    }
+
+    /// TOPAS-fanene: be skallet hente nye data, så vanlig TOPAS aldri glimter fram.
+    /// Bare hvis skallet ikke kjører (innlogging o.l.) lastes siden på vanlig måte.
+    private func refreshTopas(_ site: Site, fallback: URL?) {
+        let v = view(for: site)
+        v.evaluateJavaScript("window.__jobbRefresh ? window.__jobbRefresh() : false", in: nil, in: .page) { result in
+            if case .success(let ok) = result, (ok as? Bool) == true { return }
+            Task { @MainActor in
+                if let fallback { v.load(URLRequest(url: fallback)) } else { v.reload() }
+            }
+        }
+    }
     func back(_ site: Site) { if view(for: site).canGoBack { view(for: site).goBack() } }
+
+    /// Hent telefonlisten fra SharePoint (i SharePoint-fanen, der innloggingen er).
+    /// Kjøres når appen starter/kommer fram og lista er eldre enn et døgn, eller når du ber om det.
+    func refreshPhonebook(force: Bool = false) {
+        guard force || Phonebook.isStale else { return }
+        phonebookPending = true
+        phonebookStatus = "Henter telefonliste …"
+        let v = view(for: .vognopptak)
+        if !v.isLoading, v.url?.host?.lowercased() == "nsbas.sharepoint.com" { runPhonebookFetch(in: v) }
+    }
+
+    private func runPhonebookFetch(in v: WKWebView) {
+        guard phonebookPending, let js = Phonebook.extractorJS else { return }
+        phonebookPending = false
+        v.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] result in
+            Task { @MainActor in
+                guard let self else { return }
+                switch result {
+                case .success(let value):
+                    let dict = value as? [String: Any]
+                    let lines = dict?["linjer"] as? [String] ?? []
+                    let source = dict?["kilde"] as? String ?? ""
+                    if lines.isEmpty {
+                        self.phonebookStatus = "Fant ingen navn i telefonlisten"
+                    } else {
+                        let changed = Phonebook.save(lines, source: source)
+                        self.phonebookStatus = "Telefonliste: \(lines.count) personer"
+                        if changed { self.phonebookChanged() }
+                    }
+                case .failure(let error):
+                    self.phonebookStatus = "Telefonliste: \(error.localizedDescription)"
+                }
+            }
+        }
+    }
 
     /// Etter ny telefonliste: bygg skriptene på nytt og last TOPAS på nytt.
     func phonebookChanged() {
@@ -65,8 +120,18 @@ final class WebStore: NSObject, ObservableObject {
         ucc.removeAllUserScripts()
         // Hvilken TOPAS-visning denne fanen skal vise (skallet skjuler da sin egen meny)
         if let view = site.topasView {
+            // Skjul vanlig TOPAS fra første stund; skallet (i egen shadow-host) vises likevel.
             ucc.addUserScript(WKUserScript(
-                source: "if (location.hostname === 'tog.personell.vy.no') { window.__jobbView = '\(view)'; }",
+                source: """
+                if (location.hostname === 'tog.personell.vy.no') {
+                  window.__jobbView = '\(view)';
+                  if (!/^\\/login/.test(location.pathname) && !sessionStorage.getItem('topas-skall-av')) {
+                    var st = document.createElement('style'); st.id = 'jobb-skjul';
+                    st.textContent = 'body{visibility:hidden!important}';
+                    document.documentElement.appendChild(st);
+                  }
+                }
+                """,
                 injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         }
         // Telefonlisten legges klar før TOPAS-skallet starter.
@@ -155,6 +220,9 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let s = site(of: webView) else { return }
         loading[s] = false
+        if s == .vognopptak, phonebookPending, webView.url?.host?.lowercased() == "nsbas.sharepoint.com" {
+            runPhonebookFetch(in: webView)
+        }
         if s == .tog, let t = pendingTrain {
             pendingTrain = nil
             showTrain(id: t.id, date: t.date, in: webView)

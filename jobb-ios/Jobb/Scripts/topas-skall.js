@@ -219,7 +219,12 @@
   }
 
   // Liten knapp i original-TOPAS for å gå tilbake til skallet (viser også feil)
+  // Appen skjuler vanlig TOPAS (stilen jobb-skjul) til skallet er på plass. Når skallet
+  // ikke kan vises (innlogging, feil, en original TOPAS-side), må siden vises igjen.
+  const unhide = () => { const st = document.getElementById('jobb-skjul'); if (st) st.remove(); };
+
   function showReturnPill(text) {
+    unhide();
     const old = document.getElementById('topas-skall-pill');
     if (old) { old.textContent = text || 'Skall'; return; }
     if (!document.body) return;
@@ -233,6 +238,7 @@
   }
 
   function openOriginal(path) {
+    unhide();
     sessionStorage.setItem(OFF_KEY, '1');
     unmount();
     if (path) {
@@ -662,7 +668,7 @@
   let timer, starting = false, lastTry = 0;
   async function start() {
     if (host || starting) return;
-    if (/^\/login/.test(location.pathname)) return; // la innloggingen være i fred
+    if (/^\/login/.test(location.pathname)) { unhide(); return; } // la innloggingen være i fred
     starting = true; lastTry = now();
     try { await loadPlan(true); } catch (e) {
       starting = false;
@@ -678,6 +684,12 @@
     clearInterval(timer);
     timer = setInterval(() => { if (host && document.visibilityState === 'visible') refresh(S.view !== 'sirk'); }, 30000);
   }
+
+  // Appen: oppdater skallet i stedet for å laste hele siden (da glimter vanlig TOPAS)
+  window.__jobbRefresh = () => {
+    if (host) { pendingScroll = true; refresh(true); return true; }
+    return false;
+  };
 
   window.__jobbShowTrain = (id, date) => {
     S.train = { id: String(id), date: String(date) }; S.togFane = 'sanntid';

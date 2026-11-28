@@ -33,7 +33,7 @@ final class SettingsStore: ObservableObject {
         var weatherPlace: WeatherPlace? = nil
         var eventAlerts: Bool? = nil
         var eventAlertMinutes: Int? = nil
-        var visibleWeeks: Int? = nil
+        var weeksOnScreen: Int? = nil
         var hideBirthdays: Bool? = nil
     }
 
@@ -55,7 +55,7 @@ final class SettingsStore: ObservableObject {
         weatherPlace = s.weatherPlace
         eventAlerts = s.eventAlerts ?? false
         eventAlertMinutes = s.eventAlertMinutes ?? 10
-        visibleWeeks = s.visibleWeeks ?? 4
+        visibleWeeks = s.weeksOnScreen ?? 5
         hideBirthdays = s.hideBirthdays ?? false
         loading = false
     }
@@ -66,7 +66,7 @@ final class SettingsStore: ObservableObject {
                        calendarSets: calendarSets, activeCalendarSet: activeCalendarSet,
                        appearance: appearance, showWeather: showWeather, weatherPlace: weatherPlace,
                        eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes,
-                       visibleWeeks: visibleWeeks, hideBirthdays: hideBirthdays)
+                       weeksOnScreen: visibleWeeks, hideBirthdays: hideBirthdays)
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: key)
         }

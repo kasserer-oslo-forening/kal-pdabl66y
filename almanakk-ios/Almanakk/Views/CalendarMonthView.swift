@@ -25,7 +25,8 @@ struct CalendarMonthView: View {
             weekdayRow
             Divider()
             GeometryReader { geo in
-            let rowHeight = max(80, floor(geo.size.height / CGFloat(max(2, settings.visibleWeeks))))
+            // Høyden deles likt på antall uker, så skjermen alltid viser hele uker (også nederst)
+            let rowHeight = geo.size.height / CGFloat(max(2, settings.visibleWeeks))
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(weeks, id: \.self) { monday in
@@ -37,7 +38,11 @@ struct CalendarMonthView: View {
                 }
                 .scrollTargetLayout()
             }
+            // Snapper til hele uker når du slipper, som i Fantastical
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
             .scrollPosition(id: $topWeek, anchor: .top)
+            .frame(height: geo.size.height)
+            .clipped()
             .refreshable { await calendar.reload(around: visibleMonth) }
             }
         }

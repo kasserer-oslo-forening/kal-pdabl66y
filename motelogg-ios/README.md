@@ -1,4 +1,4 @@
-# Møtelogg for iPhone
+# Referat for iPhone (tidligere Møtelogg)
 
 Tar opp møter (også med låst skjerm), transkriberer med Gemini omtrent hvert 20. sekund, oppsummerer og lagrer møtene på telefonen.
 

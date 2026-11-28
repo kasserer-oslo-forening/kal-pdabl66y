@@ -34,8 +34,12 @@ final class CalendarStore: ObservableObject {
         self.settings = settings
         // Visningen tegnes på nytt når innstillingene endres (f.eks. skjul bursdager)
         settings.objectWillChange
-            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+                WidgetBridge.shared.scheduleWrite()
+            }
             .store(in: &bag)
+        WidgetBridge.shared.calendar = self
     }
 
     var googleAccounts: [Account] { accounts.accounts.filter(\.usesGoogleLogin) }
@@ -319,6 +323,7 @@ final class CalendarStore: ObservableObject {
             map[key]?.sort { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
         }
         byDay = map
+        WidgetBridge.shared.scheduleWrite()
         if settings.eventAlerts { Task { await scheduleAlerts() } }
     }
 

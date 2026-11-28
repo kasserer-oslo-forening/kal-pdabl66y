@@ -62,6 +62,8 @@ final class WeatherStore: NSObject, ObservableObject, CLLocationManagerDelegate 
         if !force, same, let lastFetch, Date().timeIntervalSince(lastFetch) < 3600 { return }
         do {
             days = try await Self.fetch(lat: coordinate.0, lon: coordinate.1)
+            WidgetBridge.shared.weather = days
+            WidgetBridge.shared.scheduleWrite()
             lastFetch = Date()
             lastCoordinate = coordinate
             error = nil

@@ -77,6 +77,10 @@ struct RootView: View {
                         .sheet(isPresented: $showSets) { CalendarsSheet() }
                         .sheet(isPresented: $showSettings) { SettingsView() }
                 }
+                // Fra widgeten: «+» åpner ny hendelse
+                .onOpenURL { url in
+                    if url.host == "new" { newEvent = EventDraft.at(Date()) }
+                }
             }
         }
         .task {

@@ -7,8 +7,48 @@
 	objects = {
 
 
+/* Begin PBXBuildFile section */
+		CC000000000000000000000B /* AlmanakkWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000001 /* AlmanakkWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CC000000000000000000000D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4DC844ABCCFC0D132D087C1C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC0000000000000000000004;
+			remoteInfo = AlmanakkWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CC000000000000000000000C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CC000000000000000000000B /* AlmanakkWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CC000000000000000000000E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC0000000000000000000004 /* AlmanakkWidgets */;
+			targetProxy = CC000000000000000000000D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin PBXFileReference section */
 		0B8FE8C58B23D2288819C897 /* Almanakk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Almanakk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000001 /* AlmanakkWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AlmanakkWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC000000000000000000000F /* AlmanakkWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "AlmanakkWidgets-Info.plist"; sourceTree = "<group>"; };
+		CC0000000000000000000010 /* Almanakk.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Almanakk.entitlements; sourceTree = "<group>"; };
+		CC0000000000000000000011 /* AlmanakkWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AlmanakkWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -17,10 +57,19 @@
 			path = Almanakk;
 			sourceTree = "<group>";
 		};
+		CC0000000000000000000002 /* AlmanakkWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = AlmanakkWidgets; sourceTree = "<group>"; };
+		CC0000000000000000000003 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		8F51EF3B9040A527832BEBBA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000006 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +82,7 @@
 		86024CAD1E83101D97359D73 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				CC0000000000000000000001 /* AlmanakkWidgets.appex */,
 				0B8FE8C58B23D2288819C897 /* Almanakk.app */,
 			);
 			name = Products;
@@ -41,6 +91,11 @@
 		FAD58DE7366495DB4650CFEF = {
 			isa = PBXGroup;
 			children = (
+				CC0000000000000000000002 /* AlmanakkWidgets */,
+				CC0000000000000000000003 /* Shared */,
+				CC000000000000000000000F /* AlmanakkWidgets-Info.plist */,
+				CC0000000000000000000010 /* Almanakk.entitlements */,
+				CC0000000000000000000011 /* AlmanakkWidgets.entitlements */,
 				63AD9D34F3503826E5F649AE /* Almanakk */,
 				86024CAD1E83101D97359D73 /* Products */,
 			);
@@ -56,13 +111,16 @@
 				25D902C24283AB8CFBAC54DF /* Sources */,
 				8F51EF3B9040A527832BEBBA /* Frameworks */,
 				9B207167E5381C47682C6B4F /* Resources */,
+				CC000000000000000000000C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CC000000000000000000000E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				63AD9D34F3503826E5F649AE /* Almanakk */,
+				CC0000000000000000000003 /* Shared */,
 			);
 			name = Almanakk;
 			packageProductDependencies = (
@@ -70,6 +128,29 @@
 			productName = Almanakk;
 			productReference = 0B8FE8C58B23D2288819C897 /* Almanakk.app */;
 			productType = "com.apple.product-type.application";
+		};
+		CC0000000000000000000004 /* AlmanakkWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC0000000000000000000008 /* Build configuration list for PBXNativeTarget "AlmanakkWidgets" */;
+			buildPhases = (
+				CC0000000000000000000005 /* Sources */,
+				CC0000000000000000000006 /* Frameworks */,
+				CC0000000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				CC0000000000000000000002 /* AlmanakkWidgets */,
+				CC0000000000000000000003 /* Shared */,
+			);
+			name = AlmanakkWidgets;
+			packageProductDependencies = (
+			);
+			productName = AlmanakkWidgets;
+			productReference = CC0000000000000000000001 /* AlmanakkWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -82,6 +163,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					42AEFBAE01D2DFD981F7DA7D = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					CC0000000000000000000004 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -102,6 +186,7 @@
 			projectRoot = "";
 			targets = (
 				42AEFBAE01D2DFD981F7DA7D /* Almanakk */,
+				CC0000000000000000000004 /* AlmanakkWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -114,10 +199,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CC0000000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		25D902C24283AB8CFBAC54DF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -182,6 +281,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Almanakk.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 58JTXHRBED;
@@ -200,7 +300,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3;
+				MARKETING_VERSION = 0.4;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.almanakk;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -214,6 +314,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Almanakk.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 58JTXHRBED;
@@ -232,7 +333,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3;
+				MARKETING_VERSION = 0.4;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.almanakk;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -240,6 +341,62 @@
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
+		};
+		CC0000000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = AlmanakkWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "AlmanakkWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Almanakk;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.4;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.almanakk.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		CC000000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = AlmanakkWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "AlmanakkWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Almanakk;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.4;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.almanakk.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
@@ -258,6 +415,15 @@
 			buildConfigurations = (
 				ADF8D10C1FBA999C12F23879 /* Debug */,
 				6791BF1F1E8A3A0981023556 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CC0000000000000000000008 /* Build configuration list for PBXNativeTarget "AlmanakkWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC0000000000000000000009 /* Debug */,
+				CC000000000000000000000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

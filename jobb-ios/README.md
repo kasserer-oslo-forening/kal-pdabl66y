@@ -21,7 +21,7 @@ Skriptene ligger i `Jobb/Scripts/` og er de samme som Safari-versjonene. Appen l
 
 ## Bygge og installere
 
-**Med betalt Apple Developer Program (anbefalt):** `.github/workflows/jobb-ios.yml` bygger appen og sender den til TestFlight når noe i `jobb-ios/` endres på `main`. Den bruker de samme hemmelighetene som Gjøreliste (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Appen må først opprettes i App Store Connect med bundle-ID `no.sparhell.jobb`.
+**Med betalt Apple Developer Program (anbefalt):** `.github/workflows/jobb-ios.yml` bygger appen og sender den til TestFlight når noe i `jobb-ios/` endres på `main`. Den bruker de samme hemmelighetene som Gjøreliste (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Appen er opprettet i App Store Connect (28.11) med bundle-ID `no.sparhell.jobb`. Installer den fra TestFlight-appen på iPhonen.
 
 **Med gratis Apple-ID (fra Mac):**
 

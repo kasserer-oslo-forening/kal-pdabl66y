@@ -2,7 +2,11 @@
 
 Tar opp møter (også med låst skjerm), transkriberer med Gemini omtrent hvert 20. sekund, oppsummerer og lagrer møtene på telefonen.
 
-## Slik bygger du appen (første gang)
+## Bygg i skyen og installer via TestFlight (anbefalt)
+
+`.github/workflows/referat-ios.yml` bygger appen og sender den til TestFlight hver gang noe i `motelogg-ios/` endres på `main`. Den bruker de samme hemmelighetene som Gjøreliste (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Appen heter Referat i App Store Connect, med bundle-ID `no.sparhell.referat` (widget: `no.sparhell.referat.widget`). Installer den fra TestFlight-appen på iPhonen.
+
+## Slik bygger du appen på Mac (gammel måte, gratis Apple-ID)
 
 1. **Hent filene:** Last ned dette repoet som ZIP (grønn «Code»-knapp → Download ZIP) og pakk det ut.
 2. **Lag prosjektet:** Åpne Xcode → *File → New → Project* → **iOS → App**.

@@ -44,7 +44,7 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     func checkForNewMail(accounts: AccountStore, settings: SettingsStore) async {
         scheduleBackgroundRefresh()
         var unreadTotal = 0
-        for account in accounts.active {
+        for account in accounts.inboxAccounts {
             let prefs = settings.notify(for: account.id)
             guard let mails = try? await MailService(account: account).fetchInbox(limit: 25) else { continue }
             unreadTotal += mails.filter { !$0.isSeen }.count

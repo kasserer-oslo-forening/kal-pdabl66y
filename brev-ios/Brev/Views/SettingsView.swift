@@ -71,6 +71,19 @@ struct SettingsView: View {
                     } label: {
                         Label("Signatur", systemImage: "signature")
                     }
+                    Picker(selection: $settings.undoSendSeconds) {
+                        Text("Av").tag(0)
+                        Text("5 sekunder").tag(5)
+                        Text("10 sekunder").tag(10)
+                        Text("20 sekunder").tag(20)
+                        Text("30 sekunder").tag(30)
+                    } label: {
+                        Label("Angre sending", systemImage: "arrow.uturn.backward")
+                    }
+                } header: {
+                    Text("Skrive")
+                } footer: {
+                    Text("Etter at du trykker send, holdes e-posten igjen så lenge, så du kan angre nederst på skjermen.")
                 }
 
                 Section {
@@ -223,6 +236,37 @@ struct AccountEditView: View {
             }
 
             if !isNew {
+                Section {
+                    Toggle("Vis innboksen", isOn: Binding(
+                        get: { !account.inboxHidden },
+                        set: { show in
+                            account.hideInbox = show ? nil : true
+                            if var saved = accounts.account(account.id) {
+                                saved.hideInbox = account.hideInbox
+                                accounts.upsert(saved)
+                            }
+                            if show { Task { await mail.refresh() } } else { mail.hideInbox(account.id) }
+                        }))
+                    Picker("Svar og send fra", selection: Binding(
+                        get: { account.sendFromID },
+                        set: { id in
+                            account.sendFromID = id
+                            if var saved = accounts.account(account.id) {
+                                saved.sendFromID = id
+                                accounts.upsert(saved)
+                            }
+                        })) {
+                        Text("Denne kontoen").tag(UUID?.none)
+                        ForEach(accounts.accounts.filter { $0.id != account.id }) { other in
+                            Text(other.email).tag(UUID?.some(other.id))
+                        }
+                    }
+                } header: {
+                    Text("Innboks og sending")
+                } footer: {
+                    Text("Slå av «Vis innboksen» hvis e-posten til denne kontoen videresendes til en annen konto, så du ikke ser alt to ganger. Sendt og Kladd vises fortsatt, og du kan sende fra kontoen. «Svar og send fra» gjør at svar på e-post i denne kontoen sendes fra en annen adresse, for eksempel at Gmail-svar går ut fra tor@sparhell.no.")
+                }
+
                 Section {
                     Toggle("Pause kontoen", isOn: Binding(
                         get: { account.isPaused },

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import SwiftMail
 
 /// Felles innboks for alle kontoer. Det skjermene leser fra.
@@ -209,6 +210,86 @@ final class MailStore: ObservableObject {
         if let old = services.removeValue(forKey: accountID) { Task { await old.disconnect() } }
     }
 
+    /// Skjuler innboksen til en konto (e-posten fjernes fra lista, Sendt/Kladd beholdes)
+    func hideInbox(_ accountID: UUID) {
+        items.removeAll { $0.accountID == accountID }
+        if accountFilter == accountID { accountFilter = nil }
+    }
+
+    // MARK: Sende med angre
+
+    struct PendingSend: Identifiable {
+        let id = UUID()
+        let email: Email
+        let accountID: UUID
+        let context: ComposeContext
+        let deadline: Date
+    }
+
+    /// E-post som venter på å bli sendt (angre-boblen nederst)
+    @Published private(set) var pendingSend: PendingSend?
+    /// Skrivevindu som skal åpnes igjen (etter «Angre» eller feil ved sending)
+    @Published var reopenCompose: ComposeContext?
+
+    /// Sender etter innstilt antall sekunder, så det går an å angre
+    func queueSend(_ email: Email, from accountID: UUID, context: ComposeContext) {
+        if let earlier = pendingSend { Task { await deliver(earlier) } }
+        let delay = settings.undoSendSeconds
+        let pending = PendingSend(email: email, accountID: accountID, context: context,
+                                  deadline: Date().addingTimeInterval(Double(delay)))
+        guard delay > 0 else {
+            Task { await deliver(pending) }
+            return
+        }
+        pendingSend = pending
+        Task {
+            try? await Task.sleep(for: .seconds(delay))
+            guard pendingSend?.id == pending.id else { return }   // angret eller allerede sendt
+            pendingSend = nil
+            await deliver(pending)
+        }
+    }
+
+    func undoSend() {
+        guard let pending = pendingSend else { return }
+        pendingSend = nil
+        reopenCompose = pending.context
+    }
+
+    private func deliver(_ pending: PendingSend) async {
+        if pendingSend?.id == pending.id { pendingSend = nil }
+        guard let account = accounts.account(pending.accountID) else { return }
+        do {
+            try await service(for: account).send(pending.email)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            if let draft = pending.context.draft { await deleteDraft(draft) }
+            folderItems[.sent] = nil   // hentes på nytt neste gang Sendt åpnes
+        } catch {
+            actionError = "E-posten ble ikke sendt: " + Self.describe(error)
+            reopenCompose = pending.context
+        }
+    }
+
+    // MARK: Kladd
+
+    func saveDraft(_ email: Email, from accountID: UUID, replacing old: MailItem?) async {
+        guard let account = accounts.account(accountID) else { return }
+        do {
+            try await service(for: account).saveDraft(email)
+            if let old { await deleteDraft(old) }
+            folderItems[.drafts] = nil
+            if scope == .folder(.drafts) { await loadFolder(.drafts) }
+        } catch {
+            actionError = "Kladden ble ikke lagret: " + Self.describe(error)
+        }
+    }
+
+    func deleteDraft(_ item: MailItem) async {
+        guard let svc = service(item.accountID) else { return }
+        try? await svc.deleteDraft(item.uid, in: item.folder)
+        folderItems[.drafts]?.removeAll { $0.id == item.id }
+    }
+
     // MARK: Hente
 
     func refresh() async {
@@ -223,7 +304,7 @@ final class MailStore: ObservableObject {
 
         var fetched: [MailItem] = []
         var failed: Set<UUID> = []
-        let list = accounts.active.map { ($0.id, service(for: $0)) }
+        let list = accounts.inboxAccounts.map { ($0.id, service(for: $0)) }
 
         await withTaskGroup(of: FetchResult.self) { group in
             for (id, svc) in list {
@@ -245,7 +326,8 @@ final class MailStore: ObservableObject {
         }
 
         // Behold det vi allerede har for kontoer som feilet, og gjenbruk forhåndsvisninger
-        let kept = items.filter { failed.contains($0.accountID) }
+        let shown = Set(accounts.inboxAccounts.map(\.id))
+        let kept = items.filter { failed.contains($0.accountID) && shown.contains($0.accountID) }
         let previews = Dictionary(items.compactMap { i in i.preview.map { (i.id, $0) } }, uniquingKeysWith: { a, _ in a })
         items = (fetched.map { var i = $0; i.preview = previews[i.id]; return i } + kept)
             .sorted { $0.date > $1.date }

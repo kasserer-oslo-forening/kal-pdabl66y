@@ -11,6 +11,25 @@ struct ComposeContext: Identifiable {
     var body = ""
     var inReplyTo: MessageID?
     var references: [MessageID] = []
+    /// Kladden dette skrivevinduet er åpnet fra (slettes når e-posten sendes eller lagres på nytt)
+    var draft: MailItem?
+    /// Signaturen som står i teksten nå (nil = ikke satt inn ennå)
+    var insertedSignature: String?
+    /// «Fra» er allerede valgt (ikke bytt til «send fra»-kontoen igjen)
+    var accountResolved = false
+
+    /// Åpner en lagret kladd for videre redigering
+    static func fromDraft(_ item: MailItem, _ message: Message?) -> ComposeContext {
+        var c = ComposeContext(accountID: item.accountID)
+        c.to = MailItem.all(item.info.toAddresses).map(\.address).joined(separator: ", ")
+        c.cc = MailItem.all(item.info.ccAddresses).map(\.address).joined(separator: ", ")
+        c.subject = item.info.subject ?? ""
+        c.body = bodyText(message)
+        c.draft = item
+        c.insertedSignature = ""
+        c.accountResolved = true
+        return c
+    }
 
     static func new(accountID: UUID?) -> ComposeContext {
         ComposeContext(accountID: accountID)
@@ -75,10 +94,8 @@ struct ComposeView: View {
 
     @State private var context: ComposeContext
     @State private var showCc = false
-    @State private var sending = false
     @State private var error: String?
-    /// Signaturen som står i teksten nå (så den kan byttes når «Fra» endres)
-    @State private var insertedSignature: String?
+    @State private var confirmCancel = false
     @FocusState private var focus: Field?
 
     private enum Field { case to, subject, body }
@@ -93,7 +110,14 @@ struct ComposeView: View {
     }
 
     private var canSend: Bool {
-        account != nil && !Self.addresses(context.to).isEmpty && !sending
+        account != nil && !Self.addresses(context.to).isEmpty
+    }
+
+    /// Noe er skrevet (utover signaturen)
+    private var hasContent: Bool {
+        let body = context.body.replacingOccurrences(of: context.insertedSignature ?? "", with: "")
+        return !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !context.subject.isEmpty || !context.to.isEmpty
     }
 
     var body: some View {
@@ -144,21 +168,41 @@ struct ComposeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Avbryt") { dismiss() }
+                    Button("Avbryt") {
+                        if hasContent { confirmCancel = true } else { dismiss() }
+                    }
+                    // Som i Apple Mail: slett eller lagre kladden
+                    .confirmationDialog("", isPresented: $confirmCancel, titleVisibility: .hidden) {
+                        Button(context.draft == nil ? "Slett kladd" : "Slett kladden", role: .destructive) {
+                            if let old = context.draft { Task { await mail.deleteDraft(old) } }
+                            dismiss()
+                        }
+                        Button("Lagre kladd") {
+                            if let account, let email = buildEmail(account) {
+                                let old = context.draft
+                                Task { await mail.saveDraft(email, from: account.id, replacing: old) }
+                            }
+                            dismiss()
+                        }
+                        Button("Fortsett å skrive", role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if sending {
-                        ProgressView()
-                    } else {
-                        Button { Task { await send() } } label: {
-                            Image(systemName: "paperplane.fill")
-                        }
-                        .disabled(!canSend)
+                    Button { send() } label: {
+                        Image(systemName: "arrow.up.circle.fill")
                     }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canSend)
+                    .accessibilityLabel("Send")
                 }
             }
             .onAppear {
-                if insertedSignature == nil { applySignature() }
+                if !context.accountResolved {
+                    // Gmail-svar kan sendes fra tor@sparhell.no («Svar og send fra» på kontoen)
+                    context.accountID = accounts.sendingAccount(for: context.accountID)?.id
+                    context.accountResolved = true
+                }
+                if context.insertedSignature == nil { applySignature() }
                 focus = context.to.isEmpty ? .to : .body
             }
             .onChange(of: context.accountID) { _, _ in applySignature() }
@@ -175,12 +219,14 @@ struct ComposeView: View {
     private func applySignature() {
         let text = account?.signature?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let block = text.isEmpty ? "" : "\n\n-- \n" + text
-        if let old = insertedSignature, !old.isEmpty, let range = context.body.range(of: old) {
+        if let old = context.insertedSignature, !old.isEmpty, let range = context.body.range(of: old) {
             context.body.replaceSubrange(range, with: block)
-        } else if insertedSignature == nil || insertedSignature == "" {
+        } else if context.insertedSignature == nil {
+            context.body = block + context.body
+        } else if context.insertedSignature == "", context.draft == nil {
             context.body = block + context.body
         }
-        insertedSignature = block
+        context.insertedSignature = block
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
@@ -195,11 +241,7 @@ struct ComposeView: View {
         }
     }
 
-    private func send() async {
-        guard let account else { return }
-        sending = true
-        defer { sending = false }
-
+    private func buildEmail(_ account: Account) -> Email? {
         var email = Email(
             sender: EmailAddress(name: account.displayName.isEmpty ? nil : account.displayName,
                                  address: account.email),
@@ -214,13 +256,14 @@ struct ComposeView: View {
             headers["References"] = context.references.map(\.description).joined(separator: " ")
         }
         if !headers.isEmpty { email.additionalHeaders = headers }
+        return email
+    }
 
-        do {
-            try await mail.send(email, from: account.id)
-            dismiss()
-        } catch {
-            self.error = MailStore.describe(error)
-        }
+    /// Lukker vinduet med en gang; e-posten sendes etter angre-tiden (Innstillinger → Angre sending)
+    private func send() {
+        guard let account, let email = buildEmail(account) else { return }
+        mail.queueSend(email, from: account.id, context: context)
+        dismiss()
     }
 
     static func addresses(_ text: String) -> [String] {

@@ -55,6 +55,8 @@ final class SettingsStore: ObservableObject {
     @Published var eventAlertMinutes: Int { didSet { save() } }
     /// Gjøremål: la Brev foreslå gjøremål automatisk fra ny e-post (Apple-modellen på telefonen)
     @Published var suggestTasks: Bool { didSet { save() } }
+    /// Angre sending: hvor mange sekunder e-posten holdes igjen (0 = av)
+    @Published var undoSendSeconds: Int { didSet { save() } }
 
     func notify(for accountID: UUID) -> AccountNotify {
         mailNotifications[accountID.uuidString] ?? AccountNotify()
@@ -90,6 +92,7 @@ final class SettingsStore: ObservableObject {
         var eventAlerts: Bool? = nil
         var eventAlertMinutes: Int? = nil
         var suggestTasks: Bool? = nil
+        var undoSendSeconds: Int? = nil
     }
 
     private let key = "brev.settings"
@@ -122,6 +125,7 @@ final class SettingsStore: ObservableObject {
         eventAlerts = s.eventAlerts ?? false
         eventAlertMinutes = s.eventAlertMinutes ?? 10
         suggestTasks = s.suggestTasks ?? false
+        undoSendSeconds = s.undoSendSeconds ?? 5
         filters = s.filters
         loading = false
     }
@@ -149,7 +153,7 @@ final class SettingsStore: ObservableObject {
                        appearance: appearance, showWeather: showWeather, weatherPlace: weatherPlace,
                        mailNotifications: mailNotifications, badgeUnread: badgeUnread,
                        eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes,
-                       suggestTasks: suggestTasks)
+                       suggestTasks: suggestTasks, undoSendSeconds: undoSendSeconds)
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: key)
         }

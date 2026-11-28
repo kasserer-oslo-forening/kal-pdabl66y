@@ -25,6 +25,12 @@ struct Account: Codable, Identifiable, Hashable, Sendable {
     /// Pauset konto: hentes ikke, og e-posten vises ikke i Brev (lagres som valgfri for eldre data)
     var paused: Bool?
     var isPaused: Bool { paused == true }
+    /// Innboksen vises ikke i Brev (f.eks. fordi e-posten videresendes til en annen konto).
+    /// Sendt og Kladd vises fortsatt, og kontoen kan brukes til å sende.
+    var hideInbox: Bool?
+    var inboxHidden: Bool { hideInbox == true }
+    /// Svar og ny e-post fra denne kontoen sendes fra en annen konto (f.eks. Gmail → tor@sparhell.no)
+    var sendFromID: UUID?
 
     var color: Color { Theme.accountColors[colorIndex % Theme.accountColors.count] }
 

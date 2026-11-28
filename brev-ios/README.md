@@ -65,3 +65,8 @@ Krever iOS 18 og Xcode 16 eller nyere.
 
 ## Pause en konto (0.7)
 Innstillinger → kontoen → «Pause kontoen» (eller sveip mot høyre på kontoen). Kontoen hentes ikke og e-posten skjules i Brev. Ingenting slettes på serveren.
+
+## Angre sending, kladd og «send fra» (0.8)
+- Innstillinger → Angre sending (standard 5 s). E-posten holdes igjen, og «Angre sending» vises nederst.
+- Avbryt i skrivevinduet spør «Slett kladd / Lagre kladd» som i Apple Mail. Kladder lagres i kontoens Kladd-mappe på serveren og åpnes fra Kladd.
+- På hver konto: «Vis innboksen» (av for tor@sparhell.no når den videresendes til Gmail) og «Svar og send fra» (Gmail-svar sendes fra tor@sparhell.no via SMTP, og havner i Sendt der).

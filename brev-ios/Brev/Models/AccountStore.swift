@@ -14,6 +14,15 @@ final class AccountStore: ObservableObject {
 
     /// Kontoene som ikke er pauset (de som hentes og vises)
     var active: [Account] { accounts.filter { !$0.isPaused } }
+    /// Aktive kontoer med innboks som vises
+    var inboxAccounts: [Account] { active.filter { !$0.inboxHidden } }
+
+    /// Kontoen det faktisk skal sendes fra når man skriver «fra» denne kontoen
+    func sendingAccount(for id: UUID?) -> Account? {
+        guard let id, let acc = account(id) else { return active.first }
+        if let via = acc.sendFromID, let target = account(via), !target.isPaused { return target }
+        return acc
+    }
 
     func setPaused(_ id: UUID, _ paused: Bool) {
         guard var acc = account(id) else { return }

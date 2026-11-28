@@ -102,6 +102,13 @@ struct InboxView: View {
                     Task { await mail.move(item, to: folder) }
                 }
             }
+            .onChange(of: mail.reopenCompose?.id) { _, id in
+                if id != nil, let ctx = mail.reopenCompose {
+                    compose = ctx
+                    mail.reopenCompose = nil
+                }
+            }
+            .overlay(alignment: .bottom) { UndoSendBar() }
             .alert("Det gikk ikke", isPresented: Binding(
                 get: { mail.actionError != nil },
                 set: { if !$0 { mail.actionError = nil } })
@@ -130,7 +137,18 @@ struct InboxView: View {
                            snoozedUntil: mail.snoozeDate(for: item),
                            hasSuggestion: mail.suggestion(for: item.id) != nil,
                            task: tasks.task(for: item))
-                    .background { NavigationLink(value: item) { EmptyView() }.opacity(0) }
+                    .background {
+                        if mail.scope != .folder(.drafts) {
+                            NavigationLink(value: item) { EmptyView() }.opacity(0)
+                        }
+                    }
+                    // Kladd åpnes i skrivevinduet (gjelder bare i Kladd-mappen)
+                    .simultaneousGesture(TapGesture().onEnded {
+                        Task {
+                            let message = try? await mail.message(for: item)
+                            compose = .fromDraft(item, message)
+                        }
+                    }, including: mail.scope == .folder(.drafts) ? .all : .subviews)
                 .modifier(DirectSwipe(enabled: settings.directSwipe,
                                       left: settings.swipeLeftFirst,
                                       right: settings.swipeRightFirst,
@@ -259,7 +277,7 @@ struct InboxView: View {
 
     private var showAccountDots: Bool {
         if case .account = mail.scope { return false }
-        return mail.accountFilter == nil && accounts.active.count > 1
+        return mail.accountFilter == nil && accounts.inboxAccounts.count > 1
     }
 
     /// ☰-menyen: alle innbokser eller én konto
@@ -267,7 +285,7 @@ struct InboxView: View {
         Menu {
             Section("Innbokser") {
                 accountButton(nil, "Alle innbokser", "tray.2")
-                ForEach(accounts.active) { acc in
+                ForEach(accounts.inboxAccounts) { acc in
                     accountButton(acc.id, acc.label, "tray")
                 }
             }
@@ -631,6 +649,41 @@ struct WelcomeView: View {
         }
         .sheet(item: $editing) { account in
             NavigationStack { AccountEditView(account: account, isNew: true) }
+        }
+    }
+}
+
+
+/// «Sender … Angre» nederst, som «Angre sending» i Apple Mail
+struct UndoSendBar: View {
+    @EnvironmentObject var mail: MailStore
+
+    var body: some View {
+        if let pending = mail.pendingSend {
+            TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+                let left = max(0, Int(ceil(pending.deadline.timeIntervalSince(timeline.date))))
+                HStack(spacing: 14) {
+                    ProgressView(value: Double(left),
+                                 total: Double(max(mail.settings.undoSendSeconds, 1)))
+                        .progressViewStyle(.circular)
+                        .controlSize(.small)
+                        .overlay { Text("\(left)").font(.caption2.monospacedDigit()) }
+                    Text("Sender …")
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 12)
+                    Button("Angre sending") {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        withAnimation(.snappy) { mail.undoSend() }
+                    }
+                    .fontWeight(.semibold)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }

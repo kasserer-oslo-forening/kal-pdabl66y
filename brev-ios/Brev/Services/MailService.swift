@@ -205,6 +205,25 @@ actor MailService {
         }
     }
 
+    // MARK: Kladd
+
+    /// Lagrer en kladd i Kladd-mappen. Returnerer ingenting; gammel kladd slettes av den som kaller.
+    func saveDraft(_ email: Email) async throws {
+        let name = try await folderName(.drafts)
+        try await inMailbox(name) { server, _ in
+            _ = try await server.append(email: email, to: name, flags: [.draft, .seen])
+        }
+    }
+
+    /// Sletter en kladd helt (kladder skal ikke i papirkurven)
+    func deleteDraft(_ uid: UInt32, in mailbox: String) async throws {
+        try await inMailbox(mailbox) { server, _ in
+            let ids = self.set(uid)
+            try await server.store(flags: [.deleted], on: ids, operation: .add)
+            try await server.expunge(messages: ids)
+        }
+    }
+
     // MARK: Sende
 
     func send(_ email: Email) async throws {

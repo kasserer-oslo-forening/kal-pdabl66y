@@ -39,3 +39,9 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 - **FIDO og GTPS** åpner på neste tog/lok når appen kommer fram etter mer enn 30 minutter, med mindre du selv har gått et annet sted.
 - **Sirkulærer:** et oransje banner på Dagsverk og Tog når du har sirkulærer som må kvitteres. Banneret åpner Ordrekontroll i TOPAS, der du leser og kvitterer selv.
 - **TPO:** ramme vises med navn og tid. Ledige tjenester hentes 31 dager fram og vises i en kalender sammen med dagsverkene dine og private avtaler fra Almanakk. Almanakk deler dem gjennom den delte nøkkelringen `58JTXHRBED.no.sparhell.almanakk.shared`, se `Jobb.entitlements` og steget i workflowen. Kalenderen viser om en tjeneste passer, krasjer eller gir under 11 timer hvile.
+
+## Kollegaer og Kontakter
+- **I Dagsverk** står kollegaene som infolinjer ved riktig tog, for eksempel «Du tar over fra …» før toget og «… tar over etter deg på Alnabru» etter. Trykk på navnet for å ringe. Nummeret kommer fra telefonlista.
+- **Kontakter:** *Mer → Synk kolleger til Kontakter* legger alle i telefonlista inn i Kontakter som «Fornavn CN Etternavn» (firma CargoNet, stilling «Lokfører, depot», gruppe «CargoNet»). Første gang spør iOS om tilgang. Etter det synkes det av seg selv hver gang telefonlista hentes på nytt.
+  - Kontakter du har lagret selv med samme nummer, endres ikke.
+  - Ingen kontakter slettes.

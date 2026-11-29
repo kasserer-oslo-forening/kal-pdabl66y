@@ -13,6 +13,7 @@ final class WebStore: NSObject, ObservableObject {
     private var pendingTrain: (id: String, date: String)?
     private var phonebookPending = false
     @Published var phonebookStatus: String = ""
+    @Published var contactsStatus: String = ""
     @Published var tpo: TPOSnapshot? = TPOStore.load()
     @Published var tpoStatus: String = ""
     @Published var tpoFetchedAt: Date?
@@ -103,6 +104,7 @@ final class WebStore: NSObject, ObservableObject {
                         let changed = Phonebook.save(lines, source: source)
                         self.phonebookStatus = "Telefonliste: \(lines.count) personer"
                         if changed { self.phonebookChanged() }
+                        self.syncContacts(userInitiated: false)
                     }
                 case .failure(let error):
                     self.phonebookStatus = "Telefonliste: \(error.localizedDescription)"
@@ -163,6 +165,32 @@ final class WebStore: NSObject, ObservableObject {
             runBriefing(force: true)
         } else {
             runBriefing()
+        }
+    }
+
+    /// Legg kollegaene inn i Kontakter som «Fornavn CN Etternavn». Første gang spør iOS om lov;
+    /// etter det synkes det av seg selv hver gang telefonlista er hentet på nytt.
+    func syncContacts(userInitiated: Bool) {
+        guard userInitiated || ContactsSync.enabled else { return }
+        let lines = Phonebook.load()
+        guard !lines.isEmpty else { contactsStatus = "Telefonlista er ikke hentet ennå"; return }
+        Task {
+            guard await ContactsSync.requestAccess() else {
+                contactsStatus = "Jobb har ikke tilgang til Kontakter (Innstillinger › Apper › Jobb)"
+                return
+            }
+            ContactsSync.enabled = true
+            contactsStatus = "Synker kontakter …"
+            do {
+                let r = try await Task.detached(priority: .utility) { try ContactsSync.sync(lines) }.value
+                var deler: [String] = []
+                if r.nye > 0 { deler.append("\(r.nye) nye") }
+                if r.oppdatert > 0 { deler.append("\(r.oppdatert) oppdatert") }
+                if r.finnesFraFor > 0 { deler.append("\(r.finnesFraFor) har du fra før") }
+                contactsStatus = "Kontakter: " + (deler.isEmpty ? "alt er oppdatert" : deler.joined(separator: ", "))
+            } catch {
+                contactsStatus = "Kontakter: \(error.localizedDescription)"
+            }
         }
     }
 

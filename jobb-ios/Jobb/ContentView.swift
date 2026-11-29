@@ -81,6 +81,10 @@ struct SitePage: View {
                                       systemImage: "person.crop.circle.badge.checkmark")
                             }
                             if !store.phonebookStatus.isEmpty { Text(store.phonebookStatus) }
+                            Button { store.syncContacts(userInitiated: true) } label: {
+                                Label("Synk kolleger til Kontakter", systemImage: "person.crop.circle.badge.plus")
+                            }
+                            if !store.contactsStatus.isEmpty { Text(store.contactsStatus) }
                         } label: {
                             Label("Mer", systemImage: "ellipsis.circle")
                         }

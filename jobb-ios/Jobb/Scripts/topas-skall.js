@@ -166,6 +166,9 @@
   .seg button.on { background: var(--acc); color: var(--bg); font-weight: 700; }
   .circban { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 14px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
   .circban b { font-size: 16px; } .circban .grow { font-size: 13px; opacity: .85; }
+  .pinfo { display: flex; gap: 8px; align-items: baseline; padding: 4px 10px 8px 62px; font-size: 14px; color: var(--mut); list-style: none; }
+  .pinfo .pico { color: var(--dim); }
+  .plink { color: var(--acc); font-weight: 600; text-decoration: none; }
   .lokban { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 11px 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 15px; }
   .info { background: var(--surf); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
   .irow { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
@@ -401,16 +404,25 @@
       const key = x.employeeNumber + '|' + x.trainId;
       if (seen.has(key)) return;
       const leg = mine.find((t) => trainNo(t.display) === trainNo(x.trainId));
-      let rel = 'på ' + x.trainId;
-      if (leg && x.endStation === leg.startStation) rel = `kjører ${x.trainId} før deg, du tar over på ${shortName(leg.startStationName)}`;
-      else if (leg && x.startStation === leg.endStation) rel = `tar over ${x.trainId} etter deg på ${shortName(leg.endStationName)}`;
+      let rel = 'på ' + x.trainId, kind = 'other';
+      if (leg && x.endStation === leg.startStation) { kind = 'before'; rel = `kjører ${x.trainId} før deg, du tar over på ${shortName(leg.startStationName)}`; }
+      else if (leg && x.startStation === leg.endStation) { kind = 'after'; rel = `tar over ${x.trainId} etter deg på ${shortName(leg.endStationName)}`; }
       else if (x.startStation && x.endStation) rel = `${x.trainId} ${x.startStation}–${x.endStation}`;
       const hit = lookupPhone(x.firstName, x.lastName);
-      seen.set(key, { emp: x.employeeNumber, name: [x.firstName, x.lastName].filter(Boolean).join(' '), role: x.roleOnBoard || '', duty: x.dutyId || '', gsmr: x.gsmrNumber || '', listTel: hit ? hit.tel : '', rel, verne: x.isVerneombud, akan: x.isAkanContact });
+      seen.set(key, { emp: x.employeeNumber, name: [x.firstName, x.lastName].filter(Boolean).join(' '), role: x.roleOnBoard || '', duty: x.dutyId || '', gsmr: x.gsmrNumber || '', listTel: hit ? hit.tel : '', rel, kind, train: trainNo(x.trainId), leg, legStart: leg && shortName(leg.startStationName), legEnd: leg && shortName(leg.endStationName), role2: x.roleOnBoard || '', verne: x.isVerneombud, akan: x.isAkanContact });
     };
     for (const t of tasksOf(p)) { const s = t.staffOnboardAggregate; (Array.isArray(s) ? s : s ? [s] : []).forEach(add); }
     for (const t of mine) { const c = S.trains[trainNo(t.display) + '|' + date]; ((c && c.data && c.data.staffOnboardAggregate) || []).forEach(add); }
     return [...seen.values()];
+  }
+
+  // Kollega som infolinje i dagslista; navnet ringer (nummer fra telefonlista)
+  const PERSON = '\u0000P\u0000';
+  const roleName = (r) => ({ CONDUCTOR: 'konduktør', DRIVER: 'lokfører', TRAINEE: 'aspirant' }[String(r).toUpperCase()] || String(r).toLowerCase());
+  function personLine(text, c) {
+    const tel = tels[c.emp] || c.listTel;
+    const name = tel ? `<a class="plink" href="${esc(telHref(tel))}">${esc(c.name || 'Ukjent')}</a>` : `<b>${esc(c.name || 'Ukjent')}</b>`;
+    return `<li class="pinfo"><span class="pico" aria-hidden="true">↳</span><span>${text.replace(PERSON, name)}${c.duty ? ` <span class="dim">· dv ${esc(c.duty)}</span>` : ''}</span></li>`;
   }
 
   function renderPeople(list) {
@@ -454,7 +466,7 @@
       const url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + voTog.join(',') + '&dato=' + isoDate(p.date);
       h += `<a class="vo-link" href="${esc(url)}" target="_blank" rel="noopener"><b>Vognopptak</b><span>${esc(voTog.join(', '))}</span><span aria-hidden="true">›</span></a>`;
     }
-    h += renderPeople(colleagues(p));
+    const folk = colleagues(p);
     const t0 = now();
     let curIdx = -1;
     const today = isToday(p);
@@ -478,11 +490,19 @@
       }
       const cls = ['task', drive ? 'drive' : '', isNow ? 'now' : '', done && !isNow ? 'done' : ''].join(' ');
       const attrs = drive ? `data-act="train" data-id="${esc(trainNo(t.display))}" data-date="${esc(isoDate(p.date))}"` : '';
-      return `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
+      const mine = drive ? folk.filter((c) => c.train === trainNo(t.display)) : [];
+      const before = mine.filter((c) => c.kind === 'before').map((c) => personLine(`Du tar over fra ${PERSON} på ${esc(c.legStart || '')}`, c)).join('');
+      const after = mine.filter((c) => c.kind !== 'before').map((c) => c.kind === 'after'
+        ? personLine(`${PERSON} tar over etter deg på ${esc(c.legEnd || '')}`, c)
+        : personLine(`${PERSON}${c.role2 ? ' (' + esc(roleName(c.role2)) + ')' : ''} er også på toget`, c)).join('');
+      return before + `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
         <div class="t-time"><b>${hm(t.startTime)}</b><span>${hm(t.endTime)}</span></div>
         <div class="t-main"><b class="${drive ? '' : 'light'}">${esc(taskTitle(t))}</b><span>${esc(taskSub(t))}</span></div>
-        ${live}${isNow ? '<span class="pill">NÅ</span>' : ''}</button></li>`;
+        ${live}${isNow ? '<span class="pill">NÅ</span>' : ''}</button></li>` + after;
     }).join('') + '</ol>';
+    // kollegaer som ikke hører til et av dine tog
+    const loose = folk.filter((c) => !tasks.some((t) => t.type === 'DRIVING.TRAIN' && trainNo(t.display) === c.train));
+    if (loose.length) h += '<ol class="list">' + loose.map((c) => personLine(`${PERSON} – ${esc(c.rel)}`, c)).join('') + '</ol>';
     h += `<div class="xs dim" style="padding:8px 6px">Oppdatert ${hm(new Date(S.planAt).toISOString())}</div>`;
     return h;
   }

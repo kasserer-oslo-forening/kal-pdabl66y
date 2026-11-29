@@ -10,3 +10,4 @@ Samme data og strekformat for tegninger som iPhone-appen og nettsiden.
 - Signeres med nøkkelen i GitHub-hemmelighetene `ANDROID_KEYSTORE_B64` og `ANDROID_KEYSTORE_PASSWORD` (alias `hjem`).
   Samme nøkkel må brukes hver gang, ellers må appen avinstalleres før oppdatering. Nøkkelen ligger aldri i repoet.
 - Posisjonen for været settes fra iPhone-appen eller nettsiden.
+- Hemmelighetene ble lagt inn 29.11.2026.

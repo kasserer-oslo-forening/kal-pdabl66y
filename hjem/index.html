@@ -14,127 +14,188 @@
 <title>Hjem</title>
 <style>
 :root{
-  --bg:#f2f2f7; --card:#ffffff; --fg:#000; --fg2:rgba(60,60,67,.6); --fg3:rgba(60,60,67,.3);
-  --sep:rgba(60,60,67,.18); --fill:rgba(120,120,128,.12); --tint:#007aff; --red:#ff3b30; --green:#34c759; --orange:#ff9500; --pink:#ff2d55;
-  --r:12px; color-scheme:light dark;
+  --bg:#f2f2f7; --card:#fff; --card2:#f2f2f7; --fg:#000; --fg2:rgba(60,60,67,.6); --fg3:rgba(60,60,67,.3);
+  --sep:rgba(60,60,67,.18); --fill:rgba(120,120,128,.12); --tint:#007aff; --red:#ff3b30; --green:#34c759; --orange:#ff9500;
+  --pink:#ff2d55; --yellow:#ffcc00;
+  --rad:150px; --gap:16px; --kol:6; --r:22px; color-scheme:light dark;
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#000; --card:#1c1c1e; --fg:#fff; --fg2:rgba(235,235,245,.6); --fg3:rgba(235,235,245,.3);
-  --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --tint:#0a84ff; --red:#ff453a; --green:#30d158; --orange:#ff9f0a; --pink:#ff375f}}
+  --bg:#000; --card:#1c1c1e; --card2:#2c2c2e; --fg:#fff; --fg2:rgba(235,235,245,.6); --fg3:rgba(235,235,245,.3);
+  --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --tint:#0a84ff; --red:#ff453a; --green:#30d158; --orange:#ff9f0a;
+  --pink:#ff375f; --yellow:#ffd60a}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--fg)}
-body{font-size:17px;line-height:1.3;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-font-smoothing:antialiased}
-button{font:inherit;color:var(--tint);background:none;border:0;padding:0;cursor:pointer;min-height:44px}
+body{font-size:16px;line-height:1.3;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+button{font:inherit;color:var(--tint);background:none;border:0;padding:0;cursor:pointer}
 input,select{font:inherit;color:var(--fg)}
-h2{font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.02em;color:var(--fg2);margin:0 0 6px 16px}
-.wrap{max-width:1400px;margin:0 auto}
-.grid{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
-.col{display:flex;flex-direction:column;gap:22px;min-width:0}
-.card{background:var(--card);border-radius:var(--r);overflow:hidden}
-.pad{padding:14px 16px}
-.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 16px;position:relative}
-.row+.row::before{content:"";position:absolute;top:0;left:52px;right:0;border-top:.5px solid var(--sep)}
-.row.plain+.row.plain::before{left:16px}
 .muted{color:var(--fg2)}
-.small{font-size:15px}
-.tiny{font-size:13px}
+.wrap{max-width:1600px;margin:0 auto}
+
 /* topp */
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:4px 4px 14px}
-.klokke{font-size:34px;font-weight:700;letter-spacing:.01em;line-height:1.1}
-.dato{color:var(--fg2);font-size:17px}
-.toppknapper{display:flex;gap:6px}
-.ikonknapp{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;font-size:20px}
-/* vær */
-.vaer-naa{display:flex;align-items:center;gap:14px;padding:14px 16px 6px}
-.vaer-naa .sym{font-size:52px;line-height:1}
-.vaer-naa .temp{font-size:48px;font-weight:300;line-height:1}
-.vaer-naa .info{display:flex;flex-direction:column;gap:2px}
-.timer{display:flex;gap:0;overflow-x:auto;padding:6px 8px 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.timer::-webkit-scrollbar{display:none}
-.time{flex:0 0 auto;width:54px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px}
-.time .s{font-size:24px}
-.time .p{font-size:12px;color:var(--tint);min-height:14px}
-/* lister */
-.sjekk{width:24px;height:24px;border-radius:12px;border:1.5px solid var(--fg3);flex:0 0 24px;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 2px 14px;min-height:44px}
+.top h1{font-size:28px;font-weight:700;margin:0}
+.knapper{display:flex;gap:4px;align-items:center}
+.ikonknapp{min-width:44px;height:44px;border-radius:22px;display:grid;place-items:center;font-size:19px;padding:0 10px}
+.pille{height:36px;padding:0 16px;border-radius:18px;background:var(--fill);color:var(--fg);font-weight:600;font-size:15px}
+.pille.blaa{background:var(--tint);color:#fff}
+
+/* rutenett */
+.rute{display:grid;grid-template-columns:repeat(var(--kol),minmax(0,1fr));grid-auto-rows:var(--rad);gap:var(--gap);grid-auto-flow:dense}
+.flis{background:var(--card);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden;display:flex;flex-direction:column;min-width:0;min-height:0}
+.flis-topp{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--fg2);text-transform:uppercase;letter-spacing:.02em;margin-bottom:8px;flex:0 0 auto;min-height:18px}
+.flis-topp .ik{font-size:14px}
+.flis-topp .hoyre{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
+.flis-innhold{flex:1;min-height:0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+.flis-innhold::-webkit-scrollbar{display:none}
+.tom{color:var(--fg2);font-size:15px}
+.stor-tall{font-size:32px;font-weight:700;letter-spacing:-.01em;line-height:1.05}
+
+/* redigering */
+body.rediger .flis{animation:vrikk .28s ease-in-out infinite alternate;cursor:grab;touch-action:none}
+body.rediger .flis:nth-child(2n){animation-delay:-.14s}
+body.rediger .flis .flis-innhold,body.rediger .flis .hoyre{pointer-events:none}
+body.rediger .flis.drar{opacity:.9;z-index:20;animation:none;scale:1.04;box-shadow:0 18px 40px rgba(0,0,0,.25);cursor:grabbing}
+@keyframes vrikk{from{rotate:-.5deg}to{rotate:.5deg}}
+.rkn{position:absolute;z-index:5;width:30px;height:30px;border-radius:15px;display:none;place-items:center;font-size:17px;font-weight:700;background:var(--card2);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+body.rediger .rkn{display:grid}
+body.rediger .flis-topp{padding-left:30px}
+@media (max-width:699px){.top h1{font-size:22px}}
+.rkn.fjern{top:8px;left:8px;background:#8e8e93;color:#fff}
+.rkn.str{bottom:8px;right:8px}
+.rkn.inn{top:8px;right:8px}
+.leggtil-flis{border:2px dashed var(--fg3);background:transparent;border-radius:var(--r);display:none;place-items:center;color:var(--fg2);font-weight:600;font-size:16px;grid-column:span 2}
+body.rediger .leggtil-flis{display:grid}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* rader i fliser */
+.rad{display:flex;align-items:center;gap:10px;min-height:40px;position:relative}
+.rad+.rad::before{content:"";position:absolute;top:0;left:32px;right:0;border-top:.5px solid var(--sep)}
+.sjekk{width:22px;height:22px;border-radius:11px;border:1.5px solid var(--fg3);flex:0 0 22px;display:grid;place-items:center}
 .done .sjekk{background:var(--tint);border-color:var(--tint)}
-.done .sjekk::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
-.done .tekst{color:var(--fg2)}
-.tekst{flex:1;min-width:0;padding:11px 0;overflow-wrap:anywhere}
-.frist{font-size:15px;color:var(--fg2);white-space:nowrap}
-.frist.idag{color:var(--red)}
-.slett{color:var(--fg3);font-size:20px;width:36px}
-.ny{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:44px;position:relative}
-.ny::before{content:"";position:absolute;top:0;left:52px;right:0;border-top:.5px solid var(--sep)}
-.ny .pluss{width:24px;height:24px;border-radius:12px;background:var(--tint);color:#fff;display:grid;place-items:center;font-size:20px;line-height:1;flex:0 0 24px}
-.ny input{flex:1;min-width:0;border:0;background:none;padding:11px 0;outline:none}
-.fristvalg{display:flex;gap:8px;padding:0 16px 12px 52px;flex-wrap:wrap}
-.chip{min-height:32px;padding:0 12px;border-radius:16px;background:var(--fill);color:var(--fg);font-size:15px}
+.done .sjekk::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.done .tx{color:var(--fg2);text-decoration:line-through}
+.tx{flex:1;min-width:0;padding:9px 0;overflow-wrap:anywhere;font-size:16px}
+.meta{font-size:14px;color:var(--fg2);white-space:nowrap}
+.meta.rod{color:var(--red)}
+.slett{color:var(--fg3);font-size:18px;width:30px;height:36px}
+.nyfelt{display:flex;align-items:center;gap:10px;min-height:40px;border-top:.5px solid var(--sep);margin-top:2px}
+.nyfelt .pluss{width:22px;height:22px;border-radius:11px;background:var(--tint);color:#fff;display:grid;place-items:center;font-size:18px;line-height:1;flex:0 0 22px}
+.nyfelt input{flex:1;min-width:0;border:0;background:none;padding:9px 0;outline:none;font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0 2px 32px}
+.chip{height:30px;padding:0 11px;border-radius:15px;background:var(--fill);color:var(--fg);font-size:14px}
 .chip.on{background:var(--tint);color:#fff}
-.tom{padding:12px 16px;color:var(--fg2)}
-.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:0 0 10px}
-.seg button{flex:1;min-height:32px;border-radius:7px;color:var(--fg);font-size:15px}
-.seg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
-/* husk i dag */
-.husk .row{min-height:50px}
-.prikk{width:10px;height:10px;border-radius:5px;flex:0 0 10px;margin:0 7px}
+
+/* vær */
+.vaer-naa{display:flex;align-items:center;gap:12px}
+.vaer-naa .sym{font-size:46px;line-height:1}
+.vaer-naa .temp{font-size:46px;font-weight:300;line-height:1}
+.timer{display:flex;overflow-x:auto;scrollbar-width:none;margin-top:10px}
+.timer::-webkit-scrollbar{display:none}
+.time{flex:0 0 48px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:14px}
+.time .s{font-size:21px}
+.time .p{font-size:11px;color:var(--tint);min-height:13px}
+
+/* klokke */
+.klokke-tid{font-size:clamp(40px,5.2vw,72px);font-weight:700;letter-spacing:-.02em;line-height:1}
+.klokke-dato{font-size:18px;color:var(--fg2);margin-top:4px}
+
 /* beskjeder */
-.beskjed{padding:12px 16px;position:relative}
-.beskjed+.beskjed::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
-.beskjed .meta{font-size:13px;color:var(--fg2);display:flex;justify-content:space-between;gap:8px}
-.beskjed .btxt{font-size:19px;margin:4px 0;overflow-wrap:anywhere}
-.beskjed svg{width:100%;max-height:260px;display:block;margin:6px 0;background:var(--fill);border-radius:10px}
-.beskjed.ny-til-meg{background:color-mix(in srgb,var(--pink) 9%,var(--card))}
-.knapper{display:flex;gap:16px;justify-content:flex-end}
-.knapper button{min-height:36px;font-size:15px}
-/* tegneark */
+.beskjed{padding:8px 0}
+.beskjed+.beskjed{border-top:.5px solid var(--sep)}
+.beskjed .bm{font-size:13px;color:var(--fg2);display:flex;justify-content:space-between;gap:8px}
+.beskjed .bt{font-size:20px;margin:3px 0;overflow-wrap:anywhere}
+.beskjed svg{width:100%;display:block;margin:4px 0;background:var(--card2);border-radius:12px}
+.beskjed.ny .bt::before{content:"";display:inline-block;width:9px;height:9px;border-radius:5px;background:var(--pink);margin-right:7px;vertical-align:middle}
+
+/* sparing */
+.konto{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0}
+.konto b{font-weight:600;font-variant-numeric:tabular-nums}
+.mal{margin-top:8px}
+.mal .linje{height:8px;border-radius:4px;background:var(--fill);overflow:hidden;margin:4px 0}
+.mal .linje i{display:block;height:100%;background:var(--green);border-radius:4px}
+.mal .linje i.bak{background:var(--orange)}
+.mal .info{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--fg2)}
+.graf-boks{display:flex;flex-direction:column;height:100%}
+.graf{flex:1;min-height:36px;position:relative}
+.graf svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* HA-knapper */
+.ha-rute{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.ha-knapp{background:var(--card2);border-radius:16px;padding:10px 12px;text-align:left;color:var(--fg);min-height:64px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.ha-knapp .hk-ik{font-size:22px}
+.ha-knapp .hk-n{font-size:14px;font-weight:600;line-height:1.15}
+.ha-knapp .hk-s{font-size:12px;color:var(--fg2)}
+.ha-knapp.paa{background:var(--yellow);color:#000}
+.ha-knapp.paa .hk-s{color:rgba(0,0,0,.6)}
+.stor-knapp{width:100%;height:100%;border-radius:18px;background:var(--card2);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-weight:600;min-height:56px}
+.stor-knapp .ik{font-size:28px}
+.stor-knapp.paa{background:var(--green);color:#fff}
+
+/* nedtelling */
+.timer-vis{font-size:38px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center}
+.timer-knapper{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+
+/* værmål */
+.dager{display:flex;gap:4px;margin-top:8px}
+.dag{flex:1;text-align:center;font-size:12px;color:var(--fg2)}
+.dag i{display:block;height:28px;border-radius:8px;background:var(--fill);margin-bottom:3px;font-style:normal;line-height:28px;color:var(--fg);font-size:13px;font-weight:600}
+.dag i.ok{background:var(--green);color:#fff}
+
+/* bilder */
+.flis.bilde{padding:0}
+.flis.bilde .flis-topp{position:absolute;left:14px;top:12px;z-index:2;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.flis.bilde .flis-innhold{overflow:hidden}
+.bilde-vis{width:100%;height:100%;object-fit:cover;display:block}
+
+/* ark */
 .ark-bakgrunn{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
-.ark{background:var(--bg);width:100%;max-width:760px;border-radius:14px 14px 0 0;padding:6px 16px max(16px,env(safe-area-inset-bottom));max-height:96vh;overflow:auto;animation:opp .35s cubic-bezier(.2,.9,.3,1)}
+.ark{background:var(--bg);width:100%;max-width:720px;border-radius:14px 14px 0 0;padding:6px 16px max(16px,env(safe-area-inset-bottom));max-height:94vh;overflow:auto;animation:opp .35s cubic-bezier(.2,.9,.3,1)}
 @media (min-width:800px){.ark-bakgrunn{align-items:center}.ark{border-radius:14px}}
-.handtak{width:36px;height:5px;border-radius:3px;background:var(--fg3);margin:4px auto 4px}
-.arktopp{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.handtak{width:36px;height:5px;border-radius:3px;background:var(--fg3);margin:4px auto 6px}
+.arktopp{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;min-height:44px}
 .arktopp b{font-size:17px}
+.arktopp button{min-height:44px;min-width:60px}
 @keyframes fade{from{opacity:0}}
 @keyframes opp{from{transform:translateY(40px);opacity:.6}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.gruppe{background:var(--card);border-radius:12px;overflow:hidden;margin-bottom:22px}
+.gruppe-tittel{font-size:13px;text-transform:uppercase;color:var(--fg2);margin:0 0 6px 16px}
+.grad{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;position:relative}
+.grad+.grad::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.grad .tx{padding:11px 0}
+.grad input[type=text],.grad input[type=number],.grad input[type=date],.grad input[type=url],.grad select{border:0;background:none;text-align:right;color:var(--fg2);outline:none;min-width:0;flex:1}
+.grad input[type=checkbox]{width:22px;height:22px;accent-color:var(--tint)}
+.galleri{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gal{background:var(--card);border-radius:16px;padding:14px;text-align:left;color:var(--fg);display:flex;flex-direction:column;gap:4px;min-height:96px}
+.gal .gi{font-size:26px}
+.gal b{font-size:15px}
+.gal span{font-size:13px;color:var(--fg2)}
 canvas.tegn{width:100%;aspect-ratio:4/3;background:var(--card);border-radius:12px;touch-action:none;display:block}
 .farger{display:flex;gap:10px;align-items:center;margin:10px 0}
-.farge{width:32px;height:32px;min-height:32px;border-radius:16px;border:3px solid transparent}
+.farge{width:32px;height:32px;border-radius:16px;border:3px solid transparent}
 .farge.on{border-color:var(--fg)}
-.felt{width:100%;border:0;border-radius:10px;background:var(--card);padding:12px 14px;min-height:44px;outline:none}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:0 0 10px}
+.seg button{flex:1;min-height:32px;border-radius:7px;color:var(--fg);font-size:15px}
+.seg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12);font-weight:600}
+.felt{width:100%;border:0;border-radius:10px;background:var(--card);padding:12px 14px;min-height:44px;outline:none;font-size:16px}
 .hovedknapp{width:100%;background:var(--tint);color:#fff;border-radius:12px;min-height:50px;font-weight:600;margin-top:12px}
-.lenkeknapp{font-size:17px}
-/* innlogging */
 .login{max-width:420px;margin:12vh auto 0;display:flex;flex-direction:column;gap:12px}
 .login h1{font-size:34px;margin:0 0 8px}
-.melding{color:var(--fg2);font-size:15px;min-height:20px}
-.status{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));background:var(--card);color:var(--fg2);padding:8px 14px;border-radius:18px;font-size:13px;box-shadow:0 4px 20px rgba(0,0,0,.12);z-index:40}
+.status{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));background:var(--card);color:var(--fg2);padding:8px 14px;border-radius:18px;font-size:13px;box-shadow:0 4px 20px rgba(0,0,0,.12);z-index:60}
+.oppsett{font-size:14px;color:var(--fg2);line-height:1.4}
 
-/* ---------- vegg (iPad) ---------- */
-body.vegg .grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr)}
-body.vegg .klokke{font-size:64px}
-body.vegg .dato{font-size:22px}
-body.vegg .beskjed .btxt{font-size:24px}
-body.vegg .beskjed svg{max-height:340px}
-body.vegg.staaende .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-body.vegg.staaende .col.c3{grid-column:1 / -1}
-@media (min-width:700px) and (max-width:1023px){body:not(.vegg) .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body:not(.vegg) .col.c3{grid-column:1 / -1}}
-@media (min-width:1024px){body:not(.vegg) .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-
-/* ---------- e-ink ---------- */
-body.eink{--bg:#fff;--card:#fff;--fg:#000;--fg2:#000;--fg3:#000;--sep:#000;--fill:#fff;--tint:#000;--red:#000;--pink:#000;color-scheme:light}
-body.eink *{animation:none!important;transition:none!important;box-shadow:none!important}
-body.eink .card{border:2px solid #000}
-body.eink .muted,body.eink .frist,body.eink .tiny{color:#000}
-body.eink .klokke{font-size:56px}
-body.eink .chip.on,body.eink .seg button.on{background:#000;color:#fff}
-body.eink .ny .pluss{background:#000}
-body.eink .beskjed.ny-til-meg{background:#fff;border-left:6px solid #000}
-body.eink .time .p{color:#000}
+/* e-ink */
+body.eink{--bg:#fff;--card:#fff;--card2:#fff;--fg:#000;--fg2:#000;--fg3:#000;--sep:#000;--fill:#fff;--tint:#000;--red:#000;--pink:#000;--green:#000;--orange:#000;--yellow:#fff;color-scheme:light}
 html:has(body.eink){background:#fff}
-body.eink .prikk{background:#000!important}
-body.eink canvas.tegn,body.eink .felt{border:2px solid #000}
+body.eink *{animation:none!important;transition:none!important;box-shadow:none!important;text-shadow:none!important}
+body.eink .flis{border:2px solid #000}
+body.eink .ha-knapp,body.eink .stor-knapp,body.eink .dag i,body.eink .chip{border:1.5px solid #000}
+body.eink .ha-knapp.paa,body.eink .stor-knapp.paa,body.eink .dag i.ok,body.eink .chip.on{background:#000;color:#fff}
+body.eink .mal .linje{border:1.5px solid #000}
+body.eink .mal .linje i{background:#000}
+body.eink .flis.bilde img{filter:grayscale(1) contrast(1.2)}
 </style></head>
 <body>
 <div class="wrap">
@@ -144,37 +205,25 @@ body.eink canvas.tegn,body.eink .felt{border:2px solid #000}
   <input class="felt" id="email" type="email" autocomplete="username" placeholder="E-post" required>
   <input class="felt" id="pw" type="password" autocomplete="current-password" placeholder="Passord">
   <button class="hovedknapp" type="submit">Logg inn</button>
-  <button class="lenkeknapp" type="button" id="lenke">Send meg en innloggingslenke i stedet</button>
-  <div class="melding" id="loginmsg"></div>
+  <div class="muted" id="loginmsg" style="font-size:15px;min-height:20px"></div>
 </form>
 
 <div id="app" hidden>
   <div class="top">
-    <div><div class="klokke" id="klokke">--:--</div><div class="dato" id="dato"></div></div>
-    <div class="toppknapper">
+    <h1 id="tittel">Hjem</h1>
+    <div class="knapper" id="vanlige">
       <button class="ikonknapp" id="tegneknapp" aria-label="Ny beskjed">✏️</button>
       <button class="ikonknapp" id="innstknapp" aria-label="Innstillinger">⚙️</button>
+      <button class="pille" id="redknapp">Rediger</button>
+    </div>
+    <div class="knapper" id="redigerknapper" hidden>
+      <button class="pille" id="leggtilknapp">+ Legg til</button>
+      <button class="pille blaa" id="ferdigknapp">Ferdig</button>
     </div>
   </div>
-
-  <div class="grid">
-    <div class="col c1">
-      <section><h2>Været</h2><div class="card" id="vaer"><div class="tom">Henter været …</div></div></section>
-      <section><h2>Husk i dag</h2><div class="card husk" id="husk"></div></section>
-    </div>
-    <div class="col c2">
-      <section><h2>Beskjeder</h2><div class="card" id="beskjeder"></div></section>
-    </div>
-    <div class="col c3">
-      <section>
-        <div class="seg" id="listevalg"><button data-l="handle" class="on">Handleliste</button><button data-l="huske">Huskeliste</button></div>
-        <div class="card" id="liste"></div>
-      </section>
-    </div>
-  </div>
+  <div class="rute" id="rute"></div>
 </div>
 </div>
-
 <div class="status" id="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -184,202 +233,626 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,a
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem("hjem-"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("hjem-"+k,JSON.stringify(v))}catch(e){}}};
-
-/* ---------- enhet ---------- */
-const ENHET={hvem:LS.get("hvem","Tor"),modus:LS.get("modus","auto")};
-const qs=new URLSearchParams(location.search);
-if(qs.get("modus"))ENHET.modus=qs.get("modus");
-function brukModus(){
-  const b=document.body;
-  const vegg=ENHET.modus==="vegg"||ENHET.modus==="eink";
-  b.classList.toggle("vegg",vegg);
-  b.classList.toggle("eink",ENHET.modus==="eink");
-  b.classList.toggle("staaende",innerHeight>innerWidth);
-  if(vegg)holdVaaken();
-}
-addEventListener("resize",()=>document.body.classList.toggle("staaende",innerHeight>innerWidth));
-let wakeLock=null;
-async function holdVaaken(){try{if("wakeLock" in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>wakeLock=null)}}catch(e){}}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(document.body.classList.contains("vegg"))holdVaaken();lastInn()}});
-
-/* ---------- dato ---------- */
 const pad=n=>String(n).padStart(2,"0");
 const isoDag=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const idag=()=>isoDag(new Date());
 const imorgen=()=>{const d=new Date();d.setDate(d.getDate()+1);return isoDag(d)};
-function fristTekst(f){
-  if(!f)return"";
-  if(f<=idag())return"I dag";
-  if(f===imorgen())return"I morgen";
-  const d=new Date(f+"T12:00");const diff=Math.round((d-new Date())/864e5);
-  if(diff<7)return d.toLocaleDateString("nb-NO",{weekday:"long"});
-  return d.toLocaleDateString("nb-NO",{day:"numeric",month:"short"});
+const kr=n=>Math.round(n).toLocaleString("nb-NO")+" kr";
+const krKort=n=>Math.abs(n)>=1e6?(n/1e6).toFixed(1).replace(".",",")+" mill":Math.abs(n)>=1e4?Math.round(n/1000)+"k":Math.round(n).toLocaleString("nb-NO");
+const eink=()=>document.body.classList.contains("eink");
+function status(t,ms){const s=$("status");if(!t){s.hidden=true;return}s.textContent=t;s.hidden=false;if(ms)setTimeout(()=>{if(s.textContent===t)s.hidden=true},ms)}
+function fristTekst(f){if(!f)return"";if(f<=idag())return"I dag";if(f===imorgen())return"I morgen";const d=new Date(f+"T12:00");const diff=Math.round((d-new Date())/864e5);if(diff<7)return d.toLocaleDateString("nb-NO",{weekday:"long"});return d.toLocaleDateString("nb-NO",{day:"numeric",month:"short"})}
+function haptikk(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
+
+/* ---------- enhet ---------- */
+const ENHET={hvem:LS.get("hvem","Tor"),modus:LS.get("modus","auto")};
+const qs=new URLSearchParams(location.search);if(qs.get("modus"))ENHET.modus=qs.get("modus");
+const erVegg=()=>ENHET.modus==="vegg"||ENHET.modus==="eink";
+let wakeLock=null;
+async function holdVaaken(){try{if(erVegg()&&"wakeLock" in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>wakeLock=null)}}catch(e){}}
+function brukModus(){document.body.classList.toggle("vegg",erVegg());document.body.classList.toggle("eink",ENHET.modus==="eink");holdVaaken()}
+
+/* ---------- fliser: typer ---------- */
+const TYPER={
+  klokke:{n:"Klokke",ik:"🕐",str:[[2,1],[1,1],[3,1],[2,2]],b:"Tid og dato, stort"},
+  vaer:{n:"Været",ik:"🌤️",str:[[2,2],[2,1],[3,2],[1,1]],b:"Nå og resten av dagen fra yr"},
+  husk:{n:"Husk i dag",ik:"🔔",str:[[2,2],[2,1],[3,2],[2,3]],b:"Det du må huske på vei ut"},
+  handle:{n:"Handleliste",ik:"🛒",str:[[2,2],[1,2],[2,3],[3,2]],b:"Felles handleliste"},
+  huske:{n:"Huskeliste",ik:"📝",str:[[2,2],[1,2],[2,3],[3,2]],b:"Ting med frist"},
+  beskjeder:{n:"Beskjeder",ik:"💌",str:[[2,2],[3,2],[2,3],[2,1]],b:"Skriv eller tegn til hverandre"},
+  gjoremal:{n:"Gjøremål",ik:"✅",str:[[2,2],[2,1],[3,2],[2,3]],b:"Oppgaver fra gjørelista"},
+  sparing:{n:"Sparing",ik:"🐷",str:[[2,2],[2,1],[3,2]],b:"Sparekontoene og sparemål"},
+  nettoverdi:{n:"Spart totalt",ik:"📈",str:[[2,2],[2,1],[3,2],[4,2]],b:"Graf over sparingen siste år"},
+  julegaver:{n:"Julegaver",ik:"🎁",str:[[2,2],[2,3],[3,2],[2,1]],b:"Elisabeths julegaveliste"},
+  lys:{n:"Lys",ik:"💡",str:[[2,1],[2,2],[1,1],[3,1]],b:"Skru lys av og på"},
+  stovsuger:{n:"Støvsuger",ik:"🧹",str:[[1,1],[2,1]],b:"Start eller send hjem"},
+  tesla:{n:"Tesla",ik:"🚗",str:[[1,1],[2,1]],b:"Forvarm bilen"},
+  musikk:{n:"Musikk",ik:"🎵",str:[[2,1],[1,1],[2,2]],b:"Spill av på høyttaleren"},
+  nedtelling:{n:"Nedtelling",ik:"⏱️",str:[[1,1],[2,1]],b:"Tidtaker og alarm"},
+  vaermal:{n:"Værmål",ik:"🌱",str:[[2,1],[2,2],[3,1]],b:"F.eks. når det er varmt nok til å plante ute"},
+  bilder:{n:"Bilder",ik:"🖼️",str:[[2,2],[3,2],[2,1],[4,3]],b:"Bilder fra et delt iCloud-album"},
+};
+const STANDARD_STOR=[["klokke",2,1],["vaer",2,2],["husk",2,2],["lys",2,1],["beskjeder",2,2],["handle",2,2],["gjoremal",2,2],["sparing",2,2],["nettoverdi",2,2],["julegaver",2,2],["stovsuger",1,1],["tesla",1,1],["vaermal",2,1],["nedtelling",1,1],["musikk",2,1]];
+const STANDARD_LITEN=[["vaer",2,2],["husk",2,2],["beskjeder",2,2],["handle",2,2],["lys",2,1],["stovsuger",1,1],["tesla",1,1],["gjoremal",2,2],["sparing",2,2],["nettoverdi",2,2],["julegaver",2,2]];
+const nyId=t=>t+"-"+Math.random().toString(36).slice(2,7);
+const lagFliser=std=>std.map(([t,w,h])=>({id:nyId(t),t,w,h,cfg:{}}));
+
+const D={liste:[],beskjed:[],innst:null,oppgaver:[],sparing:null,ha:null,jul:null,album:{}};
+let STR="stor";   // "stor" (iPad, PC, vegg) eller "liten" (telefon)
+let KOL=6;
+let FLISER=[];
+let redigerer=false;
+
+function maal(){
+  const w=innerWidth;
+  const nyStr=w<700?"liten":"stor";
+  KOL=w<700?2:w<1000?4:6;
+  const rad=nyStr==="liten"?140:Math.max(120,Math.min(190,Math.round((innerHeight-110)/5)));
+  const s=document.documentElement.style;
+  s.setProperty("--kol",KOL);s.setProperty("--rad",rad+"px");s.setProperty("--gap",(nyStr==="liten"?12:16)+"px");
+  if(nyStr!==STR){STR=nyStr;if(D.innst)lesLayout();return true}
+  return false;
 }
-function tick(){
-  const n=new Date();
-  $("klokke").textContent=pad(n.getHours())+":"+pad(n.getMinutes());
-  const ds=n.toLocaleDateString("nb-NO",{weekday:"long",day:"numeric",month:"long"});$("dato").textContent=ds.charAt(0).toUpperCase()+ds.slice(1);
-}
-let sisteDag=idag();
-setInterval(()=>{tick();if(idag()!==sisteDag){sisteDag=idag();render();hentVaer(true)}},15000);
+let resizeTid;
+addEventListener("resize",()=>{clearTimeout(resizeTid);resizeTid=setTimeout(()=>{maal();if(startet)tegnRute()},150)});
 
 /* ---------- data ---------- */
-const D={liste:[],beskjed:[],innst:{}};
 async function lastListe(){const{data,error}=await sb.from("hjem_liste").select("*").or("done.eq.false,done_at.gte."+new Date(Date.now()-6*3600e3).toISOString()).order("created_at");if(error)throw error;D.liste=data}
 async function lastBeskjed(){const{data,error}=await sb.from("hjem_beskjed").select("*").eq("arkivert",false).order("created_at",{ascending:false}).limit(20);if(error)throw error;D.beskjed=data}
 async function lastInnst(){const{data,error}=await sb.from("hjem_innstillinger").select("*");if(error)throw error;D.innst=Object.fromEntries(data.map(r=>[r.id,r.data]))}
-async function lastInn(){try{await Promise.all([lastListe(),lastBeskjed(),lastInnst()]);render();status()}catch(e){status("Får ikke kontakt: "+(e.message||e))}}
+async function lastOppgaver(){
+  const fo=D.innst?.festede_oppgaver||{};
+  const fest=fo.ids||[];const visHjem=fo.hjem!==false;
+  const deler=[];
+  if(fest.length)deler.push("id.in.("+fest.map(i=>'"'+String(i).replace(/"/g,"")+'"').join(",")+")");
+  if(visHjem)deler.push("and(p.eq.hjem,d.lte."+idag()+")");
+  if(!deler.length){D.oppgaver=[];return}
+  const{data,error}=await sb.from("tasks").select("id,t,p,d,done,dropped").eq("done",false).or(deler.join(",")).order("d",{nullsFirst:false});
+  if(error)throw error;D.oppgaver=(data||[]).filter(o=>!o.dropped);
+}
+async function lastSparing(){const{data,error}=await sb.rpc("hjem_sparing",{uker:52});if(error)throw error;D.sparing=data}
+async function fn(handling,body){const{data,error}=await sb.functions.invoke("hjem/"+handling,{body:body||{}});if(error){let m=error.message;try{const j=await error.context.json();m=j.feil||m}catch(e){}throw new Error(m)}return data}
+async function lastHA(){try{D.ha=await fn("ha-status")}catch(e){D.ha={feil:e.message}}}
+async function lastJul(){try{D.jul=await fn("julegaver")}catch(e){D.jul={feil:e.message}}}
+async function lastAlbum(url){if(!url)return;try{D.album[url]=await fn("album",{url})}catch(e){D.album[url]={feil:e.message}}}
+
+const harType=t=>FLISER.some(f=>f.t===t);
+const HA_TYPER=["lys","stovsuger","tesla","musikk"];
+async function lastAlt(){
+  try{
+    await Promise.all([lastListe(),lastBeskjed(),lastInnst()]);
+    if(!FLISER.length)lesLayout();
+    const ekstra=[];
+    if(harType("gjoremal")||harType("husk"))ekstra.push(lastOppgaver().catch(()=>{}));
+    if(harType("sparing")||harType("nettoverdi"))ekstra.push(lastSparing().catch(e=>{D.sparing={feil:e.message}}));
+    if(FLISER.some(f=>HA_TYPER.includes(f.t)))ekstra.push(lastHA());
+    if(harType("julegaver"))ekstra.push(lastJul());
+    FLISER.filter(f=>f.t==="bilder"&&f.cfg.url&&!D.album[f.cfg.url]).forEach(f=>ekstra.push(lastAlbum(f.cfg.url)));
+    await Promise.all(ekstra);
+    if(harType("vaer")||harType("vaermal"))hentVaer();
+    if(!redigerer)oppdaterAlle();
+    status();
+  }catch(e){status("Får ikke kontakt: "+(e.message||e))}
+}
 const vent={};
-function lastSenere(t){clearTimeout(vent[t]);vent[t]=setTimeout(async()=>{try{if(t==="hjem_liste")await lastListe();else if(t==="hjem_beskjed")await lastBeskjed();else{await lastInnst();hentVaer()}render()}catch(e){}},250)}
-function status(t){const s=$("status");if(!t){s.hidden=true;return}s.textContent=t;s.hidden=false}
+function lastSenere(t){clearTimeout(vent[t]);vent[t]=setTimeout(async()=>{try{
+  if(t==="hjem_liste"){await lastListe();oppdater(["handle","huske","husk"])}
+  else if(t==="hjem_beskjed"){await lastBeskjed();oppdater(["beskjeder","husk"])}
+  else{await lastInnst();if(lesLayout(true))tegnRute();else oppdaterAlle()}
+}catch(e){}},300)}
 
-/* ---------- render ---------- */
-let valgtListe=LS.get("liste","handle");
-function render(){renderHusk();renderListe();renderBeskjeder()}
+/* ---------- layout ---------- */
+function lesLayout(fraServer){
+  if(redigerer&&fraServer)return false;
+  const lagret=D.innst?.["fliser-"+STR]?.fliser;
+  const ny=lagret&&lagret.length?lagret:lagFliser(STR==="liten"?STANDARD_LITEN:STANDARD_STOR);
+  const endret=JSON.stringify(ny)!==JSON.stringify(FLISER);
+  if(endret)FLISER=JSON.parse(JSON.stringify(ny));
+  return endret;
+}
+let lagreTid;
+function lagreLayout(){
+  clearTimeout(lagreTid);
+  lagreTid=setTimeout(()=>lagreInnst("fliser-"+STR,{fliser:JSON.parse(JSON.stringify(FLISER))}),400);
+}
+async function lagreInnst(id,data){D.innst[id]=data;const{error}=await sb.from("hjem_innstillinger").upsert({id,data,updated_at:new Date().toISOString()});if(error)status("Kunne ikke lagre: "+error.message,4000)}
 
-function renderHusk(){
-  const huske=D.liste.filter(r=>!r.done&&r.liste==="huske"&&r.frist&&r.frist<=idag());
-  const handle=D.liste.filter(r=>!r.done&&r.liste==="handle");
-  const nyeTilMeg=D.beskjed.filter(b=>!b.sett_at&&erTilMeg(b));
-  let h="";
-  huske.forEach(r=>{h+=`<div class="row" data-id="${r.id}" data-a="sjekk"><span class="sjekk"></span><span class="tekst">${esc(r.tekst)}</span></div>`});
-  if(handle.length){
-    const navn=handle.slice(0,4).map(r=>esc(r.tekst)).join(", ")+(handle.length>4?` og ${handle.length-4} til`:"");
-    h+=`<div class="row" data-a="tilhandle"><span class="prikk" style="background:var(--green)"></span><span class="tekst"><b>Handle:</b> ${navn}</span></div>`;
+/* ---------- rutenettet ---------- */
+function tegnRute(){
+  const r=$("rute");
+  const forrige=posisjoner();
+  r.innerHTML=FLISER.map(f=>{
+    const T=TYPER[f.t];if(!T)return"";
+    return`<div class="flis${f.t==="bilder"?" bilde":""}" data-id="${f.id}" style="grid-column:span ${Math.min(f.w,KOL)};grid-row:span ${f.h}">
+      <button class="rkn fjern" data-r="fjern" aria-label="Fjern flisen">−</button>
+      ${harInnst(f.t)?`<button class="rkn inn" data-r="innst" aria-label="Innstillinger for flisen">⋯</button>`:""}
+      ${T.str.length>1?`<button class="rkn str" data-r="str" aria-label="Endre størrelse">⤢</button>`:""}
+      <div class="flis-topp"><span class="ik">${T.ik}</span><span>${esc(f.cfg.tittel||T.n)}</span><span class="hoyre" data-hoyre></span></div>
+      <div class="flis-innhold" data-innhold></div></div>`}).join("")+`<button class="leggtil-flis" id="leggtilflis">+ Legg til flis</button>`;
+  $("leggtilflis").onclick=visGalleri;
+  FLISER.forEach(tegnFlis);
+  animer(forrige);
+}
+function posisjoner(){const m={};document.querySelectorAll(".flis[data-id]").forEach(el=>m[el.dataset.id]=el.getBoundingClientRect());return m}
+function animer(forrige){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches||eink())return;
+  document.querySelectorAll(".flis[data-id]").forEach(el=>{
+    const a=forrige[el.dataset.id];if(!a||el.classList.contains("drar"))return;
+    const b=el.getBoundingClientRect();const dx=a.left-b.left,dy=a.top-b.top;if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
+    el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:320,easing:"cubic-bezier(.2,.9,.3,1)"});
+  });
+}
+const flisEl=id=>document.querySelector(`.flis[data-id="${id}"]`);
+function oppdater(typer){FLISER.filter(f=>typer.includes(f.t)).forEach(tegnFlis)}
+function oppdaterAlle(){FLISER.forEach(tegnFlis)}
+function tegnFlis(f){
+  const el=flisEl(f.id);if(!el)return;
+  const inn=el.querySelector("[data-innhold]"),hoyre=el.querySelector("[data-hoyre]");
+  const a=document.activeElement;
+  const fokus=a&&inn.contains(a)&&a.dataset.fid?{id:a.dataset.fid,v:a.value}:null;
+  hoyre.textContent="";
+  try{(R[f.t]||(()=>{inn.innerHTML=""}))(f,inn,hoyre)}catch(e){inn.innerHTML=`<div class="tom">Feil i flisen: ${esc(e.message)}</div>`}
+  if(fokus){const i=inn.querySelector(`[data-fid="${fokus.id}"]`);if(i){i.value=fokus.v;i.focus()}}
+}
+
+/* ---------- redigering ---------- */
+function settRediger(p){
+  redigerer=p;document.body.classList.toggle("rediger",p);
+  $("vanlige").hidden=p;$("redigerknapper").hidden=!p;
+  if(document.activeElement)document.activeElement.blur();
+  if(!p){lagreLayout();lastAlt()}
+}
+$("redknapp").onclick=()=>settRediger(true);
+$("ferdigknapp").onclick=()=>settRediger(false);
+$("leggtilknapp").onclick=visGalleri;
+let langTrykk;
+$("rute").addEventListener("pointerdown",e=>{
+  const fl=e.target.closest(".flis");
+  if(!redigerer){
+    if(!fl||e.target.closest("button,input,a,canvas,select,form"))return;
+    clearTimeout(langTrykk);const x=e.clientX,y=e.clientY;
+    langTrykk=setTimeout(()=>{settRediger(true);haptikk()},600);
+    const avbryt=ev=>{if(ev.type!=="pointermove"||Math.hypot(ev.clientX-x,ev.clientY-y)>8){clearTimeout(langTrykk);removeEventListener("pointermove",avbryt);removeEventListener("pointerup",avbryt);removeEventListener("pointercancel",avbryt)}};
+    addEventListener("pointermove",avbryt);addEventListener("pointerup",avbryt);addEventListener("pointercancel",avbryt);
+    return;
   }
-  if(nyeTilMeg.length)h+=`<div class="row" data-a="tilbeskjed"><span class="prikk" style="background:var(--pink)"></span><span class="tekst">${nyeTilMeg.length===1?"Ny beskjed fra "+esc(nyeTilMeg[0].fra):nyeTilMeg.length+" nye beskjeder"}</span></div>`;
-  $("husk").innerHTML=h||`<div class="tom">Ingenting å huske i dag.</div>`;
-}
-
-function renderListe(){
-  document.querySelectorAll("#listevalg button").forEach(b=>b.classList.toggle("on",b.dataset.l===valgtListe));
-  let rader=D.liste.filter(r=>r.liste===valgtListe);
-  rader.sort((a,b)=>(a.done-b.done)||((a.frist||"9")<(b.frist||"9")?-1:(a.frist||"9")>(b.frist||"9")?1:0)||(a.created_at<b.created_at?-1:1));
-  let h=rader.map(r=>{const f=fristTekst(r.frist);return`<div class="row${r.done?" done":""}" data-id="${r.id}">
-    <span class="sjekk" data-a="sjekk" role="checkbox" aria-checked="${r.done}" aria-label="Kryss av"></span>
-    <span class="tekst" data-a="sjekk">${esc(r.tekst)}</span>
-    ${f?`<span class="frist${!r.done&&r.frist<=idag()?" idag":""}">${esc(f)}</span>`:""}
-    <button class="slett" data-a="slett" aria-label="Slett">×</button></div>`}).join("");
-  const ph=valgtListe==="handle"?"Legg til vare":"Legg til noe å huske";
-  h+=`<form class="ny" id="nyform"><span class="pluss" aria-hidden="true">+</span><input id="nytekst" placeholder="${ph}" enterkeyhint="done" autocomplete="off"></form>`;
-  if(valgtListe==="huske")h+=`<div class="fristvalg" id="fristvalg">${[["","Ingen dato"],[idag(),"I dag"],[imorgen(),"I morgen"]].map(([v,t])=>`<button type="button" class="chip${(nyFrist||"")===v?" on":""}" data-f="${v}">${t}</button>`).join("")}<input type="date" class="chip" id="fristdato" value="${nyFrist&&nyFrist!==idag()&&nyFrist!==imorgen()?nyFrist:""}" aria-label="Velg dato"></div>`;
-  const behold=document.activeElement&&document.activeElement.id==="nytekst";
-  const tidligere=behold?$("nytekst").value:"";
-  $("liste").innerHTML=h;
-  if(behold){const i=$("nytekst");i.value=tidligere;i.focus()}
-  $("nyform").onsubmit=e=>{e.preventDefault();leggTil()};
-  if($("fristvalg")){
-    $("fristvalg").querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{nyFrist=b.dataset.f||null;renderListe()});
-    $("fristdato").onchange=e=>{nyFrist=e.target.value||null;renderListe()};
-  }
-}
-let nyFrist=idag();
-
-function erTilMeg(b){return ENHET.modus!=="vegg"&&ENHET.modus!=="eink"?(b.til===ENHET.hvem||(b.til==="Alle"&&b.fra!==ENHET.hvem)):false}
-function renderBeskjeder(){
-  const vegg=document.body.classList.contains("vegg");
-  let h=D.beskjed.map(b=>{
-    const tid=new Date(b.created_at);const naar=isoDag(tid)===idag()?"i dag "+pad(tid.getHours())+":"+pad(tid.getMinutes()):tid.toLocaleDateString("nb-NO",{weekday:"short",day:"numeric",month:"short"});
-    const nyTilMeg=!b.sett_at&&(erTilMeg(b)||vegg);
-    return`<div class="beskjed${nyTilMeg?" ny-til-meg":""}" data-id="${b.id}">
-      <div class="meta"><span>Fra ${esc(b.fra||"?")} til ${esc(b.til||"alle")}</span><span>${naar}${b.fra===ENHET.hvem&&b.sett_at?" · Sett":""}</span></div>
-      ${b.tekst?`<div class="btxt">${esc(b.tekst)}</div>`:""}
-      ${b.tegning?tegningSvg(b.tegning):""}
-      <div class="knapper"><button data-a="arkiver">Fjern</button></div></div>`}).join("");
-  $("beskjeder").innerHTML=h||`<div class="tom">Ingen beskjeder. Trykk på ✏️ for å skrive eller tegne en.</div>`;
-  markerSett();
-}
-async function markerSett(){
-  const ids=D.beskjed.filter(b=>!b.sett_at&&erTilMeg(b)).map(b=>b.id);
-  if(!ids.length||document.visibilityState!=="visible")return;
-  setTimeout(async()=>{await sb.from("hjem_beskjed").update({sett_at:new Date().toISOString(),updated_at:new Date().toISOString()}).in("id",ids)},4000);
-}
-function tegningSvg(t){
-  const W=1000,H=Math.round(1000*(t.h||3)/(t.w||4));
-  const paths=(t.strokes||[]).map(s=>{
-    if(!s.p||!s.p.length)return"";
-    const pts=s.p.map(([x,y])=>[x*W,y*H]);
-    let d="M"+pts[0][0].toFixed(1)+" "+pts[0][1].toFixed(1);
-    if(pts.length===1)d+="l0.1 0";
-    for(let i=1;i<pts.length-1;i++){const mx=(pts[i][0]+pts[i+1][0])/2,my=(pts[i][1]+pts[i+1][1])/2;d+=`Q${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`}
-    if(pts.length>1){const l=pts[pts.length-1];d+=`L${l[0].toFixed(1)} ${l[1].toFixed(1)}`}
-    const avg=s.p.reduce((a,p)=>a+(p[2]||.5),0)/s.p.length;
-    const farge=document.body.classList.contains("eink")?"#000":s.c;
-    return`<path d="${d}" fill="none" stroke="${esc(farge)}" stroke-width="${(s.w||6)*(.6+avg)*1.6}" stroke-linecap="round" stroke-linejoin="round"/>`}).join("");
-  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tegning">${paths}</svg>`;
-}
-
-/* ---------- handlinger ---------- */
-document.addEventListener("click",async e=>{
-  const a=e.target.closest("[data-a]");if(!a)return;
-  const rad=a.closest("[data-id]");const id=rad&&rad.dataset.id;
-  const act=a.dataset.a;
-  if(act==="sjekk"){const r=D.liste.find(x=>x.id===id);if(!r)return;r.done=!r.done;r.done_at=r.done?new Date().toISOString():null;haptikk();render();
-    const{error}=await sb.from("hjem_liste").update({done:r.done,done_at:r.done_at,updated_at:new Date().toISOString()}).eq("id",id);if(error)status("Kunne ikke lagre: "+error.message)}
-  else if(act==="slett"){D.liste=D.liste.filter(x=>x.id!==id);render();const{error}=await sb.from("hjem_liste").delete().eq("id",id);if(error)status("Kunne ikke slette: "+error.message)}
-  else if(act==="arkiver"){D.beskjed=D.beskjed.filter(x=>x.id!==id);render();await sb.from("hjem_beskjed").update({arkivert:true,updated_at:new Date().toISOString()}).eq("id",id)}
-  else if(act==="tilhandle"){valgtListe="handle";LS.set("liste",valgtListe);renderListe();$("liste").scrollIntoView({behavior:"smooth",block:"start"})}
-  else if(act==="tilbeskjed"){$("beskjeder").scrollIntoView({behavior:"smooth",block:"start"})}
+  const k=e.target.closest("[data-r]");
+  if(k&&fl){e.preventDefault();handlingRediger(k.dataset.r,FLISER.find(x=>x.id===fl.dataset.id));return}
+  if(!fl)return;
+  e.preventDefault();dra(fl,e);
 });
-document.querySelectorAll("#listevalg button").forEach(b=>b.onclick=()=>{valgtListe=b.dataset.l;LS.set("liste",valgtListe);renderListe()});
-function haptikk(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
-async function leggTil(){
-  const i=$("nytekst");const tekst=i.value.trim();if(!tekst)return;
-  const rad={liste:valgtListe,tekst,frist:valgtListe==="huske"?nyFrist:null,laget_av:ENHET.hvem};
-  i.value="";
-  const{data,error}=await sb.from("hjem_liste").insert(rad).select().single();
-  if(error){status("Kunne ikke legge til: "+error.message);i.value=tekst;return}
-  D.liste.push(data);renderListe();$("nytekst").focus();
+function handlingRediger(r,f){
+  if(!f)return;
+  if(r==="fjern"){const forrige=posisjoner();FLISER=FLISER.filter(x=>x!==f);flisEl(f.id).remove();animer(forrige);lagreLayout();haptikk()}
+  else if(r==="str"){const T=TYPER[f.t];const i=T.str.findIndex(([w,h])=>w===f.w&&h===f.h);const[w,h]=T.str[(i+1)%T.str.length];f.w=w;f.h=h;
+    const forrige=posisjoner();const el=flisEl(f.id);el.style.gridColumn="span "+Math.min(w,KOL);el.style.gridRow="span "+h;tegnFlis(f);animer(forrige);lagreLayout()}
+  else if(r==="innst")visFlisInnst(f);
+}
+function dra(el,e){
+  const id=el.dataset.id;const sx=e.clientX,sy=e.clientY;let ox=0,oy=0,tx=0,ty=0,sist=0;
+  el.classList.add("drar");try{el.setPointerCapture(e.pointerId)}catch(_){}
+  const flytt=ev=>{
+    tx=ev.clientX-sx+ox;ty=ev.clientY-sy+oy;el.style.translate=`${tx}px ${ty}px`;
+    if(Date.now()-sist<140)return;sist=Date.now();
+    el.style.visibility="hidden";const under=document.elementFromPoint(ev.clientX,ev.clientY);el.style.visibility="";
+    const mal=under&&under.closest(".flis[data-id]");
+    if(mal&&mal!==el){
+      const fra=FLISER.findIndex(x=>x.id===id),til=FLISER.findIndex(x=>x.id===mal.dataset.id);
+      const[f]=FLISER.splice(fra,1);FLISER.splice(til,0,f);
+      const forrige=posisjoner();const rute=$("rute");
+      FLISER.forEach(x=>{const n=flisEl(x.id);if(n)rute.insertBefore(n,$("leggtilflis"))});
+      const ny=el.getBoundingClientRect();ox+=forrige[id].left-ny.left;oy+=forrige[id].top-ny.top;
+      tx=ev.clientX-sx+ox;ty=ev.clientY-sy+oy;el.style.translate=`${tx}px ${ty}px`;
+      animer(forrige);haptikk();
+    }
+  };
+  const slipp=()=>{
+    el.removeEventListener("pointermove",flytt);el.removeEventListener("pointerup",slipp);el.removeEventListener("pointercancel",slipp);
+    el.classList.remove("drar");el.style.translate="";
+    if((tx||ty)&&!eink())el.animate([{translate:`${tx}px ${ty}px`},{translate:"0 0"}],{duration:260,easing:"cubic-bezier(.2,.9,.3,1)"});
+    lagreLayout();
+  };
+  el.addEventListener("pointermove",flytt);el.addEventListener("pointerup",slipp);el.addEventListener("pointercancel",slipp);
+}
+function visGalleri(){
+  aapneArk(`<div class="arktopp"><button data-lukk>Avbryt</button><b>Legg til flis</b><span style="width:60px"></span></div>
+    <div class="galleri">${Object.entries(TYPER).map(([k,T])=>`<button class="gal" data-t="${k}"><span class="gi">${T.ik}</span><b>${T.n}</b><span>${T.b}</span></button>`).join("")}</div>`,(bg,lukk)=>{
+    bg.querySelectorAll("[data-t]").forEach(b=>b.onclick=async()=>{const t=b.dataset.t;const[w,h]=TYPER[t].str[0];const f={id:nyId(t),t,w,h,cfg:{}};FLISER.push(f);lukk();tegnRute();lagreLayout();
+      flisEl(f.id)?.scrollIntoView({behavior:"smooth",block:"center"});
+      if(["bilder","vaermal","sparing"].includes(t))visFlisInnst(f);
+      await lastAlt();});
+  });
 }
 
-/* ---------- vær (MET Norway / yr) ---------- */
-const SYM={clearsky:"☀️",fair:"🌤️",partlycloudy:"⛅",cloudy:"☁️",fog:"🌫️",lightrain:"🌦️",rain:"🌧️",heavyrain:"🌧️",lightrainshowers:"🌦️",rainshowers:"🌦️",heavyrainshowers:"🌧️",lightsleet:"🌨️",sleet:"🌨️",heavysleet:"🌨️",lightsleetshowers:"🌨️",sleetshowers:"🌨️",heavysleetshowers:"🌨️",lightsnow:"🌨️",snow:"❄️",heavysnow:"❄️",lightsnowshowers:"🌨️",snowshowers:"🌨️",heavysnowshowers:"❄️",thunder:"⛈️"};
-const NAVN={clearsky:"Klarvær",fair:"Lettskyet",partlycloudy:"Delvis skyet",cloudy:"Skyet",fog:"Tåke",lightrain:"Lett regn",rain:"Regn",heavyrain:"Kraftig regn",lightrainshowers:"Lette regnbyger",rainshowers:"Regnbyger",heavyrainshowers:"Kraftige regnbyger",lightsleet:"Lett sludd",sleet:"Sludd",heavysleet:"Kraftig sludd",lightsleetshowers:"Lette sluddbyger",sleetshowers:"Sluddbyger",heavysleetshowers:"Kraftige sluddbyger",lightsnow:"Lett snø",snow:"Snø",heavysnow:"Kraftig snø",lightsnowshowers:"Lette snøbyger",snowshowers:"Snøbyger",heavysnowshowers:"Kraftige snøbyger",thunder:"Torden"};
-function symbol(code){if(!code)return{s:"",n:""};const natt=/_night$/.test(code),base=code.replace(/_(day|night|polartwilight)$/,"").replace(/andthunder$/,"");
-  let s=/thunder/.test(code)?"⛈️":(SYM[base]||"☁️");if(natt&&(base==="clearsky"))s="🌙";if(natt&&(base==="fair"||base==="partlycloudy"))s="☁️";
-  return{s,n:(NAVN[base]||"")+(/thunder/.test(code)?" og torden":"")}}
+/* ---------- flisene ---------- */
+const R={};
+
+R.klokke=(f,el)=>{
+  const n=new Date();const ds=n.toLocaleDateString("nb-NO",{weekday:"long",day:"numeric",month:"long"});
+  el.innerHTML=`<div class="klokke-tid" style="${f.w<2?"font-size:34px":""}">${pad(n.getHours())}:${pad(n.getMinutes())}</div>${f.w<2?"":`<div class="klokke-dato">${esc(ds.charAt(0).toUpperCase()+ds.slice(1))}</div>`}`;
+};
+
+/* vær */
+const SYM={clearsky:"☀️",fair:"🌤️",partlycloudy:"⛅",cloudy:"☁️",fog:"🌫️",lightrain:"🌦️",rain:"🌧️",heavyrain:"🌧️",lightrainshowers:"🌦️",rainshowers:"🌦️",heavyrainshowers:"🌧️",lightsnow:"🌨️",snow:"❄️",heavysnow:"❄️"};
+const SNAVN={clearsky:"Klarvær",fair:"Lettskyet",partlycloudy:"Delvis skyet",cloudy:"Skyet",fog:"Tåke",lightrain:"Lett regn",rain:"Regn",heavyrain:"Kraftig regn",lightrainshowers:"Lette regnbyger",rainshowers:"Regnbyger",heavyrainshowers:"Kraftige regnbyger",lightsleet:"Lett sludd",sleet:"Sludd",heavysleet:"Kraftig sludd",lightsleetshowers:"Lette sluddbyger",sleetshowers:"Sluddbyger",heavysleetshowers:"Kraftige sluddbyger",lightsnow:"Lett snø",snow:"Snø",heavysnow:"Kraftig snø",lightsnowshowers:"Lette snøbyger",snowshowers:"Snøbyger",heavysnowshowers:"Kraftige snøbyger"};
+function symbol(code){if(!code)return{s:"☁️",n:""};const natt=/_night$/.test(code),base=code.replace(/_(day|night|polartwilight)$/,"").replace(/andthunder$/,"");
+  let s=/thunder/.test(code)?"⛈️":(SYM[base]||(/sleet|snow/.test(base)?"🌨️":"☁️"));if(natt&&base==="clearsky")s="🌙";if(natt&&(base==="fair"||base==="partlycloudy"))s="☁️";
+  return{s,n:(SNAVN[base]||"")+(/thunder/.test(code)?" og torden":"")}}
+let VAER=LS.get("vaer2",null);
 async function hentVaer(tving){
-  const sted=D.innst.sted;
-  if(!sted||sted.lat==null){$("vaer").innerHTML=`<div class="tom">Velg hvor været skal vises fra.</div><div class="row plain"><button data-a="posisjon" id="posbtn">Bruk posisjonen til denne enheten</button></div>`;$("posbtn").onclick=settPosisjon;return}
+  const sted=D.innst?.sted;if(!sted||sted.lat==null)return;
   const lat=(+sted.lat).toFixed(4),lon=(+sted.lon).toFixed(4);
-  let c=LS.get("vaer",null);
-  if(tving||!c||c.lat!==lat||c.lon!==lon||Date.now()-c.t>15*60e3){
-    try{const r=await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`);if(!r.ok)throw new Error("HTTP "+r.status);
-      const j=await r.json();c={lat,lon,t:Date.now(),ts:j.properties.timeseries.slice(0,60)};LS.set("vaer",c)}
-    catch(e){if(!c){$("vaer").innerHTML=`<div class="tom">Får ikke hentet været nå.</div>`;return}}
-  }
-  visVaer(c.ts,sted.navn);
-}
-function visVaer(ts,navn){
-  const naa=Date.now();
-  const rest=ts.filter(t=>new Date(t.time).getTime()>naa-3600e3);
-  if(!rest.length)return;
-  const f=rest[0],d=f.data.instant.details;
-  const sym=symbol((f.data.next_1_hours||f.data.next_6_hours||{}).summary?.symbol_code);
-  const slutt=new Date();slutt.setHours(23,59,0,0);
-  const idagT=rest.filter(t=>new Date(t.time)<=slutt);
-  const temps=idagT.map(t=>t.data.instant.details.air_temperature);
-  const nedbor=idagT.reduce((a,t)=>a+(t.data.next_1_hours?.details?.precipitation_amount||0),0);
-  let timer=rest.slice(0,Math.max(8,idagT.length)).slice(0,24).map((t,i)=>{const dt=new Date(t.time);const s=symbol((t.data.next_1_hours||t.data.next_6_hours||{}).summary?.symbol_code);const p=t.data.next_1_hours?.details?.precipitation_amount;
-    return`<div class="time"><span class="muted">${i===0?"Nå":pad(dt.getHours())}</span><span class="s">${s.s}</span><span>${Math.round(t.data.instant.details.air_temperature)}°</span><span class="p">${p?p.toFixed(1).replace(".",","):""}</span></div>`}).join("");
-  $("vaer").innerHTML=`<div class="vaer-naa"><span class="sym">${sym.s}</span><span class="temp">${Math.round(d.air_temperature)}°</span>
-    <div class="info"><span>${esc(sym.n)}</span><span class="muted small">Resten av dagen ${temps.length?Math.round(Math.min(...temps))+"° til "+Math.round(Math.max(...temps))+"°":""}${nedbor>=.1?", "+nedbor.toFixed(1).replace(".",",")+" mm":", oppholdsvær"}</span>
-    <span class="muted tiny">Vind ${Math.round(d.wind_speed)} m/s${navn?" · "+esc(navn):""}</span></div></div>
-    <div class="timer">${timer}</div><div class="tiny muted" style="padding:0 16px 10px">Data fra MET Norway (yr)</div>`;
+  if(!tving&&VAER&&VAER.lat===lat&&VAER.lon===lon&&Date.now()-VAER.t<15*60e3)return;
+  try{const r=await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`);if(!r.ok)throw 0;const j=await r.json();
+    VAER={lat,lon,t:Date.now(),ts:j.properties.timeseries.map(t=>({tid:t.time,temp:t.data.instant.details.air_temperature,vind:t.data.instant.details.wind_speed,sym:(t.data.next_1_hours||t.data.next_6_hours||{}).summary?.symbol_code,mm:t.data.next_1_hours?.details?.precipitation_amount}))};
+    LS.set("vaer2",VAER);oppdater(["vaer","vaermal"]);
+  }catch(e){}
 }
 setInterval(()=>hentVaer(),10*60e3);
+R.vaer=(f,el,hoyre)=>{
+  if(!D.innst?.sted){el.innerHTML=`<div class="tom">Velg hvor været skal vises fra.</div><button data-pos style="margin-top:8px;min-height:44px">Bruk posisjonen til denne enheten</button>`;el.querySelector("[data-pos]").onclick=settPosisjon;return}
+  if(!VAER){el.innerHTML=`<div class="tom">Henter været …</div>`;return}
+  const naa=Date.now();const rest=VAER.ts.filter(t=>new Date(t.tid).getTime()>naa-3600e3);if(!rest.length)return;
+  const x=rest[0],s=symbol(x.sym);
+  const slutt=new Date();slutt.setHours(23,59,0,0);const dag=rest.filter(t=>new Date(t.tid)<=slutt);
+  const temps=dag.map(t=>t.temp);const mm=dag.reduce((a,t)=>a+(t.mm||0),0);
+  if(f.w>=2)hoyre.textContent=D.innst.sted.navn||"";
+  const liten=f.w<2,lav=f.h<2;const st=liten?"font-size:34px":"";
+  el.innerHTML=`<div class="vaer-naa"><span class="sym" style="${st}">${s.s}</span><span class="temp" style="${st}">${Math.round(x.temp)}°</span>
+    ${liten?"":`<div><div style="font-size:16px">${esc(s.n)}</div><div class="muted" style="font-size:14px">${temps.length?Math.round(Math.min(...temps))+"° til "+Math.round(Math.max(...temps))+"°":""}${mm>=.1?", "+mm.toFixed(1).replace(".",",")+" mm":", oppholdsvær"}</div><div class="muted" style="font-size:13px">Vind ${Math.round(x.vind)} m/s</div></div>`}</div>
+    ${lav||liten?"":`<div class="timer">${rest.slice(0,24).map((t,i)=>{const d=new Date(t.tid);const sy=symbol(t.sym);return`<div class="time"><span class="muted">${i?pad(d.getHours()):"Nå"}</span><span class="s">${sy.s}</span><span>${Math.round(t.temp)}°</span><span class="p">${t.mm?t.mm.toFixed(1).replace(".",","):""}</span></div>`}).join("")}</div>`}`;
+};
 function settPosisjon(){
-  if(!navigator.geolocation){status("Enheten gir ikke posisjon.");return}
+  if(!navigator.geolocation){status("Enheten gir ikke posisjon.",3000);return}
   status("Finner posisjonen …");
-  navigator.geolocation.getCurrentPosition(async p=>{
-    const data={lat:+p.coords.latitude.toFixed(4),lon:+p.coords.longitude.toFixed(4),navn:"Hjemme"};
-    const{error}=await sb.from("hjem_innstillinger").upsert({id:"sted",data,updated_at:new Date().toISOString()});
-    if(error){status("Kunne ikke lagre: "+error.message);return}
-    D.innst.sted=data;status();hentVaer(true)},
-    err=>status("Fikk ikke posisjonen: "+err.message),{enableHighAccuracy:false,timeout:15000});
+  navigator.geolocation.getCurrentPosition(async p=>{await lagreInnst("sted",{lat:+p.coords.latitude.toFixed(4),lon:+p.coords.longitude.toFixed(4),navn:"Hjemme"});status();await hentVaer(true);oppdater(["vaer","vaermal"])},
+    err=>status("Fikk ikke posisjonen: "+err.message,4000),{timeout:15000});
 }
 
-/* ---------- ark: ny beskjed med tegning ---------- */
+/* husk i dag */
+R.husk=(f,el)=>{
+  const huske=D.liste.filter(r=>!r.done&&r.liste==="huske"&&r.frist&&r.frist<=idag());
+  const handle=D.liste.filter(r=>!r.done&&r.liste==="handle");
+  const opp=D.oppgaver.filter(o=>o.d&&o.d<=idag());
+  const nye=D.beskjed.filter(b=>!b.sett_at&&erTilMeg(b));
+  let h=huske.map(r=>listeRad(r,false)).join("");
+  h+=opp.map(o=>`<div class="rad" data-oppg="${esc(o.id)}"><span class="sjekk"></span><span class="tx">${esc(o.t)}</span></div>`).join("");
+  if(handle.length)h+=`<div class="rad"><span style="width:22px;text-align:center">🛒</span><span class="tx"><b>Handle:</b> ${handle.slice(0,5).map(r=>esc(r.tekst)).join(", ")}${handle.length>5?` og ${handle.length-5} til`:""}</span></div>`;
+  if(nye.length)h+=`<div class="rad"><span style="width:22px;text-align:center">💌</span><span class="tx">${nye.length===1?"Ny beskjed fra "+esc(nye[0].fra):nye.length+" nye beskjeder"}</span></div>`;
+  el.innerHTML=h||`<div class="tom">Ingenting å huske i dag.</div>`;
+  el.querySelectorAll("[data-oppg]").forEach(r=>r.onclick=()=>fullforOppgave(r.dataset.oppg));
+  bindListe(el);
+};
+
+/* lister */
+function listeRad(r,visFrist){const ft=fristTekst(r.frist);return`<div class="rad${r.done?" done":""}" data-lid="${r.id}"><span class="sjekk" data-a="sjekk"></span><span class="tx" data-a="sjekk">${esc(r.tekst)}</span>${visFrist&&ft?`<span class="meta${!r.done&&r.frist<=idag()?" rod":""}">${esc(ft)}</span>`:""}${visFrist?`<button class="slett" data-a="slett" aria-label="Slett">×</button>`:""}</div>`}
+function bindListe(el){
+  el.querySelectorAll("[data-lid] [data-a]").forEach(a=>a.onclick=async()=>{
+    const id=a.closest("[data-lid]").dataset.lid;const r=D.liste.find(x=>x.id===id);if(!r)return;
+    if(a.dataset.a==="slett"){D.liste=D.liste.filter(x=>x!==r);oppdater(["handle","huske","husk"]);await sb.from("hjem_liste").delete().eq("id",id);return}
+    r.done=!r.done;r.done_at=r.done?new Date().toISOString():null;haptikk();oppdater(["handle","huske","husk"]);
+    const{error}=await sb.from("hjem_liste").update({done:r.done,done_at:r.done_at,updated_at:new Date().toISOString()}).eq("id",id);if(error)status("Kunne ikke lagre: "+error.message,4000);
+  });
+}
+const nyFrist={};
+function listeFlis(type){return(f,el,hoyre)=>{
+  const rader=D.liste.filter(r=>r.liste===type).sort((a,b)=>(a.done-b.done)||((a.frist||"9")<(b.frist||"9")?-1:(a.frist||"9")>(b.frist||"9")?1:0)||(a.created_at<b.created_at?-1:1));
+  const igjen=rader.filter(r=>!r.done).length;hoyre.textContent=igjen?igjen+"":"";
+  if(nyFrist[f.id]===undefined)nyFrist[f.id]=idag();
+  el.innerHTML=rader.map(r=>listeRad(r,true)).join("")+
+    `<form class="nyfelt" data-ny><span class="pluss">+</span><input data-fid="ny-${f.id}" placeholder="${type==="handle"?"Legg til vare":"Legg til noe å huske"}" enterkeyhint="done" autocomplete="off"></form>`+
+    (type==="huske"?`<div class="chips">${[["","Ingen dato"],[idag(),"I dag"],[imorgen(),"I morgen"]].map(([v,t])=>`<button type="button" class="chip${(nyFrist[f.id]||"")===v?" on":""}" data-f="${v}">${t}</button>`).join("")}</div>`:"");
+  bindListe(el);
+  el.querySelector("[data-ny]").onsubmit=async e=>{e.preventDefault();const i=e.target.querySelector("input");const tekst=i.value.trim();if(!tekst)return;i.value="";
+    const{data,error}=await sb.from("hjem_liste").insert({liste:type,tekst,frist:type==="huske"?(nyFrist[f.id]||null):null,laget_av:ENHET.hvem}).select().single();
+    if(error){status("Kunne ikke legge til: "+error.message,4000);return}D.liste.push(data);oppdater(["handle","huske","husk"]);const n=flisEl(f.id)?.querySelector("[data-ny] input");n&&n.focus()};
+  el.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{nyFrist[f.id]=b.dataset.f||null;tegnFlis(f)});
+}}
+R.handle=listeFlis("handle");
+R.huske=listeFlis("huske");
+
+/* beskjeder */
+function erTilMeg(b){return!erVegg()&&(b.til===ENHET.hvem||(b.til==="Alle"&&b.fra!==ENHET.hvem))}
+function tegningSvg(t){
+  const W=1000,H=Math.round(1000*(t.h||3)/(t.w||4));
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tegning">${(t.strokes||[]).map(s=>{
+    if(!s.p||!s.p.length)return"";const pts=s.p.map(([x,y])=>[x*W,y*H]);
+    let d="M"+pts[0][0].toFixed(1)+" "+pts[0][1].toFixed(1);if(pts.length===1)d+="l0.1 0";
+    for(let i=1;i<pts.length-1;i++){const mx=(pts[i][0]+pts[i+1][0])/2,my=(pts[i][1]+pts[i+1][1])/2;d+=`Q${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`}
+    if(pts.length>1){const l=pts[pts.length-1];d+=`L${l[0].toFixed(1)} ${l[1].toFixed(1)}`}
+    const avg=s.p.reduce((a,p)=>a+(p[2]??.5),0)/s.p.length;
+    return`<path d="${d}" fill="none" stroke="${esc(eink()?"#000":s.c)}" stroke-width="${(s.w||6)*(.6+avg)*1.6}" stroke-linecap="round" stroke-linejoin="round"/>`}).join("")}</svg>`;
+}
+R.beskjeder=(f,el,hoyre)=>{
+  hoyre.innerHTML=`<button style="font-size:15px;min-height:28px">Ny</button>`;hoyre.querySelector("button").onclick=nyBeskjed;
+  const antall=f.h>=3?6:f.h>=2?3:1;
+  el.innerHTML=D.beskjed.slice(0,antall).map(b=>{
+    const tid=new Date(b.created_at);const naar=isoDag(tid)===idag()?pad(tid.getHours())+":"+pad(tid.getMinutes()):tid.toLocaleDateString("nb-NO",{weekday:"short",day:"numeric",month:"short"});
+    const ny=!b.sett_at&&(erTilMeg(b)||erVegg());
+    return`<div class="beskjed${ny?" ny":""}" data-bid="${b.id}"><div class="bm"><span>${esc(b.fra||"?")} til ${esc(b.til==="Alle"?"alle":b.til||"alle")} · ${naar}${b.fra===ENHET.hvem&&b.sett_at?" · Sett":""}</span><button data-fjern style="font-size:13px">Fjern</button></div>
+      ${b.tekst?`<div class="bt">${esc(b.tekst)}</div>`:""}${b.tegning?tegningSvg(b.tegning):""}</div>`}).join("")||`<div class="tom">Ingen beskjeder. Trykk «Ny» for å skrive eller tegne en.</div>`;
+  el.querySelectorAll("[data-fjern]").forEach(k=>k.onclick=async()=>{const id=k.closest("[data-bid]").dataset.bid;D.beskjed=D.beskjed.filter(x=>x.id!==id);oppdater(["beskjeder","husk"]);await sb.from("hjem_beskjed").update({arkivert:true,updated_at:new Date().toISOString()}).eq("id",id)});
+  markerSett();
+};
+let settTid;
+function markerSett(){
+  const ids=D.beskjed.filter(b=>!b.sett_at&&erTilMeg(b)).map(b=>b.id);
+  if(!ids.length||document.visibilityState!=="visible")return;
+  clearTimeout(settTid);settTid=setTimeout(async()=>{const n=new Date().toISOString();await sb.from("hjem_beskjed").update({sett_at:n,updated_at:n}).in("id",ids)},4000);
+}
+
+/* gjøremål */
+async function fullforOppgave(id){
+  const o=D.oppgaver.find(x=>x.id===id);if(!o)return;D.oppgaver=D.oppgaver.filter(x=>x!==o);haptikk();oppdater(["gjoremal","husk"]);
+  const{error}=await sb.from("tasks").update({done:true,done_at:new Date().toISOString()}).eq("id",id);
+  if(error)status("Kunne ikke krysse av: "+error.message,4000);else status("«"+o.t+"» er krysset av i gjørelista.",3000);
+}
+R.gjoremal=(f,el,hoyre)=>{
+  hoyre.textContent=D.oppgaver.length?D.oppgaver.length+"":"";
+  el.innerHTML=D.oppgaver.map(o=>`<div class="rad" data-oppg="${esc(o.id)}"><span class="sjekk" data-ok></span><span class="tx" data-ok>${esc(o.t)}</span>${o.d?`<span class="meta${o.d<=idag()?" rod":""}">${esc(fristTekst(o.d))}</span>`:""}</div>`).join("")
+    ||`<div class="tom">Ingen gjøremål her nå. Be Claude «send … til huben», eller velg oppgaver under ⋯ når du redigerer.</div>`;
+  el.querySelectorAll("[data-ok]").forEach(k=>k.onclick=()=>fullforOppgave(k.closest("[data-oppg]").dataset.oppg));
+};
+
+/* sparing */
+function trend(hist,nokkel){
+  if(!hist||hist.length<2)return 0;
+  const val=h=>nokkel?(+(h.kontoer?.[nokkel]??0)):+h.sum;
+  const siste=hist[hist.length-1],tidl=hist[Math.max(0,hist.length-14)];
+  const dager=(new Date(siste.dato)-new Date(tidl.dato))/864e5||1;
+  return(val(siste)-val(tidl))/dager*30.44;
+}
+R.sparing=(f,el,hoyre)=>{
+  const s=D.sparing;
+  if(!s){el.innerHTML=`<div class="tom">Henter …</div>`;return}
+  if(s.feil){el.innerHTML=`<div class="tom">${esc(s.feil)}</div>`;return}
+  const total=s.kontoer.reduce((a,k)=>a+(+k.saldo),0);
+  hoyre.textContent=kr(total);
+  const mal=f.cfg.mal||[];
+  let h=s.kontoer.map(k=>`<div class="konto"><span>${esc(k.navn)}</span><b>${kr(+k.saldo)}</b></div>`).join("");
+  h+=mal.filter(m=>+m.belop>0).map(m=>{
+    const k=m.konto==="alle"?null:s.kontoer.find(x=>x.id===m.konto);
+    const naa=m.konto==="alle"?total:(k?+k.saldo:0);
+    const pr=Math.max(0,Math.min(1,naa/(+m.belop)));
+    const mnd=trend(s.historikk,m.konto==="alle"?null:m.konto);
+    let tekst,iRute=true;
+    if(naa>=+m.belop)tekst="Nådd! 🎉";
+    else if(m.dato){
+      const mndIgjen=Math.max(.01,(new Date(m.dato)-new Date())/864e5/30.44);
+      const trengs=(+m.belop-naa)/mndIgjen;iRute=mnd>=trengs;
+      tekst=(iRute?"I rute":"Bak skjema")+` · trenger ${krKort(trengs)}/mnd, sparer ${krKort(Math.max(0,mnd))}/mnd`;
+    }else if(mnd>0){const d=new Date();d.setDate(d.getDate()+(+m.belop-naa)/mnd*30.44);tekst="Nås ca. "+d.toLocaleDateString("nb-NO",{month:"long",year:"numeric"})}
+    else tekst="Ingen økning siste tre måneder";
+    return`<div class="mal"><div class="info"><span style="color:var(--fg);font-weight:600">${esc(m.navn||"Mål")}</span><span>${krKort(naa)} av ${krKort(+m.belop)}</span></div><div class="linje"><i class="${iRute?"":"bak"}" style="width:${(pr*100).toFixed(1)}%"></i></div><div class="info"><span>${esc(tekst)}</span>${m.dato?`<span>${new Date(m.dato).toLocaleDateString("nb-NO",{month:"short",year:"numeric"})}</span>`:""}</div></div>`}).join("");
+  if(!mal.length)h+=`<div class="tom" style="font-size:13px;margin-top:6px">Legg til sparemål under ⋯ når du redigerer.</div>`;
+  el.innerHTML=h;
+};
+R.nettoverdi=(f,el,hoyre)=>{
+  const s=D.sparing;
+  if(!s){el.innerHTML=`<div class="tom">Henter …</div>`;return}
+  if(s.feil){el.innerHTML=`<div class="tom">${esc(s.feil)}</div>`;return}
+  const hist=s.historikk||[];if(hist.length<2){el.innerHTML=`<div class="tom">For lite historikk ennå.</div>`;return}
+  const v=hist.map(h=>+h.sum);const naa=v[v.length-1],start=v[0],mnd=v[Math.max(0,v.length-5)];
+  const endr=naa-mnd;
+  hoyre.innerHTML=`<span style="color:${endr>=0?"var(--green)":"var(--red)"}">${endr>=0?"+":""}${krKort(endr)} siste mnd</span>`;
+  const W=600,H=200,P=4;
+  const min=Math.min(...v),max=Math.max(...v);const sp=(max-min)||1;
+  const xs=i=>P+i*(W-2*P)/(v.length-1),ys=x=>H-P-(x-min)/sp*(H-2*P);
+  const linje=v.map((x,i)=>(i?"L":"M")+xs(i).toFixed(1)+" "+ys(x).toFixed(1)).join("");
+  const flate=linje+`L${xs(v.length-1).toFixed(1)} ${H}L${xs(0).toFixed(1)} ${H}Z`;
+  el.innerHTML=`<div class="graf-boks"><div class="stor-tall">${kr(naa)}</div><div class="muted" style="font-size:13px;margin:2px 0 6px">Sparekontoene · ${naa>=start?"+":""}${krKort(naa-start)} siste år</div>
+    <div class="graf"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Graf over sparingen">
+    <defs><linearGradient id="g-${f.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--green)" stop-opacity="${eink()?0:.3}"/><stop offset="1" stop-color="var(--green)" stop-opacity="0"/></linearGradient></defs>
+    <path d="${flate}" fill="url(#g-${f.id})"/><path d="${linje}" fill="none" stroke="var(--green)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div></div>`;
+};
+
+/* julegaver */
+function tolkJul(v){
+  if(!v||!v.length)return[];
+  const ut=[];const hode=v[0]||[];
+  for(let g=0;g<hode.length;g+=3){
+    const gruppe=hode[g];if(!gruppe)continue;
+    for(let r=1;r<v.length;r++){const rad=v[r]||[];const navn=rad[g];if(!navn)continue;
+      ut.push({gruppe,navn,gave:rad[g+1]||"",kjopt:!!String(rad[g+2]||"").trim(),rad:r+1,kol:g+3});}
+  }
+  return ut;
+}
+R.julegaver=(f,el,hoyre)=>{
+  const j=D.jul;
+  if(!j){el.innerHTML=`<div class="tom">Henter …</div>`;return}
+  if(j.ikkeOppsatt){el.innerHTML=`<div class="oppsett">Julegavearket er ikke koblet til ennå. Følg oppskriften du fikk fra Claude (Apps Script og to nøkler i Supabase).</div>`;return}
+  if(j.feil){el.innerHTML=`<div class="tom">${esc(j.feil)}</div>`;return}
+  const l=tolkJul(j.verdier);const kj=l.filter(x=>x.kjopt).length;
+  hoyre.textContent=`${kj} av ${l.length} kjøpt`;
+  const rad=x=>`<div class="rad${x.kjopt?" done":""}" data-r="${x.rad}" data-k="${x.kol}"><span class="sjekk"></span><span class="tx">${esc(x.navn)}${x.gave?` <span class="muted">· ${esc(x.gave)}</span>`:""}</span></div>`;
+  el.innerHTML=`<div class="mal" style="margin:0 0 6px"><div class="linje"><i style="width:${l.length?(kj/l.length*100).toFixed(1):0}%"></i></div></div>`+l.filter(x=>!x.kjopt).map(rad).join("")+l.filter(x=>x.kjopt).map(rad).join("");
+  el.querySelectorAll("[data-r]").forEach(r=>r.onclick=async()=>{
+    const x=l.find(y=>y.rad==r.dataset.r&&y.kol==r.dataset.k);if(!x)return;const ny=!x.kjopt;
+    const row=j.verdier[x.rad-1]||(j.verdier[x.rad-1]=[]);row[x.kol-1]=ny?"✓":"";haptikk();tegnFlis(f);
+    try{await fn("julegave-kjopt",{rad:x.rad,kol:x.kol,kjopt:ny})}catch(e){status("Kunne ikke oppdatere arket: "+e.message,4000)}
+  });
+};
+
+/* Home Assistant */
+function haIkkeKlar(el){
+  const h=D.ha;
+  if(!h){el.innerHTML=`<div class="tom">Henter …</div>`;return true}
+  if(h.ikkeOppsatt){el.innerHTML=`<div class="oppsett">Home Assistant er ikke koblet til ennå.</div>`;return true}
+  if(h.feil){el.innerHTML=`<div class="tom">${esc(h.feil)}</div>`;return true}
+  return false;
+}
+const haE=id=>(D.ha?.entiteter||[]).find(e=>e.id===id);
+async function haKall(domene,tjeneste,data,etter){
+  try{await fn("ha-tjeneste",{domene,tjeneste,data});haptikk();setTimeout(async()=>{await lastHA();oppdater(HA_TYPER)},etter||1200)}
+  catch(e){status("Home Assistant: "+e.message,4000)}
+}
+R.lys=(f,el)=>{
+  if(haIkkeKlar(el))return;
+  let lys=(D.ha.entiteter||[]).filter(e=>e.id.startsWith("light."));
+  if(f.cfg.valgt&&f.cfg.valgt.length)lys=f.cfg.valgt.map(haE).filter(Boolean);
+  if(!lys.length){el.innerHTML=`<div class="tom">Fant ingen lys i Home Assistant.</div>`;return}
+  el.innerHTML=`<div class="ha-rute">${lys.map(e=>`<button class="ha-knapp${e.state==="on"?" paa":""}" data-e="${esc(e.id)}"><span class="hk-ik">${e.state==="on"?"💡":"○"}</span><span><span class="hk-n">${esc(e.navn)}</span><br><span class="hk-s">${e.state==="on"?(e.attr?.brightness?Math.round(e.attr.brightness/2.55)+" %":"På"):e.state==="unavailable"?"Utilgjengelig":"Av"}</span></span></button>`).join("")}</div>`;
+  el.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const e=haE(b.dataset.e);if(e){e.state=e.state==="on"?"off":"on";tegnFlis(f)}haKall("light","toggle",{entity_id:b.dataset.e},800)});
+};
+R.stovsuger=(f,el)=>{
+  if(haIkkeKlar(el))return;
+  const e=haE(f.cfg.entitet)||(D.ha.entiteter||[]).find(x=>x.id.startsWith("vacuum."));
+  if(!e){el.innerHTML=`<div class="tom">Fant ingen støvsuger.</div>`;return}
+  const aktiv=["cleaning","returning"].includes(e.state);
+  const tilst={cleaning:"Støvsuger",docked:"I laderen",returning:"På vei hjem",idle:"Venter",paused:"Pause",error:"Feil"}[e.state]||e.state;
+  el.innerHTML=`<button class="stor-knapp${aktiv?" paa":""}" data-v><span class="ik">🧹</span><span>${aktiv?"Send hjem":"Start"}</span><span style="font-size:12px;font-weight:400;opacity:.8">${esc(tilst)}${e.attr?.battery_level!=null?" · "+e.attr.battery_level+" %":""}</span></button>`;
+  el.querySelector("[data-v]").onclick=()=>haKall("vacuum",aktiv?"return_to_base":"start",{entity_id:e.id});
+};
+R.tesla=(f,el)=>{
+  if(haIkkeKlar(el))return;
+  const alle=D.ha.entiteter||[];
+  const e=haE(f.cfg.entitet)||alle.find(x=>x.id.startsWith("climate.")&&/tesla|bil|car|model/i.test(x.id+x.navn))||alle.find(x=>x.id.startsWith("climate."));
+  if(!e){el.innerHTML=`<div class="tom">Fant ingen klimastyring for bilen. Velg den under ⋯.</div>`;return}
+  const paa=e.state!=="off"&&e.state!=="unavailable";
+  const bat=f.cfg.batteri?haE(f.cfg.batteri):alle.find(x=>x.id.startsWith("sensor.")&&/battery_level|batteri/i.test(x.id)&&/tesla|model|bil/i.test(x.id+x.navn));
+  el.innerHTML=`<button class="stor-knapp${paa?" paa":""}" data-t><span class="ik">${paa?"🔥":"🚗"}</span><span>${paa?"Varmer – stopp":"Forvarm"}</span><span style="font-size:12px;font-weight:400;opacity:.8">${e.attr?.current_temperature!=null?"Inne "+Math.round(e.attr.current_temperature)+"°":""}${bat?" · "+Math.round(+bat.state)+" %":""}</span></button>`;
+  el.querySelector("[data-t]").onclick=()=>haKall("climate",paa?"turn_off":"turn_on",{entity_id:e.id},3000);
+};
+R.musikk=(f,el)=>{
+  if(haIkkeKlar(el))return;
+  const e=haE(f.cfg.entitet)||(D.ha.entiteter||[]).find(x=>x.id.startsWith("media_player."));
+  if(!e){el.innerHTML=`<div class="tom">Fant ingen høyttaler.</div>`;return}
+  const spiller=e.state==="playing";
+  const tittel=e.attr?.media_title?esc(e.attr.media_title)+(e.attr.media_artist?` <span class="muted">· ${esc(e.attr.media_artist)}</span>`:""):`<span class="muted">${esc(e.navn)}</span>`;
+  el.innerHTML=`<div style="display:flex;align-items:center;gap:12px;height:100%">
+    <button class="stor-knapp${spiller?" paa":""}" data-m="media_play_pause" style="flex:0 0 60px;width:60px;height:60px" aria-label="${spiller?"Pause":"Spill"}"><span class="ik" style="font-size:24px">${spiller?"⏸":"▶"}</span></button>
+    <div style="flex:1;min-width:0"><div style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tittel}</div>
+    <div style="display:flex;gap:18px;margin-top:6px;font-size:20px"><button data-m="volume_down" aria-label="Lavere">🔉</button><button data-m="volume_up" aria-label="Høyere">🔊</button><button data-m="media_next_track" aria-label="Neste">⏭</button></div></div></div>`;
+  el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>haKall("media_player",b.dataset.m,{entity_id:e.id},800));
+};
+
+/* nedtelling */
+const TID={};
+R.nedtelling=(f,el)=>{
+  const t=TID[f.id];
+  if(t){
+    const igjen=Math.max(0,Math.round((t.slutt-Date.now())/1000));
+    el.innerHTML=`<div class="timer-vis">${igjen>=3600?Math.floor(igjen/3600)+":":""}${pad(Math.floor(igjen/60)%60)}:${pad(igjen%60)}</div><div class="timer-knapper"><button class="chip" data-stopp>${igjen?"Avbryt":"Stopp alarmen"}</button></div>`;
+    el.querySelector("[data-stopp]").onclick=()=>{clearInterval(t.iv);stoppAlarm();delete TID[f.id];tegnFlis(f)};
+    return;
+  }
+  el.innerHTML=`<div class="timer-knapper">${(f.w<2?[1,5,10,15]:[1,3,5,10,15,30]).map(m=>`<button class="chip" data-min="${m}">${m} min</button>`).join("")}</div>`;
+  el.querySelectorAll("[data-min]").forEach(b=>b.onclick=()=>{
+    const s={slutt:Date.now()+b.dataset.min*60e3};TID[f.id]=s;
+    s.iv=setInterval(()=>{tegnFlis(f);if(Date.now()>=s.slutt&&!s.ringt){s.ringt=true;alarm()}},1000);tegnFlis(f);
+  });
+};
+let lydCtx,lydIv;
+function alarm(){try{lydCtx=lydCtx||new (window.AudioContext||window.webkitAudioContext)();const pip=()=>{const o=lydCtx.createOscillator(),g=lydCtx.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g);g.connect(lydCtx.destination);o.start();o.stop(lydCtx.currentTime+.25)};pip();lydIv=setInterval(pip,700);setTimeout(stoppAlarm,60000)}catch(e){}}
+function stoppAlarm(){clearInterval(lydIv)}
+
+/* værmål */
+function dagligVaer(){
+  if(!VAER)return[];const m={};
+  VAER.ts.forEach(t=>{const d=isoDag(new Date(t.tid));(m[d]=m[d]||[]).push(t.temp)});
+  return Object.entries(m).filter(([d])=>d>=idag()).map(([d,v])=>({d,min:Math.min(...v),max:Math.max(...v)})).slice(0,10);
+}
+R.vaermal=(f,el,hoyre)=>{
+  const c=Object.assign({navn:"Plante ute",nattMin:5,netter:5,dagMin:""},f.cfg);
+  if(!D.innst?.sted){el.innerHTML=`<div class="tom">Velg posisjon i Været-flisen først.</div>`;return}
+  const dager=dagligVaer();if(!dager.length){el.innerHTML=`<div class="tom">Henter værvarsel …</div>`;return}
+  const N=Math.max(1,+c.netter||1);
+  const ok=d=>d.min>=+c.nattMin&&(c.dagMin===""||c.dagMin==null||d.max>=+c.dagMin);
+  let rekke=0;for(const d of dager){if(ok(d))rekke++;else break}
+  let naas=null;for(let i=0;i+N<=dager.length;i++){if(dager.slice(i,i+N).every(ok)){naas=dager[i+N-1].d;break}}
+  let lengst=0,cur=0;dager.forEach(d=>{cur=ok(d)?cur+1:0;lengst=Math.max(lengst,cur)});
+  const pr=Math.min(1,rekke/N);
+  hoyre.textContent=Math.round(pr*100)+" %";
+  const tekst=rekke>=N?"Klart nå! 🌱":naas?"Ser ut til å nås "+new Date(naas+"T12:00").toLocaleDateString("nb-NO",{weekday:"long",day:"numeric",month:"short"}):`Ikke innen varselet (${dager.length} dager). Lengste rekke: ${lengst}.`;
+  el.innerHTML=`<div style="font-weight:600;font-size:17px">${esc(c.navn)}</div><div class="muted" style="font-size:13px">${N} døgn på rad med minst ${esc(c.nattMin)}° om natta${c.dagMin!==""&&c.dagMin!=null?` og ${esc(c.dagMin)}° om dagen`:""}</div>
+    <div class="mal"><div class="linje"><i style="width:${(pr*100).toFixed(1)}%"></i></div><div class="info"><span>${esc(tekst)}</span></div></div>
+    ${f.h>=2||f.w>=3?`<div class="dager">${dager.map(d=>`<div class="dag"><i class="${ok(d)?"ok":""}">${Math.round(d.min)}°</i>${new Date(d.d+"T12:00").toLocaleDateString("nb-NO",{weekday:"short"}).slice(0,2)}</div>`).join("")}</div>`:""}`;
+};
+
+/* bilder */
+const bildeIndeks={};
+R.bilder=(f,el)=>{
+  const url=f.cfg.url;
+  if(!url){el.innerHTML=`<div class="oppsett" style="padding:44px 16px 16px">Lim inn lenken til et delt iCloud-album under ⋯ når du redigerer.</div>`;return}
+  const a=D.album[url];
+  if(!a){el.innerHTML=`<div class="tom" style="padding:44px 16px">Henter bilder …</div>`;return}
+  if(a.feil||!a.bilder?.length){el.innerHTML=`<div class="oppsett" style="padding:44px 16px 16px">${esc(a.feil||"Albumet er tomt.")}</div>`;return}
+  if(bildeIndeks[f.id]==null)bildeIndeks[f.id]=Math.floor(Math.random()*a.bilder.length);
+  const b=a.bilder[bildeIndeks[f.id]%a.bilder.length];
+  el.innerHTML=`<img class="bilde-vis" src="${esc(b.url)}" alt="${esc(b.tekst||"Bilde fra albumet")}">`;
+};
+setInterval(()=>{FLISER.filter(f=>f.t==="bilder").forEach(f=>{bildeIndeks[f.id]=(bildeIndeks[f.id]||0)+1;tegnFlis(f)})},30000);
+
+/* ---------- innstillinger per flis ---------- */
+const INNST_TYPER=["gjoremal","sparing","lys","stovsuger","tesla","musikk","vaermal","bilder","julegaver"];
+const harInnst=t=>INNST_TYPER.includes(t);
+function visFlisInnst(f){
+  const T=TYPER[f.t];const c=f.cfg;
+  let h=`<div class="arktopp"><span style="width:60px"></span><b>${T.ik} ${esc(T.n)}</b><button data-lukk style="font-weight:600">Ferdig</button></div>`;
+  const ents=pref=>(D.ha?.entiteter||[]).filter(e=>e.id.startsWith(pref));
+  const velgEnt=(navn,nokkel,pref,verdi)=>`<div class="grad"><span class="tx">${navn}</span><select data-c="${nokkel}"><option value="">Automatisk</option>${ents(pref).map(e=>`<option value="${esc(e.id)}" ${verdi===e.id?"selected":""}>${esc(e.navn)}</option>`).join("")}</select></div>`;
+  if(f.t==="vaermal"){
+    const v=Object.assign({navn:"Plante ute",nattMin:5,netter:5,dagMin:""},c);
+    h+=`<div class="gruppe-tittel">Målet</div><div class="gruppe">
+      <div class="grad"><span class="tx">Navn</span><input type="text" data-c="navn" value="${esc(v.navn)}"></div>
+      <div class="grad"><span class="tx">Minst om natta (°C)</span><input type="number" data-c="nattMin" value="${esc(v.nattMin)}" step="1"></div>
+      <div class="grad"><span class="tx">Døgn på rad</span><input type="number" data-c="netter" value="${esc(v.netter)}" min="1" max="9" step="1"></div>
+      <div class="grad"><span class="tx">Minst om dagen (°C, valgfritt)</span><input type="number" data-c="dagMin" value="${esc(v.dagMin)}" step="1"></div></div>
+      <p class="muted" style="font-size:13px;margin:-12px 16px 0">Regnes ut fra yr sitt varsel for de neste 9–10 dagene.</p>`;
+  }else if(f.t==="bilder"){
+    h+=`<div class="gruppe-tittel">Album</div><div class="gruppe"><div class="grad"><span class="tx">Lenke</span><input type="url" data-c="url" placeholder="https://www.icloud.com/sharedalbum/#…" value="${esc(c.url||"")}"></div></div>
+      <p class="muted" style="font-size:13px;margin:-12px 16px 0">I Bilder på iPhone: åpne et delt album, trykk på personikonet, slå på «Offentlig nettsted» og kopier lenken. Google Foto kommer senere.</p>`;
+  }else if(f.t==="lys"){
+    const valgt=c.valgt||[];
+    h+=`<div class="gruppe-tittel">Vis disse lysene (ingen valgt = alle)</div><div class="gruppe">${ents("light.").map(e=>`<label class="grad"><span class="tx">${esc(e.navn)}</span><input type="checkbox" data-lys="${esc(e.id)}" ${valgt.includes(e.id)?"checked":""}></label>`).join("")||`<div class="grad"><span class="tx muted">Home Assistant er ikke koblet til ennå.</span></div>`}</div>`;
+  }else if(f.t==="stovsuger"){h+=`<div class="gruppe">${velgEnt("Støvsuger","entitet","vacuum.",c.entitet)}</div>`}
+  else if(f.t==="tesla"){h+=`<div class="gruppe">${velgEnt("Klimastyring","entitet","climate.",c.entitet)}${velgEnt("Batteri","batteri","sensor.",c.batteri)}</div>`}
+  else if(f.t==="musikk"){h+=`<div class="gruppe">${velgEnt("Høyttaler","entitet","media_player.",c.entitet)}</div>`}
+  else if(f.t==="sparing"){
+    h+=`<div class="gruppe-tittel">Sparemål</div><div id="mal-liste"></div>
+      <button class="hovedknapp" id="nytt-mal" style="background:var(--card);color:var(--tint);margin-top:0">+ Nytt sparemål</button>
+      <p class="muted" style="font-size:13px;margin:10px 16px 0">«I rute» regnes ut fra hvor mye kontoen har økt de siste tre månedene.</p>`;
+  }else if(f.t==="gjoremal"){
+    const fo=D.innst?.festede_oppgaver||{ids:[],hjem:true};
+    h+=`<div class="gruppe"><label class="grad"><span class="tx">Vis hjem-oppgaver med frist i dag</span><input type="checkbox" id="vis-hjem" ${fo.hjem!==false?"checked":""}></label></div>
+      <div class="gruppe-tittel">Fest oppgaver fra gjørelista</div><input class="felt" id="sok-oppg" placeholder="Søk i åpne oppgaver" style="margin-bottom:10px"><div class="gruppe" id="oppg-liste"><div class="grad"><span class="tx muted">Henter …</span></div></div>`;
+  }else if(f.t==="julegaver"){
+    h+=`<div class="gruppe"><div class="grad"><span class="tx">Tittel</span><input type="text" data-c="tittel" value="${esc(c.tittel||"Julegaver")}"></div></div><p class="muted" style="font-size:13px;margin:-12px 16px 0">Krysser du av her, settes ✓ i kolonnen ved siden av gaven i arket. Krysser Elisabeth av i arket, vises det her.</p>`;
+  }
+  aapneArk(h,(bg,lukk)=>{
+    bg.querySelectorAll("[data-c]").forEach(i=>i.onchange=()=>{c[i.dataset.c]=i.type==="number"&&i.value!==""?+i.value:i.value;lagreLayout();
+      if(i.dataset.c==="url")lastAlbum(i.value).then(()=>tegnFlis(f));tegnRute()});
+    bg.querySelectorAll("[data-lys]").forEach(i=>i.onchange=()=>{c.valgt=[...bg.querySelectorAll("[data-lys]:checked")].map(x=>x.dataset.lys);lagreLayout();tegnFlis(f)});
+    if(f.t==="sparing"){
+      const k=D.sparing?.kontoer||[];
+      const tegnMal=()=>{c.mal=c.mal||[];bg.querySelector("#mal-liste").innerHTML=c.mal.map((m,i)=>`<div class="gruppe" data-mi="${i}">
+        <div class="grad"><span class="tx">Navn</span><input type="text" data-m="navn" value="${esc(m.navn||"")}" placeholder="F.eks. Platting"></div>
+        <div class="grad"><span class="tx">Konto</span><select data-m="konto"><option value="alle" ${m.konto==="alle"?"selected":""}>Alle sparekontoene</option>${k.map(x=>`<option value="${esc(x.id)}" ${m.konto===x.id?"selected":""}>${esc(x.navn)}</option>`).join("")}</select></div>
+        <div class="grad"><span class="tx">Målbeløp (kr)</span><input type="number" data-m="belop" value="${esc(m.belop||"")}" step="1000"></div>
+        <div class="grad"><span class="tx">Innen (valgfritt)</span><input type="date" data-m="dato" value="${esc(m.dato||"")}"></div>
+        <div class="grad"><button data-slett-mal style="color:var(--red);min-height:44px">Slett målet</button></div></div>`).join("");
+        bg.querySelectorAll("[data-mi]").forEach(g=>{const i=+g.dataset.mi;
+          g.querySelectorAll("[data-m]").forEach(inp=>inp.onchange=()=>{c.mal[i][inp.dataset.m]=inp.value;lagreLayout();tegnFlis(f)});
+          g.querySelector("[data-slett-mal]").onclick=()=>{c.mal.splice(i,1);lagreLayout();tegnMal();tegnFlis(f)}});
+      };
+      tegnMal();
+      bg.querySelector("#nytt-mal").onclick=()=>{c.mal=c.mal||[];c.mal.push({navn:"",konto:k[0]?.id||"alle",belop:"",dato:""});tegnMal()};
+    }
+    if(f.t==="gjoremal"){
+      const fo=Object.assign({ids:[],hjem:true},D.innst?.festede_oppgaver||{});
+      bg.querySelector("#vis-hjem").onchange=async e=>{fo.hjem=e.target.checked;await lagreInnst("festede_oppgaver",fo);await lastOppgaver();oppdater(["gjoremal","husk"])};
+      let alle=[];
+      const tegnO=()=>{const q=bg.querySelector("#sok-oppg").value.toLowerCase();
+        const v=alle.filter(o=>!q||o.t.toLowerCase().includes(q)).sort((a,b)=>(fo.ids.includes(b.id)-fo.ids.includes(a.id))).slice(0,60);
+        bg.querySelector("#oppg-liste").innerHTML=v.map(o=>`<label class="grad"><span class="tx">${esc(o.t)}<br><span class="muted" style="font-size:13px">${esc(o.p||"")}${o.d?" · "+esc(fristTekst(o.d)):""}</span></span><input type="checkbox" data-o="${esc(o.id)}" ${fo.ids.includes(o.id)?"checked":""}></label>`).join("")||`<div class="grad"><span class="tx muted">Ingen treff.</span></div>`;
+        bg.querySelectorAll("[data-o]").forEach(i=>i.onchange=async()=>{const id=i.dataset.o;fo.ids=i.checked?[...new Set([...fo.ids,id])]:fo.ids.filter(x=>x!==id);await lagreInnst("festede_oppgaver",fo);await lastOppgaver();oppdater(["gjoremal","husk"])})};
+      sb.from("tasks").select("id,t,p,d").eq("done",false).eq("dropped",false).order("d",{nullsFirst:false}).limit(400).then(({data})=>{alle=data||[];tegnO()});
+      bg.querySelector("#sok-oppg").oninput=tegnO;
+    }
+  });
+}
+
+/* ---------- ark ---------- */
 function aapneArk(html,etter){
   const bg=document.createElement("div");bg.className="ark-bakgrunn";
   bg.innerHTML=`<div class="ark" role="dialog" aria-modal="true"><div class="handtak"></div>${html}</div>`;
@@ -387,93 +860,79 @@ function aapneArk(html,etter){
   const lukk=()=>bg.remove();
   bg.addEventListener("click",e=>{if(e.target===bg)lukk()});
   bg.querySelectorAll("[data-lukk]").forEach(b=>b.onclick=lukk);
-  etter(bg,lukk);
+  etter&&etter(bg,lukk);
 }
-$("tegneknapp").onclick=()=>{
-  const vegg=document.body.classList.contains("vegg");
-  const fra=vegg?LS.get("sistefra","Tor"):ENHET.hvem;
-  const til=fra==="Tor"?"Elisabeth":fra==="Elisabeth"?"Tor":"Alle";
+function nyBeskjed(){
+  const fra=erVegg()?LS.get("sistefra","Tor"):ENHET.hvem;const til=fra==="Tor"?"Elisabeth":"Tor";
   aapneArk(`<div class="arktopp"><button data-lukk>Avbryt</button><b>Ny beskjed</b><button id="send" style="font-weight:600">Send</button></div>
     <div class="seg" id="fraseg">${["Tor","Elisabeth"].map(n=>`<button data-v="${n}" class="${n===fra?"on":""}">Fra ${n}</button>`).join("")}</div>
-    <div class="seg" id="tilseg">${["Elisabeth","Tor","Alle"].map(n=>`<button data-v="${n}" class="${n===til?"on":""}">Til ${n.toLowerCase()==="alle"?"alle":n}</button>`).join("")}</div>
+    <div class="seg" id="tilseg">${["Elisabeth","Tor","Alle"].map(n=>`<button data-v="${n}" class="${n===til?"on":""}">Til ${n==="Alle"?"alle":n}</button>`).join("")}</div>
     <input class="felt" id="btekst" placeholder="Skriv en beskjed (valgfritt)" autocomplete="off">
-    <div class="farger" id="farger">${["#ff2d55","#ff3b30","#ff9500","#34c759","#007aff","#af52de","#000000"].map((c,i)=>`<button class="farge${i===0?" on":""}" data-c="${c}" style="background:${c}" aria-label="Farge"></button>`).join("")}
-      <span style="flex:1"></span><button id="angre">Angre</button><button id="tom">Tøm</button></div>
-    <canvas class="tegn" id="lerret"></canvas>
-    <div class="tiny muted" style="margin-top:6px">Tegn med fingeren eller Apple Pencil.</div>`,(bg,lukk)=>{
+    <div class="farger" id="farger">${["#ff2d55","#ff3b30","#ff9500","#34c759","#007aff","#af52de","#000000"].map((c,i)=>`<button class="farge${i===0?" on":""}" data-c="${c}" style="background:${c}" aria-label="Farge"></button>`).join("")}<span style="flex:1"></span><button id="angre" style="min-height:44px">Angre</button><button id="tom" style="margin-left:12px;min-height:44px">Tøm</button></div>
+    <canvas class="tegn" id="lerret"></canvas>`,(bg,lukk)=>{
     const segVal=id=>bg.querySelector(`#${id} .on`).dataset.v;
     ["fraseg","tilseg"].forEach(id=>bg.querySelectorAll(`#${id} button`).forEach(b=>b.onclick=()=>{bg.querySelectorAll(`#${id} button`).forEach(x=>x.classList.remove("on"));b.classList.add("on")}));
-    const cv=bg.querySelector("#lerret"),ctx=cv.getContext("2d");
-    let farge="#ff2d55",strokes=[],cur=null;
-    function str(){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;tegnAlt()}
-    function tegnAlt(){ctx.clearRect(0,0,cv.width,cv.height);strokes.forEach(tegnStrek)}
-    function tegnStrek(s){const W=cv.width,H=cv.height;ctx.strokeStyle=s.c;ctx.lineCap="round";ctx.lineJoin="round";
-      for(let i=1;i<s.p.length;i++){const a=s.p[i-1],b=s.p[i];ctx.lineWidth=(s.w)*(.6+(b[2]||.5))*1.6*W/1000;ctx.beginPath();ctx.moveTo(a[0]*W,a[1]*H);ctx.lineTo(b[0]*W,b[1]*H);ctx.stroke()}
-      if(s.p.length===1){const a=s.p[0];ctx.fillStyle=s.c;ctx.beginPath();ctx.arc(a[0]*W,a[1]*H,s.w*1.6*W/1000,0,7);ctx.fill()}}
+    const cv=bg.querySelector("#lerret"),ctx=cv.getContext("2d");let farge="#ff2d55",strokes=[],cur=null;
+    const tegnStrek=s=>{const W=cv.width,H=cv.height;ctx.strokeStyle=s.c;ctx.fillStyle=s.c;ctx.lineCap="round";ctx.lineJoin="round";
+      for(let i=1;i<s.p.length;i++){const a=s.p[i-1],b=s.p[i];ctx.lineWidth=s.w*(.6+(b[2]??.5))*1.6*W/1000;ctx.beginPath();ctx.moveTo(a[0]*W,a[1]*H);ctx.lineTo(b[0]*W,b[1]*H);ctx.stroke()}
+      if(s.p.length===1){const a=s.p[0];ctx.beginPath();ctx.arc(a[0]*W,a[1]*H,s.w*1.6*W/1000,0,7);ctx.fill()}};
+    const tegnAlt=()=>{ctx.clearRect(0,0,cv.width,cv.height);strokes.forEach(tegnStrek)};
+    const str=()=>{const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;tegnAlt()};
     const pt=e=>{const r=cv.getBoundingClientRect();return[+((e.clientX-r.left)/r.width).toFixed(4),+((e.clientY-r.top)/r.height).toFixed(4),+(e.pointerType==="pen"?(e.pressure||.5):.5).toFixed(2)]};
     cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur={c:farge,w:6,p:[pt(e)]};strokes.push(cur);tegnStrek(cur)};
-    cv.onpointermove=e=>{if(!cur)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];evs.forEach(ev=>cur.p.push(pt(ev)));tegnAlt()};
+    cv.onpointermove=e=>{if(!cur)return;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>cur.p.push(pt(ev)));tegnAlt()};
     cv.onpointerup=cv.onpointercancel=()=>{cur=null};
     bg.querySelectorAll("#farger [data-c]").forEach(b=>b.onclick=()=>{farge=b.dataset.c;bg.querySelectorAll("#farger [data-c]").forEach(x=>x.classList.toggle("on",x===b))});
-    bg.querySelector("#angre").onclick=()=>{strokes.pop();tegnAlt()};
-    bg.querySelector("#tom").onclick=()=>{strokes=[];tegnAlt()};
+    bg.querySelector("#angre").onclick=()=>{strokes.pop();tegnAlt()};bg.querySelector("#tom").onclick=()=>{strokes=[];tegnAlt()};
     requestAnimationFrame(str);
     bg.querySelector("#send").onclick=async()=>{
-      const tekst=bg.querySelector("#btekst").value.trim();
-      if(!tekst&&!strokes.length){status("Skriv eller tegn noe først.");setTimeout(()=>status(),2500);return}
+      const tekst=bg.querySelector("#btekst").value.trim();if(!tekst&&!strokes.length){status("Skriv eller tegn noe først.",2500);return}
       const fra=segVal("fraseg"),til=segVal("tilseg");LS.set("sistefra",fra);
-      const rad={fra,til,tekst:tekst||null,tegning:strokes.length?{w:4,h:3,strokes}:null};
-      const{data,error}=await sb.from("hjem_beskjed").insert(rad).select().single();
-      if(error){status("Kunne ikke sende: "+error.message);return}
-      D.beskjed.unshift(data);render();haptikk();lukk();
+      const{data,error}=await sb.from("hjem_beskjed").insert({fra,til,tekst:tekst||null,tegning:strokes.length?{w:4,h:3,strokes}:null}).select().single();
+      if(error){status("Kunne ikke sende: "+error.message,4000);return}
+      D.beskjed.unshift(data);oppdater(["beskjeder","husk"]);haptikk();lukk();
     };
   });
-};
-
-/* ---------- innstillinger ---------- */
+}
+$("tegneknapp").onclick=nyBeskjed;
 $("innstknapp").onclick=()=>{
   aapneArk(`<div class="arktopp"><span style="width:60px"></span><b>Innstillinger</b><button data-lukk style="font-weight:600">Ferdig</button></div>
-    <h2>Denne enheten</h2>
-    <div class="card" style="margin-bottom:22px">
-      <div class="row plain"><span class="tekst">Hvem bruker den</span><select id="ihvem" style="border:0;background:none;color:var(--fg2)">${["Tor","Elisabeth"].map(n=>`<option ${ENHET.hvem===n?"selected":""}>${n}</option>`).join("")}</select></div>
-      <div class="row plain"><span class="tekst">Visning</span><select id="imodus" style="border:0;background:none;color:var(--fg2)">${[["auto","Telefon/nettbrett"],["vegg","Veggskjerm"],["eink","E-ink-skjerm"]].map(([v,t])=>`<option value="${v}" ${ENHET.modus===v?"selected":""}>${t}</option>`).join("")}</select></div>
-    </div>
-    <h2>Været</h2>
-    <div class="card" style="margin-bottom:22px">
-      <div class="row plain"><span class="tekst">${D.innst.sted?"Posisjon lagret ("+esc(D.innst.sted.navn||"")+")":"Ingen posisjon"}</span><button id="ipos">Bruk denne enheten</button></div>
-    </div>
-    <h2>Konto</h2>
-    <div class="card"><div class="row plain"><span class="tekst muted small" id="ihvemkonto"></span><button id="iut" style="color:var(--red)">Logg ut</button></div></div>
-    <p class="tiny muted" style="margin:14px 16px">Veggskjerm holder skjermen våken mens siden er åpen. På iPad: Legg til på Hjem-skjerm fra Del-menyen, og slå på Veiledet tilgang for å låse den til appen.</p>`,(bg,lukk)=>{
-    bg.querySelector("#ihvem").onchange=e=>{ENHET.hvem=e.target.value;LS.set("hvem",ENHET.hvem);render()};
-    bg.querySelector("#imodus").onchange=e=>{ENHET.modus=e.target.value;LS.set("modus",ENHET.modus);brukModus();render();hentVaer()};
+    <div class="gruppe-tittel">Denne enheten</div><div class="gruppe">
+      <div class="grad"><span class="tx">Hvem bruker den</span><select id="ihvem">${["Tor","Elisabeth"].map(n=>`<option ${ENHET.hvem===n?"selected":""}>${n}</option>`).join("")}</select></div>
+      <div class="grad"><span class="tx">Visning</span><select id="imodus">${[["auto","Vanlig"],["vegg","Veggskjerm"],["eink","E-ink-skjerm"]].map(([v,t])=>`<option value="${v}" ${ENHET.modus===v?"selected":""}>${t}</option>`).join("")}</select></div></div>
+    <div class="gruppe-tittel">Været</div><div class="gruppe"><div class="grad"><span class="tx">${D.innst?.sted?"Posisjon lagret":"Ingen posisjon"}</span><button id="ipos" style="min-height:44px">Bruk denne enheten</button></div></div>
+    <div class="gruppe-tittel">Fliser</div><div class="gruppe"><div class="grad"><span class="tx">Standardoppsett for ${STR==="liten"?"telefon":"store skjermer"}</span><button id="inull" style="color:var(--red);min-height:44px">Tilbakestill</button></div></div>
+    <div class="gruppe"><div class="grad"><span class="tx muted" id="ikonto"></span><button id="iut" style="color:var(--red);min-height:44px">Logg ut</button></div></div>
+    <p class="muted" style="font-size:13px;margin:0 16px">Hold inne en flis eller trykk «Rediger» for å flytte, endre størrelse, fjerne eller legge til fliser. Oppsettet deles mellom alle store skjermer, og mellom alle telefoner.</p>`,(bg,lukk)=>{
+    bg.querySelector("#ihvem").onchange=e=>{ENHET.hvem=e.target.value;LS.set("hvem",ENHET.hvem);oppdaterAlle()};
+    bg.querySelector("#imodus").onchange=e=>{ENHET.modus=e.target.value;LS.set("modus",ENHET.modus);brukModus();oppdaterAlle()};
     bg.querySelector("#ipos").onclick=()=>{settPosisjon();lukk()};
-    sb.auth.getUser().then(({data})=>{const el=bg.querySelector("#ihvemkonto");if(el&&data.user)el.textContent=data.user.email});
+    bg.querySelector("#inull").onclick=()=>{FLISER=lagFliser(STR==="liten"?STANDARD_LITEN:STANDARD_STOR);lagreLayout();tegnRute();lastAlt();lukk()};
+    sb.auth.getUser().then(({data})=>{const el=bg.querySelector("#ikonto");if(el&&data.user)el.textContent=data.user.email});
     bg.querySelector("#iut").onclick=async()=>{await sb.auth.signOut();location.reload()};
   });
 };
 
 /* ---------- innlogging og start ---------- */
-const LE=$("email"),LP=$("pw"),LM=$("loginmsg");
-LE.value=LS.get("email","");
+const LE=$("email"),LP=$("pw"),LM=$("loginmsg");LE.value=LS.get("email","");
 $("loginform").onsubmit=async e=>{e.preventDefault();const email=LE.value.trim().toLowerCase(),password=LP.value;if(!email||!password){LM.textContent="Skriv inn e-post og passord.";return}
-  LS.set("email",email);LM.textContent="Logger inn …";
-  const{error}=await sb.auth.signInWithPassword({email,password});
+  LS.set("email",email);LM.textContent="Logger inn …";const{error}=await sb.auth.signInWithPassword({email,password});
   if(error)LM.textContent=/Invalid login/i.test(error.message)?"Feil e-post eller passord.":"Feil: "+error.message};
-$("lenke").onclick=async()=>{const email=LE.value.trim().toLowerCase();if(!email){LM.textContent="Skriv inn e-posten først.";return}
-  LS.set("email",email);LM.textContent="Sender …";
-  const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:false}});
-  LM.textContent=error?"Feil: "+error.message:"Sjekk e-posten og trykk på lenken."};
-
+function tittel(){const n=new Date();const ds=n.toLocaleDateString("nb-NO",innerWidth<700?{weekday:"short",day:"numeric",month:"short"}:{weekday:"long",day:"numeric",month:"long"});$("tittel").textContent=ds.charAt(0).toUpperCase()+ds.slice(1)}
 let startet=false;
 async function start(){
   $("loginform").hidden=true;$("app").hidden=false;
-  brukModus();tick();
-  await lastInn();hentVaer();
+  brukModus();maal();tittel();
+  await Promise.all([lastListe(),lastBeskjed(),lastInnst()]).catch(e=>status("Får ikke kontakt: "+(e.message||e)));
+  lesLayout();tegnRute();
+  await lastAlt();
   const ch=sb.channel("hjem");
   ["hjem_liste","hjem_beskjed","hjem_innstillinger"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},()=>lastSenere(t)));
   ch.subscribe();
-  setInterval(lastInn,5*60e3);
+  setInterval(()=>{tittel();oppdater(["klokke"])},15000);
+  setInterval(()=>{if(!redigerer)lastAlt()},60e3);
+  setInterval(async()=>{if(FLISER.some(f=>HA_TYPER.includes(f.t))&&!redigerer&&D.ha&&!D.ha.ikkeOppsatt){await lastHA();oppdater(HA_TYPER)}},15e3);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){holdVaaken();lastAlt()}});
 }
 sb.auth.onAuthStateChange((ev,s)=>{if(s&&!startet){startet=true;start()}});
 sb.auth.getSession().then(({data})=>{if(data.session&&!startet){startet=true;start()}else if(!data.session)$("loginform").hidden=false});

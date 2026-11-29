@@ -1,31 +1,17 @@
-# Hjem – hjem-huben
+# Hjem – nettsiden (fliser)
 
-Nettversjonen av hjem-huben. Tor bruker de native appene (`hjem-ios/`, `hjem-android/`); nettsiden beholdes for Elisabeth, som trolig vil teste på telefonen via nettsiden først.
+Nettversjonen av hjem-huben. Bygget som flyttbare fliser, iPad/veggskjerm først. Den native iPad-appen (`hjem-ios/`) og Android-appen (`hjem-android/`) skal få samme flisoppsett.
 Adresse: https://torsparhell.github.io/kal-pdabl66y/hjem/
 
-## Versjon 1 (29.11.2026)
-- Klokke og dato
-- Været nå og resten av dagen fra MET Norway (yr), time for time
-- «Husk i dag»: huskeliste-ting med frist i dag eller tidligere, det som står på handlelista og nye beskjeder
-- Felles handleliste og huskeliste (huskelista har frist: i dag, i morgen eller dato)
-- Beskjeder med tekst og/eller tegning (finger eller Apple Pencil, trykkfølsom), merkes «Sett» når mottakeren har åpnet dem
-- Alt oppdateres live mellom enhetene (Supabase Realtime)
+## Fliser
+Klokke, Været, Husk i dag, Handleliste, Huskeliste, Beskjeder (tekst og tegning), Gjøremål (fra gjørelista), Sparing (sparekontoene og sparemål), Spart totalt (graf siste år), Julegaver (Elisabeths Google-ark, begge veier), Lys, Støvsuger, Tesla (forvarming), Musikk, Nedtelling, Værmål (f.eks. plante ute) og Bilder (delt iCloud-album).
 
-## Visninger (Innstillinger → Visning, eller `?modus=` i adressen)
-- `auto` – telefon/nettbrett
-- `vegg` – veggskjerm: større skrift, tre kolonner, holder skjermen våken
-- `eink` – svart-hvitt uten animasjoner
+- «Rediger» eller hold inne en flis: flytt (dra), endre størrelse (⤢), fjern (−), innstillinger (⋯), legg til (+).
+- Oppsettet lagres i `hjem_innstillinger` som `fliser-stor` (iPad, PC, vegg) og `fliser-liten` (telefon), og deles mellom enhetene.
+- Visning per enhet: Vanlig, Veggskjerm (holder skjermen på) og E-ink.
 
-Innstillingene «Hvem bruker den» og «Visning» lagres per enhet.
-
-## Data (Supabase `gjoreliste`)
-- `hjem_liste` – handle- og huskeliste
-- `hjem_beskjed` – beskjeder; `tegning` er JSON med streker i koordinater 0–1
-- `hjem_innstillinger` – felles innstillinger, f.eks. `sted` (lat/lon for været)
-
-RLS `owner_all` (`is_owner()`). `hjem_liste` og `hjem_beskjed` logges i `endringslogg`.
-Elisabeth må legges inn i `is_owner()` før hun kan logge inn med egen konto.
-
-## Neste versjoner
-2. Sparemål (fra budsjett-skjemaet) og værmål («plante ute») med estimert dato
-3. Bilder fra favorittalbum, musikk via Home Assistant (Nabu Casa), e-ink-finpuss
+## Data
+- `hjem_liste`, `hjem_beskjed`, `hjem_innstillinger` (bl.a. `sted`, `festede_oppgaver`, `fliser-*`).
+- Sparing: RPC `hjem_sparing(uker)` – bare åpne sparekontoer fra budsjett-skjemaet, med ukentlig historikk.
+- Gjøremål: `tasks` med prosjekt `hjem` og frist i dag, pluss oppgaver festet i `festede_oppgaver.ids`. Avkrysning setter `done` i gjørelista.
+- Edge-funksjonen `hjem` (kode i `supabase/hjem-funksjon.ts`): Home Assistant (`HA_URL`, `HA_TOKEN`), julegavearket via Apps Script (`JULEGAVE_URL`, `JULEGAVE_TOKEN`) og iCloud-album. Nøklene ligger bare i Supabase-secrets.

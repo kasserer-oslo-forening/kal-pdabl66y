@@ -9,4 +9,4 @@ Native SwiftUI-app for hjem-huben. Samme data som nettsiden `hjem/` (Supabase-ta
 - Været fra MET Norway, posisjonen lagres én gang i `hjem_innstillinger` (`sted`)
 - Henter nytt hvert 20. sekund mens appen er åpen
 
-Første gang: Tor må lage appen i App Store Connect med bundle-ID `no.sparhell.hjem` (navn «Hjem»), så kommer byggene i TestFlight.
+Appen er laget i App Store Connect under navnet «bumhjem» (29.11.2026). På hjemskjermen heter den «Hjem».

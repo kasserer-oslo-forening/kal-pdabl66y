@@ -173,7 +173,7 @@ final class WeatherStore: NSObject, ObservableObject, CLLocationManagerDelegate 
         // Yr krever maks fire desimaler og en User-Agent som sier hvem som spør
         let url = URL(string: String(format: "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f", lat, lon))!
         var request = URLRequest(url: url)
-        request.setValue("Brev/0.4 (privat e-post- og kalenderapp; kontakt via github.com/kasserer-oslo-forening)",
+        request.setValue("Brev/0.4 (privat e-post- og kalenderapp; kontakt via github.com/torsparhell)",
                          forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }

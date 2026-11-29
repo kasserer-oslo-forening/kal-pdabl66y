@@ -5,6 +5,7 @@ import SwiftUI
 struct EventSearchView: View {
     @EnvironmentObject var calendar: CalendarStore
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
 
     @State private var text = ""
     @State private var searchActive = true
@@ -30,6 +31,16 @@ struct EventSearchView: View {
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Tittel, sted, notat eller person")
         .autocorrectionDisabled()
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button { dismiss() } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("Lukk søk")
+            }
+        }
+        // Avbryter Tor søket (krysset ved søkefeltet) uten å ha skrevet noe, lukkes arket
+        .onChange(of: searchActive) { _, active in
+            if !active && trimmed.isEmpty { dismiss() }
+        }
         .task(id: text) { await runSearch() }
     }
 

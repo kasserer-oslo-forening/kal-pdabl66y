@@ -80,7 +80,10 @@ struct RootView: View {
                                     .accessibilityLabel("Ny hendelse")
                             }
                         }
-                        .navigationDestination(isPresented: $showSearch) { EventSearchView() }
+                        .sheet(isPresented: $showSearch) {
+                            NavigationStack { EventSearchView() }
+                                .presentationDetents([.large])
+                        }
                         .sheet(isPresented: $showSets) { CalendarsSheet() }
                         .sheet(isPresented: $showSettings) { SettingsView() }
                 }

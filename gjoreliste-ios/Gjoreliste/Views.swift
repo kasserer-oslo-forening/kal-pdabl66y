@@ -780,9 +780,10 @@ struct ChainToolbarButton: View {
     var body: some View {
         let n = store.groupStepsToday(group.id)
         Button { open = true } label: {
-            Label { Text(group.name) } icon: { Image(uiImage: choreIcon(group.symbol, count: n)) }
+            // Bare ikonet får ny id når tallet endres. Får selve knappen ny id mens menyen er åpen,
+            // blir menyen hengende usynlig, og da virker ingen av knappene i sidemenyen.
+            Label { Text(group.name) } icon: { Image(uiImage: choreIcon(group.symbol, count: n)).id(n) }
         }
-        .id("\(group.id)-\(n)")
         .accessibilityValue(store.groupHasOpenRun(group.id) ? "ikke ferdig" : "\(n) i dag")
         .popover(isPresented: $open, arrowEdge: .top) {
             VStack(alignment: .leading, spacing: 8) {

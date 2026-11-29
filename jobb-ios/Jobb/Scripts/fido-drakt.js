@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FIDO-drakt
 // @description  Mobilvennlig utseende på FIDO (Bane NOR). Endrer bare utseendet – all henting og lagring skjer i FIDO selv.
-// @version      0.7.0
+// @version      0.7.1
 // @match        https://fido.banenor.no/*
 // @run-at       document-start
 // @noframes
@@ -156,7 +156,10 @@
   /* ---------- «Hent rute»: ett kort per tog ----------
      Merk: display uten !important på innpakningene, så FIDO fortsatt kan skjule ting (f.eks. «Legg til»). */
   .distribusjon h4.collapse { font-size: 16px !important; margin: 6px 10px 4px !important; padding: 4px 0 !important; line-height: 1.3 !important; }
-  .block.noMargin.rutesoek:not(:has(input)) { display: none !important; }
+  /* Tomme søkeblokker skjules – men aldri en blokk med overskrift eller lenke, som
+     «Hent kunngjøringer om infrastruktur relevant for skifting» (Tor bruker den før skifting). */
+  .block.noMargin.rutesoek:not(:has(input)):not(:has(h1, h2, h3, h4, h5, a, button, .collapse, .toggler)) { display: none !important; }
+  .distribusjon h4, .distribusjon .collapse { display: block !important; visibility: visible !important; }
   .margin-20:has(> .rutesoek) { margin: 4px 8px !important; }
   .rutesoek.block:has(#tognr, input[type=number]) { padding: 8px 10px !important; margin: 0 0 8px !important; border-radius: 10px !important; background: rgba(127,127,127,.12) !important; border: 1px solid rgba(127,127,127,.3) !important; }
   .rutesoek.block.erValgt:has(#tognr, input[type=number]) { border-color: rgba(90,160,255,.85) !important; }

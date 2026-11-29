@@ -37,7 +37,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      # Byggemaskinen har Android SDK ferdig installert (ANDROID_HOME).
 
       - uses: gradle/actions/setup-gradle@v4
         with:

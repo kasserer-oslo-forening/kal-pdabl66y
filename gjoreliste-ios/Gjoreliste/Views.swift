@@ -81,6 +81,15 @@ struct MainView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    HStack {
+                        TextField("Noe du må huske?", text: $newText)
+                            .onSubmit(add)
+                            .submitLabel(.done)
+                        Button("Legg til", action: add)
+                            .disabled(newText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
                 Section { HeroView() }
                 let open = store.openList()
                 let n = store.topCount(open)
@@ -120,16 +129,6 @@ struct MainView: View {
                             .foregroundStyle(.secondary)
                         }
                     }
-                }
-                Section {
-                    HStack {
-                        TextField("Noe du må huske?", text: $newText)
-                            .onSubmit(add)
-                        Button("Legg til", action: add)
-                            .disabled(newText.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                } footer: {
-                    Text("Det du skriver inn her eller i Påminnelser-listen «Gjøreliste», sorterer Claude inn med dag og prioritet.")
                 }
                 if let e = store.error {
                     Section { Text(e).foregroundStyle(.red).font(.footnote) }
@@ -246,8 +245,14 @@ struct TaskRowView: View {
                 if lead {
                     Text("START HER").font(.caption2.bold().monospaced()).foregroundStyle(accent)
                 }
-                Text(task.t).font(lead ? .headline : .body)
-                meta
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(task.t).font(lead ? .headline : .body)
+                    Spacer(minLength: 0)
+                    dueLabel
+                }
+                if task.star == 1 {
+                    Text("★ viktig").font(.caption).foregroundStyle(.orange)
+                }
             }
             .contentShape(Rectangle())
             .onTapGesture(perform: open)
@@ -264,27 +269,16 @@ struct TaskRowView: View {
         }
     }
 
-    private var meta: some View {
+    /// «I dag», «I morgen» osv. øverst til høyre i raden.
+    private var dueLabel: some View {
         let due = store.dueOf(task)
         let k = Day.diff(due, store.today)
         let dueColor: Color = k <= 0 ? .red : (k <= 2 ? .orange : .secondary)
-        return HStack(spacing: 8) {
-            if task.star == 1 { Text("★ viktig").foregroundStyle(.orange) }
-            Text(Day.label(due, today: store.today)).foregroundStyle(dueColor)
-            if let m = task.m, m > 0 { Text(minutes(m)) }
-            if let c = task.c, !c.isEmpty { Text(c) }
-            if let p = task.p, let name = store.projects[p], p != "inn" {
-                Text(name).lineLimit(1)
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-    }
-
-    private func minutes(_ m: Int) -> String {
-        if m < 60 { return "\(m) min" }
-        if m % 60 == 0 { return "\(m / 60) t" }
-        return String(format: "%.1f t", Double(m) / 60).replacingOccurrences(of: ".", with: ",")
+        return Text(Day.label(due, today: store.today))
+            .font(.caption)
+            .foregroundStyle(dueColor)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 

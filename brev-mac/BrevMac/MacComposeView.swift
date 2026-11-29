@@ -1,0 +1,173 @@
+import SwiftUI
+import SwiftMail
+
+/// Skrivevindu (eget vindu per e-post, som i Apple Mail)
+struct MacComposeView: View {
+    let windowID: UUID
+    @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var state: MacState
+    @Environment(\.dismissWindow) private var dismissWindow
+    @State private var context: ComposeContext
+    @State private var showCc: Bool
+    @State private var confirmClose = false
+    @FocusState private var focus: Field?
+
+    private enum Field { case to, cc, subject, body }
+
+    init(windowID: UUID, initial: ComposeContext) {
+        self.windowID = windowID
+        _context = State(initialValue: initial)
+        _showCc = State(initialValue: !initial.cc.isEmpty)
+    }
+
+    private var account: Account? {
+        context.accountID.flatMap { accounts.account($0) } ?? accounts.active.first
+    }
+
+    private var canSend: Bool {
+        account != nil && !ComposeView.addresses(context.to).isEmpty
+    }
+
+    private var hasContent: Bool {
+        let body = context.body.replacingOccurrences(of: context.insertedSignature ?? "", with: "")
+        return !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !context.subject.isEmpty || !context.to.isEmpty
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            field("Til:") {
+                TextField("", text: $context.to).focused($focus, equals: .to)
+                if !showCc { Button("Kopi") { showCc = true }.buttonStyle(.link) }
+            }
+            if showCc {
+                field("Kopi:") { TextField("", text: $context.cc).focused($focus, equals: .cc) }
+            }
+            field("Emne:") { TextField("", text: $context.subject).focused($focus, equals: .subject) }
+            if accounts.active.count > 1 {
+                field("Fra:") {
+                    Picker("", selection: Binding(
+                        get: { account?.id ?? UUID() },
+                        set: { context.accountID = $0; applySignature() })
+                    ) {
+                        ForEach(accounts.active) { acc in
+                            Text("\(acc.displayName) <\(acc.email)>").tag(acc.id)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    Spacer()
+                }
+            }
+            TextEditor(text: $context.body)
+                .font(.body)
+                .focused($focus, equals: .body)
+                .scrollContentBackground(.hidden)
+                .padding(12)
+        }
+        .background(.background)
+        .navigationTitle(context.subject.isEmpty ? "Ny e-post" : context.subject)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button { send() } label: {
+                    Label("Send", systemImage: "paperplane.fill")
+                }
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
+                .disabled(!canSend)
+                .help("Send (⇧⌘↩)")
+            }
+            ToolbarItem(placement: .cancellationAction) {
+                Button { close() } label: { Label("Lukk", systemImage: "xmark") }
+                    .keyboardShortcut("w")
+                    .help("Lukk (⌘W)")
+            }
+        }
+        .confirmationDialog("Vil du lagre kladden?", isPresented: $confirmClose) {
+            Button("Lagre kladd") {
+                if let account, let email = buildEmail(account) {
+                    let old = context.draft
+                    Task { await mail.saveDraft(email, from: account.id, replacing: old) }
+                }
+                finish()
+            }
+            Button("Slett", role: .destructive) {
+                if let old = context.draft { Task { await mail.deleteDraft(old) } }
+                finish()
+            }
+            Button("Fortsett å skrive", role: .cancel) {}
+        }
+        .onAppear {
+            if !context.accountResolved {
+                context.accountID = accounts.sendingAccount(for: context.accountID)?.id
+                context.accountResolved = true
+            }
+            if context.insertedSignature == nil { applySignature() }
+            focus = context.to.isEmpty ? .to : .body
+        }
+    }
+
+    private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(label).foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
+                content().textFieldStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            Divider()
+        }
+    }
+
+    private func applySignature() {
+        let text = account?.signature?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let block = text.isEmpty ? "" : "\n\n-- \n" + text
+        if let old = context.insertedSignature, !old.isEmpty, let range = context.body.range(of: old) {
+            context.body.replaceSubrange(range, with: block)
+        } else if context.insertedSignature == nil || (context.insertedSignature == "" && context.draft == nil) {
+            context.body = block + context.body
+        }
+        context.insertedSignature = block
+    }
+
+    private func buildEmail(_ account: Account) -> Email? {
+        var email = Email(
+            sender: EmailAddress(name: account.displayName.isEmpty ? nil : account.displayName, address: account.email),
+            recipients: ComposeView.addresses(context.to).map { EmailAddress(address: $0) },
+            ccRecipients: ComposeView.addresses(context.cc).map { EmailAddress(address: $0) },
+            subject: context.subject,
+            textBody: context.body
+        )
+        var headers: [String: String] = [:]
+        if let reply = context.inReplyTo { headers["In-Reply-To"] = reply.description }
+        if !context.references.isEmpty {
+            headers["References"] = context.references.map(\.description).joined(separator: " ")
+        }
+        if !headers.isEmpty { email.additionalHeaders = headers }
+        return email
+    }
+
+    private func send() {
+        guard let account, let email = buildEmail(account) else { return }
+        mail.queueSend(email, from: account.id, context: context)
+        finish()
+    }
+
+    private func close() {
+        if hasContent { confirmClose = true } else { finish() }
+    }
+
+    private func finish() {
+        state.composeContexts[windowID] = nil
+        dismissWindow()
+    }
+}
+
+/// Adresser skrevet med komma, semikolon eller mellomrom
+enum ComposeView {
+    static func addresses(_ text: String) -> [String] {
+        text.split(whereSeparator: { $0 == "," || $0 == ";" || $0 == " " || $0 == "\n" })
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) }
+            .filter { $0.contains("@") }
+    }
+}

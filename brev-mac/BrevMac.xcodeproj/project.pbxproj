@@ -1,0 +1,171 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		03D92EE11E909C6460BAA315 = {
+			isa = XCConfigurationList; buildConfigurations = ( 90514B653D9A9E07F03A48BC, 514AF5E09C06D82874046DE2, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		085A76B1F942B7DF2AE7BC5F = {
+			isa = PBXFileSystemSynchronizedRootGroup; name = Models; path = ../brev-ios/Brev/Models; sourceTree = "<group>";
+		};
+		10DD3143841CF0E4E89C25BA = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../brev-ios/Brev/Theme.swift; sourceTree = "<group>";
+		};
+		1702A99426109493800DBB53 = {
+			isa = PBXBuildFile; fileRef = 10DD3143841CF0E4E89C25BA;
+		};
+		1BFE77E9D07178B5A931C344 = {
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( B04CF6EF8FDA14537F1C1330, ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		41C2369A6742D28A69AF490C = {
+			isa = PBXFileSystemSynchronizedRootGroup; name = Services; path = ../brev-ios/Brev/Services; sourceTree = "<group>";
+		};
+		4BD72AAB25332059CAC104E8 = {
+			isa = XCSwiftPackageProductDependency; package = D87E0ADF669355ECB7E3BF57; productName = SwiftMail;
+		};
+		514AF5E09C06D82874046DE2 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "BrevMac/BrevMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BrevMacInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Brev;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.brev;
+				PRODUCT_NAME = Brev;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		613905677DE2A5DB03025CD5 = {
+			isa = XCConfigurationList; buildConfigurations = ( B4C1183A8AD5E25BACB942F6, F7ECDD0E9B82977550FDA2B1, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		6C88B4AC4B877BDD40E199A4 = {
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 95A25081A629A6F24AB3467A = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 613905677DE2A5DB03025CD5; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = E14B712468FEE2CE30489AFB; minimizedProjectReferenceProxies = 1; packageReferences = ( D87E0ADF669355ECB7E3BF57, ); preferredProjectObjectVersion = 77; productRefGroup = 78D842DE58BABC91567DBF8E; projectDirPath = ""; projectRoot = ""; targets = ( 95A25081A629A6F24AB3467A, );
+		};
+		78D842DE58BABC91567DBF8E = {
+			isa = PBXGroup; children = ( 96A6B885C262E770A37A8C2D, ); name = Products; sourceTree = "<group>";
+		};
+		90514B653D9A9E07F03A48BC = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "BrevMac/BrevMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BrevMacInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Brev;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.brev;
+				PRODUCT_NAME = Brev;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		95A25081A629A6F24AB3467A = {
+			isa = PBXNativeTarget; buildConfigurationList = 03D92EE11E909C6460BAA315; buildPhases = ( B0DC746BF4D077245859CD70, 1BFE77E9D07178B5A931C344, A87475459841DC8F50B9A155, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( C50F3D2BB7318B9A06DCD4F1, 085A76B1F942B7DF2AE7BC5F, 41C2369A6742D28A69AF490C, ); name = BrevMac; packageProductDependencies = ( 4BD72AAB25332059CAC104E8, ); productName = Brev; productReference = 96A6B885C262E770A37A8C2D; productType = "com.apple.product-type.application";
+		};
+		96A6B885C262E770A37A8C2D = {
+			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Brev.app; sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A87475459841DC8F50B9A155 = {
+			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		B04CF6EF8FDA14537F1C1330 = {
+			isa = PBXBuildFile; productRef = 4BD72AAB25332059CAC104E8;
+		};
+		B0DC746BF4D077245859CD70 = {
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 1702A99426109493800DBB53, ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		B4C1183A8AD5E25BACB942F6 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C50F3D2BB7318B9A06DCD4F1 = {
+			isa = PBXFileSystemSynchronizedRootGroup; path = BrevMac; sourceTree = "<group>";
+		};
+		D87E0ADF669355ECB7E3BF57 = {
+			isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/Cocoanetics/SwiftMail"; requirement = { kind = revision; revision = 88c45cbd31b347b373f7c87e197be63eb95efbc2; };
+		};
+		E14B712468FEE2CE30489AFB = {
+			isa = PBXGroup; children = ( C50F3D2BB7318B9A06DCD4F1, 085A76B1F942B7DF2AE7BC5F, 41C2369A6742D28A69AF490C, 10DD3143841CF0E4E89C25BA, 78D842DE58BABC91567DBF8E, ); sourceTree = "<group>";
+		};
+		F7ECDD0E9B82977550FDA2B1 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+	};
+	rootObject = 6C88B4AC4B877BDD40E199A4;
+}

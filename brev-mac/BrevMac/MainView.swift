@@ -1,0 +1,171 @@
+import SwiftUI
+
+/// Hovedvinduet: postkasser til venstre, lista i midten og e-posten til høyre (som Spark og Apple Mail)
+struct MainView: View {
+    @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var settings: SettingsStore
+    @EnvironmentObject var state: MacState
+    @ObservedObject private var notifications = NotificationManager.shared
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+    @State private var columns = NavigationSplitViewVisibility.all
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columns) {
+            SidebarView()
+                .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
+        } content: {
+            MessageListView()
+                .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 560)
+        } detail: {
+            ReaderContainer()
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    openWindow(id: "compose", value: state.newCompose(.new(accountID: mail.defaultAccountID)))
+                } label: {
+                    Label("Ny e-post", systemImage: "square.and.pencil")
+                }
+                .help("Ny e-post (⌘N)")
+            }
+        }
+        .onChange(of: state.sidebar) { _, item in
+            guard let item else { return }
+            state.selection = []
+            mail.accountFilter = item.accountFilter
+            mail.scope = item.scope
+            if case .folder(let folder) = item.scope { Task { await mail.loadFolder(folder) } }
+        }
+        .onChange(of: mail.reopenCompose?.id) { _, id in
+            if id != nil, let ctx = mail.reopenCompose {
+                openWindow(id: "compose", value: state.newCompose(ctx))
+                mail.reopenCompose = nil
+            }
+        }
+        .onChange(of: notifications.openItemID) { _, id in
+            guard let id else { return }
+            state.sidebar = .inbox(nil)
+            state.selection = [id]
+            NSApp.activate()
+            notifications.openItemID = nil
+        }
+        .confirmationDialog("Utsett til", isPresented: Binding(
+            get: { state.snoozing != nil }, set: { if !$0 { state.snoozing = nil } }),
+            titleVisibility: .visible, presenting: state.snoozing
+        ) { item in
+            ForEach(SnoozeOption.options()) { option in
+                Button("\(option.title) – \(option.whenText)") {
+                    mail.snooze(item, until: option.date)
+                    state.selection.remove(item.id)
+                }
+            }
+            Button("Avbryt", role: .cancel) {}
+        }
+        .alert("Det gikk ikke", isPresented: Binding(
+            get: { mail.actionError != nil },
+            set: { if !$0 { mail.actionError = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(mail.actionError ?? "")
+        }
+        .overlay {
+            if accounts.accounts.isEmpty {
+                ContentUnavailableView {
+                    Label("Velkommen til Brev", systemImage: "envelope")
+                } description: {
+                    Text("Legg til e-postkontoene dine i Innstillinger (⌘,).")
+                } actions: {
+                    Button("Åpne innstillinger") { openSettings() }
+                        .buttonStyle(.borderedProminent)
+                }
+                .background(.background)
+            }
+        }
+        .task {
+            await NotificationManager.shared.refreshStatus()
+            await refreshLoop()
+        }
+    }
+
+    /// Mac-en står ofte på hele dagen: sjekk ny e-post hvert 2. minutt og varsle
+    private func refreshLoop() async {
+        await mail.refresh()
+        updateBadge()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(120))
+            await NotificationManager.shared.checkForNewMail(accounts: accounts, settings: settings)
+            await mail.refresh()
+            updateBadge()
+        }
+    }
+
+    private func updateBadge() {
+        let unread = mail.unreadInbox(nil)
+        NSApp.dockTile.badgeLabel = settings.badgeUnread && unread > 0 ? "\(unread)" : nil
+    }
+}
+
+// MARK: Sidemeny
+
+struct SidebarView: View {
+    @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var state: MacState
+
+    var body: some View {
+        List(selection: $state.sidebar) {
+            Section {
+                row(.inbox(nil), "Alle innbokser", "tray.2", count: mail.unreadInbox(nil))
+                row(.unread, "Ulest", "envelope.badge")
+                row(.pinned, "Festet", "pin")
+                row(.snoozed, "Utsatt", "clock")
+            }
+            Section("Mapper") {
+                ForEach([SpecialFolder.drafts, .sent, .archive, .junk, .trash], id: \.self) { folder in
+                    row(.folder(folder), folder.title, folder.icon)
+                }
+            }
+            Section("Kontoer") {
+                ForEach(accounts.active) { acc in
+                    DisclosureGroup {
+                        ForEach([SpecialFolder.sent, .drafts, .archive, .junk, .trash], id: \.self) { folder in
+                            row(.accountFolder(acc.id, folder), folder.title, folder.icon)
+                        }
+                    } label: {
+                        if acc.inboxHidden {
+                            Label(acc.label, systemImage: "tray")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            row(.inbox(acc.id), acc.label, "tray", count: mail.unreadInbox(acc.id), color: acc.color)
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    Task { await mail.refresh() }
+                } label: {
+                    Label("Hent ny e-post", systemImage: "arrow.clockwise")
+                }
+                .help("Hent ny e-post (⇧⌘N)")
+                .disabled(mail.isLoading)
+            }
+        }
+    }
+
+    private func row(_ item: SidebarItem, _ title: String, _ icon: String, count: Int = 0, color: Color? = nil) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: icon).foregroundStyle(color ?? Theme.accent)
+        }
+        .badge(count)
+        .tag(item)
+    }
+}

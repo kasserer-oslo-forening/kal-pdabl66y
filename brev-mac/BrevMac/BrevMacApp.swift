@@ -1,0 +1,109 @@
+import SwiftUI
+import SwiftMail
+import UserNotifications
+
+@main
+struct BrevMacApp: App {
+    @StateObject private var accounts: AccountStore
+    @StateObject private var settings: SettingsStore
+    @StateObject private var mail: MailStore
+    @StateObject private var state = MacState()
+
+    init() {
+        let store = AccountStore()
+        let prefs = SettingsStore()
+        _accounts = StateObject(wrappedValue: store)
+        _settings = StateObject(wrappedValue: prefs)
+        _mail = StateObject(wrappedValue: MailStore(accounts: store, settings: prefs))
+        _ = NotificationManager.shared
+    }
+
+    var body: some Scene {
+        Window("Brev", id: "main") {
+            MainView()
+                .environmentObject(accounts)
+                .environmentObject(settings)
+                .environmentObject(mail)
+                .environmentObject(state)
+                .tint(Theme.accent)
+                .preferredColorScheme(colorScheme)
+                .frame(minWidth: 900, minHeight: 560)
+        }
+        .defaultSize(width: 1280, height: 800)
+        .commands { BrevCommands(mail: mail, state: state, settings: settings) }
+
+        // Hver e-post du skriver får sitt eget vindu, som i Apple Mail
+        WindowGroup("Ny e-post", id: "compose", for: UUID.self) { $id in
+            if let id, let context = state.composeContexts[id] {
+                MacComposeView(windowID: id, initial: context)
+                    .environmentObject(accounts)
+                    .environmentObject(settings)
+                    .environmentObject(mail)
+                    .environmentObject(state)
+                    .tint(Theme.accent)
+                    .preferredColorScheme(colorScheme)
+            }
+        }
+        .defaultSize(width: 680, height: 560)
+
+        Settings {
+            MacSettingsView()
+                .environmentObject(accounts)
+                .environmentObject(settings)
+                .environmentObject(mail)
+                .tint(Theme.accent)
+                .preferredColorScheme(colorScheme)
+        }
+    }
+
+    private var colorScheme: ColorScheme? {
+        switch settings.appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+}
+
+/// Felles tilstand for vinduene: valgt postkasse, valgt e-post og åpne skrivevinduer
+@MainActor
+final class MacState: ObservableObject {
+    @Published var sidebar: SidebarItem? = .inbox(nil)
+    @Published var selection: Set<String> = []
+    /// Innhold til skrivevinduene (nøkkel: vindu-ID)
+    @Published var composeContexts: [UUID: ComposeContext] = [:]
+    /// E-post som skal utsettes (viser valg)
+    @Published var snoozing: MailItem?
+
+    func newCompose(_ context: ComposeContext) -> UUID {
+        let id = UUID()
+        composeContexts[id] = context
+        return id
+    }
+}
+
+/// Det som kan velges i sidemenyen
+enum SidebarItem: Hashable {
+    case inbox(UUID?)              // nil = alle innbokser
+    case unread, pinned, snoozed
+    case folder(SpecialFolder)     // alle kontoer
+    case accountFolder(UUID, SpecialFolder)
+
+    var scope: MailboxScope {
+        switch self {
+        case .inbox: return .all
+        case .unread: return .unread
+        case .pinned: return .flagged
+        case .snoozed: return .snoozed
+        case .folder(let f), .accountFolder(_, let f): return .folder(f)
+        }
+    }
+
+    var accountFilter: UUID? {
+        switch self {
+        case .inbox(let id): return id
+        case .accountFolder(let id, _): return id
+        default: return nil
+        }
+    }
+}

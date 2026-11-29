@@ -1,0 +1,17 @@
+# Brev for Mac
+
+Mac-utgaven av Brev. Den deler kontoer-, e-post-, regel- og innstillingskoden med iPhone-appen
+(`brev-ios/Brev/Models`, `brev-ios/Brev/Services` og `Theme.swift`), mens skjermene er egne Mac-skjermer.
+
+- Tre kolonner som Spark og Apple Mail: postkasser, liste og e-post.
+- Hurtigtaster: ⌘N ny, ⌘R svar, ⇧⌘R svar alle, ⇧⌘F videresend, ⌃⌘A arkiver, ⌘⌫ slett,
+  ⇧⌘L fest, ⇧⌘U lest/ulest, ⌃⌘S utsett, ⇧⌘N hent ny e-post, ⌘1–6 postkasser.
+- Sveip med to fingre på styreflaten (velg handling i Innstillinger → Generelt).
+- Skrivevindu per e-post, angre sending, kladd, signatur og «svar og send fra».
+- Sjekker ny e-post hvert 2. minutt mens appen er åpen, med varsel og tall på Dock-ikonet.
+
+Bundle-ID er den samme som iPhone-appen (`no.sparhell.brev`), så Mac-utgaven er samme app i App Store Connect.
+Tor må legge til plattformen macOS på Brev i App Store Connect før første opplasting går gjennom.
+
+Kontoene logges inn på nytt på Mac-en (de synkes ikke fra telefonen ennå).
+Kalender, gjøremål og vær kommer i neste steg.

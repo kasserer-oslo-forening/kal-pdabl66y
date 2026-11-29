@@ -303,13 +303,17 @@ final class WebStore: NSObject, ObservableObject {
         if let list = msg["next"] as? [[String: Any]] {
             trainsChanged(list.compactMap { d in
                 guard let id = d["id"] as? String, let date = d["date"] as? String else { return nil }
-                return NextTrain(id: id, date: date, start: d["start"] as? String ?? "", end: d["end"] as? String ?? "", oppmote: d["oppmote"] as? String ?? "")
+                return NextTrain(id: id, date: date, start: d["start"] as? String ?? "", end: d["end"] as? String ?? "", oppmote: d["oppmote"] as? String ?? "", park: d["park"] as? Bool ?? false)
             })
             return
         }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
         if msg["alarmliste"] != nil { showAlarms = true; return }
-        if msg["lokRefresh"] != nil { refreshLok(manual: true); return }
+        if let r = msg["lokRefresh"] {
+            let d = r as? [String: Any]
+            refreshLok(manual: true, id: d?["id"] as? String, date: d?["date"] as? String)
+            return
+        }
         if let iso = msg["alarm"] as? String {
             let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             guard let date = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return }

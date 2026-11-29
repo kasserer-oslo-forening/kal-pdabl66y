@@ -12,6 +12,7 @@ struct NextTrain: Equatable {
     var start: String
     var end: String
     var oppmote: String = ""   // start på arbeidsøkta toget hører til (ISO)
+    var park: Bool = false     // siste tog i økta og ender på Alnabru: finn parkeringen
 
     var oppmoteDate: Date? {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -25,6 +26,8 @@ struct LokInfo: Codable, Equatable {
     var kilde: String       // hvor opplysningene kommer fra
     var kart: String?       // GTPS-id for «Kart»-knappen
     var klar: Bool? = nil   // alle lokene står på et spor på Alnabru
+    var park: String? = nil     // parkering på Alnabru fra lokparkering, f.eks. «R54»
+    var parkStatus: String? = nil  // «planlagt» (ikke kommet) eller «står der»
 }
 
 struct VognInfo: Codable, Equatable {
@@ -42,6 +45,7 @@ struct TrainInfo: Codable, Equatable {
     var lokStatus: String?
     var lokHentet: String?  // «19:42» – når lokparkering sist ble lest
     var lokHenter: Bool?
+    var parkTid: String?    // når parkeringen ble funnet i lokparkering
     var vogn: VognInfo?
     var vognStatus: String?
 }
@@ -97,15 +101,28 @@ extension WebStore {
     /// Er vi i tidsrommet fra 1 t før oppmøtet til 30 min etter, og står loket ikke klart på et spor?
     /// Da leses lokparkering på nytt hver gang appen åpnes.
     func lokNeedsWatching() -> NextTrain? {
-        guard let t = nextTrains.first, let opp = t.oppmoteDate else { return nil }
+        guard let t = nextTrains.first else { return nil }
+        // Siste tog hjem til Alnabru: les lokparkering til parkeringen er funnet
+        if t.park, trainInfo[t.id]?.lok?.park == nil, let s = Self.iso(t.start), let e = Self.iso(t.end),
+           Date() >= s, Date() <= e.addingTimeInterval(15 * 60) { return t }
+        guard let opp = t.oppmoteDate else { return nil }
         let dt = Date().timeIntervalSince(opp)
         guard dt >= -3600, dt <= 1800 else { return nil }
         return trainInfo[t.id]?.lok?.klar == true ? nil : t
     }
 
-    /// Les lokparkering (og GTPS) på nytt for neste tog. `manual`: du trykket på knappen.
-    func refreshLok(manual: Bool = false) {
-        guard let t = manual ? nextTrains.first : lokNeedsWatching(), !lokRefreshing else { return }
+    nonisolated static func iso(_ s: String) -> Date? {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+    }
+
+    /// Les lokparkering (og GTPS) på nytt. `manual`: du trykket på knappen (for toget `id`, ellers neste tog).
+    func refreshLok(manual: Bool = false, id: String? = nil, date: String? = nil) {
+        var target = manual ? nextTrains.first : lokNeedsWatching()
+        if manual, let id {
+            target = nextTrains.first(where: { $0.id == id }) ?? NextTrain(id: id, date: date ?? "", start: "", end: "")
+        }
+        guard let t = target, !lokRefreshing else { return }
         lokRefreshing = true
         Task {
             defer { lokRefreshing = false }
@@ -163,7 +180,7 @@ extension WebStore {
         }
 
         // 2. Lokparkering: kortene viser hvilket tog loket er satt opp til («5811-20:36»)
-        struct Kort { var lok: String; var sted: String; var nr: Int; var av: Int; var ute: Bool }
+        struct Kort { var lok: String; var sted: String; var nr: Int; var av: Int; var ute: Bool; var spor: String; var planlagt: String }
         var board: [[String: Any]] = []
         do {
             board = (try await runJS(.lok, file: nil, inline: "return window.__jobbLokBoard ? await window.__jobbLokBoard() : null",
@@ -185,7 +202,7 @@ extension WebStore {
                     var sted = ute ? "Ikke på Alnabru ennå" + (planlagt.isEmpty ? "" : " (planlagt \(planlagt))")
                                    : "Alnabru, " + (spor.hasPrefix("R") ? "spor " + spor : spor)
                     if !ute, spor.hasPrefix("R"), kort.count > 1 { sted += " (\(i + 1). fra venstre)" }
-                    out.append(Kort(lok: lok, sted: sted, nr: i, av: kort.count, ute: ute))
+                    out.append(Kort(lok: lok, sted: sted, nr: i, av: kort.count, ute: ute, spor: spor, planlagt: planlagt))
                 }
             }
             return out
@@ -250,10 +267,23 @@ extension WebStore {
         if unikeSteder.count > 1, steder.count == lokNavn.count {
             unikeSteder = zip(lokNavn, steder).map { "\($0): \($1)" }
         }
+        // Parkering på Alnabru for disse lokene (brukes når du er ferdig for dagen)
+        let norm = { (x: String) in x.replacingOccurrences(of: "-", with: "") }
+        var park: String? = nil, parkStatus: String? = nil
+        for n in lokNavn {
+            if let k = cards(where: { lok, _ in !lok.isEmpty && (norm(lok).hasSuffix(norm(n)) || norm(n).hasSuffix(norm(lok))) }).first {
+                if k.ute, !k.planlagt.isEmpty { park = k.planlagt; parkStatus = "planlagt" }
+                else if !k.ute, k.spor.hasPrefix("R") { park = k.spor; parkStatus = "står der" }
+                if park != nil { break }
+            }
+        }
         let tekst = "lok " + lokNavn.joined(separator: " + ")
         let sted = unikeSteder.joined(separator: "\n")
         let kart = lokNavn.compactMap(gtps).first?.id
-        setInfo(t.id) { $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart, klar: klar); $0.lokStatus = nil }
+        setInfo(t.id) { 
+            $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart, klar: klar, park: park, parkStatus: parkStatus); $0.lokStatus = nil
+            if park != nil { let f = DateFormatter(); f.dateFormat = "HH:mm"; $0.parkTid = f.string(from: Date()) }
+        }
         if let kart { openGTPSDefault(kart) }
         lokSummary = "\(t.id): \(tekst)" + (sted.isEmpty ? "" : " (\(sted))")
     }

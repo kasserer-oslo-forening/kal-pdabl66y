@@ -36,7 +36,9 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 - **Oppmøtetiden står stort øverst**, med stasjon og dato. Bytt dag med ‹ › ved siden av oppdater-knappen. Ser du på en annen dag enn i dag, står det med oransje under overskriften.
 - **Delt dagsverk:** slutter dagsverket et annet sted enn det startet (for eksempel Alnabru → KRS), og neste dags dagsverk starter der innen 22 timer, vises de sammen. Toppen viser begge numrene («Dagsverk 70 → 72»). Hver del får en tydelig overskrift med starttid, dato og startsted, og oppgavene fra del 2 står under del 1.
 - **NÅ** på oppgaven du holder på med viser hvor lenge det er igjen, for eksempel «NÅ · 14 min igjen».
-- **Skifting – hurtigreferanse:** to svarte bokser under lokboksen. *Lok* er forhåndsutfylt med sporet fra lokparkering (R52–R55). *Stamme* velger du selv (R31, R32, R42–R45). Trykk på en boks for å velge et annet spor. Valgene huskes på telefonen per tog og dato og ryddes etter 3 dager.
+- **Skifting (start):** før første tog fra Alnabru i en økt (til 30 min etter avgang) viser Dagsverk en boks med to svarte felt. *Lok* er forhåndsutfylt med sporet fra lokparkering (R52–R55). *Stamme* velger du selv (R31, R32, R42–R45). Trykk på et felt for å velge et annet spor. «Ring teamleder» ringer teamleder. Første gang skriver du inn nummeret, og det lagres bare på telefonen, ikke i koden. ⌃ minimerer boksen til én linje, og trykk på linja for å vise den igjen. ↻ leser lokparkering på nytt.
+- **Parkering (slutt):** på siste tog i økta som ender på Alnabru (og 2 t etter) vises en tilsvarende boks. *Lok* er forhåndsutfylt med parkeringen fra lokparkering, med grønn beskjed «✓ Funnet i lokparkering kl. 19:42: planlagt R54» eller rød beskjed om at den ikke er funnet. Mens du kjører siste tog, leser appen lokparkering på nytt ved hver åpning til parkeringen er funnet.
+- Valgene huskes på telefonen per tog og dato og ryddes etter 3 dager.
 - **Lokboksen** viser når lokparkering sist ble lest («· lest 20:22»), og ↻ ved siden av henter på nytt.
 
 ## Brief før jobb (fra versjon med Briefing.swift)

@@ -185,7 +185,14 @@
   .alarmset { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 13px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
   .alarmset .grow { font-size: 13px; opacity: .85; }
   .alarmok { display: block; width: 100%; text-align: left; border: 0; font: inherit; padding: 11px 14px; margin: 0 0 10px; border-radius: 12px; background: rgba(52,199,89,.22); color: var(--tx); font-size: 15px; font-weight: 600; }
-  .srefs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+  .sref-wrap { margin: 0 0 10px; padding: 8px; border-radius: 14px; background: var(--surf2); }
+  .sref-top { display: flex; align-items: center; gap: 6px; padding: 0 2px 8px; font-size: 15px; }
+  .sref-top .lokre { width: 40px; height: 40px; background: var(--bg); }
+  .sref-call { display: inline-flex; align-items: center; height: 40px; padding: 0 12px; border-radius: 10px; background: #34c759; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+  .sref-tl { display: inline-flex; gap: 4px; } .sref-tl input { width: 120px; height: 38px; border-radius: 8px; font-size: 16px; padding: 0 8px; }
+  .sref-note { font-size: 13px; padding: 0 2px 8px; color: var(--late); font-weight: 600; } .sref-note.ok { color: var(--early); }
+  .sref-mini { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; padding: 0 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 14px; }
+  .srefs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .sref { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 84px; border-radius: 12px; background: #000; color: #fff; border: 1px solid rgba(127,127,127,.35); }
   .sref-lab { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
   .sref-val { font-size: 38px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -308,7 +315,7 @@
       skift[k] = { ...(skift[k] || {}), [f]: e.target.value };
       // rydd bort gamle tog (over 3 dager)
       const cut = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
-      for (const x of Object.keys(skift)) if ((x.split('|')[1] || '') < cut) delete skift[x];
+      for (const x of Object.keys(skift)) if ((x.split('|').pop() || '') < cut) delete skift[x];
       saveSkift();
       render();
     });
@@ -705,22 +712,74 @@
     const lest = APP ? (inf.lokHenter ? ' · henter …' : inf.lokHentet ? ` · lest ${esc(inf.lokHentet)}` : '') : '';
     return `<div class="lokwrap"><button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow">${main.replace(/<\/div>$/, lest + '</div>')}</span>›</button>${APP ? `<button class="lokre" data-act="lokrefresh" ${inf.lokHenter ? 'disabled' : ''} aria-label="Hent lokparkering på nytt">↻</button>` : ''}</div>`;
   }
-  // To svarte bokser: lokets spor (forhåndsutfylt fra lokparkering) og stammens spor.
-  // Trykk på en boks for å velge (iOS viser sitt eget hjul).
+  // Skifting og parkering: to svarte bokser (lok og stamme) med knapp for å ringe teamleder.
+  // Start: lokets spor er forhåndsutfylt fra lokparkering. Slutt (siste tog hjem til Alnabru):
+  // parkeringen fra lokparkering, med tydelig beskjed om den er funnet og når.
+  // Boksen kan minimeres og tas fram igjen. Nummeret til teamleder lagres bare på telefonen.
   const LOK_SPOR = ['R52', 'R53', 'R54', 'R55'];
   const STAMME_SPOR = ['R31', 'R32', 'R42', 'R43', 'R44', 'R45'];
-  function skiftRef() {
-    const t = pickTrain();
-    if (!t) return '';
-    const key = t.id + '|' + t.date;
+  const TL_KEY = 'jobb-teamleder';
+  const getTL = () => { try { return localStorage.getItem(TL_KEY) || ''; } catch (e) { return ''; } };
+  const isAln = (t) => /alnabru/i.test(t.endStationName || '') || /^aln/i.test(t.endStation || '');
+  const drv = (x) => ({ id: trainNo(x.t.display), date: isoDate(x.p.date), st: new Date(x.t.startTime), en: new Date(x.t.endTime), task: x.t });
+
+  function skiftTargets() {
+    const t0 = now(), bl = workBlocks(), drives = allDrives().map(drv);
+    const inBlock = (b) => drives.filter((d) => d.st >= b.st && d.st <= b.en);
+    const out = {};
+    // start: første tog i økta du er på eller skal på (innen 24 t), til 30 min etter avgang
+    const bs = bl.find((b) => b.en > t0 && b.st - t0 < 24 * 3600e3);
+    const f = bs && inBlock(bs)[0];
+    const fromAln = (t) => /alnabru/i.test(t.startStationName || '') || /^aln/i.test(t.startStation || '');
+    if (f && fromAln(f.task) && t0 < f.st.getTime() + 30 * 60e3) out.start = f;
+    // slutt: siste tog i økta (nå eller ferdig for under 2 t siden) som ender på Alnabru
+    const be = bl.find((b) => b.st <= t0 && t0 < b.en.getTime() + 2 * 3600e3);
+    const ds = be ? inBlock(be) : [];
+    const l = ds[ds.length - 1];
+    if (l && isAln(l.task) && t0 >= l.st && !(out.start && out.start.id === l.id)) out.park = l;
+    return out;
+  }
+  function isParkTrain(id, startIso) {
+    const bl = workBlocks(), st = new Date(startIso);
+    const b = bl.find((x) => x.st <= st && st <= x.en);
+    if (!b) return false;
+    const ds = allDrives().map(drv).filter((d) => d.st >= b.st && d.st <= b.en);
+    const l = ds[ds.length - 1];
+    return !!l && l.id === id && l.st.getTime() === st.getTime() && isAln(l.task);
+  }
+
+  function skiftBox(kind, d) {
+    const key = kind + '|' + d.id + '|' + d.date;
     const mine = skift[key] || {};
-    const l = S.info[t.id] && S.info[t.id].lok;
-    const auto = l && l.sted ? (l.sted.match(/R5[2-5]/) || [])[0] : '';
-    const lok = mine.lok || auto || '';
-    const stamme = mine.stamme || '';
+    const inf = S.info[d.id] || {};
+    const l = inf.lok;
+    let auto = '', note = '';
+    if (kind === 'start') {
+      auto = l && l.sted ? (l.sted.match(/R5[2-5]/) || [])[0] || '' : '';
+    } else {
+      auto = (l && l.park) || '';
+      note = auto ? `<div class="sref-note ok">✓ Funnet i lokparkering kl. ${esc(inf.parkTid || inf.lokHentet || '')}: ${esc(l.parkStatus === 'står der' ? 'loket står på ' + auto : 'planlagt ' + auto)}</div>`
+                  : `<div class="sref-note">Ikke funnet i lokparkering${inf.lokHentet ? ' (lest ' + esc(inf.lokHentet) + ')' : ''} – spør teamleder</div>`;
+    }
+    const lok = mine.lok || auto, stamme = mine.stamme || '';
+    const title = kind === 'start' ? `Skifting ${esc(d.id)}` : `Parkering ${esc(d.id)}`;
+    if (mine.min) {
+      return `<button class="sref-mini" data-act="skiftmin" data-key="${esc(key)}" data-v="0"><b>${title}</b><span class="grow">Lok ${esc(lok || '–')} · Stamme ${esc(stamme || '–')}</span>›</button>`;
+    }
     const box = (felt, label, val, opts) => `<label class="sref"><span class="sref-lab">${label}</span><span class="sref-val">${esc(val || '–')}</span>
       <select data-skift="${felt}" data-key="${esc(key)}" aria-label="${label}">${val ? '' : '<option value="" selected>Velg spor</option>'}${opts.map((o) => `<option ${o === val ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
-    return `<div class="srefs">${box('lok', 'Lok', lok, LOK_SPOR)}${box('stamme', 'Stamme', stamme, STAMME_SPOR)}</div>`;
+    const tl = getTL();
+    const call = tl ? `<a class="sref-call" href="${esc(telHref(tl))}">Ring teamleder</a>`
+                    : `<span class="sref-tl"><input type="tel" inputmode="tel" placeholder="Teamleders nr." data-tlinp="1" aria-label="Teamleders telefonnummer"><button class="tk sm" data-act="tlsave">Lagre</button></span>`;
+    return `<section class="sref-wrap"><div class="sref-top"><b class="grow">${title}</b>${call}
+      <button class="lokre" data-act="lokrefresh" data-id="${esc(d.id)}" data-date="${esc(d.date)}" ${inf.lokHenter ? 'disabled' : ''} aria-label="Les lokparkering på nytt">↻</button>
+      <button class="lokre" data-act="skiftmin" data-key="${esc(key)}" data-v="1" aria-label="Minimer">⌃</button></div>
+      ${note}<div class="srefs">${box('lok', 'Lok', lok, LOK_SPOR)}${box('stamme', 'Stamme', stamme, STAMME_SPOR)}</div></section>`;
+  }
+  function skiftRef() {
+    if (!APP) return '';
+    const tg = skiftTargets();
+    return (tg.park ? skiftBox('park', tg.park) : '') + (tg.start ? skiftBox('start', tg.start) : '');
   }
 
   // «Oppdatert 19:42» og knapp for å lese lokparkering på nytt
@@ -981,7 +1040,7 @@
     if (!APP) return;
     const t0 = now();
     const list = allDrives().filter((x) => new Date(x.t.endTime) > t0).slice(0, 4)
-      .map((x) => { const b = blockOf(x.t.startTime); return { id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime, oppmote: b ? b.st.toISOString() : '' }; });
+      .map((x) => { const b = blockOf(x.t.startTime); return { id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime, oppmote: b ? b.st.toISOString() : '', park: isParkTrain(trainNo(x.t.display), x.t.startTime) }; });
     const key = JSON.stringify(list);
     if (key !== lastToldNext && list.length) { lastToldNext = key; toApp({ next: list }); }
   }
@@ -999,7 +1058,9 @@
     else if (a === 'togmeny') { S.togMeny = !S.togMeny; render(); }
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
-    else if (a === 'lokrefresh') { toApp({ lokRefresh: true }); }
+    else if (a === 'lokrefresh') { toApp({ lokRefresh: b.dataset.id ? { id: b.dataset.id, date: b.dataset.date } : true }); }
+    else if (a === 'skiftmin') { const k = b.dataset.key; skift[k] = { ...(skift[k] || {}), min: v === '1' }; saveSkift(); render(); }
+    else if (a === 'tlsave') { const i = root.querySelector('[data-tlinp]'); const n = i && i.value.trim(); if (n) { try { localStorage.setItem(TL_KEY, n); } catch (e) { /* privat modus */ } } render(); }
     else if (a === 'alarmliste') { toApp({ alarmliste: true }); }
     else if (a === 'alarm') { toApp({ alarm: v, natt: b.dataset.natt === '1', tittel: b.dataset.title || 'Jobb' }); }
     else if (a === 'togfane') { S.togFane = v; render(); refresh(false); }

@@ -7,6 +7,10 @@ Skissene ligger i Claude Design: «Vaner – habittracker for Elisabeth (Android
 - Workflow: `.github/workflows/vaner-android.yml` bygger en signert AAB-fil og legger den ut som releasen `vaner-android`:
   https://github.com/torsparhell/kal-pdabl66y/releases/download/vaner-android/Vaner.aab
 - Distribusjon: Google Play Console → Intern testing (Elisabeth som tester). Ikke offentlig i Play-butikken.
+- Automatisk opplasting: når hemmeligheten `PLAY_SERVICE_ACCOUNT_JSON` finnes, sender workflowen hvert bygg rett til Intern testing
+  (som TestFlight). Den er JSON-nøkkelen til en tjenestekonto i Google Cloud med Google Play Android Developer API slått på,
+  invitert i Play Console → Brukere og tillatelser med «Gi ut apper til testspor» for Vaner.
+  Første versjon må lastes opp for hånd i Play Console. Uten hemmeligheten lages bare releasen.
 - Signering: opplastingsnøkkelen i hemmelighetene `ANDROID_KEYSTORE_B64` og `ANDROID_KEYSTORE_PASSWORD` (samme som Hjem, alias `hjem`).
   Google Play signerer selve appen (Play App Signing).
 - Versjonskoden settes fra `github.run_number`, så hver bygging kan lastes opp som en ny versjon. Endre `versionName` ved en ny versjon.

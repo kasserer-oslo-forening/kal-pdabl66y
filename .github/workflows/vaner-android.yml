@@ -64,6 +64,25 @@ jobs:
           name: Vaner-aab
           path: ${{ runner.temp }}/Vaner.aab
 
+      # Sender bygget rett til Intern testing i Google Play når hemmeligheten PLAY_SERVICE_ACCOUNT_JSON finnes.
+      # Krever at appen er laget i Play Console og at første versjon er lastet opp for hånd.
+      - name: Sjekk Play-nøkkelen
+        env:
+          PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY" ]; then echo "TIL_PLAY=ja" >> "$GITHUB_ENV"
+          else echo "::notice::PLAY_SERVICE_ACCOUNT_JSON mangler – lastes ikke opp til Google Play, bare lagt ut som release."; fi
+
+      - name: Last opp til Google Play (intern testing)
+        if: env.TIL_PLAY == 'ja'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: no.sparhell.vaner
+          releaseFiles: ${{ runner.temp }}/Vaner.aab
+          track: internal
+          status: completed
+
       - name: Legg ut som release
         env:
           GH_TOKEN: ${{ github.token }}

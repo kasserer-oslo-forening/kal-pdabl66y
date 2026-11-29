@@ -248,8 +248,35 @@ final class Store: ObservableObject {
         }
     }
 
+    @Published var account: String? = API.shared.email
+
+    /// Bytter konto: tømmer den lagrede lista og henter på nytt for den nye kontoen.
+    func switchAccount(_ email: String) async {
+        API.shared.switchTo(email)
+        account = API.shared.email
+        resetLocal()
+        await load()
+    }
+    /// Kalles etter at en ny konto er logget inn.
+    func accountAdded() async {
+        account = API.shared.email
+        loggedIn = true
+        resetLocal()
+        await load()
+    }
+    private func resetLocal() {
+        tasks = []; waiting = []; wins = []; meetings = []; chores = []; pending = []
+        LocalCache.clear()
+    }
+
     func logout() {
         API.shared.signOut()
+        account = API.shared.email
+        if API.shared.isLoggedIn {
+            resetLocal()
+            Task { await load() }
+            return
+        }
         loggedIn = false
         tasks = []
         pending = []

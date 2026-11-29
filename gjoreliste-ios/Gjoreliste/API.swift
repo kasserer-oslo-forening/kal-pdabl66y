@@ -37,11 +37,31 @@ enum APIError: LocalizedError {
 /// Snakker med Supabase over vanlig HTTPS (Auth og PostgREST). Ingen eksterne pakker.
 final class API {
     static let shared = API()
+    /// Alle kontoene som er logget inn på telefonen. Den aktive er `session`.
+    private(set) var sessions: [Session] = []
     private(set) var session: Session? {
-        didSet { if let s = session { Keychain.save(s) } else { Keychain.clear() } }
+        didSet {
+            if let s = session {
+                if let i = sessions.firstIndex(where: { $0.email == s.email }) { sessions[i] = s } else { sessions.append(s) }
+            }
+            Keychain.saveAll(sessions)
+            UserDefaults.standard.set(session?.email, forKey: "activeEmail")
+        }
     }
-    init() { session = Keychain.load() }
+    init() {
+        sessions = Keychain.loadAll()
+        if sessions.isEmpty, let old = Keychain.load() { sessions = [old]; Keychain.clear(); Keychain.saveAll(sessions) }
+        let active = UserDefaults.standard.string(forKey: "activeEmail")
+        session = sessions.first { $0.email == active } ?? sessions.first
+    }
     var isLoggedIn: Bool { session != nil }
+    var email: String? { session?.email }
+    var accounts: [String] { sessions.compactMap { $0.email } }
+
+    /// Bytter til en annen konto som allerede er logget inn.
+    func switchTo(_ email: String) {
+        if let s = sessions.first(where: { $0.email == email }) { session = s }
+    }
 
     func signIn(email: String, password: String) async throws {
         let r: AuthResponse = try await auth(grant: "password", body: ["email": email, "password": password])
@@ -50,7 +70,13 @@ final class API {
                           email: r.user?.email ?? email)
     }
 
-    func signOut() { session = nil }
+    /// Logger ut av den aktive kontoen. Er flere logget inn, blir neste konto aktiv.
+    func signOut() {
+        let mail = session?.email
+        sessions.removeAll { $0.email == mail }
+        session = sessions.first
+        if session == nil { Keychain.saveAll([]) }
+    }
 
     private func refresh() async throws {
         guard let s = session else { throw APIError.notLoggedIn }
@@ -60,7 +86,7 @@ final class API {
                               expires_at: Date().timeIntervalSince1970 + (r.expires_in ?? 3600),
                               email: s.email)
         } catch APIError.http(let code, _) where code == 400 || code == 401 {
-            session = nil
+            signOut()
             throw APIError.notLoggedIn
         }
     }
@@ -151,4 +177,25 @@ enum Keychain {
         return try? JSONDecoder().decode(Session.self, from: data)
     }
     static func clear() { SecItemDelete(base as CFDictionary) }
+
+    // Flere kontoer lagres som én liste
+    private static var listBase: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: "gjoreliste-sessions"]
+    }
+    static func saveAll(_ list: [Session]) {
+        SecItemDelete(listBase as CFDictionary)
+        guard !list.isEmpty, let data = try? JSONEncoder().encode(list) else { return }
+        var q = listBase
+        q[kSecValueData as String] = data
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(q as CFDictionary, nil)
+    }
+    static func loadAll() -> [Session] {
+        var q = listBase
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return [] }
+        return (try? JSONDecoder().decode([Session].self, from: data)) ?? []
+    }
 }

@@ -6,7 +6,9 @@ private let accent = Color(red: 0.12, green: 0.42, blue: 0.33)
 
 struct LoginView: View {
     @EnvironmentObject var store: Store
-    @State private var email = UserDefaults.standard.string(forKey: "email") ?? ""
+    @Environment(\.dismiss) private var dismiss
+    var adding = false
+    @State private var email = ""
     @State private var password = ""
     @State private var message = ""
     @State private var busy = false
@@ -14,7 +16,7 @@ struct LoginView: View {
     var body: some View {
         Form {
             Section {
-                Text("Gjøreliste").font(.largeTitle.bold())
+                Text(adding ? "Legg til konto" : "Gjøreliste").font(.largeTitle.bold())
                 Text("Logg inn med e-posten og passordet du laget på nettsiden (knappen «Lag passord» nederst i lista).")
                     .foregroundStyle(.secondary)
             }
@@ -45,8 +47,8 @@ struct LoginView: View {
             try await API.shared.signIn(email: mail, password: password)
             UserDefaults.standard.set(mail, forKey: "email")
             password = ""
-            store.loggedIn = true
-            await store.load()
+            if adding { dismiss() }
+            await store.accountAdded()
         } catch {
             message = "Kunne ikke logge inn: \(error.localizedDescription)"
         }
@@ -131,6 +133,14 @@ struct MainView: View {
                 }
                 if let e = store.error {
                     Section { Text(e).foregroundStyle(.red).font(.footnote) }
+                }
+                if let a = store.account {
+                    Section {
+                        Button { showSettings = true } label: {
+                            Label("Innlogget som \(a)", systemImage: "person.crop.circle")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             .refreshable { await store.load() }
@@ -483,6 +493,7 @@ struct LaundryButton: View {
 struct SettingsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @State private var showAdd = false
 
     var body: some View {
         NavigationStack {
@@ -514,14 +525,32 @@ struct SettingsView: View {
                     Toggle("Synk med Påminnelser", isOn: $store.syncReminders)
                 }
                 Section {
-                    Button("Logg ut", role: .destructive) {
+                    ForEach(API.shared.accounts, id: \.self) { mail in
+                        Button {
+                            if mail != store.account { Task { await store.switchAccount(mail) } }
+                        } label: {
+                            HStack {
+                                Label(mail, systemImage: "person.crop.circle")
+                                Spacer()
+                                if mail == store.account { Image(systemName: "checkmark").foregroundStyle(accent) }
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                    Button { showAdd = true } label: { Label("Legg til konto", systemImage: "plus") }
+                    Button("Logg ut av \(store.account ?? "kontoen")", role: .destructive) {
                         dismiss()
                         store.logout()
                     }
+                } header: {
+                    Text("Kontoer")
+                } footer: {
+                    Text("Alle kontoene er logget inn samtidig. Trykk på en for å bytte.")
                 }
             }
             .navigationTitle("Innstillinger")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showAdd) { LoginView(adding: true).environmentObject(store) }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } }
             }

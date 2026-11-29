@@ -55,13 +55,7 @@ struct MainView: View {
             get: { state.snoozing != nil }, set: { if !$0 { state.snoozing = nil } }),
             titleVisibility: .visible, presenting: state.snoozing
         ) { item in
-            ForEach(SnoozeOption.options()) { option in
-                Button("\(option.title) – \(option.whenText)") {
-                    mail.snooze(item, until: option.date)
-                    state.selection.remove(item.id)
-                }
-            }
-            Button("Avbryt", role: .cancel) {}
+            snoozeButtons(for: item)
         }
         .alert("Det gikk ikke", isPresented: Binding(
             get: { mail.actionError != nil },
@@ -88,6 +82,17 @@ struct MainView: View {
             await NotificationManager.shared.refreshStatus()
             await refreshLoop()
         }
+    }
+
+    @ViewBuilder
+    private func snoozeButtons(for item: MailItem) -> some View {
+        ForEach(SnoozeOption.options()) { (option: SnoozeOption) in
+            Button(option.title + " – " + option.whenText) {
+                mail.snooze(item, until: option.date)
+                state.selection.remove(item.id)
+            }
+        }
+        Button("Avbryt", role: .cancel) {}
     }
 
     /// Mac-en står ofte på hele dagen: sjekk ny e-post hvert 2. minutt og varsle

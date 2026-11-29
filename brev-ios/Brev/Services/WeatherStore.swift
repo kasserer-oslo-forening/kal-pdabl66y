@@ -118,10 +118,18 @@ final class WeatherStore: NSObject, ObservableObject, CLLocationManagerDelegate 
         }
     }
 
+    nonisolated private static func isAuthorized(_ status: CLAuthorizationStatus) -> Bool {
+        #if os(iOS)
+        return status == .authorizedWhenInUse || status == .authorizedAlways
+        #else
+        return status == .authorizedAlways
+        #endif
+    }
+
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         Task { @MainActor in
-            if status == .authorizedWhenInUse || status == .authorizedAlways, self.locationContinuation != nil {
+            if Self.isAuthorized(status), self.locationContinuation != nil {
                 self.manager.requestLocation()
             } else if status == .denied {
                 self.locationContinuation?.resume(returning: nil)

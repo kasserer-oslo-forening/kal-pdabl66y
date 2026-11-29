@@ -724,28 +724,33 @@ extension Store {
         return true
     }
 
-    /// Legger inn en påminnelse om neste steg som ikke er gjort, synlig etter steget sin ventetid.
+    /// Legger inn resten av kjeden som oppgaver, hver synlig etter sin ventetid (lagt sammen).
+    /// Oppgaver for steg som alt er gjort, fjernes. Tor krysser av eller stryker dem i lista.
     func scheduleFollowUp(_ c: Chain, run: String) async {
-        await clearFollowUps(run: run)
-        guard let next = c.steps.first(where: { stepKind($0.id, run: run) == nil }) else { return }
-        let at = Date().addingTimeInterval(TimeInterval(max(next.delay, 1) * 60))
-        let tid = Chains.taskId(run: run, step: next.id)
-        let day = Day.iso(at), kl = Self.hm(at)
-        let fields: [String: Any] = ["id": tid, "t": next.task, "w": "Neste steg i kjeden. Gjør du hele kjeden, får du bonus.",
-                                     "p": "hjem", "c": "Hjemme", "m": 5, "i": 1, "d": day, "kl": kl,
-                                     "origin": "kjede", "needs_triage": false]
-        do {
-            try await API.shared.insert("tasks", fields)
-            tasks.append(TaskRow(id: tid, t: next.task, p: "hjem", c: "Hjemme", m: 5, i: 1, d: day,
-                                 done: false, dropped: false, log: [], needs_triage: false,
-                                 created_at: Day.nowISO(), kl: kl))
-        } catch { return }
-        let content = UNMutableNotificationContent()
-        content.title = next.task
-        content.body = "Kjeden er ikke ferdig – gjør resten for bonus."
-        content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, at.timeIntervalSinceNow), repeats: false)
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: tid, content: content, trigger: trigger))
+        let closed = c.steps.filter { stepKind($0.id, run: run) != nil }.map { Chains.taskId(run: run, step: $0.id) }
+        await removeFollowUps(tasks.filter { closed.contains($0.id) }.map { $0.id })
+        var at = Date()
+        for step in c.steps where stepKind(step.id, run: run) == nil {
+            at = at.addingTimeInterval(TimeInterval(max(step.delay, 1) * 60))
+            let tid = Chains.taskId(run: run, step: step.id)
+            if tasks.contains(where: { $0.id == tid }) { continue }
+            let day = Day.iso(at), kl = Self.hm(at)
+            let fields: [String: Any] = ["id": tid, "t": step.task, "w": "Del av kjeden. Gjør du hele kjeden, får du bonus.",
+                                         "p": "hjem", "c": "Hjemme", "m": 5, "i": 1, "d": day, "kl": kl,
+                                         "origin": "kjede", "needs_triage": false]
+            do {
+                try await API.shared.insert("tasks", fields)
+                tasks.append(TaskRow(id: tid, t: step.task, p: "hjem", c: "Hjemme", m: 5, i: 1, d: day,
+                                     done: false, dropped: false, log: [], needs_triage: false,
+                                     created_at: Day.nowISO(), kl: kl))
+            } catch { continue }
+            let content = UNMutableNotificationContent()
+            content.title = step.task
+            content.body = "Neste steg i kjeden."
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, at.timeIntervalSinceNow), repeats: false)
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: tid, content: content, trigger: trigger))
+        }
     }
 
     /// Fjerner påminnelsene for en runde (oppgavene og varslene).

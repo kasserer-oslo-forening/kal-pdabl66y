@@ -699,19 +699,20 @@ struct ChainRow: View {
 
     var body: some View {
         let run = store.displayRun(chain)
-        HStack(spacing: 6) {
-            ForEach(chain.steps, id: \.id) { s in
-                StepChip(step: s, kind: store.stepKind(s.id, run: run))
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                ForEach(chain.steps, id: \.id) { s in
+                    StepChip(step: s, kind: store.stepKind(s.id, run: run))
+                }
             }
             if chain.bonus > 0 {
-                let got = store.bonusEarned(chain, run: run)
-                Text("+\(chain.bonus)\nbonus")
-                    .multilineTextAlignment(.center)
-                    .font(.caption.weight(.heavy))
-                    .frame(minWidth: 56, minHeight: 64)
-                    .foregroundStyle(got ? Color.white : Color.secondary)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(got ? Color.green : Color.secondary.opacity(0.12)))
-                    .animation(.default, value: got)
+                if store.bonusEarned(chain, run: run) {
+                    Label("Hele kjeden gjort: +\(chain.bonus) bonus", systemImage: "star.fill")
+                        .font(.caption.weight(.bold)).foregroundStyle(.green)
+                } else {
+                    Text("Gjør alle \(chain.steps.count) for +\(chain.bonus) bonus")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -743,16 +744,6 @@ struct StepChip: View {
         }
         .buttonStyle(.plain)
         .disabled(kind != nil)
-        .contextMenu {
-            if kind == nil {
-                Button { Task { await store.logStep(step.id) } } label: { Label("Gjort", systemImage: "checkmark") }
-                if step.canBeClean {
-                    Button { Task { await store.logStep(step.id, kind: "clean") } } label: { Label("Var allerede ren", systemImage: "sparkles") }
-                }
-                Button { Task { await store.logStep(step.id, kind: "elisabeth") } } label: { Label("Elisabeth tok den", systemImage: "person.fill.checkmark") }
-                Button { Task { await store.logStep(step.id, kind: "na") } } label: { Label("Ikke aktuelt", systemImage: "xmark") }
-            }
-        }
     }
 }
 
@@ -778,8 +769,6 @@ struct ChainToolbarButton: View {
                         ForEach(Chains.chains(in: group.id), id: \.id) { c in ChainRow(chain: c) }
                     }
                 }
-                Text("Hold inne for «Var allerede ren», «Elisabeth tok den» eller «Ikke aktuelt».")
-                    .font(.caption2).foregroundStyle(.secondary)
             }
             .padding(12)
             .frame(maxWidth: 360)

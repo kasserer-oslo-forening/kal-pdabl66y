@@ -57,6 +57,7 @@ Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det g
 - Byggnummeret settes fra `github.run_number`. Endre `MARKETING_VERSION` ved en ny versjon.
 - Legg `ITSAppUsesNonExemptEncryption = NO` i Info.plist (appene bruker bare HTTPS).
 - **Ny app:** kopier en eksisterende workflow og bytt navn, `paths`, `concurrency.group`, `PROJECT` og `SCHEME`. Første bygg registrerer bundle-ID-en, men opplastingen feiler med «Error Downloading App Information» til Tor har laget appen i App Store Connect med nøyaktig samme bundle-ID. Bekreft bundle-ID-en med Tor før han lager den.
+- **Gamle utviklersertifikater ryddes automatisk** (Tor 29.11.2026). Alle Apple-bygg kjører `.github/scripts/rydd-sertifikater.py` før arkivet bygges. Det trekker bare tilbake utviklersertifikater (aldri Distribution), bare når det er 3 eller flere, og lar sertifikater fra de siste 2 timene stå. Nye workflows skal ha samme steg.
 - **Følge med på bygg uten token** (repoet er offentlig): `https://api.github.com/repos/torsparhell/kal-pdabl66y/actions/runs?per_page=10`, og `…/actions/jobs/<job-id>/logs` for logger.
 
 ## Supabase

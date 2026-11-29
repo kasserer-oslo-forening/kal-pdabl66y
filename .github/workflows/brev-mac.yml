@@ -96,6 +96,14 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
 
+      - name: Rydd gamle utviklersertifikater (bare når det trengs)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet --user pyjwt cryptography || true
+          python3 .github/scripts/rydd-sertifikater.py
+
       - name: Bygg arkiv (usignert – signeres med Apples skysertifikat ved opplasting)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

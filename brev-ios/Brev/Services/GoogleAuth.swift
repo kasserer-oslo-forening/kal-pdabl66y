@@ -1,7 +1,11 @@
 import Foundation
 import AuthenticationServices
 import CryptoKit
+#if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 
 enum GoogleAuthError: LocalizedError {
     case cancelled, noCode, noRefreshToken, needsSignIn, server(String)
@@ -183,8 +187,12 @@ final class WebAuth: NSObject, ASWebAuthenticationPresentationContextProviding {
 
     nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         MainActor.assumeIsolated {
+            #if os(iOS)
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? ASPresentationAnchor()
+            #else
+            return NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first ?? ASPresentationAnchor()
+            #endif
         }
     }
 }

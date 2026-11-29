@@ -1,7 +1,11 @@
 import Foundation
+#if os(iOS)
 import UIKit
+#endif
 import UserNotifications
+#if os(iOS)
 import BackgroundTasks
+#endif
 
 /// Varsler: ny e-post (sjekkes i bakgrunnen når iOS tillater det) og kalenderhendelser.
 @MainActor
@@ -35,9 +39,11 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     // MARK: Bakgrunnssjekk
 
     func scheduleBackgroundRefresh() {
+        #if os(iOS)
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
         try? BGTaskScheduler.shared.submit(request)
+        #endif
     }
 
     /// Kjøres i bakgrunnen: sjekker innboksene og varsler om ny, ulest e-post

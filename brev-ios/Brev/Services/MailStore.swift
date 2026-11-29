@@ -1,5 +1,7 @@
 import Foundation
+#if os(iOS)
 import UIKit
+#endif
 import SwiftMail
 
 /// Felles innboks for alle kontoer. Det skjermene leser fra.
@@ -261,7 +263,9 @@ final class MailStore: ObservableObject {
         guard let account = accounts.account(pending.accountID) else { return }
         do {
             try await service(for: account).send(pending.email)
+            #if os(iOS)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            #endif
             if let draft = pending.context.draft { await deleteDraft(draft) }
             folderItems[.sent] = nil   // hentes på nytt neste gang Sendt åpnes
         } catch {

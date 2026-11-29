@@ -32,7 +32,6 @@ struct Hovedvisning: View {
         TabView {
             Tab("Budsjett", systemImage: "square.grid.2x2") { BudsjettView() }
             Tab("Kontoer", systemImage: "building.columns") { KontoerView() }
-                .badge(store.oversikt?.ikke_godkjent ?? 0)
             Tab("Plan", systemImage: "chart.line.uptrend.xyaxis") { PlanView() }
         }
         .task { await store.last() }

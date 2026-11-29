@@ -14,6 +14,7 @@ struct PlanView: View {
     var body: some View {
         NavigationStack {
             List {
+                OverTidView()
                 if let plan {
                     Section {
                         LabeledContent("Inntekt", value: Fmt.belop(inntekt)).monospacedDigit()
@@ -291,5 +292,130 @@ struct LangtidsmalEditor: View {
     private func slett() async {
         guard let id = mal?.id else { return }
         do { try await API.shared.kall("langtidsmal_slett", ["id": id]); dismiss() } catch { store.vis(error) }
+    }
+}
+
+/// Grafer over tid: inntekt (Tor, Elisabeth, annet), utgifter (valgfrie kategorier) og nettoformue.
+struct OverTidView: View {
+    @EnvironmentObject var store: Store
+    enum Visning: String, CaseIterable, Identifiable { case inntekt = "Inntekt", utgifter = "Utgifter", netto = "Nettoformue"; var id: String { rawValue } }
+    @State var visning: Visning = .utgifter
+    @State var data: Historikk?
+    @State var valgteHvem: Set<String> = ["Tor", "Elisabeth", "Annet"]
+    @State var valgteKategorier: Set<String> = []
+    @State var visVelger = false
+    @State var hverForSeg = true
+
+    struct Punkt: Identifiable { let maned: Date; let serie: String; let sum: Double; var id: String { "\(serie)\(maned.timeIntervalSince1970)" } }
+
+    private var alleKategorier: [String] {
+        Array(Set((data?.utgifter ?? []).map(\.kategori))).sorted()
+    }
+    private var punkter: [Punkt] {
+        guard let d = data else { return [] }
+        switch visning {
+        case .inntekt:
+            return d.inntekt.filter { valgteHvem.contains($0.hvem) }.compactMap { r in
+                Fmt.dag(r.maned).map { Punkt(maned: $0, serie: r.hvem == "Tor" ? "Min lønn" : (r.hvem == "Elisabeth" ? "Elisabeths lønn" : "Annet"), sum: r.sum) }
+            }
+        case .utgifter:
+            let valgte = valgteKategorier.isEmpty ? Set(alleKategorier) : valgteKategorier
+            return d.utgifter.filter { valgte.contains($0.kategori) }.compactMap { r in
+                Fmt.dag(r.maned).map { Punkt(maned: $0, serie: hverForSeg ? r.kategori : "Valgte kategorier", sum: r.sum) }
+            }
+        case .netto:
+            return d.nettoformue.compactMap { r in Fmt.dag(r.maned).map { Punkt(maned: $0, serie: "Nettoformue", sum: r.sum) } }
+        }
+    }
+    private var snitt: Double {
+        let perMnd = Dictionary(grouping: punkter, by: \.maned).mapValues { $0.reduce(0) { $0 + $1.sum } }
+        let verdier = Array(perMnd.values)
+        guard !verdier.isEmpty else { return 0 }
+        return visning == .netto ? (verdier.last ?? 0) : verdier.reduce(0, +) / Double(verdier.count)
+    }
+
+    var body: some View {
+        Section {
+            Picker("Vis", selection: $visning) {
+                ForEach(Visning.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+
+            if data == nil {
+                HStack { Spacer(); ProgressView(); Spacer() }.frame(height: 200)
+            } else {
+                Chart(punkter) { p in
+                    if visning == .netto {
+                        AreaMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
+                            .foregroundStyle(Color.accentColor.opacity(0.2))
+                        LineMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
+                            .foregroundStyle(Color.accentColor)
+                    } else {
+                        BarMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
+                            .foregroundStyle(by: .value("Serie", p.serie))
+                    }
+                }
+                .chartLegend(visning == .netto || (visning == .utgifter && !hverForSeg) ? .hidden : .visible)
+                .chartXAxis { AxisMarks(values: .stride(by: .month, count: 3)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
+                .chartYAxis { AxisMarks { v in AxisGridLine(); AxisValueLabel { if let d = v.as(Double.self) { Text(Fmt.kolonne(d / 1000) + "k") } } } }
+                .frame(height: 230)
+                .padding(.vertical, 6)
+
+                LabeledContent(visning == .netto ? "Nå" : "Snitt per måned", value: Fmt.belop(snitt)).monospacedDigit()
+            }
+
+            switch visning {
+            case .inntekt:
+                Toggle("Min lønn (CargoNet)", isOn: binding(for: "Tor"))
+                Toggle("Elisabeths lønn", isOn: binding(for: "Elisabeth"))
+                Toggle("Annen inntekt", isOn: binding(for: "Annet"))
+            case .utgifter:
+                Button { visVelger = true } label: {
+                    LabeledContent("Kategorier") {
+                        Text(valgteKategorier.isEmpty ? "Alle" : valgteKategorier.sorted().joined(separator: ", "))
+                            .lineLimit(1).foregroundStyle(.secondary)
+                    }
+                }
+                .foregroundStyle(.primary)
+                Toggle("Vis hver kategori for seg", isOn: $hverForSeg)
+            case .netto:
+                EmptyView()
+            }
+        } header: { Text("Over tid") }
+        .task { if data == nil { await last() } }
+        .sheet(isPresented: $visVelger) {
+            NavigationStack {
+                List {
+                    Section {
+                        Button("Alle kategorier") { valgteKategorier = [] }
+                    }
+                    Section {
+                        ForEach(alleKategorier, id: \.self) { k in
+                            Button {
+                                if valgteKategorier.contains(k) { valgteKategorier.remove(k) } else { valgteKategorier.insert(k) }
+                            } label: {
+                                HStack {
+                                    Text(k).foregroundStyle(.primary)
+                                    Spacer()
+                                    if valgteKategorier.contains(k) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                                }
+                            }
+                        }
+                    } footer: { Text("Velg én eller flere, for eksempel Dagligvarer og Bil.") }
+                }
+                .navigationTitle("Velg kategorier")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { visVelger = false } } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    private func binding(for hvem: String) -> Binding<Bool> {
+        Binding(get: { valgteHvem.contains(hvem) }, set: { p in if p { valgteHvem.insert(hvem) } else { valgteHvem.remove(hvem) } })
+    }
+
+    func last() async {
+        data = try? await API.shared.hent(Historikk.self, "historikk", ["maneder": 18])
     }
 }

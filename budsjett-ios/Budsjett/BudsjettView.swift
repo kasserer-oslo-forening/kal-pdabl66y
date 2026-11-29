@@ -16,11 +16,25 @@ struct BudsjettView: View {
     @EnvironmentObject var store: Store
     @State var valgt: BudsjettKategori?
     @State var visOmMetoden = false
+    @State var visInnboks = false
     @State var fordelt = 0
+    @AppStorage("sammenslatteGrupper") var sammenslattRa = "Kredittkortbetalinger"
 
-    private var grupper: [Gruppe] { (store.oversikt?.grupper ?? []).filter { !($0.kategorier ?? []).isEmpty } }
-    private var utlopte: [Kobling] {
-        (store.oversikt?.koblinger ?? []).filter { k in
+    private var sammenslatte: Set<String> { Set(sammenslattRa.split(separator: "|").map(String.init)) }
+    private func veksle(_ navn: String) {
+        var s = sammenslatte
+        if s.contains(navn) { s.remove(navn) } else { s.insert(navn) }
+        sammenslattRa = s.sorted().joined(separator: "|")
+    }
+
+    /// Vanlige grupper først, kredittkortbetalingene nederst (som en egen, sammenslått del).
+    private var grupper: [Gruppe] {
+        let alle = (store.oversikt?.grupper ?? []).filter { !($0.kategorier ?? []).isEmpty }
+        return alle.filter { $0.navn != "Kredittkortbetalinger" } + alle.filter { $0.navn == "Kredittkortbetalinger" }
+    }
+    private var tilGjennomgang: Int { store.oversikt?.ikke_godkjent ?? 0 }
+    private var utlopt: Bool {
+        (store.oversikt?.koblinger ?? []).contains { k in
             k.status == "utlopt" || (Fmt.datoFraTid(k.gyldig_til).map { $0.timeIntervalSinceNow < 7 * 86400 } ?? false)
         }
     }
@@ -30,52 +44,48 @@ struct BudsjettView: View {
             List {
                 Section {
                     KlarTilFordeling(belop: store.oversikt?.klar_til_fordeling ?? 0, pengealder: store.oversikt?.pengealder)
-                }
-                if let n = store.oversikt?.ikke_godkjent, n > 0 {
-                    Section {
-                        NavigationLink { InnboksView() } label: {
-                            Label("\(n) \(n == 1 ? "transaksjon" : "transaksjoner") til gjennomgang", systemImage: "tray.full")
-                        }
-                    }
-                }
-                if !utlopte.isEmpty {
-                    Section {
-                        NavigationLink { InnstillingerView() } label: {
-                            Label(utlopte.count == 1 ? "Bankkoblingen til \(utlopte[0].aspsp) må fornyes" : "\(utlopte.count) bankkoblinger må fornyes",
-                                  systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.orange)
-                        }
-                    }
+                        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                        .listRowSeparator(.hidden)
                 }
                 ForEach(grupper) { g in
-                    Section(g.navn) {
-                        ForEach(g.kategorier ?? []) { k in
-                            Button { valgt = k } label: { KategoriRad(kategori: k) }
-                                .buttonStyle(.plain)
-                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    if let b = k.mal_behov, b > 0.5 {
-                                        Button { Task { await store.fordel(k.id, k.fordelt + b); fordelt += 1 } } label: {
-                                            Label("Fyll målet", systemImage: "target")
-                                        }.tint(.green)
-                                    } else if k.tilgjengelig < 0 {
-                                        Button { Task { await store.fordel(k.id, k.fordelt - k.tilgjengelig); fordelt += 1 } } label: {
-                                            Label("Dekk", systemImage: "bandage")
-                                        }.tint(.orange)
-                                    }
-                                }
-                                .contextMenu {
-                                    if let b = k.mal_behov, b > 0.5 {
-                                        Button { Task { await store.fordel(k.id, k.fordelt + b) } } label: {
-                                            Label("Fyll målet (\(Fmt.belop(b)))", systemImage: "target")
+                    let lukket = sammenslatte.contains(g.navn)
+                    Section {
+                        if !lukket {
+                            ForEach(g.kategorier ?? []) { k in
+                                Button { valgt = k } label: { RegnearkRad(kategori: k) }
+                                    .buttonStyle(.plain)
+                                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 12))
+                                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                        if let b = k.mal_behov, b > 0.5 {
+                                            Button { Task { await store.fordel(k.id, k.fordelt + b); fordelt += 1 } } label: {
+                                                Label("Fyll målet", systemImage: "target")
+                                            }.tint(.green)
+                                        } else if k.tilgjengelig < 0 {
+                                            Button { Task { await store.fordel(k.id, k.fordelt - k.tilgjengelig); fordelt += 1 } } label: {
+                                                Label("Dekk", systemImage: "bandage")
+                                            }.tint(.orange)
                                         }
                                     }
-                                    if k.tilgjengelig < 0 {
-                                        Button { Task { await store.fordel(k.id, k.fordelt - k.tilgjengelig) } } label: {
-                                            Label("Dekk overforbruket", systemImage: "bandage")
+                                    .contextMenu {
+                                        if let b = k.mal_behov, b > 0.5 {
+                                            Button { Task { await store.fordel(k.id, k.fordelt + b) } } label: {
+                                                Label("Fyll målet (\(Fmt.belop(b)))", systemImage: "target")
+                                            }
                                         }
+                                        if k.tilgjengelig < 0 {
+                                            Button { Task { await store.fordel(k.id, k.fordelt - k.tilgjengelig) } } label: {
+                                                Label("Dekk overforbruket", systemImage: "bandage")
+                                            }
+                                        }
+                                        Button { valgt = k } label: { Label("Åpne", systemImage: "square.and.pencil") }
                                     }
-                                    Button { valgt = k } label: { Label("Åpne", systemImage: "square.and.pencil") }
-                                }
+                            }
+                        }
+                    } header: {
+                        GruppeRad(gruppe: g, lukket: lukket) { withAnimation(.snappy) { veksle(g.navn) } }
+                    } footer: {
+                        if g.navn == "Kredittkortbetalinger" && !lukket {
+                            Text("Når du handler med kort fra en kategori som har penger, flyttes beløpet hit, så det ligger klart når kortregningen kommer.")
                         }
                     }
                 }
@@ -84,14 +94,36 @@ struct BudsjettView: View {
                                            description: Text("Legg til kategorier under Kontoer → Innstillinger."))
                 }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 40)
+            .safeAreaInset(edge: .top, spacing: 0) { Kolonnetitler() }
             .navigationTitle(Fmt.manedNavn(store.maned))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    Button { Task { await store.byttManed(-1) } } label: { Image(systemName: "chevron.left") }
-                        .accessibilityLabel("Forrige måned")
-                    Button { Task { await store.byttManed(1) } } label: { Image(systemName: "chevron.right") }
-                        .accessibilityLabel("Neste måned")
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 14) {
+                        Button { Task { await store.byttManed(-1) } } label: { Image(systemName: "chevron.left") }
+                            .accessibilityLabel("Forrige måned")
+                        Text(Fmt.manedNavn(store.maned)).font(.headline).monospacedDigit()
+                            .onTapGesture { store.maned = Date().forsteIManed; Task { await store.last() } }
+                        Button { Task { await store.byttManed(1) } } label: { Image(systemName: "chevron.right") }
+                            .accessibilityLabel("Neste måned")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { visInnboks = true } label: {
+                        Image(systemName: utlopt ? "exclamationmark.triangle" : "tray")
+                            .overlay(alignment: .topTrailing) {
+                                if tilGjennomgang > 0 {
+                                    Text(tilGjennomgang > 99 ? "99+" : "\(tilGjennomgang)")
+                                        .font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                                        .padding(.horizontal, 4).padding(.vertical, 1)
+                                        .background(.red, in: Capsule())
+                                        .offset(x: 10, y: -8)
+                                }
+                            }
+                    }
+                    .accessibilityLabel("Til gjennomgang, \(tilGjennomgang)")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -102,12 +134,9 @@ struct BudsjettView: View {
                         }
                         Button(role: .destructive) { Task { await store.autoFordel("null") } } label: { Label("Nullstill fordelingen", systemImage: "arrow.counterclockwise") }
                         Divider()
-                        if !Calendar.current.isDate(store.maned, equalTo: Date(), toGranularity: .month) {
-                            Button { store.maned = Date().forsteIManed; Task { await store.last() } } label: { Label("Gå til denne måneden", systemImage: "calendar") }
-                        }
                         Button { visOmMetoden = true } label: { Label("Slik virker budsjettet", systemImage: "questionmark.circle") }
-                    } label: { Image(systemName: "wand.and.stars") }
-                        .accessibilityLabel("Fordel")
+                    } label: { Image(systemName: "ellipsis.circle") }
+                        .accessibilityLabel("Mer")
                 }
             }
             .refreshable { await store.synk() }
@@ -117,9 +146,113 @@ struct BudsjettView: View {
                     .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $visOmMetoden) { OmMetoden() }
+            .sheet(isPresented: $visInnboks, onDismiss: { Task { await store.last() } }) {
+                NavigationStack {
+                    InnboksView()
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { visInnboks = false } } }
+                }
+            }
             .sensoryFeedback(.success, trigger: fordelt)
             .overlay { if store.laster && store.oversikt == nil { ProgressView() } }
         }
+    }
+}
+
+/// Kolonnetitlene ligger fast øverst, som i et regneark.
+struct Kolonnetitler: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("KATEGORI").frame(maxWidth: .infinity, alignment: .leading)
+            Text("FORDELT").frame(width: Kolonne.bredde, alignment: .trailing)
+            Text("BRUKT").frame(width: Kolonne.bredde, alignment: .trailing)
+            Text("TILGJENGELIG").frame(width: Kolonne.tilgjengelig, alignment: .trailing)
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+        .accessibilityHidden(true)
+    }
+}
+
+enum Kolonne {
+    static let bredde: CGFloat = 62
+    static let tilgjengelig: CGFloat = 92
+}
+
+/// Grupperaden: fet, med summer i hver kolonne. Trykk for å slå sammen eller åpne.
+struct GruppeRad: View {
+    let gruppe: Gruppe
+    let lukket: Bool
+    let veksle: () -> Void
+    private var kat: [BudsjettKategori] { gruppe.kategorier ?? [] }
+    var body: some View {
+        Button(action: veksle) {
+            HStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.bold))
+                        .rotationEffect(.degrees(lukket ? 0 : 90))
+                        .foregroundStyle(.secondary)
+                    Text(gruppe.navn == "Kredittkortbetalinger" ? "Kredittkort" : gruppe.navn)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(Fmt.kolonne(kat.reduce(0) { $0 + $1.fordelt })).frame(width: Kolonne.bredde, alignment: .trailing)
+                Text(Fmt.kolonne(kat.reduce(0) { $0 + $1.aktivitet })).frame(width: Kolonne.bredde, alignment: .trailing)
+                Text(Fmt.kolonne(kat.reduce(0) { $0 + $1.tilgjengelig })).frame(width: Kolonne.tilgjengelig, alignment: .trailing)
+            }
+            .font(.footnote.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(.primary)
+            .textCase(nil)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(gruppe.navn), \(lukket ? "lukket" : "åpen")")
+    }
+}
+
+/// Én kategori som en rad i et regneark: navn, fordelt, brukt og tilgjengelig (farget som i YNAB).
+struct RegnearkRad: View {
+    let kategori: BudsjettKategori
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(kategori.navn).font(.subheadline).lineLimit(1)
+                if let f = kategori.malFremdrift {
+                    ProgressView(value: f)
+                        .tint(f >= 1 ? Color.green : Color.yellow)
+                        .scaleEffect(x: 1, y: 0.6, anchor: .leading)
+                        .frame(maxWidth: 120)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(Fmt.kolonne(kategori.fordelt))
+                .frame(width: Kolonne.bredde, alignment: .trailing)
+                .foregroundStyle(abs(kategori.fordelt) < 0.5 ? Color.secondary.opacity(0.6) : Color.primary)
+            Text(Fmt.kolonne(kategori.aktivitet))
+                .frame(width: Kolonne.bredde, alignment: .trailing)
+                .foregroundStyle(abs(kategori.aktivitet) < 0.5 ? Color.secondary.opacity(0.6) : Color.secondary)
+            HStack {
+                Spacer(minLength: 0)
+                Text(Fmt.kolonne(kategori.tilgjengelig))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(kategori.status == .null ? Color.secondary : (kategori.status == .underfinansiert ? Color.primary : Color.white))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(kategori.status == .null ? Color.secondary.opacity(0.12) : kategori.status.farge.opacity(kategori.status == .underfinansiert ? 0.55 : 0.9),
+                                in: Capsule())
+            }
+            .frame(width: Kolonne.tilgjengelig, alignment: .trailing)
+        }
+        .font(.subheadline)
+        .monospacedDigit()
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -127,71 +260,29 @@ struct KlarTilFordeling: View {
     let belop: Double
     let pengealder: Int?
     var body: some View {
-        VStack(spacing: 6) {
-            Text(Fmt.belop(belop))
-                .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                .monospacedDigit()
-                .foregroundStyle(belop < -0.5 ? Color.red : (belop > 0.5 ? Color.green : Color.primary))
-                .contentTransition(.numericText(value: belop))
-            Text(belop < -0.5 ? "Du har fordelt mer enn du har" : "Klar til fordeling")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-            if belop > 0.5 {
-                Text("Gi hver krone en jobb")
-                    .font(.footnote).foregroundStyle(.tertiary)
-            } else if belop < -0.5 {
-                Text("Flytt penger tilbake fra en kategori")
-                    .font(.footnote).foregroundStyle(.tertiary)
-            }
-            if let a = pengealder {
-                Label("Pengealder: \(a) dager", systemImage: "hourglass")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.top, 2)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct KategoriRad: View {
-    let kategori: BudsjettKategori
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(kategori.navn).foregroundStyle(.primary)
-                if let f = kategori.malFremdrift {
-                    ProgressView(value: f)
-                        .tint(f >= 1 ? Color.green : Color.yellow)
-                        .frame(maxWidth: 160)
-                }
-                if let b = kategori.mal_behov, b > 0.5 {
-                    Text("Trenger \(Fmt.belop(b)) til")
-                        .font(.caption).foregroundStyle(.secondary)
-                } else if kategori.status == .kreditt {
-                    Text("Brukt på kort uten dekning")
-                        .font(.caption).foregroundStyle(.orange)
-                }
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Fmt.belop(kategori.tilgjengelig))
-                    .font(.body.weight(.semibold))
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Fmt.belop(belop))
+                    .font(.title2.weight(.bold))
                     .monospacedDigit()
-                    .foregroundStyle(kategori.status == .null ? Color.secondary : kategori.status.farge)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(kategori.status.farge.opacity(kategori.status == .null ? 0.1 : 0.16), in: Capsule())
-                if abs(kategori.fordelt) > 0.5 {
-                    Text("Fordelt \(Fmt.belop(kategori.fordelt))")
-                        .font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                    .contentTransition(.numericText(value: belop))
+                Text(belop < -0.5 ? "Fordelt for mye – flytt penger tilbake" : "Klar til fordeling")
+                    .font(.footnote.weight(.medium))
+            }
+            Spacer()
+            if let a = pengealder {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(a) dager").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text("Pengealder").font(.caption)
                 }
             }
         }
-        .contentShape(Rectangle())
-        .padding(.vertical, 2)
+        .foregroundStyle(belop < -0.5 ? Color.white : (belop > 0.5 ? Color.black : Color.primary))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(belop < -0.5 ? Color.red : (belop > 0.5 ? Color.green.opacity(0.85) : Color.secondary.opacity(0.12)),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Tilgjengelig")
     }
 }
 

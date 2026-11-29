@@ -6,50 +6,55 @@ struct KontoerView: View {
     @State var visKobleBank = false
     @State var visNyKonto = false
     @State var visInnstillinger = false
+    @State var omdop: Konto?
+    @State var nyttNavn = ""
 
     private func sum(_ k: [Konto]) -> Double { k.reduce(0) { $0 + $1.saldo } }
+    struct Seksjon: Identifiable { let tittel: String; let kontoer: [Konto]; var id: String { tittel } }
+    private var seksjoner: [Seksjon] {
+        let alle = store.oversikt?.kontoer ?? []
+        return [
+            Seksjon(tittel: "Brukskontoer", kontoer: alle.filter { $0.pa_budsjett && ($0.type == "brukskonto" || $0.type == "kontanter" || $0.type == "annet") }),
+            Seksjon(tittel: "Sparing", kontoer: alle.filter { $0.pa_budsjett && $0.type == "sparekonto" }),
+            Seksjon(tittel: "Kredittkort", kontoer: alle.filter { $0.pa_budsjett && $0.type == "kredittkort" }),
+            Seksjon(tittel: "Utenfor budsjettet", kontoer: alle.filter { !$0.pa_budsjett }),
+        ].filter { !$0.kontoer.isEmpty }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                if let n = store.oversikt?.ikke_godkjent, n > 0 {
+                if let o = store.oversikt {
                     Section {
-                        NavigationLink { InnboksView() } label: {
-                            Label("Til gjennomgang", systemImage: "tray.full").badge(n)
+                        LabeledContent("Nettoformue") {
+                            Text(Fmt.belop(o.kontoer.reduce(0) { $0 + $1.saldo })).monospacedDigit().fontWeight(.semibold)
                         }
                     }
                 }
-                if !store.budsjettKontoer.isEmpty {
+                ForEach(seksjoner) { seksjon in
                     Section {
-                        ForEach(store.budsjettKontoer) { k in
+                        ForEach(seksjon.kontoer) { k in
                             NavigationLink(value: k) { KontoRad(konto: k) }
+                                .swipeActions {
+                                    Button { nyttNavn = k.navn; omdop = k } label: { Label("Gi nytt navn", systemImage: "pencil") }.tint(.blue)
+                                    Button { Task { await skjul(k) } } label: { Label("Skjul", systemImage: "eye.slash") }.tint(.gray)
+                                }
+                                .contextMenu {
+                                    Button { nyttNavn = k.navn; omdop = k } label: { Label("Gi nytt navn", systemImage: "pencil") }
+                                    Button { Task { await skjul(k) } } label: { Label("Skjul kontoen", systemImage: "eye.slash") }
+                                }
                         }
                     } header: {
-                        HStack { Text("Budsjett"); Spacer(); Text(Fmt.belop(sum(store.budsjettKontoer))).monospacedDigit() }
-                    }
-                }
-                if !store.sporingsKontoer.isEmpty {
-                    Section {
-                        ForEach(store.sporingsKontoer) { k in
-                            NavigationLink(value: k) { KontoRad(konto: k) }
-                        }
-                    } header: {
-                        HStack { Text("Sporing (utenfor budsjettet)"); Spacer(); Text(Fmt.belop(sum(store.sporingsKontoer))).monospacedDigit() }
+                        HStack { Text(seksjon.tittel); Spacer(); Text(Fmt.belop(sum(seksjon.kontoer))).monospacedDigit() }
                     }
                 }
                 if (store.oversikt?.kontoer ?? []).isEmpty && !store.laster {
                     ContentUnavailableView {
                         Label("Ingen kontoer ennå", systemImage: "building.columns")
                     } description: {
-                        Text("Koble til Nordea og kredittkortene med BankID, eller legg inn en konto for hånd.")
+                        Text("Koble til banken med BankID, eller legg inn en konto for hånd.")
                     } actions: {
                         Button("Koble til bank") { visKobleBank = true }.buttonStyle(.borderedProminent)
-                    }
-                }
-                if let o = store.oversikt {
-                    Section {
-                        LabeledContent("Nettoformue", value: Fmt.belop(o.kontoer.reduce(0) { $0 + $1.saldo }))
-                            .monospacedDigit()
                     }
                 }
             }
@@ -73,8 +78,22 @@ struct KontoerView: View {
             .sheet(isPresented: $visKobleBank) { KobleBankView() }
             .sheet(isPresented: $visNyKonto) { NyKontoView() }
             .sheet(isPresented: $visInnstillinger) { NavigationStack { InnstillingerView() } }
+            .alert("Gi nytt navn", isPresented: Binding(get: { omdop != nil }, set: { if !$0 { omdop = nil } })) {
+                TextField("Navn", text: $nyttNavn)
+                Button("Avbryt", role: .cancel) {}
+                Button("Lagre") { if let k = omdop { Task { await lagre(k, navn: nyttNavn) } } }
+            }
         }
     }
+
+    private func lagre(_ k: Konto, navn: String? = nil, lukket: Bool = false) async {
+        do {
+            try await API.shared.kall("konto_lagre", ["id": k.id, "navn": navn ?? k.navn, "type": k.type,
+                                                      "pa_budsjett": k.pa_budsjett, "lukket": lukket])
+            await store.last()
+        } catch { store.vis(error) }
+    }
+    private func skjul(_ k: Konto) async { await lagre(k, lukket: true) }
 }
 
 struct KontoRad: View {
@@ -86,7 +105,7 @@ struct KontoRad: View {
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(konto.navn)
-                Text([konto.bank, konto.typeNavn].compactMap { $0 }.joined(separator: " · "))
+                Text(konto.bank ?? konto.typeNavn)
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()

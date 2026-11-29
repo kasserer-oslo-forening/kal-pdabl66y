@@ -281,3 +281,30 @@ extension Date {
     }
     func leggTilManeder(_ n: Int) -> Date { Calendar.current.date(byAdding: .month, value: n, to: self)! }
 }
+
+// MARK: - Historikk (grafer i Plan)
+
+struct Historikk: Decodable {
+    struct Utgift: Decodable, Hashable { var maned: String; var kategori_id: String; var kategori: String; var gruppe: String?; var sum: Double }
+    struct Inntekt: Decodable, Hashable { var maned: String; var hvem: String; var sum: Double }
+    struct Netto: Decodable, Hashable { var maned: String; var sum: Double }
+    var maneder: [String]
+    var utgifter: [Utgift]
+    var inntekt: [Inntekt]
+    var nettoformue: [Netto]
+}
+
+extension Fmt {
+    /// Tall uten «kr» – til tette kolonner som i et regneark.
+    static let tall: NumberFormatter = {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "nb_NO")
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 0
+        return f
+    }()
+    static func kolonne(_ d: Double) -> String {
+        let v = abs(d) < 0.5 ? 0 : d
+        return tall.string(from: NSNumber(value: v.rounded())) ?? "\(Int(v))"
+    }
+}

@@ -465,7 +465,9 @@ async function handling(navn: string, b: any, req: Request) {
     case "konto_lagre": {
       const f = { navn: b.navn, type: b.type ?? "brukskonto", pa_budsjett: b.pa_budsjett ?? (b.type !== "lan"), rente: b.rente ?? null, lukket: !!b.lukket, sortering: b.sortering ?? 0 };
       let id = b.id;
-      if (id) await sql`update budsjett.kontoer set ${sql(f)} where id = ${id}`;
+      // Ved endring beholdes rente og sortering hvis appen ikke sender dem.
+      if (id) await sql`update budsjett.kontoer set navn = ${f.navn}, type = ${f.type}, pa_budsjett = ${f.pa_budsjett}, lukket = ${f.lukket},
+        rente = coalesce(${b.rente ?? null}::numeric, rente), sortering = coalesce(${b.sortering ?? null}::int, sortering) where id = ${id}`;
       else {
         const [n] = await sql`insert into budsjett.kontoer ${sql(f)} returning id`;
         id = n.id;
@@ -552,6 +554,10 @@ async function handling(navn: string, b: any, req: Request) {
         from budsjett.transaksjoner t join budsjett.kategorier k on k.id = t.kategori_id
         where k.navn = 'Diverse' and not k.skjult group by 1 order by 3 desc`;
       return { undergrupper: rader };
+    }
+    case "historikk": {
+      const [r] = await sql`select budsjett.historikk(${Number(b.maneder ?? 18)}::int) h`;
+      return r.h;
     }
     case "koblinger": return { koblinger: await sql`select id, aspsp, status, gyldig_til, sist_synk, feil, opprettet from budsjett.bankkoblinger order by opprettet` };
     case "kobling_slett": {

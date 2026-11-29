@@ -502,7 +502,7 @@
     let h = '<section class="info">';
     if (inf.lok) {
       const l = inf.lok;
-      h += `<div class="irow"><span class="ilab">Lok</span><span class="grow"><b>${esc(l.tekst || '')}</b>${l.sted ? `<div class="xs mut">${esc(l.sted)}</div>` : ''}${l.kilde ? `<div class="xs dim">${esc(l.kilde)}</div>` : ''}</span>${l.kart ? `<button class="tk sm" data-act="kart" data-v="${esc(l.kart)}">Kart</button>` : ''}</div>`;
+      h += `<div class="irow"><span class="ilab">Lok</span><span class="grow"><b>${esc(l.tekst || '')}</b>${l.sted ? `<div class="xs mut" style="white-space:pre-line">${esc(l.sted)}</div>` : ''}${l.kilde ? `<div class="xs dim">${esc(l.kilde)}</div>` : ''}</span>${l.kart ? `<button class="tk sm" data-act="kart" data-v="${esc(l.kart)}">Kart</button>` : ''}</div>`;
     } else if (APP) {
       h += `<div class="irow"><span class="ilab">Lok</span><span class="grow mut sm">${esc(inf.lokStatus || 'Leter i vendingslista …')}</span></div>`;
     }
@@ -525,7 +525,7 @@
     const t = pickTrain();
     const l = t && S.info[t.id] && S.info[t.id].lok;
     if (!l) return '';
-    return `<button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow"><b>${esc(t.id)}: ${esc(l.tekst)}</b>${l.sted ? `<span class="xs"> · ${esc(l.sted)}</span>` : ''}</span>›</button>`;
+    return `<button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow"><b>${esc(t.id)}: ${esc(l.tekst)}</b>${l.sted ? `<div class="xs" style="white-space:pre-line">${esc(l.sted)}</div>` : ''}</span>›</button>`;
   }
 
   // Resten av dagsverket etter dette toget

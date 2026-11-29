@@ -109,7 +109,7 @@ extension WebStore {
         if vending.isEmpty { problemer.append("ingen vendingsliste på SharePoint") }
 
         // 2. Lokparkering: kortene viser hvilket tog loket er satt opp til («5811-20:36»)
-        struct Kort { var lok: String; var sted: String; var nr: Int; var av: Int }
+        struct Kort { var lok: String; var sted: String; var nr: Int; var av: Int; var ute: Bool }
         var board: [[String: Any]] = []
         do {
             board = (try await runJS(.lok, file: nil, inline: "return window.__jobbLokBoard ? await window.__jobbLokBoard() : null",
@@ -125,10 +125,13 @@ extension WebStore {
                     let lok = k["lok"] as? String ?? ""
                     let info = k["info"] as? [String] ?? []
                     guard match(lok, info) else { continue }
-                    let ved = (k["ved"] as? String ?? "")
-                    var sted = "Alnabru, " + (!ved.isEmpty ? ved : (spor.hasPrefix("R") ? "spor " + spor : spor))
-                    if ved.isEmpty, spor.hasPrefix("R"), kort.count > 1 { sted += " (\(i + 1). fra venstre)" }
-                    out.append(Kort(lok: lok, sted: sted, nr: i, av: kort.count))
+                    let planlagt = k["planlagt"] as? String ?? ""
+                    let ute = (k["ute"] as? Bool ?? false) || (g["ute"] as? Bool ?? false)
+                    // Kort utenfor sporene: planlagt parkert der, men loket har ikke kommet ennå
+                    var sted = ute ? "Ikke på Alnabru ennå" + (planlagt.isEmpty ? "" : " (planlagt \(planlagt))")
+                                   : "Alnabru, " + (spor.hasPrefix("R") ? "spor " + spor : spor)
+                    if !ute, spor.hasPrefix("R"), kort.count > 1 { sted += " (\(i + 1). fra venstre)" }
+                    out.append(Kort(lok: lok, sted: sted, nr: i, av: kort.count, ute: ute))
                 }
             }
             return out
@@ -161,7 +164,11 @@ extension WebStore {
         var kilde = ""
         if !oppsatt.isEmpty {
             lokNavn = oppsatt.map(\.lok)
-            steder = oppsatt.map(\.sted)
+            // Står loket på et spor, er det her. Ellers: hvor er det nå (GTPS)?
+            for k in oppsatt {
+                if k.ute, let v = gtps(k.lok) { steder.append(k.sted + " · nå " + (await Self.describe(v)).lowercasedFirst) }
+                else { steder.append(k.sted) }
+            }
             kilde = "Lokparkering (oppsatt på \(t.id))"
             let bekreftet = !shorts.isEmpty && shorts.allSatisfy { s in lokNavn.contains { $0.hasSuffix(s) } }
             if bekreftet { kilde += " · stemmer med vendingslista" }
@@ -189,9 +196,13 @@ extension WebStore {
             steder = [await Self.describe(v)]
             kilde += " · GTPS"
         }
-        let unikeSteder = Array(NSOrderedSet(array: steder)) as? [String] ?? steder
+        var unikeSteder = Array(NSOrderedSet(array: steder)) as? [String] ?? steder
+        // to lok på forskjellige steder: si hvilket som er hvor
+        if unikeSteder.count > 1, steder.count == lokNavn.count {
+            unikeSteder = zip(lokNavn, steder).map { "\($0): \($1)" }
+        }
         let tekst = "lok " + lokNavn.joined(separator: " + ")
-        let sted = unikeSteder.joined(separator: " / ")
+        let sted = unikeSteder.joined(separator: "\n")
         let kart = lokNavn.compactMap(gtps).first?.id
         setInfo(t.id) { $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart); $0.lokStatus = nil }
         if let kart { openGTPSDefault(kart) }
@@ -364,4 +375,9 @@ extension WebStore {
         }
         return s
     }
+}
+
+
+extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

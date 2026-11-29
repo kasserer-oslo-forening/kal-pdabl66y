@@ -58,7 +58,7 @@
     for (let i = 0; i < 30; i++) {
       const gs = readBoard();
       if (gs && gs.some((g) => g.cards.length)) {
-        return gs.map((g) => ({ spor: g.name, kort: g.cards.map((c) => ({ lok: c.no, info: c.rest || [], ved: c.flag || '' })) }));
+        return gs.map((g) => ({ spor: g.name, ute: g.name === 'Ikke kommet ennå', kort: g.cards.map((c) => ({ lok: c.no, info: c.rest || [], planlagt: c.flag ? c.flag.replace(/^planlagt /, '') : '', ute: !!c.flag || g.name === 'Ikke kommet ennå' })) }));
       }
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -92,7 +92,8 @@
     const byName = {};
     groups.forEach((g) => { if (!byName[g.name] || g.r.width * g.r.height > byName[g.name].r.width * byName[g.name].r.height) byName[g.name] = g; });
     const gs = Object.values(byName).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left);
-    const outside = { name: 'Utenfor sporene', r: null, cards: [], track: false };
+    // Kort til høyre for sporene er lok som er planlagt parkert der, men som ikke har kommet ennå
+    const outside = { name: 'Ikke kommet ennå', r: null, cards: [], track: false };
 
     for (const c of cardsBox.children) {
       const r = c.getBoundingClientRect();
@@ -108,7 +109,7 @@
       if (!g) {
         // til høyre for et spor: regn det som utenfor, men ved det sporet
         const row = gs.find((g) => g.track && cy >= g.r.top && cy <= g.r.bottom);
-        if (row) { card.flag = 'ved ' + row.name; outside.cards.push(card); continue; }
+        if (row) { card.flag = 'planlagt ' + row.name; outside.cards.push(card); continue; }
         // ellers nærmeste gruppe
         g = gs.slice().sort((a, b) => Math.hypot(cx - (a.r.left + a.r.width / 2), cy - (a.r.top + a.r.height / 2)) - Math.hypot(cx - (b.r.left + b.r.width / 2), cy - (b.r.top + b.r.height / 2)))[0];
       }

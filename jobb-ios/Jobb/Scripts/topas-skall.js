@@ -131,6 +131,10 @@
   // Telefonnumre du selv legger inn. Lagres bare i Safari på denne telefonen.
   const TEL_KEY = 'topas-skall-tlf';
   const tels = (() => { try { return JSON.parse(localStorage.getItem(TEL_KEY) || '{}'); } catch (e) { return {}; } })();
+  // Hurtigreferanse for skifting: sporet loket står i og sporet stammen står i, per tog og dato
+  const SKIFT_KEY = 'jobb-skift';
+  const skift = (() => { try { return JSON.parse(localStorage.getItem(SKIFT_KEY) || '{}'); } catch (e) { return {}; } })();
+  const saveSkift = () => { try { localStorage.setItem(SKIFT_KEY, JSON.stringify(skift)); } catch (e) { /* privat modus */ } };
   const saveTels = () => { try { localStorage.setItem(TEL_KEY, JSON.stringify(tels)); } catch (e) { /* privat modus */ } };
   const telHref = (n) => 'tel:' + String(n).replace(/[^\d+]/g, '');
 
@@ -181,6 +185,11 @@
   .alarmset { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 13px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
   .alarmset .grow { font-size: 13px; opacity: .85; }
   .alarmok { display: block; width: 100%; text-align: left; border: 0; font: inherit; padding: 11px 14px; margin: 0 0 10px; border-radius: 12px; background: rgba(52,199,89,.22); color: var(--tx); font-size: 15px; font-weight: 600; }
+  .srefs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+  .sref { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 84px; border-radius: 12px; background: #000; color: #fff; border: 1px solid rgba(127,127,127,.35); }
+  .sref-lab { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+  .sref-val { font-size: 38px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .sref select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
   .lokwrap { display: flex; gap: 6px; margin: 0 0 10px; } .lokwrap .lokban { margin: 0; flex: 1; min-width: 0; }
   .lokre { flex-shrink: 0; width: 44px; border-radius: 12px; background: var(--surf2); font-size: 20px; color: var(--acc); }
   .lokre[disabled] { opacity: .4; }
@@ -292,6 +301,17 @@
     mainEl = root.querySelector('.main');
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
+    root.addEventListener('change', (e) => {
+      const f = e.target.dataset && e.target.dataset.skift;
+      if (!f) return;
+      const k = e.target.dataset.key;
+      skift[k] = { ...(skift[k] || {}), [f]: e.target.value };
+      // rydd bort gamle tog (over 3 dager)
+      const cut = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+      for (const x of Object.keys(skift)) if ((x.split('|')[1] || '') < cut) delete skift[x];
+      saveSkift();
+      render();
+    });
     document.documentElement.style.overflow = 'hidden';
   }
 
@@ -685,6 +705,24 @@
     const lest = APP ? (inf.lokHenter ? ' · henter …' : inf.lokHentet ? ` · lest ${esc(inf.lokHentet)}` : '') : '';
     return `<div class="lokwrap"><button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow">${main.replace(/<\/div>$/, lest + '</div>')}</span>›</button>${APP ? `<button class="lokre" data-act="lokrefresh" ${inf.lokHenter ? 'disabled' : ''} aria-label="Hent lokparkering på nytt">↻</button>` : ''}</div>`;
   }
+  // To svarte bokser: lokets spor (forhåndsutfylt fra lokparkering) og stammens spor.
+  // Trykk på en boks for å velge (iOS viser sitt eget hjul).
+  const LOK_SPOR = ['R52', 'R53', 'R54', 'R55'];
+  const STAMME_SPOR = ['R31', 'R32', 'R42', 'R43', 'R44', 'R45'];
+  function skiftRef() {
+    const t = pickTrain();
+    if (!t) return '';
+    const key = t.id + '|' + t.date;
+    const mine = skift[key] || {};
+    const l = S.info[t.id] && S.info[t.id].lok;
+    const auto = l && l.sted ? (l.sted.match(/R5[2-5]/) || [])[0] : '';
+    const lok = mine.lok || auto || '';
+    const stamme = mine.stamme || '';
+    const box = (felt, label, val, opts) => `<label class="sref"><span class="sref-lab">${label}</span><span class="sref-val">${esc(val || '–')}</span>
+      <select data-skift="${felt}" data-key="${esc(key)}" aria-label="${label}">${val ? '' : '<option value="" selected>Velg spor</option>'}${opts.map((o) => `<option ${o === val ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
+    return `<div class="srefs">${box('lok', 'Lok', lok, LOK_SPOR)}${box('stamme', 'Stamme', stamme, STAMME_SPOR)}</div>`;
+  }
+
   // «Oppdatert 19:42» og knapp for å lese lokparkering på nytt
   function lokMeta(inf) {
     if (!APP || !inf) return '';
@@ -865,7 +903,7 @@
     if (!root) return;
     const scroll = mainEl.scrollTop;
     let html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
-    if (S.view === 'dag') html = alarmBanner() + lokBanner() + html;
+    if (S.view === 'dag') html = alarmBanner() + lokBanner() + skiftRef() + html;
     if (S.view === 'dag' || S.view === 'tog') html = circBanner() + html;
     // behold fokus i søkefeltet
     const active = root.activeElement && root.activeElement.dataset && root.activeElement.dataset.inp;

@@ -65,6 +65,7 @@ fun TegningVisning(t: Tegning, eink: Boolean, modifier: Modifier = Modifier) {
 }
 
 /** Tegneflate med finger eller penn (trykkfølsom med penn). */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun Tegneflate(streker: SnapshotStateList<Strek>, valgtFarge: () -> String, eink: Boolean, modifier: Modifier = Modifier) {
     val tikk = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }

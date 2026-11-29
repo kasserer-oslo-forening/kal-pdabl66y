@@ -202,6 +202,8 @@ final class Store: ObservableObject {
         if syncing { return }
         syncing = true
         defer { syncing = false }
+        await API.shared.syncEmail()
+        account = API.shared.email
         let since = Day.add(today, -7)
         // Endringer gjort uten nett sendes før vi henter nytt
         for id in pending {

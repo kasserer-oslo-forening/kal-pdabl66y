@@ -58,6 +58,27 @@ final class API {
     var email: String? { session?.email }
     var accounts: [String] { sessions.compactMap { $0.email } }
 
+    /// Erstatter den aktive innloggingen, også når e-postadressen på kontoen er endret.
+    private func replaceActive(_ new: Session) {
+        if let old = session?.email, old != new.email { sessions.removeAll { $0.email == old } }
+        session = new
+    }
+
+    /// Henter e-postadressen kontoen faktisk har i Supabase, så appen viser riktig konto.
+    func syncEmail() async {
+        guard let s = session else { return }
+        var req = URLRequest(url: Config.url.appendingPathComponent("auth/v1/user"))
+        req.setValue(Config.key, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(s.access_token)", forHTTPHeaderField: "Authorization")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let u = try? JSONDecoder().decode(AuthUser.self, from: data),
+              let mail = u.email, mail != s.email else { return }
+        var n = s
+        n.email = mail
+        replaceActive(n)
+    }
+
     /// Bytter til en annen konto som allerede er logget inn.
     func switchTo(_ email: String) {
         if let s = sessions.first(where: { $0.email == email }) { session = s }
@@ -82,9 +103,9 @@ final class API {
         guard let s = session else { throw APIError.notLoggedIn }
         do {
             let r: AuthResponse = try await auth(grant: "refresh_token", body: ["refresh_token": s.refresh_token])
-            session = Session(access_token: r.access_token, refresh_token: r.refresh_token,
-                              expires_at: Date().timeIntervalSince1970 + (r.expires_in ?? 3600),
-                              email: s.email)
+            replaceActive(Session(access_token: r.access_token, refresh_token: r.refresh_token,
+                                  expires_at: Date().timeIntervalSince1970 + (r.expires_in ?? 3600),
+                                  email: r.user?.email ?? s.email))
         } catch APIError.http(let code, _) where code == 400 || code == 401 {
             signOut()
             throw APIError.notLoggedIn

@@ -128,7 +128,7 @@ async function autoKategoriser() {
 }
 
 async function synkKobling(k: any, psu?: Record<string, string>) {
-  const kontoer = await sql`select * from budsjett.kontoer where kobling_id = ${k.id} and eb_konto_uid is not null and not lukket`;
+  const kontoer = await sql`select * from budsjett.kontoer where kobling_id = ${k.id} and eb_konto_uid is not null and not lukket and not manuell`;
   let nyeTotalt = 0;
   for (const konto of kontoer) {
     try {

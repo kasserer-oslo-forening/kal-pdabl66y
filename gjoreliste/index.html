@@ -78,6 +78,10 @@ li.card.leaving{opacity:0;transform:translateX(24px)}
 .badge{font:600 .68rem var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:2px}
 .meta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px;font-size:.82rem;color:var(--muted)}
 .meta .due{font-family:var(--mono);font-weight:500}
+.th{display:flex;align-items:baseline;gap:8px}.th .tt{flex:1;min-width:0}
+.th .due{font-family:var(--mono);font-weight:500;font-size:.82rem;color:var(--muted);white-space:nowrap}
+.th .due.today{color:var(--crit)}.th .due.soon{color:var(--warn)}
+.add.top{margin-bottom:14px}
 .meta .due.today{color:var(--crit)}
 .meta .due.soon{color:var(--warn)}
 .meta .star{color:var(--star)}
@@ -407,12 +411,9 @@ function card(t,lead){
   const main=document.createElement("div");main.className="main";main.tabIndex=0;main.setAttribute("role","button");main.setAttribute("aria-expanded",openId===t.id);
   let dueTxt="",dueCls="";
   if(d){const k=diff(d,TODAY);dueTxt=k<=0?"i dag":k===1?"i morgen":fmt(d);dueCls=k<=0?"today":k<=2?"soon":""}
-  main.innerHTML=(lead?'<span class="badge">Start her</span>':"")+'<div class="tt">'+esc(t.t)+'</div><div class="meta">'+
-    (s.star===1?'<span class="star">★ viktig</span>':"")+
-    (d?'<span class="due '+dueCls+'">'+dueTxt+(s.kl?" fra kl. "+esc(s.kl):"")+"</span>":"")+
-    (t.m?"<span>"+(t.m>=60?(t.m/60).toString().replace(".",",")+" t":t.m+" min")+"</span>":"")+
-    (t.c?"<span>"+esc(t.c)+"</span>":"")+
-    (PROJ[t.p]&&view!=="proj"?"<span>"+esc(PROJ[t.p].n)+"</span>":"")+"</div>";
+  main.innerHTML=(lead?'<span class="badge">Start her</span>':"")+'<div class="th"><div class="tt">'+esc(t.t)+'</div>'+
+    (d?'<span class="due '+dueCls+'">'+dueTxt+(s.kl?" fra kl. "+esc(s.kl):"")+"</span>":"")+"</div>"+
+    (s.star===1?'<div class="meta"><span class="star">★ viktig</span></div>':"");
   if(openId===t.id){
     const more=document.createElement("div");more.className="more";
     if(t.w)more.insertAdjacentHTML("beforeend","<p>"+esc(t.w)+"</p>");
@@ -561,6 +562,14 @@ function vNotat(root){
 }
 
 function vNaa(root){
+  // legg til
+  const a=document.createElement("form");a.className="add top";a.innerHTML='<input id="newt" placeholder="Noe du må huske? Skriv det inn her" aria-label="Ny oppgave" maxlength="200"><button class="btn primary">Legg til</button>';
+  a.onsubmit=async e=>{e.preventDefault();const inp=a.querySelector("input");const v=inp.value.trim();if(!v)return;const id="u"+Date.now().toString(36);
+    const row={id,t:v,p:"inn",i:1,m:0,needs_triage:true,origin:"web"};
+    const {error}=await sb.from("tasks").insert(row);
+    if(error){toast("Kunne ikke lagre: "+error.message);return}
+    inp.value="";addRow("tasks",Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},row));render();toast("Lagt til.")};
+  root.appendChild(a);
   (DATA.meetings||[]).filter(m=>diff(m.d,TODAY)>=0&&diff(m.d,TODAY)<=(m.brief?7:1)&&!meetOver(m)&&DATA.tasks.some(t=>t.mt===m.id&&!st(t.id).done&&!st(t.id).drop)).forEach(m=>meetBlock(root,m));
   const all=openList(), list=all;
   const urgent=list.filter(t=>bucket(t)===0).length;
@@ -584,15 +593,7 @@ function vNaa(root){
   // utsatt
   const sn=allTasks().filter(t=>{const s=st(t.id);return !s.done&&!s.drop&&!s.deleg&&!t.e&&s.snooze&&s.snooze>TODAY});
   if(sn.length){const d=document.createElement("details");d.className="help";d.innerHTML="<summary>Utsatt ("+sn.length+")</summary>";const u=document.createElement("ul");sn.forEach(t=>{const li=document.createElement("li");li.innerHTML=esc(t.t)+" – kommer tilbake "+fmt(st(t.id).snooze)+" ";const b=document.createElement("button");b.className="btn";b.textContent="Hent tilbake nå";b.onclick=()=>put(t.id,{snooze:null});li.appendChild(b);u.appendChild(li)});d.appendChild(u);root.appendChild(d)}
-  // legg til
-  const a=document.createElement("form");a.className="add";a.innerHTML='<input id="newt" placeholder="Noe du må huske? Skriv det inn her" aria-label="Ny oppgave" maxlength="200"><button class="btn primary">Legg til</button>';
-  a.onsubmit=async e=>{e.preventDefault();const inp=a.querySelector("input");const v=inp.value.trim();if(!v)return;const id="u"+Date.now().toString(36);
-    const row={id,t:v,p:"inn",i:1,m:0,needs_triage:true,origin:"web"};
-    const {error}=await sb.from("tasks").insert(row);
-    if(error){toast("Kunne ikke lagre: "+error.message);return}
-    inp.value="";addRow("tasks",Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},row));render();toast("Lagt til. Jeg sorterer den inn snart.")};
-  root.appendChild(a);
-  root.insertAdjacentHTML("beforeend",'<details class="help"><summary>Slik bruker du lista</summary><ul><li>Gjør oppgavene ovenfra. Den med grønn ramme er den viktigste akkurat nå.</li><li>Trykk på sirkelen når noe er gjort. Oppgaven forsvinner, og du kan angre i noen sekunder.</li><li>Trykk på teksten for detaljer, og for å markere den som viktig, utsette den, gi den til noen eller stryke den.</li><li>Det du venter på fra andre, ligger under Venter. Det dukker opp her bare når du må purre.</li><li>Det du skriver inn selv, sorterer jeg inn med dag, prioritet og kilde – i løpet av en time.</li></ul></details>');
+  root.insertAdjacentHTML("beforeend",'<details class="help"><summary>Slik bruker du lista</summary><ul><li>Gjør oppgavene ovenfra. Den med grønn ramme er den viktigste akkurat nå.</li><li>Trykk på sirkelen når noe er gjort. Oppgaven forsvinner, og du kan angre i noen sekunder.</li><li>Trykk på teksten for detaljer, og for å markere den som viktig, utsette den, gi den til noen eller stryke den.</li><li>Det du venter på fra andre, ligger under Venter. Det dukker opp her bare når du må purre.</li></ul></details>');
 }
 function vProj(root){
   const tasks=allTasks();

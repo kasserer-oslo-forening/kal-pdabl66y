@@ -16,6 +16,8 @@ Flere Claude-chatter jobber i dette repoet samtidig, gjerne én per app. Jobb ba
 
 `novrlf4snrcbjik7bnan/` er turnusfiler (.ics) med en hemmelig mappesti. Ikke endre navnet og ikke lenk til den.
 
+**Gjøreliste: iPhone-appen og nettsiden skal alltid være like** i funksjoner og design (Tor 29.11.2026). Endrer du den ene, endrer du den andre i samme omgang.
+
 ## Fellesting – ikke endre uten at Tor ber om det
 - **Bundle-ID-er.** De er registrert hos Apple og koblet til appene i App Store Connect, og de kan ikke endres der. En ny ID betyr at Tor må lage appen på nytt.
 - **`.github/workflows/`** for andre apper enn din egen.

@@ -345,6 +345,67 @@ final class MailStore: ObservableObject {
         }
     }
 
+    // MARK: Samtaler (som Spark)
+
+    /// Alle e-poster i samme samtale som denne, eldste først: koblet via Message-ID/References/In-Reply-To,
+    /// eller samme emne når minst én av dem er et svar (Sv:/Re:). Samme e-post i flere mapper vises én gang.
+    func thread(for item: MailItem) -> [MailItem] {
+        let pool = items + folderItems.values.flatMap { $0 } + searchResults
+        let key = Self.threadSubject(item.subject)
+        var ids = Self.threadIDs(item)
+        var found: [String: MailItem] = [item.id: item]
+        var changed = true
+        while changed {
+            changed = false
+            for c in pool where found[c.id] == nil && c.accountID == item.accountID {
+                let cids = Self.threadIDs(c)
+                let linked = !cids.isDisjoint(with: ids)
+                let sameSubject = key.count > 3 && Self.threadSubject(c.subject) == key
+                    && (Self.isReply(c.subject) || Self.isReply(item.subject))
+                if linked || sameSubject {
+                    found[c.id] = c
+                    ids.formUnion(cids)
+                    changed = true
+                }
+            }
+        }
+        var seen = Set<String>()
+        return found.values
+            .sorted { ($0.folder == "INBOX" ? 0 : 1, $0.date) < ($1.folder == "INBOX" ? 0 : 1, $1.date) }
+            .filter { seen.insert($0.info.messageId?.description ?? $0.id).inserted }
+            .sorted { $0.date < $1.date }
+    }
+
+    /// Henter Sendt i bakgrunnen (uten lastevisning), så egne svar kommer med i samtalen
+    func preloadSentIfNeeded() async {
+        guard folderItems[.sent] == nil else { return }
+        folderItems[.sent] = []
+        var fetched: [MailItem] = []
+        for account in accounts.active {
+            if let svc = service(account.id), let mails = try? await svc.fetchFolder(.sent, limit: 60) { fetched += mails }
+        }
+        folderItems[.sent] = fetched.sorted { $0.date > $1.date }
+    }
+
+    private static func threadIDs(_ item: MailItem) -> Set<String> {
+        var ids = Set((item.info.references ?? []).map(\.description))
+        if let id = item.info.messageId?.description { ids.insert(id) }
+        if let id = item.info.inReplyTo?.description { ids.insert(id) }
+        return ids
+    }
+
+    private static let replyPrefix = try! NSRegularExpression(pattern: "^\\s*((re|sv|svar|aw|vs|fw|fwd|wg)\\s*(\\[\\d+\\])?\\s*:\\s*)+", options: .caseInsensitive)
+
+    static func isReply(_ subject: String) -> Bool {
+        replyPrefix.firstMatch(in: subject, range: NSRange(subject.startIndex..., in: subject)) != nil
+    }
+
+    static func threadSubject(_ subject: String) -> String {
+        let range = NSRange(subject.startIndex..., in: subject)
+        return replyPrefix.stringByReplacingMatches(in: subject, range: range, withTemplate: "")
+            .trimmingCharacters(in: .whitespaces).lowercased()
+    }
+
     // MARK: Utsett
 
     func snooze(_ item: MailItem, until date: Date) {

@@ -64,8 +64,31 @@ enum Theme {
         traits.userInterfaceStyle == .dark ? Theme.darkStyle.color : .systemBackground
     }
     static let background = Color(uiColor: uiBackground)
+
+    /// Lesevisningen (som Spark): litt mørkere side med e-postene som kort oppå
+    static let uiReaderBackground = UIColor { traits in
+        guard traits.userInterfaceStyle == .dark else { return .systemGroupedBackground }
+        switch Theme.darkStyle {
+        case .spark: return UIColor(red: 0x16 / 255, green: 0x16 / 255, blue: 0x17 / 255, alpha: 1)
+        case .light: return UIColor(red: 0x22 / 255, green: 0x22 / 255, blue: 0x24 / 255, alpha: 1)
+        case .black: return .black
+        }
+    }
+    static let readerBackground = Color(uiColor: uiReaderBackground)
+
+    static let uiCard = UIColor { traits in
+        guard traits.userInterfaceStyle == .dark else { return .secondarySystemGroupedBackground }
+        switch Theme.darkStyle {
+        case .spark: return UIColor(red: 0x24 / 255, green: 0x24 / 255, blue: 0x26 / 255, alpha: 1)
+        case .light: return UIColor(red: 0x30 / 255, green: 0x30 / 255, blue: 0x33 / 255, alpha: 1)
+        case .black: return UIColor(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255, alpha: 1)
+        }
+    }
+    static let card = Color(uiColor: uiCard)
     #else
     static let background = Color(nsColor: .textBackgroundColor)
+    static let readerBackground = Color(nsColor: .windowBackgroundColor)
+    static let card = Color(nsColor: .textBackgroundColor)
     #endif
 
     static func avatarColor(for key: String) -> Color {

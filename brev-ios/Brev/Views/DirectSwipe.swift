@@ -60,7 +60,7 @@ struct DirectSwipe: ViewModifier {
             content
                 .padding(insets)
                 // Bare tett bakgrunn mens raden er dratt (ellers vises trykk-markeringen i lista)
-                .background(offset == 0 ? Color.clear : Color(.systemBackground))
+                .background(offset == 0 ? Color.clear : Theme.background)
                 .offset(x: offset)
                 .background { indicator }
                 .clipped()

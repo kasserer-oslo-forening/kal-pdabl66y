@@ -240,7 +240,6 @@ struct InboxView: View {
                    snoozedUntil: mail.snoozeDate(for: item),
                    hasSuggestion: mail.suggestion(for: item.id) != nil,
                    task: tasks.task(for: item))
-            .listRowBackground(Theme.background)
             .background {
                 if mail.scope != .folder(.drafts) {
                     NavigationLink(value: item) { EmptyView() }.opacity(0)
@@ -275,6 +274,7 @@ struct InboxView: View {
             MessagePeek(item: item)
                 .environmentObject(mail)
         }
+        .listRowBackground(Theme.background)
     }
 
     // MARK: Søk
@@ -764,7 +764,7 @@ struct MessageRow: View {
                     Circle()
                         .fill(account.color)
                         .frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+                        .overlay(Circle().stroke(Theme.background, lineWidth: 2))
                         .offset(x: 2, y: 2)
                 }
             }

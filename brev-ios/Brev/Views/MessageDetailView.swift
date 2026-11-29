@@ -3,6 +3,8 @@ import WebKit
 import QuickLook
 import SwiftMail
 
+/// Lesevisningen, som i Spark: emnet øverst og hver e-post i samtalen som et kort.
+/// Eldre e-poster er foldet sammen (avsender, dato og to linjer), den nyeste er åpen.
 struct MessageDetailView: View {
     let itemID: String
     @Binding var compose: ComposeContext?
@@ -10,49 +12,67 @@ struct MessageDetailView: View {
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var settings: SettingsStore
+    @EnvironmentObject var tasks: TaskStore
     @Environment(\.dismiss) private var dismiss
+
+    @State private var item: MailItem?
+    @State private var thread: [MailItem] = []
+    @State private var messages: [String: Message] = [:]
+    @State private var errors: [String: String] = [:]
+    @State private var expanded: Set<String> = []
     @State private var moving: MailItem?
     @State private var addingEvent: EventDraft?
-
-    @State private var message: Message?
-    @State private var loadError: String?
-    @State private var item: MailItem?
     @State private var previewURL: URL?
     @State private var composingTask: TaskComposeRequest?
-    @State private var showDetails = false
-    @EnvironmentObject var tasks: TaskStore
+
+    /// Den nyeste e-posten i samtalen (svar går til den)
+    private var latest: MailItem? { thread.last ?? item }
+    private var message: Message? { latest.flatMap { messages[$0.id] } }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let item {
-                header(item)
-                if let suggestion = mail.suggestion(for: item.id) {
-                    SuggestionBanner(suggestion: suggestion) {
-                        addingEvent = suggestion.draft(from: item.id, subject: item.subject, sender: item.senderName)
-                    } onDismiss: {
-                        mail.dismissSuggestion(item.id)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let item {
+                        Text(item.subject)
+                            .font(.title2.weight(.bold))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 4)
+                            .padding(.bottom, 4)
+
+                        if let suggestion = mail.suggestion(for: item.id) {
+                            SuggestionBanner(suggestion: suggestion) {
+                                addingEvent = suggestion.draft(from: item.id, subject: item.subject, sender: item.senderName)
+                            } onDismiss: {
+                                mail.dismissSuggestion(item.id)
+                            }
+                        }
+                        TaskBanner(item: item, composing: $composingTask)
+
+                        ForEach(thread) { mailItem in
+                            MessageCard(item: mailItem,
+                                        message: messages[mailItem.id],
+                                        error: errors[mailItem.id],
+                                        isExpanded: expanded.contains(mailItem.id),
+                                        hideHistory: thread.count > 1,
+                                        compose: $compose,
+                                        addingEvent: $addingEvent,
+                                        previewURL: $previewURL) {
+                                toggle(mailItem)
+                            }
+                            .id(mailItem.id)
+                        }
                     }
                 }
-                TaskBanner(item: item, composing: $composingTask)
-                Divider()
-                content
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
             }
+            .background(Theme.readerBackground)
+            .task { await load(proxy) }
         }
-        .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
-        .task {
-            item = mail.item(itemID)
-            guard let current = item else { return }
-            if settings.markReadOnOpen { await mail.markSeen(current) }
-            do {
-                let loaded = try await mail.message(for: current)
-                message = loaded
-                await mail.scanIfNeeded(current, loaded)
-            } catch {
-                loadError = MailStore.describe(error)
-            }
-        }
         .quickLookPreview($previewURL)
         .sheet(item: $composingTask) { request in
             TaskComposerView(item: request.item, suggestion: request.suggestion)
@@ -70,112 +90,50 @@ struct MessageDetailView: View {
         }
     }
 
-    // MARK: Topp
+    // MARK: Lasting
 
-    /// Kompakt topp (som Mail/Spark): avsender og tid på én linje, emnet under. Trykk for adresser.
-    private func header(_ item: MailItem) -> some View {
-        Button {
-            withAnimation(.snappy) { showDetails.toggle() }
-        } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Avatar(name: item.senderName, key: item.senderAddress, size: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(item.senderName)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        if let acc = accounts.account(item.accountID), accounts.accounts.count > 1 {
-                            Circle().fill(acc.color).frame(width: 7, height: 7)
-                                .accessibilityLabel(acc.label)
-                        }
-                        Text(DateText.list(item.date))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(item.subject)
-                        .font(.headline)
-                        .lineLimit(showDetails ? nil : 2)
-                        .multilineTextAlignment(.leading)
-                    if showDetails {
-                        Group {
-                            if item.senderAddress != item.senderName { Text("Fra: \(item.senderAddress)") }
-                            if !item.toLine.isEmpty { Text("Til: \(item.toLine)") }
-                            if let acc = accounts.account(item.accountID) { Text("Konto: \(acc.label)") }
-                        }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                    }
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+    private func load(_ proxy: ScrollViewProxy) async {
+        guard item == nil, let current = mail.item(itemID) else { return }
+        item = current
+        thread = mail.thread(for: current)
+        let newest = thread.last ?? current
+        expanded = [newest.id, current.id]
+        await loadMessage(current)
+        if newest.id != current.id { await loadMessage(newest) }
+        if thread.count > 1 { proxy.scrollTo(newest.id, anchor: .top) }
+
+        if settings.markReadOnOpen {
+            for t in thread where !t.isSeen && t.folder == "INBOX" { await mail.markSeen(t) }
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .accessibilityHint(showDetails ? "Skjuler adressene" : "Viser adressene")
-    }
-
-    // MARK: Innhold
-
-    @ViewBuilder
-    private var content: some View {
-        if let message {
-            VStack(spacing: 0) {
-                if let html = message.htmlBody {
-                    HTMLView(html: html)
-                } else {
-                    ScrollView {
-                        Text(message.textBody ?? "")
-                            .font(.body)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                    }
-                }
-                if !message.attachments.isEmpty {
-                    attachmentBar(message)
-                }
+        // Egne svar ligger i Sendt – hent den i bakgrunnen og bygg samtalen på nytt
+        await mail.preloadSentIfNeeded()
+        let fuller = mail.thread(for: current)
+        if fuller.count != thread.count {
+            withAnimation(.snappy) { thread = fuller }
+            if let last = fuller.last, last.id != newest.id {
+                expanded.insert(last.id)
+                await loadMessage(last)
             }
-        } else if let loadError {
-            ContentUnavailableView("Kunne ikke hente e-posten", systemImage: "exclamationmark.triangle",
-                                   description: Text(loadError))
-        } else {
-            ProgressView().frame(maxHeight: .infinity)
         }
     }
 
-    private func attachmentBar(_ message: Message) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack {
-                ForEach(Array(message.attachments.enumerated()), id: \.offset) { _, part in
-                    Button { open(part) } label: {
-                        Label(part.suggestedFilename, systemImage: "paperclip")
-                            .font(.caption)
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(.thinMaterial, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal).padding(.vertical, 8)
-        }
-        .background(.bar)
-    }
-
-    /// Lagrer vedlegget midlertidig og åpner det i forhåndsvisning (der det også kan deles/lagres).
-    private func open(_ part: MessagePart) {
-        guard let data = part.decodedData() else { return }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(part.suggestedFilename)
+    private func loadMessage(_ target: MailItem) async {
+        guard messages[target.id] == nil else { return }
         do {
-            try data.write(to: url, options: .atomic)
-            previewURL = url
+            let loaded = try await mail.message(for: target)
+            messages[target.id] = loaded
+            await mail.scanIfNeeded(target, loaded)
         } catch {
-            loadError = MailStore.describe(error)
+            errors[target.id] = MailStore.describe(error)
         }
+    }
+
+    private func toggle(_ target: MailItem) {
+        guard thread.count > 1 else { return }
+        withAnimation(.snappy) {
+            if expanded.contains(target.id) { expanded.remove(target.id) } else { expanded.insert(target.id) }
+        }
+        Task { await loadMessage(target) }
     }
 
     /// Arkiver/slett/flytt, og gå så til neste e-post eller tilbake til lista (som valgt i innstillingene)
@@ -197,23 +155,27 @@ struct MessageDetailView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .bottomBar) {
-            if let item {
-                Button { compose = .reply(item, message, all: false) } label: {
+            if let item, let target = latest {
+                Button { compose = .reply(target, message, all: false) } label: {
                     Image(systemName: "arrowshape.turn.up.left")
                 }
                 .accessibilityLabel("Svar")
 
                 Button {
-                    act(on: item) { await mail.archive(item) }
+                    // Hele samtalen arkiveres (som Spark), ikke bare e-posten du åpnet
+                    let inInbox = thread.filter { $0.folder == "INBOX" }
+                    act(on: item) {
+                        for t in (inInbox.isEmpty ? [item] : inInbox) { await mail.archive(t) }
+                    }
                 } label: { Image(systemName: "archivebox") }
                 .accessibilityLabel("Arkiver")
 
                 Menu {
                     Section {
-                        Button { compose = .reply(item, message, all: true) } label: {
+                        Button { compose = .reply(target, message, all: true) } label: {
                             Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
                         }
-                        Button { compose = .forward(item, message) } label: {
+                        Button { compose = .forward(target, message) } label: {
                             Label("Videresend", systemImage: "arrowshape.turn.up.right")
                         }
                     }
@@ -253,61 +215,523 @@ struct MessageDetailView: View {
     }
 }
 
-/// Viser HTML-e-post. Lenker åpnes i Safari, ikke inne i appen.
+// MARK: - Ett kort i samtalen
+
+private struct MessageCard: View {
+    let item: MailItem
+    let message: Message?
+    let error: String?
+    let isExpanded: Bool
+    /// I en samtale skjules sitert tekst fra tidligere e-poster («Vis historikk»), som i Spark
+    let hideHistory: Bool
+    @Binding var compose: ComposeContext?
+    @Binding var addingEvent: EventDraft?
+    @Binding var previewURL: URL?
+    let onToggle: () -> Void
+
+    @EnvironmentObject var accounts: AccountStore
+    @Environment(\.colorScheme) private var scheme
+    @State private var showDetails = false
+    @State private var showHistory = false
+    @State private var webHeight: CGFloat = 120
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onToggle)
+            if isExpanded {
+                if showDetails { details }
+                expandedBody
+            }
+        }
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: Topp: avsender, dato, «Til:» i blått (som Spark)
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Avatar(name: item.senderName, key: item.senderAddress, size: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(item.senderName)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let acc = accounts.account(item.accountID), accounts.accounts.count > 1 {
+                        Circle().fill(acc.color).frame(width: 7, height: 7)
+                            .accessibilityLabel(acc.label)
+                    }
+                    Text(isExpanded ? DateText.long.string(from: item.date) : DateText.list(item.date))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                if isExpanded {
+                    HStack(spacing: 8) {
+                        Button {
+                            withAnimation(.snappy) { showDetails.toggle() }
+                        } label: {
+                            Text(recipientsLine)
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.accent)
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        Spacer(minLength: 4)
+                        Menu {
+                            Button { compose = .reply(item, message, all: false) } label: {
+                                Label("Svar", systemImage: "arrowshape.turn.up.left")
+                            }
+                            Button { compose = .reply(item, message, all: true) } label: {
+                                Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
+                            }
+                            Button { compose = .forward(item, message) } label: {
+                                Label("Videresend", systemImage: "arrowshape.turn.up.right")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, height: 28)
+                        }
+                        .accessibilityLabel("Valg for denne e-posten")
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 4) {
+                        Text(item.preview ?? " ")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                        if hasAttachments {
+                            Image(systemName: "paperclip").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .padding(.bottom, isExpanded ? 6 : 14)
+    }
+
+    private var recipientsLine: String {
+        let to = MailItem.all(item.info.toAddresses) + MailItem.all(item.info.ccAddresses)
+        guard let first = to.first else { return "Til: (ingen)" }
+        let name = first.name?.trimmingCharacters(in: CharacterSet(charactersIn: "\"' ")).nilIfEmpty ?? first.address
+        return to.count > 1 ? "Til: \(name) +\(to.count - 1)" : "Til: \(name)"
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Fra: \(item.senderName) <\(item.senderAddress)>")
+            let to = MailItem.all(item.info.toAddresses).map(\.address)
+            if !to.isEmpty { Text("Til: " + to.joined(separator: ", ")) }
+            let cc = MailItem.all(item.info.ccAddresses).map(\.address)
+            if !cc.isEmpty { Text("Kopi: " + cc.joined(separator: ", ")) }
+            if let acc = accounts.account(item.accountID) { Text("Konto: \(acc.label)") }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .textSelection(.enabled)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
+    }
+
+    // MARK: Innhold
+
+    @ViewBuilder
+    private var expandedBody: some View {
+        if let message {
+            VStack(alignment: .leading, spacing: 10) {
+                if let invitation {
+                    InvitationCard(invitation: invitation) {
+                        addingEvent = EventDraft(title: invitation.title, start: invitation.start,
+                                                 end: invitation.allDay ? max(invitation.start, invitation.end.addingTimeInterval(-86400)) : invitation.end,
+                                                 allDay: invitation.allDay, location: invitation.location ?? "",
+                                                 notes: invitation.notes ?? "", sourceItemID: item.id)
+                    }
+                    .padding(.horizontal, 14)
+                }
+
+                if let html = message.htmlBody {
+                    HTMLView(html: Self.inlineImages(html, message), dark: scheme == .dark,
+                             hideHistory: hideHistory && !showHistory, height: $webHeight)
+                        .frame(height: webHeight)
+                } else {
+                    let parts = Self.splitQuote(message.textBody ?? "")
+                    Text(hideHistory && !showHistory ? parts.main : (message.textBody ?? ""))
+                        .font(.body)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.top, 4)
+                }
+
+                if hideHistory && !showHistory && hasHistory(message) {
+                    Button("Vis historikk") { withAnimation(.snappy) { showHistory = true } }
+                        .font(.subheadline)
+                        .padding(.horizontal, 14)
+                }
+
+                let files = attachments(message)
+                if !files.isEmpty {
+                    VStack(spacing: 8) {
+                        ForEach(Array(files.enumerated()), id: \.offset) { _, part in
+                            AttachmentRow(part: part) { open(part) }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                }
+
+                HStack(spacing: 4) {
+                    Spacer()
+                    Button { compose = .reply(item, message, all: false) } label: {
+                        Image(systemName: "arrowshape.turn.up.left").frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Svar")
+                    Button { compose = .forward(item, message) } label: {
+                        Image(systemName: "arrowshape.turn.up.right").frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Videresend")
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+            }
+            .padding(.bottom, 6)
+        } else if let error {
+            Label(error, systemImage: "exclamationmark.triangle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(14)
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(24)
+        }
+    }
+
+    private var hasAttachments: Bool {
+        item.info.parts.contains { ($0.disposition?.lowercased() == "attachment") || ($0.filename != nil) }
+    }
+
+    private var invitation: Invitation? {
+        guard let message else { return nil }
+        let part = message.attachments.first { Self.isCalendar($0) }
+        guard let data = part?.decodedData(), let text = String(data: data, encoding: .utf8) else { return nil }
+        return Invitation.parse(text)
+    }
+
+    /// Kalenderfiler vises som invitasjonskortet, ikke som vedlegg
+    private func attachments(_ message: Message) -> [MessagePart] {
+        message.attachments.filter { !Self.isCalendar($0) || invitation == nil }
+    }
+
+    private static func isCalendar(_ part: MessagePart) -> Bool {
+        part.contentType.lowercased().hasPrefix("text/calendar") || part.suggestedFilename.lowercased().hasSuffix(".ics")
+    }
+
+    private func hasHistory(_ message: Message) -> Bool {
+        if let html = message.htmlBody {
+            let lower = html.lowercased()
+            return lower.contains("gmail_quote") || lower.contains("type=\"cite\"") || lower.contains("divrplyfwdmsg")
+                || lower.contains("<blockquote")
+        }
+        return Self.splitQuote(message.textBody ?? "").hasQuote
+    }
+
+    /// Lagrer vedlegget midlertidig og åpner det i forhåndsvisning (der det også kan deles/lagres).
+    private func open(_ part: MessagePart) {
+        guard let data = part.decodedData() else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(part.suggestedFilename)
+        if (try? data.write(to: url, options: .atomic)) != nil { previewURL = url }
+    }
+
+    /// Bilder som ligger i selve e-posten (cid:) gjøres om til data-adresser så de vises
+    static func inlineImages(_ html: String, _ message: Message) -> String {
+        guard html.contains("cid:") else { return html }
+        var out = html
+        for part in message.cids {
+            guard let rawID = part.contentId, let data = part.decodedData() else { continue }
+            let id = rawID.trimmingCharacters(in: CharacterSet(charactersIn: "<> "))
+            let type = part.contentType.split(separator: ";").first.map(String.init) ?? "image/png"
+            out = out.replacingOccurrences(of: "cid:" + id, with: "data:\(type);base64," + data.base64EncodedString())
+        }
+        return out
+    }
+
+    /// Deler ren tekst i det nye og den siterte historikken («> …», «Den … skrev:», «On … wrote:»)
+    static func splitQuote(_ text: String) -> (main: String, hasQuote: Bool) {
+        let lines = text.components(separatedBy: .newlines)
+        let markers = ["-----original message-----", "-----opprinnelig melding-----", "________________________________"]
+        for (i, line) in lines.enumerated() {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            let lower = t.lowercased()
+            let wrote = (lower.hasPrefix("on ") && lower.hasSuffix("wrote:"))
+                || (lower.hasPrefix("den ") && lower.hasSuffix("skrev:"))
+                || (lower.hasSuffix(" skrev:") && t.count < 200)
+            if wrote || t.hasPrefix(">") || markers.contains(lower) || (lower.hasPrefix("fra:") && i > 0 && lines[i - 1].trimmingCharacters(in: .whitespaces).isEmpty) {
+                let main = lines[..<i].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                return main.isEmpty ? (text, false) : (main, true)
+            }
+        }
+        return (text, false)
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+// MARK: - Møteinvitasjon
+
+private struct InvitationCard: View {
+    let invitation: Invitation
+    let onAdd: () -> Void
+
+    private static let day: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "EEEE d. MMMM"; return f
+    }()
+    private static let time: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "HH:mm"; return f
+    }()
+
+    private var when: String {
+        let day = Self.day.string(from: invitation.start).capitalizedFirst
+        if invitation.allDay { return day + " (hele dagen)" }
+        return "\(day), \(Self.time.string(from: invitation.start))–\(Self.time.string(from: invitation.end))"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: invitation.isCancelled ? "calendar.badge.minus" : "calendar")
+                    .font(.title2)
+                    .foregroundStyle(invitation.isCancelled ? Color.red : Theme.accent)
+                    .frame(width: 40, height: 40)
+                    .background((invitation.isCancelled ? Color.red : Theme.accent).opacity(0.15),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(invitation.isCancelled ? "Avlyst: \(invitation.title)" : invitation.title)
+                        .font(.headline)
+                        .strikethrough(invitation.isCancelled)
+                    Text(when).font(.subheadline)
+                    if let location = invitation.location {
+                        Label(location, systemImage: "mappin.and.ellipse")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if let organizer = invitation.organizer {
+                        Label(organizer, systemImage: "person")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if !invitation.isCancelled {
+                Button(action: onAdd) {
+                    Label("Legg i kalender", systemImage: "calendar.badge.plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+        }
+        .padding(12)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+// MARK: - Vedlegg
+
+private struct AttachmentRow: View {
+    let part: MessagePart
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(color)
+                    .frame(width: 44, height: 44)
+                    .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(part.suggestedFilename)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    if let size = part.size, size > 0 {
+                        Text(ByteCountFormatter.string(fromByteCount: Int64(Double(size) * (part.encoding?.lowercased() == "base64" ? 0.75 : 1)),
+                                                       countStyle: .file))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(10)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Vedlegg: \(part.suggestedFilename)")
+    }
+
+    private var ext: String { (part.suggestedFilename as NSString).pathExtension.lowercased() }
+
+    private var symbol: String {
+        switch ext {
+        case "pdf": return "doc.richtext.fill"
+        case "doc", "docx", "odt", "rtf", "pages": return "doc.text.fill"
+        case "xls", "xlsx", "csv", "numbers", "ods": return "tablecells.fill"
+        case "ppt", "pptx", "key": return "rectangle.on.rectangle.angled.fill"
+        case "jpg", "jpeg", "png", "gif", "heic", "webp": return "photo.fill"
+        case "zip", "rar", "7z": return "doc.zipper"
+        case "ics": return "calendar"
+        case "mp3", "m4a", "wav": return "waveform"
+        case "mp4", "mov": return "film.fill"
+        default: return "doc.fill"
+        }
+    }
+
+    private var color: Color {
+        switch ext {
+        case "pdf": return .red
+        case "doc", "docx", "odt", "rtf", "pages": return .blue
+        case "xls", "xlsx", "csv", "numbers", "ods": return .green
+        case "ppt", "pptx", "key": return .orange
+        case "jpg", "jpeg", "png", "gif", "heic", "webp": return .purple
+        default: return .gray
+        }
+    }
+}
+
+// MARK: - HTML
+
+/// Viser HTML-e-post i full høyde inne i kortet. Lenker åpnes i Safari.
+/// I mørk modus snus fargene (som Spark): hvit bakgrunn blir kortets grå og svart tekst blir lys,
+/// mens bilder snus tilbake så de ser normale ut. E-poster som allerede er mørke, vises som de er.
 struct HTMLView: UIViewRepresentable {
     let html: String
+    var dark: Bool = false
+    var hideHistory: Bool = false
+    @Binding var height: CGFloat
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         config.dataDetectorTypes = [.link, .phoneNumber, .address, .calendarEvent]
-        let view = WKWebView(frame: .zero, configuration: config)
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 100), configuration: config)
         view.navigationDelegate = context.coordinator
         view.isOpaque = false
         view.backgroundColor = .clear
+        view.scrollView.backgroundColor = .clear
+        view.scrollView.isScrollEnabled = false
+        view.scrollView.bounces = false
         return view
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
-        guard context.coordinator.loaded != html else { return }
-        context.coordinator.loaded = html
-        view.loadHTMLString(Self.wrap(html), baseURL: nil)
+        context.coordinator.parent = self
+        let key = "\(dark)|\(hideHistory)|\(html.count)|\(html.hashValue)"
+        guard context.coordinator.loaded != key else { return }
+        context.coordinator.loaded = key
+        view.loadHTMLString(wrap(), baseURL: nil)
     }
 
-    private static func wrap(_ html: String) -> String {
-        """
-        <!doctype html><html><head>
+    /// Hvor mye fargene snus, så hvit havner på nøyaktig kortets grå (og bildene snus tilbake)
+    private static var invertLevel: (p: Double, contrast: Double) {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        Theme.uiCard.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let p = max(0.75, min(1, 1 - Double(r + g + b) / 3))
+        return (p, 1 / (2 * p - 1))
+    }
+
+    private func wrap() -> String {
+        let level = Self.invertLevel
+        let p = String(format: "%.3f", level.p)
+        let c = String(format: "%.3f", level.contrast)
+        let quotes = hideHistory
+            ? ".gmail_quote, .gmail_extra, blockquote[type=cite], #appendonsend, #divRplyFwdMsg, #divRplyFwdMsg ~ *, .moz-cite-prefix, blockquote { display: none !important; }"
+            : ""
+        return """
+        <!doctype html><html class="\(dark ? "brev-dark" : "")"><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
           :root { color-scheme: light; }
-          body { font: -apple-system-body; margin: 14px; word-wrap: break-word; background: #fff; }
+          html { background: #fff; }
+          body { font: -apple-system-body; margin: 6px 14px 10px; word-wrap: break-word; background: transparent; }
           img { max-width: 100% !important; height: auto !important; }
-          table { max-width: 100% !important; }
           blockquote { border-left: 3px solid #ccd; margin-left: 0; padding-left: 10px; color: #556; }
+          html.brev-dark { filter: invert(\(p)) hue-rotate(180deg); }
+          html.brev-dark img:not([style*="background-image"] img), html.brev-dark video, html.brev-dark picture img,
+          html.brev-dark [style*="background-image"], html.brev-dark [background] {
+            filter: invert(1) contrast(\(c)) hue-rotate(180deg);
+          }
+          \(quotes)
         </style></head><body>\(html)</body></html>
         """
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
+        var parent: HTMLView
         var loaded: String?
 
-        /// Nyhetsbrev er ofte laget fast 600–700 px brede. Skaler hele e-posten ned til skjermbredden,
-        /// som Mail gjør, i stedet for å klippe den på høyre side. (Kjøres i appens egen JS-verden;
-        /// skript i selve e-posten er fortsatt slått av.)
+        init(_ parent: HTMLView) { self.parent = parent }
+
+        /// Etter lasting: slå av snuingen hvis e-posten selv er mørk, skaler brede nyhetsbrev ned til
+        /// bredden (som Mail) og mål høyden så kortet blir akkurat høyt nok. (Kjøres i appens egen
+        /// JS-verden; skript i selve e-posten er fortsatt slått av.)
+        private static let script = """
+        (function () {
+          var d = document.documentElement, b = document.body; if (!b) return 0;
+          function lum(c) {
+            var m = (c || '').match(/[\\d.]+/g); if (!m || m.length < 3) return -1;
+            if (m.length > 3 && +m[3] < 0.5) return -1;
+            return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255;
+          }
+          if (d.classList.contains('brev-dark')) {
+            var els = [b].concat(Array.prototype.slice.call(b.querySelectorAll('table,div,center')).slice(0, 8));
+            for (var i = 0; i < els.length; i++) {
+              var l = lum(getComputedStyle(els[i]).backgroundColor);
+              if (l >= 0) { if (l < 0.35) d.classList.remove('brev-dark'); break; }
+            }
+          }
+          b.style.zoom = 1;
+          var w = window.innerWidth;
+          var sw = Math.max(d.scrollWidth, b.scrollWidth);
+          if (sw > w + 2) { b.style.zoom = (w / sw).toFixed(4); }
+          return Math.ceil(d.scrollHeight);
+        })();
+        """
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            let script = """
-            (function () {
-              var b = document.body; if (!b) return 0;
-              b.style.zoom = 1;
-              var w = window.innerWidth;
-              var sw = Math.max(document.documentElement.scrollWidth, b.scrollWidth);
-              if (sw > w + 2) { b.style.zoom = (w / sw).toFixed(4); }
-              return sw;
-            })();
-            """
-            webView.evaluateJavaScript(script, in: nil, in: .defaultClient) { _ in }
+            webView.evaluateJavaScript(Self.script, in: nil, in: .defaultClient) { [weak self] result in
+                self?.apply(result)
+            }
+            // Bilder som lastes sent kan gjøre e-posten høyere
+            for delay in [0.4, 1.2, 3.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
+                    webView?.evaluateJavaScript(Self.script, in: nil, in: .defaultClient) { result in
+                        self?.apply(result)
+                    }
+                }
+            }
+        }
+
+        private func apply(_ result: Result<Any, Error>) {
+            guard case .success(let value) = result, let number = value as? NSNumber else { return }
+            let h = max(40, CGFloat(truncating: number))
+            if abs(h - parent.height) > 1 { parent.height = h }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

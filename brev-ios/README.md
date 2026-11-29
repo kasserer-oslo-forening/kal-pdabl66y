@@ -95,3 +95,13 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## Mørk modus (0.16)
 - Innstillinger → Utseende → **Mørk modus**: Grå (standard, samme mørkegrå som Spark), Lysere grå eller Svart.
 - Søkefeltet står rett til høyre for «Innboks ⌄» i topplinjen.
+
+## Lesevisning som Spark (0.17)
+- Emnet står øverst. Hver e-post i samtalen er et kort med avsender, dato og «Til: …» i blått (trykk for alle adresser). Eldre svar er foldet sammen med to linjer tekst; trykk for å åpne. Den nyeste er åpen.
+- Samtalen finnes via Message-ID/References/In-Reply-To, eller samme emne når det er et svar (Sv:/Re:). Sendt hentes i bakgrunnen, så dine egne svar kommer med.
+- I en samtale skjules sitert tekst fra tidligere e-poster bak «Vis historikk».
+- Arkiver i lesevisningen arkiverer hele samtalen.
+- **Mørk modus i e-postene:** fargene snus (hvit bakgrunn blir kortets grå, svart tekst blir lys), mens bilder snus tilbake. E-poster som allerede er mørke, vises som de er.
+- **Møteinvitasjoner** (.ics) vises som et kort med tittel, tid, sted og arrangør, og knappen «Legg i kalender».
+- **Vedlegg** vises som store rader med ikon etter filtype, navn og størrelse.
+- Bilder som ligger inne i e-posten (cid:), vises nå.

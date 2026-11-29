@@ -29,6 +29,45 @@ enum Theme {
         Color(red: 0.55, green: 0.60, blue: 0.68)
     ]
 
+    // MARK: Mørk modus
+
+    /// Hvilken mørk bakgrunn Brev bruker (Innstillinger → Utseende). Standard er grå som i Spark.
+    enum DarkStyle: String, CaseIterable, Identifiable {
+        case spark, light, black
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .spark: return "Grå"
+            case .light: return "Lysere grå"
+            case .black: return "Svart"
+            }
+        }
+        #if os(iOS)
+        var color: UIColor {
+            switch self {
+            case .spark: return UIColor(red: 0x20 / 255, green: 0x20 / 255, blue: 0x21 / 255, alpha: 1)
+            case .light: return UIColor(red: 0x2B / 255, green: 0x2B / 255, blue: 0x2E / 255, alpha: 1)
+            case .black: return .black
+            }
+        }
+        #endif
+    }
+
+    static let darkStyleKey = "brev.darkStyle"
+    static var darkStyle: DarkStyle {
+        DarkStyle(rawValue: UserDefaults.standard.string(forKey: darkStyleKey) ?? "") ?? .spark
+    }
+
+    #if os(iOS)
+    /// Bakgrunnen i lister, lesevisning og skrivevindu: hvit i lys modus, valgt grå/svart i mørk
+    static let uiBackground = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? Theme.darkStyle.color : .systemBackground
+    }
+    static let background = Color(uiColor: uiBackground)
+    #else
+    static let background = Color(nsColor: .textBackgroundColor)
+    #endif
+
     static func avatarColor(for key: String) -> Color {
         // Stabil hash (String.hashValue endrer seg mellom oppstarter)
         let sum = key.lowercased().unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }

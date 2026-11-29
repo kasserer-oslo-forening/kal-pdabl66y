@@ -276,7 +276,7 @@ struct DayCell: View {
             Spacer(minLength: 0)
         }
         .padding(.top, 4)
-        .background(inMonth ? Color(.systemBackground) : Color(.secondarySystemBackground),
+        .background(inMonth ? Theme.background : Color(.secondarySystemBackground),
                     ignoresSafeAreaEdges: [])
         .overlay { MonthBorder(edges: border) }
         .clipped()

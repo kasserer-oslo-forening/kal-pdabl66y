@@ -110,6 +110,9 @@ final class ContactDirectory: ObservableObject {
     // MARK: Telefonens kontakter
 
     nonisolated private static func phoneContacts() async -> [Contact] {
+        #if !os(iOS)
+        return []
+        #else
         let store = CNContactStore()
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .notDetermined {
@@ -131,6 +134,7 @@ final class ContactDirectory: ObservableObject {
             }
             return list
         }.value
+        #endif
     }
 
     // MARK: Google-kontakter (People API)

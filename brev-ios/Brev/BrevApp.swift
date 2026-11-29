@@ -9,6 +9,7 @@ struct BrevApp: App {
     @StateObject private var tasks: TaskStore
     @StateObject private var weather: WeatherStore
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Theme.darkStyleKey) private var darkStyle = Theme.DarkStyle.spark.rawValue
 
     init() {
         let store = AccountStore()
@@ -35,6 +36,8 @@ struct BrevApp: App {
                 .environmentObject(weather)
                 .tint(Theme.accent)
                 .preferredColorScheme(colorScheme)
+                .background(Theme.background.ignoresSafeArea())
+                .id(darkStyle)   // tegner på nytt med den valgte mørke bakgrunnen
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { NotificationManager.shared.scheduleBackgroundRefresh() }

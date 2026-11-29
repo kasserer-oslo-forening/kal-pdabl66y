@@ -91,3 +91,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Når du skriver i Til eller Kopi, foreslår Brev adresser (som Spark). Forslagene kommer fra avsendere og mottakere i e-posten din, kontaktene på telefonen og Google-kontaktene (både kontakter og «Andre kontakter», altså folk du har sendt e-post til fra Gmail). De du ofte har e-post med, kommer først. Trykk på et forslag for å legge til adressen.
 - Google-kontaktene krever People API i Google Cloud-prosjektet brev-516113, og at Gmail-kontoen logger inn med Google på nytt én gang (Innstillinger → kontoen → Logg inn med Google), så Brev får lese kontaktene.
 - I lesevisningen ligger tilbake øverst, og svar, arkiver og «…» samlet nederst i sidemenyen.
+
+## Mørk modus (0.16)
+- Innstillinger → Utseende → **Mørk modus**: Grå (standard, samme mørkegrå som Spark), Lysere grå eller Svart.
+- Søkefeltet står rett til høyre for «Innboks ⌄» i topplinjen.

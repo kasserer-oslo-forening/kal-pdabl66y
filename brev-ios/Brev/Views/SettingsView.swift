@@ -4,6 +4,7 @@ struct SettingsView: View {
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var settings: SettingsStore
+    @AppStorage(Theme.darkStyleKey) private var darkStyle = Theme.DarkStyle.spark.rawValue
     @EnvironmentObject var calendar: CalendarStore
     @Environment(\.dismiss) private var dismiss
     @State private var adding: Account?
@@ -133,6 +134,13 @@ struct SettingsView: View {
 
                 Section {
                     AppearancePicker()
+                    if settings.appearance != "light" {
+                        Picker("Mørk modus", selection: $darkStyle) {
+                            ForEach(Theme.DarkStyle.allCases) { style in
+                                Text(style.title).tag(style.rawValue)
+                            }
+                        }
+                    }
                 } header: {
                     Text("Utseende")
                 }

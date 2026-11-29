@@ -53,7 +53,8 @@ struct InboxView: View {
                         .sharedBackgroundVisibility(.hidden)
                     // Søkefeltet står alltid i topplinjen til høyre for «Innboks» (systemets søkefelt
                     // havner ellers i en egen rad under på iPhone)
-                    ToolbarItem(placement: .principal) { searchField }
+                    ToolbarItem(placement: .topBarLeading) { searchField }
+                        .sharedBackgroundVisibility(.hidden)
                 }
                 // Rekkefølge i sidemenyen, ovenfra: e-post/kalender, (kalendersett), innstillinger, ny
                 ToolbarItem(placement: .topBarTrailing) {
@@ -186,6 +187,8 @@ struct InboxView: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
         .scrollDismissesKeyboard(.immediately)
         .refreshable {
             if isSearchActive {
@@ -237,6 +240,7 @@ struct InboxView: View {
                    snoozedUntil: mail.snoozeDate(for: item),
                    hasSuggestion: mail.suggestion(for: item.id) != nil,
                    task: tasks.task(for: item))
+            .listRowBackground(Theme.background)
             .background {
                 if mail.scope != .folder(.drafts) {
                     NavigationLink(value: item) { EmptyView() }.opacity(0)
@@ -367,8 +371,14 @@ struct InboxView: View {
             mail.rememberSearch(searchText)
             Task { await mail.search(searchText, scope: searchScope, force: true) }
         }
-        .frame(minWidth: 120, idealWidth: 220, maxWidth: .infinity)
-        .frame(height: 36)
+        .frame(width: searchFieldWidth, height: 36)
+    }
+
+    /// Plassen som er igjen til høyre for «Innboks ⌄» i topplinjen
+    private var searchFieldWidth: CGFloat {
+        let screen = UIScreen.main.bounds.width
+        let titleWidth = CGFloat(title.count) * 11 + 30
+        return max(110, min(260, screen - 44 - titleWidth - 110))
     }
 
     private func replacingLastWord(with token: String) -> String {

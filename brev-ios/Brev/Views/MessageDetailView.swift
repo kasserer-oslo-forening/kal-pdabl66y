@@ -38,6 +38,7 @@ struct MessageDetailView: View {
                 content
             }
         }
+        .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task {

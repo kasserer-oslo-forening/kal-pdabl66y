@@ -89,6 +89,7 @@ struct ComposeView: View {
                 }
                 }
             }
+            .background(Theme.background)
             .task {
                 history = mail.peopleHistory()
                 await directory.refresh(accounts: accounts.active)
@@ -224,6 +225,7 @@ struct ComposeView: View {
             .buttonStyle(.plain)
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 
     static func addresses(_ text: String) -> [String] {

@@ -16,7 +16,7 @@ struct InboxView: View {
     @State private var snoozing: MailItem?
     @State private var didInitialRefresh = false
     @State private var searchText = ""
-    @State private var searchPresented = false
+    @State private var searchFocused = false
     @State private var searchScope: SearchScope = .current
     /// Søket som sto oppe sist (som i Spark): vises igjen når appen åpnes, uansett hvor lenge siden
     @AppStorage("brev.activeSearch") private var savedSearch = ""
@@ -51,6 +51,9 @@ struct InboxView: View {
                     ToolbarItem(placement: .topBarLeading) { accountMenu }
                     ToolbarItem(placement: .topBarLeading) { folderMenu }
                         .sharedBackgroundVisibility(.hidden)
+                    // Søkefeltet står alltid i topplinjen til høyre for «Innboks» (systemets søkefelt
+                    // havner ellers i en egen rad under på iPhone)
+                    ToolbarItem(placement: .principal) { searchField }
                 }
                 // Rekkefølge i sidemenyen, ovenfra: e-post/kalender, (kalendersett), innstillinger, ny
                 ToolbarItem(placement: .topBarTrailing) {
@@ -91,7 +94,6 @@ struct InboxView: View {
                     if !savedSearch.isEmpty {
                         searchScope = SearchScope(rawValue: savedSearchScope) ?? .current
                         searchText = savedSearch
-                        searchPresented = true
                     }
                     await refresh()
                 }
@@ -145,6 +147,19 @@ struct InboxView: View {
                     .listRowBackground(Color.red.opacity(0.08))
             }
 
+            if searchFocused || isSearchActive {
+                Picker("Søk i", selection: $searchScope) {
+                    Text(title).tag(SearchScope.current)
+                    Text("Alle mapper").tag(SearchScope.all)
+                }
+                .pickerStyle(.segmented)
+                .listRowSeparator(.hidden)
+            }
+
+            if searchFocused {
+                searchSuggestionRows
+            }
+
             if isSearchActive {
                 HStack(spacing: 8) {
                     if mail.isSearching { ProgressView().controlSize(.small) }
@@ -171,6 +186,7 @@ struct InboxView: View {
             }
         }
         .listStyle(.plain)
+        .scrollDismissesKeyboard(.immediately)
         .refreshable {
             if isSearchActive {
                 await mail.search(searchText, scope: searchScope, force: true)
@@ -179,19 +195,6 @@ struct InboxView: View {
             }
         }
         .animation(.smooth(duration: 0.32), value: listItems.map(\.id))
-        // Søk: fritekst, "eksakt frase", fra:/til:/emne: – i denne mappen eller alle mapper
-        .searchable(text: $searchText, isPresented: $searchPresented,
-                    placement: .toolbarPrincipal,
-                    prompt: "Søk i \(title.lowercased())")
-        .searchScopes($searchScope, activation: .onSearchPresentation) {
-            Text(title).tag(SearchScope.current)
-            Text("Alle mapper").tag(SearchScope.all)
-        }
-        .searchSuggestions { searchSuggestionRows }
-        .onSubmit(of: .search) {
-            mail.rememberSearch(searchText)
-            Task { await mail.search(searchText, scope: searchScope, force: true) }
-        }
         .onChange(of: searchText) { _, text in
             // Lagres bare etter oppstart, så et tomt felt ved start ikke sletter forrige søk
             if didInitialRefresh { savedSearch = text.trimmingCharacters(in: .whitespaces).isEmpty ? "" : text }
@@ -302,7 +305,7 @@ struct InboxView: View {
                     ForEach(mail.recentSearches, id: \.self) { recent in
                         Label(recent, systemImage: "clock.arrow.circlepath")
                             .foregroundStyle(.primary)
-                            .searchCompletion(recent)
+                            .suggestionTap(complete: complete, recent)
                     }
                     Button("Tøm nylige søk", role: .destructive) { mail.clearRecentSearches() }
                         .font(.footnote)
@@ -315,7 +318,7 @@ struct InboxView: View {
             if !recents.isEmpty {
                 Section("Nylige søk") {
                     ForEach(Array(recents), id: \.self) { recent in
-                        Label(recent, systemImage: "clock.arrow.circlepath").searchCompletion(recent)
+                        Label(recent, systemImage: "clock.arrow.circlepath").suggestionTap(complete: complete, recent)
                     }
                 }
             }
@@ -330,23 +333,42 @@ struct InboxView: View {
                                 Text(person.address).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                         }
-                        .searchCompletion(replacingLastWord(with: MailStore.fromToken(name: person.name, address: person.address) + " "))
+                        .suggestionTap(complete: complete, replacingLastWord(with: MailStore.fromToken(name: person.name, address: person.address) + " "))
                     }
                 }
             }
             if !typed.contains("\"") && !typed.contains(":") {
                 Section("Søk etter") {
                     Label("«\(typed)» som eksakt frase", systemImage: "quote.opening")
-                        .searchCompletion("\"\(typed)\" ")
+                        .suggestionTap(complete: complete, "\"\(typed)\" ")
                     Label("«\(typed)» i emnefeltet", systemImage: "textformat")
-                        .searchCompletion("emne:\"\(typed)\" ")
+                        .suggestionTap(complete: complete, "emne:\"\(typed)\" ")
                     Label("E-post fra «\(typed)»", systemImage: "person")
-                        .searchCompletion("fra:\"\(typed)\" ")
+                        .suggestionTap(complete: complete, "fra:\"\(typed)\" ")
                     Label("E-post til «\(typed)»", systemImage: "paperplane")
-                        .searchCompletion("til:\"\(typed)\" ")
+                        .suggestionTap(complete: complete, "til:\"\(typed)\" ")
                 }
             }
         }
+    }
+
+    /// Fyller inn et forslag og søker (som et trykk på et søkeforslag i Mail)
+    private func complete(_ text: String) {
+        searchText = text
+        if !text.hasSuffix(" ") {
+            searchFocused = false
+            mail.rememberSearch(text)
+        }
+    }
+
+    private var searchField: some View {
+        SearchTextField(text: $searchText, isFocused: $searchFocused, prompt: "Søk i \(title.lowercased())") {
+            searchFocused = false
+            mail.rememberSearch(searchText)
+            Task { await mail.search(searchText, scope: searchScope, force: true) }
+        }
+        .frame(minWidth: 120, idealWidth: 220, maxWidth: .infinity)
+        .frame(height: 36)
     }
 
     private func replacingLastWord(with token: String) -> String {
@@ -851,5 +873,66 @@ struct UndoSendBar: View {
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+}
+
+
+/// Systemets søkefelt (UISearchTextField) – samme utseende som i Mail, med forstørrelsesglass og ⓧ.
+struct SearchTextField: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    var prompt: String
+    var onSubmit: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UISearchTextField {
+        let field = UISearchTextField()
+        field.delegate = context.coordinator
+        field.returnKeyType = .search
+        field.autocorrectionType = .no
+        field.autocapitalizationType = .none
+        field.clearButtonMode = .always
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        return field
+    }
+
+    func updateUIView(_ field: UISearchTextField, context: Context) {
+        context.coordinator.parent = self
+        if field.text != text { field.text = text }
+        field.placeholder = prompt
+        if !isFocused && field.isFirstResponder { field.resignFirstResponder() }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: SearchTextField
+        init(_ parent: SearchTextField) { self.parent = parent }
+
+        @objc func changed(_ field: UITextField) { parent.text = field.text ?? "" }
+
+        func textFieldDidBeginEditing(_ field: UITextField) { parent.isFocused = true }
+        func textFieldDidEndEditing(_ field: UITextField) { parent.isFocused = false }
+
+        func textFieldShouldReturn(_ field: UITextField) -> Bool {
+            parent.onSubmit()
+            field.resignFirstResponder()
+            return true
+        }
+
+        func textFieldShouldClear(_ field: UITextField) -> Bool {
+            parent.text = ""
+            return true
+        }
+    }
+}
+
+private extension View {
+    /// Gjør en forslagsrad trykkbar (erstatter .searchCompletion, som bare virker med .searchable)
+    func suggestionTap(complete: @escaping (String) -> Void, _ text: String) -> some View {
+        Button { complete(text) } label: { self.contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .foregroundStyle(.primary)
     }
 }

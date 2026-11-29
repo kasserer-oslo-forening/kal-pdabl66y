@@ -72,7 +72,7 @@ Innstillinger → kontoen → «Pause kontoen» (eller sveip mot høyre på kont
 - På hver konto: «Vis innboksen» (av for tor@sparhell.no når den videresendes til Gmail) og «Svar og send fra» (Gmail-svar sendes fra tor@sparhell.no via SMTP, og havner i Sendt der).
 
 ## Søk (0.9)
-Trykk 🔍 i sidemenyen. Søket gjelder mappen du står i (som Spark), eller «Alle mapper». Treff i det som er lastet vises med en gang, og serveren søker i eldre e-post.
+Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, siden iPhone flyttet systemets søkefelt ned i en egen rad). Søket gjelder mappen du står i (som Spark), eller «Alle mapper». Treff i det som er lastet vises med en gang, og serveren søker i eldre e-post.
 - Ord: alle må finnes. `"eksakt frase"`: nøyaktig teksten. `fra:navn/adresse`, `til:…`, `emne:…`.
 - Står et søk oppe når du forlater appen, vises det igjen neste gang du åpner den, uansett hvor lenge siden (som Spark). Trykk Avbryt for å gå tilbake til innboksen.
 - Uten tekst vises «Nylige søk». Mens du skriver foreslås kontakter (trykk = e-post fra personen) og «eksakt frase», «i emnefeltet», «fra» og «til», så du slipper å huske kodeordene.

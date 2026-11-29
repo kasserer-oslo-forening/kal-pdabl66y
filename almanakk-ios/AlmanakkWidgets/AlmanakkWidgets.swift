@@ -295,10 +295,8 @@ struct EventListView: View {
         var hidden = 0
         for day in entry.days {
             let headerCost = day.items.isEmpty ? 2 : 1
-            if left < headerCost + (day.items.isEmpty ? 0 : 1) {
-                hidden += day.items.count
-                continue
-            }
+            // Er det ikke plass til dagen, stopper lista her – senere dager telles ikke med
+            if left < headerCost + (day.items.isEmpty ? 0 : 1) { break }
             left -= headerCost
             var shown: [WidgetItem] = []
             for item in day.items {

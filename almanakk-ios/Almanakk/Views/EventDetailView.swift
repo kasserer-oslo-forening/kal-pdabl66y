@@ -34,12 +34,18 @@ struct EventDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Bla til forrige/neste hendelse – knappene har kalenderfargen og navnet til hendelsen
             if let event {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Rediger") { edit(event, .title) }
+                let near = calendar.neighbors(of: event)
+                if let prev = near.previous {
+                    ToolbarItem(placement: .topBarLeading) { jumpButton(prev, forward: false) }
+                }
+                if let next = near.next {
+                    ToolbarItem(placement: .topBarTrailing) { jumpButton(next, forward: true) }
                 }
             }
         }
+        .sensoryFeedback(.selection, trigger: eventID)
         .sheet(item: $editing) { request in
             EventEditorView(draft: request.draft, focus: request.focus) { newID in
                 if let newID { eventID = newID } else { dismiss() }
@@ -147,6 +153,24 @@ struct EventDetailView: View {
                 Text("Deltakerne får beskjed om at møtet er avlyst.")
             }
         }
+    }
+
+    private func jumpButton(_ target: CalEvent, forward: Bool) -> some View {
+        let color = calendar.calendar(target.calendarKey)?.color ?? Theme.accent
+        return Button {
+            withAnimation(.snappy) { eventID = target.id }
+        } label: {
+            HStack(spacing: 4) {
+                if !forward { Image(systemName: "chevron.left").font(.footnote.weight(.semibold)) }
+                Text(target.title).lineLimit(1)
+                if forward { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)) }
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: 140)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(color)
+        .accessibilityLabel((forward ? "Neste: " : "Forrige: ") + target.title)
     }
 
     private func row<Content: View>(_ event: CalEvent, _ field: EditorField,

@@ -71,6 +71,18 @@ final class CalendarStore: ObservableObject {
 
     func event(_ id: String) -> CalEvent? { allEvents[id] }
 
+    /// Forrige og neste hendelse i tid, blant det som vises (kalendersett og bursdagsvalg gjelder)
+    func neighbors(of event: CalEvent) -> (previous: CalEvent?, next: CalEvent?) {
+        var seen = Set<String>()
+        var list: [CalEvent] = []
+        for day in byDay.keys {
+            for e in events(on: day) where seen.insert(e.id).inserted { list.append(e) }
+        }
+        list.sort { ($0.start, $0.allDay ? 0 : 1, $0.title) < ($1.start, $1.allDay ? 0 : 1, $1.title) }
+        guard let i = list.firstIndex(where: { $0.id == event.id }) else { return (nil, nil) }
+        return (i > 0 ? list[i - 1] : nil, i + 1 < list.count ? list[i + 1] : nil)
+    }
+
     // MARK: Hente
 
     func loadCalendarsIfNeeded() async {

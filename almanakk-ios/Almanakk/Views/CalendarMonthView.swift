@@ -164,10 +164,10 @@ struct EventRef: Identifiable {
 /// Mål for linjene i en dagsrute
 enum CellMetrics {
     static let header: CGFloat = 30
-    static let line: CGFloat = 17
+    static let line: CGFloat = 16
     static let bar: CGFloat = 15
 
-    static func lines(for height: CGFloat) -> Int { max(1, Int((height - header - 4) / line)) }
+    static func lines(for height: CGFloat) -> Int { max(1, Int((height - header - 1) / line)) }
 
     /// Heldags- og flerdagshendelser tegnes som bånd over dagene
     static func isSpanning(_ e: CalEvent) -> Bool {

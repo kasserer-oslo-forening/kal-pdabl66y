@@ -15,6 +15,8 @@ Flere Claude-chatter jobber i dette repoet samtidig, gjerne én per app. Jobb ba
 | Budsjett | `budsjett-ios/` | – | `budsjett-ios.yml` | `no.sparhell.budsjett` |
 | Hjem (hjem-hub) | `hjem-ios/` | `hjem/` | `hjem-ios.yml` | `no.sparhell.hjem` |
 
+Hjem har også en Android-app i `hjem-android/` (workflow `hjem-android.yml`, APK som GitHub-release `hjem-android`).
+
 `novrlf4snrcbjik7bnan/` er turnusfiler (.ics) med en hemmelig mappesti. Ikke endre navnet og ikke lenk til den.
 
 **Gjøreliste: iPhone-appen og nettsiden skal alltid være like** i funksjoner og design (Tor 29.11.2026). Endrer du den ene, endrer du den andre i samme omgang.

@@ -1,0 +1,92 @@
+# Bygger Android-appen Hjem og legger APK-fila ut som GitHub-release «hjem-android».
+# Kjører når noe i hjem-android/ endres på main, eller manuelt (Actions → «Hjem Android → APK» → Run workflow).
+#
+# Hemmeligheter (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_B64       Signeringsnøkkelen (keystore) som base64-tekst
+#   ANDROID_KEYSTORE_PASSWORD  Passordet til nøkkelen (alias «hjem»)
+# Uten dem lages en usignert testversjon (debug) som bare lastes opp som artefakt.
+#
+# Fast nedlastingslenke: https://github.com/torsparhell/kal-pdabl66y/releases/download/hjem-android/Hjem.apk
+
+name: Hjem Android → APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hjem-android/**"
+      - ".github/workflows/hjem-android.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: hjem-android
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Legg signeringsnøkkelen på plass
+        env:
+          B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$B64" ] && [ -n "$PW" ]; then
+            printf '%s' "$B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/hjem.jks"
+            echo "HJEM_KEYSTORE=$RUNNER_TEMP/hjem.jks" >> "$GITHUB_ENV"
+            echo "HJEM_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+            echo "SIGNERT=ja" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Mangler ANDROID_KEYSTORE_B64/ANDROID_KEYSTORE_PASSWORD – lager bare en testversjon."
+            echo "SIGNERT=nei" >> "$GITHUB_ENV"
+          fi
+
+      - name: Bygg
+        working-directory: hjem-android
+        run: |
+          if [ "$SIGNERT" = "ja" ]; then
+            gradle --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Hjem.apk"
+          else
+            gradle --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Hjem.apk"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hjem-apk
+          path: ${{ runner.temp }}/Hjem.apk
+
+      - name: Legg ut som release
+        if: env.SIGNERT == 'ja'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete hjem-android --yes --cleanup-tag 2>/dev/null || true
+          gh release create hjem-android "$RUNNER_TEMP/Hjem.apk" \
+            --title "Hjem for Android (bygg ${{ github.run_number }})" \
+            --notes "Last ned Hjem.apk på Android-enheten og åpne den for å installere eller oppdatere." \
+            --latest=false
+          echo "### Hjem.apk bygg ${{ github.run_number }} er lagt ut" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${{ github.repository }}/releases/download/hjem-android/Hjem.apk" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Slett nøkkelen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/hjem.jks"

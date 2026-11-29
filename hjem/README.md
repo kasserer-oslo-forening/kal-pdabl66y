@@ -1,6 +1,6 @@
 # Hjem – hjem-huben
 
-Nettapp (PWA) for vegg-iPaden i gangen, Tors iPhone, Elisabeths Android og etter hvert en e-ink-skjerm.
+Nettversjonen av hjem-huben. Tor bruker de native appene (`hjem-ios/`, `hjem-android/`); nettsiden beholdes for Elisabeth, som trolig vil teste på telefonen via nettsiden først.
 Adresse: https://torsparhell.github.io/kal-pdabl66y/hjem/
 
 ## Versjon 1 (29.11.2026)

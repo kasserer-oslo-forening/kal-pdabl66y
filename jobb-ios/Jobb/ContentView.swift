@@ -57,6 +57,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $store.showAlarms, onDismiss: { store.pushAlarmState() }) { AlarmsSheet() }
         .sheet(item: $store.skjema) { SkjemaSheet(req: $0) }
+        .sheet(item: $store.sporvalg) { v in SporSheet(valg: v) { store.setSpor(v, $0) } }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10 * 60))
@@ -184,5 +185,50 @@ struct AlarmsSheet: View {
             do { try await JobbAlarm.scheduleTest(); testCount += 1 } catch { self.error = error.localizedDescription }
             reload()
         }
+    }
+}
+
+struct SporValg: Identifiable {
+    let id = UUID()
+    let key: String, felt: String, valg: [String], valgt: String, tittel: String
+}
+
+/// Store knapper for å velge spor – lett å treffe med én tommel, også i farta.
+struct SporSheet: View {
+    let valg: SporValg
+    let pick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var picked = 0
+
+    var body: some View {
+        NavigationStack {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(valg.valg, id: \.self) { spor in
+                    Button {
+                        picked += 1
+                        pick(spor)
+                        dismiss()
+                    } label: {
+                        Text(spor)
+                            .font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
+                            .frame(maxWidth: .infinity, minHeight: 84)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(spor == valg.valgt ? Color.accentColor : Color(.secondarySystemFill))
+                    .foregroundStyle(spor == valg.valgt ? Color.white : Color.primary)
+                    .buttonBorderShape(.roundedRectangle(radius: 16))
+                    .accessibilityLabel("Spor \(spor)")
+                }
+            }
+            .padding(.horizontal)
+            .padding(.top, 8)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .navigationTitle(valg.tittel)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } } }
+        }
+        .presentationDetents([.height(valg.valg.count > 4 ? 420 : 320), .medium])
+        .presentationDragIndicator(.visible)
+        .sensoryFeedback(.selection, trigger: picked)
     }
 }

@@ -202,7 +202,7 @@
   .sref { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 84px; border-radius: 12px; background: #000; color: #fff; border: 1px solid rgba(127,127,127,.35); }
   .sref-lab { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
   .sref-val { font-size: 38px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .sref select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+  .sref { width: 100%; font: inherit; }
   .lokwrap { display: flex; gap: 6px; margin: 0 0 10px; } .lokwrap .lokban { margin: 0; flex: 1; min-width: 0; }
   .lokre { flex-shrink: 0; width: 44px; border-radius: 12px; background: var(--surf2); font-size: 20px; color: var(--acc); }
   .lokre[disabled] { opacity: .4; }
@@ -796,8 +796,8 @@
     if (mine.min) {
       return `<button class="sref-mini" data-act="skiftmin" data-key="${esc(key)}" data-v="0"><b>${title}</b><span class="grow">Lok ${esc(lok || '–')} · Stamme ${esc(stamme || '–')}</span>›</button>`;
     }
-    const box = (felt, label, val, opts) => `<label class="sref"><span class="sref-lab">${label}</span><span class="sref-val">${esc(val || '–')}</span>
-      <select data-skift="${felt}" data-key="${esc(key)}" aria-label="${label}">${val ? '' : '<option value="" selected>Velg spor</option>'}${opts.map((o) => `<option ${o === val ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
+    // Trykk på et felt: appen viser et ark med store knapper (lett å treffe i farta)
+    const box = (felt, label, val, opts) => `<button class="sref" data-act="sporvalg" data-key="${esc(key)}" data-felt="${felt}" data-opts="${opts.join(',')}" data-val="${esc(val || '')}" data-title="${esc(label + ' – ' + (kind === 'start' ? 'skifting ' : 'parkering ') + d.id)}" aria-label="${label}: ${esc(val || 'ikke valgt')}. Trykk for å velge spor"><span class="sref-lab">${label}</span><span class="sref-val">${esc(val || 'Velg')}</span></button>`;
     const tl = getTL();
     const call = tl ? `<a class="sref-call" href="${esc(telHref(tl))}">Ring teamleder</a>`
                     : `<span class="sref-tl"><input type="tel" inputmode="tel" placeholder="Teamleders nr." data-tlinp="1" aria-label="Teamleders telefonnummer"><button class="tk sm" data-act="tlsave">Lagre</button></span>`;
@@ -1089,6 +1089,9 @@
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
     else if (a === 'lokrefresh') { toApp({ lokRefresh: b.dataset.id ? { id: b.dataset.id, date: b.dataset.date } : true }); }
+    else if (a === 'sporvalg') {
+      toApp({ sporvalg: { key: b.dataset.key, felt: b.dataset.felt, valg: b.dataset.opts.split(','), valgt: b.dataset.val, tittel: b.dataset.title } });
+    }
     else if (a === 'skjema') {
       const key = b.dataset.tog + '|' + b.dataset.dato;
       skjemaDone[key] = v;
@@ -1146,6 +1149,12 @@
     return false;
   };
 
+  // Svar fra arket med sporknapper
+  window.__jobbSetSpor = (key, felt, val) => {
+    skift[key] = { ...(skift[key] || {}), [felt]: val };
+    saveSkift();
+    if (host) render();
+  };
   window.__jobbSetAlarm = (a) => { S.alarm = a || null; if (host) render(); };
   window.__jobbSetInfo = (all) => { S.info = all || {}; if (host) render(); };
   // Etter en stund borte: vis toget du kjører nå / skal kjøre (som ved første åpning)

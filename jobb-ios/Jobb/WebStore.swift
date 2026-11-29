@@ -20,6 +20,7 @@ final class WebStore: NSObject, ObservableObject {
     @Published var alarmRequest: AlarmRequest?
     @Published var showAlarms = false
     @Published var skjema: SkjemaRequest?
+    @Published var sporvalg: SporValg?
     @Published var tpo: TPOSnapshot? = TPOStore.load()
     @Published var tpoStatus: String = ""
     @Published var tpoFetchedAt: Date?
@@ -187,6 +188,14 @@ final class WebStore: NSObject, ObservableObject {
         }
     }
 
+    /// Sporet du valgte i arket: tilbake til Dagsverk-siden.
+    func setSpor(_ v: SporValg, _ spor: String) {
+        guard let k = try? JSONSerialization.data(withJSONObject: [v.key, v.felt, spor]),
+              let args = String(data: k, encoding: .utf8) else { return }
+        let js = "window.__jobbSetSpor && window.__jobbSetSpor(...\(args))"
+        for site in [Site.dagsverk, .tog] { views[site]?.evaluateJavaScript(js, in: nil, in: .page, completionHandler: nil) }
+    }
+
     func wakeUp(after seconds: TimeInterval) {
         pushAlarmState()
         if seconds > 30 * 60 {
@@ -310,6 +319,10 @@ final class WebStore: NSObject, ObservableObject {
         }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
         if msg["alarmliste"] != nil { showAlarms = true; return }
+        if let d = msg["sporvalg"] as? [String: Any], let key = d["key"] as? String, let felt = d["felt"] as? String {
+            sporvalg = SporValg(key: key, felt: felt, valg: d["valg"] as? [String] ?? [], valgt: d["valgt"] as? String ?? "", tittel: d["tittel"] as? String ?? "Velg spor")
+            return
+        }
         if let d = msg["skjema"] as? [String: Any] {
             skjema = SkjemaRequest(svar: d["svar"] as? String ?? "ja", tog: d["tog"] as? String ?? "", dato: d["dato"] as? String ?? "")
             return

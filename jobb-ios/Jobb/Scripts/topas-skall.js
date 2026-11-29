@@ -158,6 +158,11 @@
   .main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 10px 12px; }
   .hdr { display: flex; align-items: center; gap: 10px; padding: 10px 6px 6px; }
   .hdr h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  .oppm { display: flex; align-items: center; gap: 14px; padding: 2px 6px 8px; }
+  .oppm-tid { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--acc); }
+  .oppm-txt { display: flex; flex-direction: column; font-size: 15px; } .oppm-txt span { font-size: 13px; color: var(--mut); }
+  .delt { padding: 0 6px 8px; font-size: 13px; color: var(--mut); line-height: 1.5; } .delt .dn { font-weight: 700; color: var(--tx); }
+  .delthdr { padding: 12px 6px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
   .grow { flex: 1; min-width: 0; }
   .mut { color: var(--mut); } .dim { color: var(--dim); } .sm { font-size: 12px; } .xs { font-size: 11px; }
   .iconbtn { width: 40px; height: 40px; border-radius: 10px; background: var(--surf2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -451,27 +456,81 @@
     }).join('') + '</section>';
   }
 
+  // Delt dagsverk: del 1 slutter et annet sted enn den starter (f.eks. Alnabru → KRS), og del 2
+  // starter der neste dag. Gir [del1, del2] som { key, p, duties, tasks }, eller bare én del.
+  function dayPart(k) {
+    const p = S.plan && S.plan[k];
+    const tasks = tasksOf(p);
+    return p ? { key: k, p, duties: p.dutyAggregates || [], tasks } : null;
+  }
+  function splitPair(k) {
+    const order = ['prev', 'curr', 'next'], i = order.indexOf(k);
+    const me = dayPart(k);
+    if (!me || !me.tasks.length) return me ? [me] : [];
+    const linked = (a, b) => {
+      if (!a || !b || !a.tasks.length || !b.tasks.length) return false;
+      const aFirst = a.tasks[0], aLast = a.tasks[a.tasks.length - 1], bFirst = b.tasks[0];
+      const away = aLast.endStation && aLast.endStation !== aFirst.startStation;
+      const gap = new Date(bFirst.startTime) - new Date(aLast.endTime);
+      return away && bFirst.startStation === aLast.endStation && gap > 0 && gap < 22 * 3600e3;
+    };
+    const nxt = i < 2 ? dayPart(order[i + 1]) : null;
+    if (linked(me, nxt)) return [me, nxt];
+    const prv = i > 0 ? dayPart(order[i - 1]) : null;
+    if (linked(prv, me)) return [prv, me];
+    return [me];
+  }
+
   function renderDag() {
     const p = curPlan();
-    const tasks = tasksOf(p);
-    const duties = (p && p.dutyAggregates) || [];
-    const first = duties[0], lastD = duties[duties.length - 1];
+    const parts = splitPair(S.day);
+    const delt = parts.length === 2;
+    const allDuties = parts.flatMap((x) => x.duties);
+    const first = allDuties[0], lastPart = parts[parts.length - 1];
+    const lastD = lastPart && lastPart.duties[lastPart.duties.length - 1];
+    const lastTask = lastPart && lastPart.tasks[lastPart.tasks.length - 1];
     const label = {};
     for (const k of ['prev', 'curr', 'next']) label[k] = relLabel(S.plan && S.plan[k] && S.plan[k].date) || { prev: 'Forrige', curr: 'Denne', next: 'Neste' }[k];
-    let h = `<div class="hdr"><div class="grow"><h1>${duties.length ? 'Dagsverk ' + esc(duties.map((d) => d.dutyId).join(', ')) : 'Dagsverk'}</h1>
-      <div class="sm mut">${esc(dayLabel(p && p.date))}${first ? ` · ${esc(shortName(first.startStationName))} ${hm(first.startTime)}–${hm(lastD.endTime)} · ${dur(first.startTime, lastD.endTime)}` : ''}</div></div>
-      <button class="iconbtn" data-act="refresh" aria-label="Oppdater">${ICON_REFRESH}</button></div>
-      <div class="seg">${['prev', 'curr', 'next'].map((k) => `<button data-act="day" data-v="${k}" class="${S.day === k ? 'on' : ''}">${label[k]}</button>`).join('')}</div>`;
+    const nums = parts.map((x) => x.duties.map((d) => d.dutyId).join(', ')).filter(Boolean);
+    let h = `<div class="hdr"><div class="grow"><h1>${nums.length ? 'Dagsverk ' + esc(nums.join(' → ')) : 'Dagsverk'}</h1></div>
+      <button class="iconbtn" data-act="refresh" aria-label="Oppdater">${ICON_REFRESH}</button></div>`;
+    if (first) {
+      const sluttTid = lastTask && new Date(lastTask.endTime) > new Date(lastD.endTime) ? lastTask.endTime : lastD.endTime;
+      h += `<div class="oppm"><div class="oppm-tid">${hm(first.startTime)}</div>
+        <div class="oppm-txt"><b>Oppmøte ${esc(shortName(first.startStationName))}</b><span>${esc(dayLabel(parts[0].p.date))}</span></div></div>`;
+      if (delt) {
+        h += '<div class="delt">' + parts.map((x, n) => {
+          const a = x.tasks[0], b = x.tasks[x.tasks.length - 1], d0 = x.duties[0];
+          return `<div><span class="dn">Del ${n + 1}</span> ${esc(dayLabel(x.p.date))} · ${hm(n === 0 ? d0.startTime : a.startTime)}–${hm(b.endTime)} · ${esc(shortName(a.startStationName || a.startStation))} → ${esc(shortName(b.endStationName || b.endStation))}</div>`;
+        }).join('') + '</div>';
+      } else {
+        h += `<div class="sm mut" style="padding:0 6px 6px">Ferdig ${hm(sluttTid)} · ${dur(first.startTime, sluttTid)}</div>`;
+      }
+    }
+    h += `<div class="seg">${['prev', 'curr', 'next'].map((k) => `<button data-act="day" data-v="${k}" class="${S.day === k ? 'on' : ''}">${label[k]}</button>`).join('')}</div>`;
     if (S.err) h += `<div class="err">${esc(S.err)}</div>`;
-    if (p && p.requiresAcknowledgement) h += `<button class="warn" data-act="orig" data-path="/"><b>Dagsverket må kvitteres</b><span class="grow"></span>Åpne TOPAS</button>`;
-    if (p && p.note) h += `<div class="ev">${esc(p.note)}</div>`;
-    if (!tasks.length) return h + `<div class="empty">${S.loading ? 'Henter …' : 'Ingen oppgaver denne dagen.'}</div>`;
+    for (const x of parts) {
+      if (x.p.requiresAcknowledgement) h += `<button class="warn" data-act="orig" data-path="/"><b>Dagsverket må kvitteres${delt ? ' (' + esc(dayLabel(x.p.date)) + ')' : ''}</b><span class="grow"></span>Åpne TOPAS</button>`;
+      if (x.p.note) h += `<div class="ev">${esc(x.p.note)}</div>`;
+    }
+    if (!parts.some((x) => x.tasks.length)) return h + `<div class="empty">${S.loading ? 'Henter …' : 'Ingen oppgaver denne dagen.'}</div>`;
     // Snarvei til vognopptakene for dagens tog på SharePoint (åpnes med SharePoint-snarveien)
-    const voTog = [...new Set(tasks.filter((t) => t.type === 'DRIVING.TRAIN').map((t) => trainNo(t.display)).filter(Boolean))];
+    const voTog = [...new Set(parts[0].tasks.filter((t) => t.type === 'DRIVING.TRAIN').map((t) => trainNo(t.display)).filter(Boolean))];
     if (voTog.length) {
-      const url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + voTog.join(',') + '&dato=' + isoDate(p.date);
+      const url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + voTog.join(',') + '&dato=' + isoDate(parts[0].p.date);
       h += `<a class="vo-link" href="${esc(url)}" target="_blank" rel="noopener"><b>Vognopptak</b><span>${esc(voTog.join(', '))}</span><span aria-hidden="true">›</span></a>`;
     }
+    parts.forEach((x, n) => {
+      if (delt) h += `<div class="delthdr">Dagsverk ${esc(x.duties.map((d) => d.dutyId).join(', '))} · ${esc(dayLabel(x.p.date))}${n === 1 ? ' · retur' : ''}</div>`;
+      h += renderTaskList(x.p, x.tasks);
+    });
+    h += `<div class="xs dim" style="padding:8px 6px">Oppdatert ${hm(new Date(S.planAt).toISOString())}</div>`;
+    return h;
+  }
+
+  function renderTaskList(p, tasks) {
+    if (!tasks.length) return '<div class="empty">Ingen oppgaver.</div>';
+    let h = '';
     const folk = colleagues(p);
     const t0 = now();
     let curIdx = -1;
@@ -482,8 +541,8 @@
     }
     h += '<ol class="list">' + tasks.map((t, ti) => {
       const st = new Date(t.startTime).getTime(), et = new Date(t.endTime).getTime();
-      const isNow = today && t0 >= st && t0 < et;
-      const done = today && t0 >= et;
+      const isNow = t0 >= st && t0 < et;
+      const done = t0 >= et;
       const drive = t.type === 'DRIVING.TRAIN';
       let live = '';
       if (drive) {
@@ -509,7 +568,6 @@
     // kollegaer som ikke hører til et av dine tog
     const loose = folk.filter((c) => !tasks.some((t) => t.type === 'DRIVING.TRAIN' && trainNo(t.display) === c.train));
     if (loose.length) h += '<ol class="list">' + loose.map((c) => personLine(`${PERSON} – ${esc(c.rel)}`, c)).join('') + '</ol>';
-    h += `<div class="xs dim" style="padding:8px 6px">Oppdatert ${hm(new Date(S.planAt).toISOString())}</div>`;
     return h;
   }
 

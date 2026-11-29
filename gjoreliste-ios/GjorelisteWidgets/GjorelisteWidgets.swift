@@ -17,13 +17,18 @@ struct Provider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         let s = current()
-        completion(Entry(date: .now, snap: (context.isPreview && s.items.isEmpty) ? .preview : s))
+        completion(Entry(date: .now, snap: (context.isPreview && s.items.isEmpty) ? .preview : s.visible(at: .now)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let midnight = Calendar.current.startOfDay(for: Date().addingTimeInterval(86_400))
         let next = min(midnight, Date().addingTimeInterval(3_600))
-        completion(Timeline(entries: [Entry(date: .now, snap: current())], policy: .after(next)))
+        let s = current()
+        // Ny oppføring hver gang en oppgave med klokkeslett skal dukke opp.
+        let times = Set(s.items.compactMap { $0.appears(on: .now) }.filter { $0 > .now && $0 < next })
+        let dates = [Date.now] + times.sorted()
+        let entries = dates.map { Entry(date: $0, snap: s.visible(at: $0)) }
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
 
     /// Poengene gjelder bare den dagen appen skrev dem.

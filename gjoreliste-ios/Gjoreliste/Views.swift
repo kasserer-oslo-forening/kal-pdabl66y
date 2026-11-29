@@ -56,7 +56,7 @@ struct MainView: View {
     @EnvironmentObject var store: Store
     @State private var newText = ""
     @State private var selected: TaskRow?
-    @State private var showRest = false
+    @State private var extra = 0   // hvor mange flere enn toppen som vises («Vis fem til»)
     @State private var showSettings = false
 
     /// Hurtigknapp i knapperaden på siden, med dagens antall tegnet inn i ikonet.
@@ -90,11 +90,31 @@ struct MainView: View {
                     }
                 }
                 if open.count > n {
+                    let shown = min(extra, open.count - n)
+                    let left = open.count - n - shown
                     Section {
-                        DisclosureGroup("Vis resten (\(open.count - n))", isExpanded: $showRest) {
-                            ForEach(Array(open.dropFirst(n))) { t in
-                                TaskRowView(task: t, lead: false) { selected = t }
+                        ForEach(Array(open.dropFirst(n).prefix(shown))) { t in
+                            TaskRowView(task: t, lead: false) { selected = t }
+                        }
+                        if left > 0 {
+                            Button {
+                                withAnimation { extra = shown + 5 }
+                            } label: {
+                                Label("Vis \(min(5, left)) til", systemImage: "chevron.down")
                             }
+                        }
+                    } footer: {
+                        if left > 0 { Text("\(left) til i lista.") }
+                    }
+                }
+                let later = store.laterToday()
+                if !later.isEmpty {
+                    Section("Senere i dag") {
+                        ForEach(later) { t in
+                            Button { selected = t } label: {
+                                LabeledContent(t.t, value: t.kl ?? "")
+                            }
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -113,6 +133,13 @@ struct MainView: View {
                 }
             }
             .refreshable { await store.load() }
+            .task {
+                // Oppgaver med klokkeslett dukker opp når tiden er inne.
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(30))
+                    store.tick()
+                }
+            }
             .toolbar {
                 // Vanlige ikonknapper havner i knapperaden på siden. Tallet for i dag tegnes inn i ikonet.
                 choreItem("oppvask")
@@ -318,6 +345,22 @@ struct DetailView: View {
                 }
             }
             Section {
+                Toggle("Ikke før klokka", isOn: Binding(
+                    get: { t.kl != nil },
+                    set: { on in Task { await store.setTime(t, on ? (t.kl ?? "18:00") : nil) } }
+                ))
+                if t.kl != nil {
+                    DatePicker("Tidspunkt", selection: Binding(
+                        get: { Self.time(t.kl) },
+                        set: { d in Task { await store.setTime(t, Self.hhmm(d)) } }
+                    ), displayedComponents: .hourAndMinute)
+                }
+            } header: {
+                Text("Tidspunkt")
+            } footer: {
+                Text("Oppgaven dukker ikke opp i lista før dette klokkeslettet den dagen den skal gjøres.")
+            }
+            Section {
                 Button(t.star == 1 ? "★ Viktig" : "☆ Viktig for meg") { Task { await store.star(t, 1) } }
                 Button(t.star == -1 ? "↓ Kan vente (valgt)" : "↓ Kan vente") { Task { await store.star(t, -1) } }
             }
@@ -334,6 +377,15 @@ struct DetailView: View {
                 }
             }
         }
+    }
+
+    private static func time(_ kl: String?) -> Date {
+        let hm = (kl ?? "18:00").split(separator: ":").compactMap { Int($0) }
+        return Calendar.current.date(bySettingHour: hm.first ?? 18, minute: hm.count > 1 ? hm[1] : 0, second: 0, of: Date()) ?? Date()
+    }
+    private static func hhmm(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
 
     private func snooze(_ to: String) {

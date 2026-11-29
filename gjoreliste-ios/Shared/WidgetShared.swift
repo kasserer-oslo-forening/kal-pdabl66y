@@ -44,7 +44,16 @@ struct WidgetItem: Codable, Hashable, Identifiable {
     var minutes: Int
     var context: String      // PC, Telefon, Hjemme …
     var pts: Int
+    var kl: String? = nil   // "HH:MM": vises ikke før dette klokkeslettet den dagen den skal gjøres
 
+    /// Tidspunktet oppgaven dukker opp på dagen `d`, hvis den har klokkeslett og skal gjøres da.
+    func appears(on d: Date) -> Date? {
+        guard let kl, dueDate == ShortDate.iso(d) else { return nil }
+        let hm = kl.split(separator: ":").compactMap { Int($0) }
+        guard hm.count == 2 else { return nil }
+        return Calendar.current.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: d)
+    }
+    func visible(at d: Date) -> Bool { appears(on: d).map { $0 <= d } ?? true }
     var urgent: Bool { dueDate <= ShortDate.today }
     var dueLabel: String { ShortDate.label(dueDate) }
 }
@@ -60,6 +69,7 @@ enum ShortDate {
         return f
     }()
     static var today: String { f.string(from: Date()) }
+    static func iso(_ d: Date) -> String { f.string(from: d) }
     static func label(_ s: String) -> String {
         guard let d = f.date(from: String(s.prefix(10))), let t = f.date(from: today) else { return "" }
         let k = Calendar.current.dateComponents([.day], from: t, to: d).day ?? 0
@@ -78,6 +88,15 @@ struct WidgetSnapshot: Codable {
     var items: [WidgetItem]
     var day: String          // datoen øyeblikksbildet gjelder (YYYY-MM-DD)
     var loggedIn: Bool
+
+    /// Det widgeten skal vise på et gitt tidspunkt: oppgaver med klokkeslett dukker opp når tiden er inne.
+    func visible(at d: Date) -> WidgetSnapshot {
+        var s = self
+        // urgentLeft regnes med oppgavene som venter på klokkeslett; trekk fra dem som ikke er synlige ennå.
+        s.items = items.filter { $0.visible(at: d) }
+        s.urgentLeft = max(0, urgentLeft - items.filter { !$0.visible(at: d) && $0.urgent }.count)
+        return s
+    }
 
     static let empty = WidgetSnapshot(points: 0, goal: 100, doneToday: 0, urgentLeft: 0, items: [], day: "", loggedIn: false)
 

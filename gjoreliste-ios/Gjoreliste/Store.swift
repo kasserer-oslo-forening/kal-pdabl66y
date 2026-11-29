@@ -42,6 +42,7 @@ struct TaskRow: Codable, Identifiable, Hashable {
     var reminder_id: String?
     var created_at: String?
     var weeks: [WeekProp]?
+    var kl: String?          // "HH:MM": vises ikke før dette klokkeslettet den dagen den skal gjøres
 }
 struct WaitRow: Codable, Identifiable { var id: String; var log: [String]? }
 struct Win: Codable, Identifiable { var id: String; var d: String; var pts: Int? }
@@ -141,6 +142,7 @@ final class Store: ObservableObject {
     @Published var tasks: [TaskRow] = []
     @Published var waiting: [WaitRow] = []
     @Published var wins: [Win] = []
+    @Published var now = Date()
     @Published var meetings: [Meeting] = []
     @Published var projects: [String: String] = [:]
     @Published var loggedIn = API.shared.isLoggedIn
@@ -254,14 +256,14 @@ final class Store: ObservableObject {
     /// Skriver toppen av lista til widgetene.
     func publishWidget() {
         saveCache()
-        let open = openList()
-        let items = open.prefix(8).map { t in
+        // Med oppgaver som venter på klokkeslettet sitt, så widgeten kan vise dem når tiden er inne.
+        let items = openList(ignoringTime: true).prefix(12).map { t in
             WidgetItem(id: t.id, t: t.t, dueDate: dueOf(t), star: t.star == 1,
-                       minutes: t.m ?? 0, context: t.c ?? "", pts: pts(t))
+                       minutes: t.m ?? 0, context: t.c ?? "", pts: pts(t), kl: t.kl)
         }
         let st = todayStats()
         Shared.saveSnapshot(WidgetSnapshot(points: st.p, goal: goal, doneToday: st.n,
-                                           urgentLeft: urgentCount(open), items: Array(items),
+                                           urgentLeft: urgentCount(openList(ignoringTime: true)), items: Array(items),
                                            day: today, loggedIn: true))
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -298,7 +300,23 @@ final class Store: ObservableObject {
         c.minute = hm.count > 1 ? hm[1] : 59
         return Date() > (Calendar.current.date(from: c) ?? Date())
     }
+    /// Når oppgaven tidligst skal vises i dag, hvis den har et klokkeslett som ikke er nådd ennå.
+    func notBefore(_ t: TaskRow) -> Date? {
+        guard let kl = t.kl, dueOf(t) == today else { return nil }
+        let hm = kl.split(separator: ":").compactMap { Int($0) }
+        guard hm.count == 2 else { return nil }
+        let d = Calendar.current.date(bySettingHour: hm[0], minute: hm[1], second: 0, of: Date())
+        return d.flatMap { $0 > Date() ? $0 : nil }
+    }
     func isOpen(_ t: TaskRow) -> Bool {
+        isOpenIgnoringTime(t) && notBefore(t) == nil
+    }
+    /// Oppgaver som er klare i dag, men venter på klokkeslettet sitt.
+    func laterToday() -> [TaskRow] {
+        tasks.filter { isOpenIgnoringTime($0) && notBefore($0) != nil }
+            .sorted { (notBefore($0) ?? .distantFuture) < (notBefore($1) ?? .distantFuture) }
+    }
+    func isOpenIgnoringTime(_ t: TaskRow) -> Bool {
         if isHist(t) || t.done == true || t.dropped == true { return false }
         if let dl = t.deleg, !dl.isEmpty { return false }
         if let mt = t.mt, let m = meeting(mt), m.brief == true || !meetOver(m) { return false }
@@ -321,8 +339,8 @@ final class Store: ObservableObject {
         if t.i == 2 { return 3 }
         return 4
     }
-    func openList() -> [TaskRow] {
-        tasks.filter(isOpen).sorted { a, b in
+    func openList(ignoringTime: Bool = false) -> [TaskRow] {
+        tasks.filter(ignoringTime ? isOpenIgnoringTime : isOpen).sorted { a, b in
             let x = bucket(a), y = bucket(b)
             if x != y { return x < y }
             let da = dueOf(a), db = dueOf(b)
@@ -357,7 +375,7 @@ final class Store: ObservableObject {
 
     private func stateFields(_ t: TaskRow) -> [String: Any] {
         ["done": t.done ?? false, "done_at": nn(t.done_at), "dropped": t.dropped ?? false,
-         "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next)]
+         "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next), "kl": nn(t.kl)]
     }
     private func apply(_ n: TaskRow, undoText: String?, prev: TaskRow) async {
         guard let idx = tasks.firstIndex(where: { $0.id == n.id }) else { return }
@@ -378,6 +396,17 @@ final class Store: ObservableObject {
             if self?.undoItem?.id == item.id { self?.undoItem = nil }
         }
     }
+
+    /// Setter eller fjerner klokkeslettet oppgaven tidligst skal vises.
+    func setTime(_ t: TaskRow, _ kl: String?) async {
+        guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
+        var n = cur
+        n.kl = kl
+        await apply(n, undoText: nil, prev: cur)
+    }
+
+    /// Kalles hvert minutt, så oppgaver dukker opp når klokkeslettet deres er nådd.
+    func tick() { now = Date() }
 
     func complete(_ t: TaskRow, fromReminders: Bool = false) async {
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }

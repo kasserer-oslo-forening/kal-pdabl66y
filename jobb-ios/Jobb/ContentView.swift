@@ -40,6 +40,21 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(store.alarmError ?? "") }
         .sensoryFeedback(.success, trigger: store.alarmSetCount)
+        .confirmationDialog(store.alarmRequest.map { "Oppmøte kl. \(Self.hm($0.oppmote))" } ?? "",
+                            isPresented: Binding(get: { store.alarmRequest != nil }, set: { if !$0 { store.alarmRequest = nil } }),
+                            titleVisibility: .visible, presenting: store.alarmRequest) { req in
+            ForEach(req.leads, id: \.self) { h in
+                let at = req.oppmote.addingTimeInterval(TimeInterval(-h * 3600))
+                if at > Date() {
+                    Button("\(h) t før – kl. \(Self.hm(at)) og \(Self.hm(at.addingTimeInterval(TimeInterval(JobbAlarm.backupMinutes * 60))))") {
+                        store.setAlarms(req, hours: h)
+                    }
+                }
+            }
+            Button("Avbryt", role: .cancel) {}
+        } message: { req in
+            Text("\(req.natt ? "Nattevakt: 2 t før er foreslått. " : "")To alarmer: først den dempede, så \(JobbAlarm.backupMinutes) min etter med vanlig alarmlyd og telefonens alarmvolum.")
+        }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10 * 60))
@@ -48,6 +63,7 @@ struct ContentView: View {
         }
     }
 
+    static func hm(_ d: Date) -> String { d.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
 }
 
 /// Én jobbside med sine knapper. Knappene ligger i systemets verktøylinje, så de

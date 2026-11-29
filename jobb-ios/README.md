@@ -47,7 +47,10 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
   - Ingen kontakter slettes.
 
 ## Alarm før jobb
-- Når det er under 24 timer til neste oppmøte, viser Dagsverk et oransje banner: «Sett alarm kl. 07:15 – 1 t før oppmøte». Når du trykker, setter appen en ekte alarm med AlarmKit. Den ringer som Klokke-alarmen, også i stille modus.
-- Lyden (`jobbalarm.wav`) er laget med 25 % styrke. Apper kan ikke stille volumet på en alarm, så det er selve lyden som er dempet. Den spilles i forhold til alarmvolumet på telefonen.
-- Står alarmen, vises en grønn boks i stedet. Den forsvinner når alarmtidspunktet er passert.
+- Når det er under 24 timer til neste oppmøte, viser Dagsverk et oransje banner, for eksempel «Sett alarmer kl. 21:15 og 21:20». Trykker du, spør appen om du vil ha alarmene **1 t eller 2 t før** oppmøtet. Ved nattevakt (oppmøte 20:00–03:59) er 2 t før foreslått først, ellers 1 t.
+- **Det settes alltid to alarmer** med AlarmKit. De ringer som Klokke-alarmen, også i stille modus:
+  1. **Alarm 1** bruker den dempede lyden `jobbalarm.wav`. Det er en egen lydfil på 28 sekunder, spilt inn svakere (topp på ca. 19 % av full styrke). Den spilles i forhold til alarmvolumet på telefonen. Står telefonen på 10 %, blir den altså enda svakere.
+  2. **Alarm 2** går 5 minutter etter med systemets vanlige alarmlyd på telefonens alarmvolum. Den er reserven hvis alarm 1 ikke vekker deg eller lydfila ikke virker.
+- Å stoppe alarm 1 stopper ikke alarm 2.
+- Står alarmene, vises en grønn boks med begge tidene i stedet for banneret. Setter du nye, fjernes de gamle fra appen først.
 - Appen ser bare alarmer den har satt selv. Alarmer i Klokke-appen kan ikke leses av andre apper.

@@ -16,6 +16,8 @@ final class WebStore: NSObject, ObservableObject {
     @Published var contactsStatus: String = ""
     @Published var alarmError: String?
     @Published var alarmSetCount = 0
+    /// Dagsverk ba om alarm: ContentView viser valget (1 t eller 2 t før).
+    @Published var alarmRequest: AlarmRequest?
     @Published var tpo: TPOSnapshot? = TPOStore.load()
     @Published var tpoStatus: String = ""
     @Published var tpoFetchedAt: Date?
@@ -161,11 +163,23 @@ final class WebStore: NSObject, ObservableObject {
     /// Fortell Dagsverk om alarmen appen har satt (grønn boks), eller at det ikke er noen.
     func pushAlarmState() {
         var js = "window.__jobbSetAlarm && window.__jobbSetAlarm(null)"
-        if let d = JobbAlarm.current() {
+        if let a = JobbAlarm.current() {
             let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            js = "window.__jobbSetAlarm && window.__jobbSetAlarm({tid: '\(f.string(from: d))', satt: true})"
+            let opp = a.oppmote.map { "'\(f.string(from: $0))'" } ?? "null"
+            js = "window.__jobbSetAlarm && window.__jobbSetAlarm({tid: '\(f.string(from: a.first))', tid2: '\(f.string(from: a.backup))', oppmote: \(opp), satt: true})"
         }
         for site in [Site.tog, .dagsverk] { views[site]?.evaluateJavaScript(js, in: nil, in: .page, completionHandler: nil) }
+    }
+
+    /// Setter alarm 1 `hours` timer før oppmøtet og reservealarmen fem minutter etter.
+    func setAlarms(_ req: AlarmRequest, hours: Int) {
+        let at = req.oppmote.addingTimeInterval(TimeInterval(-hours * 3600))
+        guard at > Date() else { alarmError = "Det er mindre enn \(hours) t til oppmøtet."; return }
+        Task {
+            do { try await JobbAlarm.schedule(at: at, oppmote: req.oppmote, title: req.title); alarmSetCount += 1 }
+            catch { alarmError = error.localizedDescription }
+            pushAlarmState()
+        }
     }
 
     func wakeUp(after seconds: TimeInterval) {
@@ -291,12 +305,8 @@ final class WebStore: NSObject, ObservableObject {
         if let iso = msg["alarm"] as? String {
             let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             guard let date = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return }
-            let title = msg["tittel"] as? String ?? "Jobb"
-            Task {
-                do { try await JobbAlarm.schedule(at: date, title: title); alarmSetCount += 1 }
-                catch { alarmError = error.localizedDescription }
-                pushAlarmState()
-            }
+            // «alarm» er oppmøtetiden. Valget av 1 t eller 2 t før tas i en dialog i appen.
+            alarmRequest = AlarmRequest(oppmote: date, title: msg["tittel"] as? String ?? "Jobb", natt: msg["natt"] as? Bool ?? false)
             return
         }
         if let go = msg["go"] as? String, let target = Site.fromTopasView(go) {

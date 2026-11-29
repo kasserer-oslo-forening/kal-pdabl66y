@@ -543,7 +543,9 @@
     return (inf.lok || v || APP) ? h : '';
   }
 
-  // Alarm 1 t før oppmøte (appen setter den med AlarmKit). Vises når det er under 24 t til jobb.
+  // Alarmer før oppmøte (appen setter dem med AlarmKit). Vises når det er under 24 t til jobb.
+  // Alltid to: den dempede, og en med vanlig alarmlyd 5 min etter. Ved nattevakt (oppmøte
+  // 20:00–03:59) foreslås 2 t før, ellers 1 t. Selve valget tas i en dialog i appen.
   function nextDutyStart() {
     const t0 = now();
     let best = null;
@@ -556,18 +558,23 @@
     }
     return best;
   }
+  function isNightShift(st) { const h = parseInt(hm(st.toISOString()), 10); return h >= 20 || h < 4; }
   function alarmBanner() {
     if (!APP) return '';
     const n = nextDutyStart();
     if (!n || n.st - now() > 24 * 3600e3) return '';
-    const at = new Date(n.st.getTime() - 3600e3);
     const a = S.alarm;
-    if (a && a.satt && Math.abs(new Date(a.tid) - at) < 60e3) {
-      return at > now() ? `<div class="alarmok">⏰ Alarm satt kl. ${hm(at.toISOString())} – 1 t før oppmøte ${hm(n.st.toISOString())}</div>` : '';
+    if (a && a.satt && a.oppmote && Math.abs(new Date(a.oppmote) - n.st) < 60e3) {
+      const lead = Math.round((n.st - new Date(a.tid)) / 3600e3);
+      return `<div class="alarmok">⏰ Alarmer kl. ${hm(a.tid)} og ${hm(a.tid2)} – ${lead} t før oppmøte ${hm(n.st.toISOString())}</div>`;
     }
+    const natt = isNightShift(n.st);
+    const lead = natt && n.st - now() > 2 * 3600e3 ? 2 : 1;
+    const at = new Date(n.st.getTime() - lead * 3600e3);
     if (at <= now()) return '';
+    const at2 = new Date(at.getTime() + 5 * 60e3);
     const tittel = `Jobb kl. ${hm(n.st.toISOString())}${n.duty ? ' – dagsverk ' + n.duty : ''}${n.from ? ', ' + n.from : ''}`;
-    return `<button class="alarmset" data-act="alarm" data-v="${esc(at.toISOString())}" data-title="${esc(tittel)}"><b>Sett alarm kl. ${hm(at.toISOString())}</b><span class="grow">1 t før oppmøte ${hm(n.st.toISOString())} · 25 % lyd</span>›</button>`;
+    return `<button class="alarmset" data-act="alarm" data-v="${esc(n.st.toISOString())}" data-natt="${natt ? 1 : 0}" data-title="${esc(tittel)}"><b>Sett alarmer kl. ${hm(at.toISOString())} og ${hm(at2.toISOString())}</b><span class="grow">${lead} t før ${natt ? 'nattevakt' : 'oppmøte'} ${hm(n.st.toISOString())} · nr. 2 med vanlig lyd</span>›</button>`;
   }
 
   // Dagsverk-siden: hvilket lok du skal ha til neste tog, og hvor det står
@@ -847,7 +854,7 @@
     else if (a === 'togmeny') { S.togMeny = !S.togMeny; render(); }
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
-    else if (a === 'alarm') { toApp({ alarm: v, tittel: b.dataset.title || 'Jobb' }); }
+    else if (a === 'alarm') { toApp({ alarm: v, natt: b.dataset.natt === '1', tittel: b.dataset.title || 'Jobb' }); }
     else if (a === 'togfane') { S.togFane = v; render(); refresh(false); }
     else if (a === 'addtel') { S.editTel = b.dataset.emp; render(); const i = root.querySelector('[data-telinp]'); if (i) i.focus(); }
     else if (a === 'savetel') {

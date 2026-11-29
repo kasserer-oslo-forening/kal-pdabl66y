@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vanene og avkryssingene (vaner.json) tas med i Androids automatiske sikkerhetskopi til Google-kontoen. -->
+<full-backup-content>
+    <include domain="file" path="vaner.json" />
+</full-backup-content>

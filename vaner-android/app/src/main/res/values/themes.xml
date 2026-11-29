@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bakgrunn">#F7FBF1</color>
+    <color name="ikon_bakgrunn">#3B6939</color>
+    <style name="Theme.Vaner" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bakgrunn</item>
+    </style>
+</resources>

@@ -1,0 +1,81 @@
+# Bygger Android-appen Vaner (habittracker for Elisabeth) som AAB-fil til Google Play.
+# Kjører når noe i vaner-android/ endres på main, eller manuelt (Actions → «Vaner Android → AAB» → Run workflow).
+#
+# Signeres med opplastingsnøkkelen i hemmelighetene ANDROID_KEYSTORE_B64 og ANDROID_KEYSTORE_PASSWORD
+# (samme nøkkel som Hjem, alias «hjem»). Google Play signerer selve appen (Play App Signing).
+#
+# Fast nedlastingslenke: https://github.com/torsparhell/kal-pdabl66y/releases/download/vaner-android/Vaner.aab
+# Last den opp i Play Console → Testing → Intern testing → Lag ny utgivelse.
+
+name: Vaner Android → AAB
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "vaner-android/**"
+      - ".github/workflows/vaner-android.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: vaner-android
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Legg signeringsnøkkelen på plass
+        env:
+          B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$B64" ] || [ -z "$PW" ]; then
+            echo "::error::Mangler ANDROID_KEYSTORE_B64/ANDROID_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          printf '%s' "$B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/vaner.jks"
+          echo "VANER_KEYSTORE=$RUNNER_TEMP/vaner.jks" >> "$GITHUB_ENV"
+          echo "VANER_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+
+      - name: Bygg
+        working-directory: vaner-android
+        run: |
+          gradle --no-daemon bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Vaner.aab"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vaner-aab
+          path: ${{ runner.temp }}/Vaner.aab
+
+      - name: Legg ut som release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete vaner-android --yes --cleanup-tag 2>/dev/null || true
+          gh release create vaner-android "$RUNNER_TEMP/Vaner.aab" \
+            --title "Vaner for Android (bygg ${{ github.run_number }})" \
+            --notes "Vaner.aab lastes opp i Google Play Console → Testing → Intern testing. Versjonskode ${{ github.run_number }}." \
+            --latest=false
+          echo "### Vaner.aab bygg ${{ github.run_number }} er klar" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${{ github.repository }}/releases/download/vaner-android/Vaner.aab" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Slett nøkkelen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/vaner.jks"

@@ -1,0 +1,252 @@
+package no.sparhell.vaner
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.TemporalAdjusters
+import java.util.UUID
+
+enum class Tid(val tekst: String) { MORGEN("Morgen"), DAG("Dag"), KVELD("Kveld"), NAAR("Når som helst") }
+
+enum class Frekvens { HVER_DAG, DAGER, PER_UKE }
+
+/** Kryss = krysses av én gang. Tell = telles opp til et antall (f.eks. 8 glass). */
+enum class Type { KRYSS, TELL }
+
+data class Vane(
+    val id: String = UUID.randomUUID().toString(),
+    val navn: String,
+    val ikon: String = "spa",
+    val farge: Int = 0,
+    val tid: Tid = Tid.NAAR,
+    val frekvens: Frekvens = Frekvens.HVER_DAG,
+    val dager: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    val perUke: Int = 3,
+    val type: Type = Type.KRYSS,
+    val maal: Int = 1,
+    val enhet: String = "",
+    val maalTekst: String = "",
+    val paminnelse: LocalTime? = null,
+    val hvorfor: String = "",
+    val opprettet: LocalDate = LocalDate.now(),
+    val rekkefolge: Int = 0,
+) {
+    val antallMaal: Int get() = if (type == Type.TELL) maal.coerceAtLeast(1) else 1
+}
+
+/** Verdier per dag: tall ≥ 0 = antall gjort, HOPPET = hoppet over. */
+const val HOPPET = -1
+
+data class Data(
+    val vaner: List<Vane> = emptyList(),
+    val logg: Map<String, Map<LocalDate, Int>> = emptyMap(),
+) {
+    fun verdi(id: String, dato: LocalDate): Int = logg[id]?.get(dato) ?: 0
+    fun gjort(v: Vane, dato: LocalDate): Boolean = verdi(v.id, dato) >= v.antallMaal
+    fun hoppet(v: Vane, dato: LocalDate): Boolean = verdi(v.id, dato) == HOPPET
+
+    fun ukeStart(dato: LocalDate): LocalDate = dato.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+    fun gjortIUka(v: Vane, dato: LocalDate): Int {
+        val start = ukeStart(dato)
+        return (0..6).count { gjort(v, start.plusDays(it.toLong())) }
+    }
+
+    /** Skal vanen vises og telles denne dagen? */
+    fun forfaller(v: Vane, dato: LocalDate): Boolean {
+        if (dato.isBefore(v.opprettet)) return false
+        return when (v.frekvens) {
+            Frekvens.HVER_DAG -> true
+            Frekvens.DAGER -> dato.dayOfWeek in v.dager
+            // «X ganger i uka»: vises hver dag. Den teller med en dag når den er gjort,
+            // eller så lenge ukemålet ikke er nådd.
+            Frekvens.PER_UKE -> gjort(v, dato) || gjortIUka(v, dato) < v.perUke
+        }
+    }
+
+    fun dagensVaner(dato: LocalDate): List<Vane> = vaner.filter { forfaller(it, dato) || gjort(it, dato) }
+
+    /** Andel (0–1) av vanene som ble gjort en dag, eller null hvis ingen forfalt. */
+    fun andel(dato: LocalDate): Float? {
+        val liste = dagensVaner(dato).filterNot { hoppet(it, dato) }
+        if (liste.isEmpty()) return null
+        return liste.count { gjort(it, dato) }.toFloat() / liste.size
+    }
+
+    /** Rekke: dager på rad (eller uker på rad for «X ganger i uka»). Hoppet over bryter ikke rekka. */
+    fun rekke(v: Vane, idag: LocalDate = LocalDate.now()): Int {
+        if (v.frekvens == Frekvens.PER_UKE) {
+            var uke = ukeStart(idag)
+            var n = 0
+            if (gjortIUka(v, uke) < v.perUke) uke = uke.minusWeeks(1)
+            while (!uke.isBefore(ukeStart(v.opprettet)) && gjortIUka(v, uke) >= v.perUke) { n++; uke = uke.minusWeeks(1) }
+            return n
+        }
+        var d = if (gjort(v, idag)) idag else idag.minusDays(1)
+        var n = 0
+        while (!d.isBefore(v.opprettet)) {
+            val skal = v.frekvens == Frekvens.HVER_DAG || d.dayOfWeek in v.dager
+            if (skal) {
+                if (gjort(v, d)) n++ else if (!hoppet(v, d)) break
+            }
+            d = d.minusDays(1)
+        }
+        return n
+    }
+
+    fun besteRekke(v: Vane, idag: LocalDate = LocalDate.now()): Int {
+        if (v.frekvens == Frekvens.PER_UKE) {
+            var uke = ukeStart(v.opprettet); var n = 0; var best = 0
+            while (!uke.isAfter(idag)) {
+                if (gjortIUka(v, uke) >= v.perUke) { n++; best = maxOf(best, n) } else if (uke != ukeStart(idag)) n = 0
+                uke = uke.plusWeeks(1)
+            }
+            return best
+        }
+        var d = v.opprettet; var n = 0; var best = 0
+        while (!d.isAfter(idag)) {
+            val skal = v.frekvens == Frekvens.HVER_DAG || d.dayOfWeek in v.dager
+            if (skal) {
+                if (gjort(v, d)) { n++; best = maxOf(best, n) } else if (!hoppet(v, d) && d != idag) n = 0
+            }
+            d = d.plusDays(1)
+        }
+        return best
+    }
+
+    /** Andel gjort i en periode, av dagene vanen skulle gjøres (uten hoppet over). */
+    fun andelPeriode(v: Vane, fra: LocalDate, til: LocalDate): Float? {
+        var skal = 0; var gjorte = 0
+        var d = maxOf(fra, v.opprettet)
+        val slutt = minOf(til, LocalDate.now())
+        while (!d.isAfter(slutt)) {
+            val forfalt = when (v.frekvens) {
+                Frekvens.HVER_DAG -> true
+                Frekvens.DAGER -> d.dayOfWeek in v.dager
+                Frekvens.PER_UKE -> false
+            }
+            if (forfalt && !hoppet(v, d)) { skal++; if (gjort(v, d)) gjorte++ }
+            d = d.plusDays(1)
+        }
+        if (v.frekvens == Frekvens.PER_UKE) {
+            // Uker: mål = perUke per uke i perioden.
+            var uke = ukeStart(maxOf(fra, v.opprettet)); var maal = 0; var oppnadd = 0
+            while (!uke.isAfter(slutt)) {
+                maal += v.perUke; oppnadd += minOf(v.perUke, gjortIUka(v, uke)); uke = uke.plusWeeks(1)
+            }
+            return if (maal == 0) null else oppnadd.toFloat() / maal
+        }
+        return if (skal == 0) null else gjorte.toFloat() / skal
+    }
+
+    fun totaltGjort(): Int = vaner.sumOf { v -> logg[v.id]?.count { (_, n) -> n >= v.antallMaal } ?: 0 }
+}
+
+/** Lagrer alt i én JSON-fil i appens private mappe. Brukes av både appen og varslene. */
+object Lager {
+    private const val FIL = "vaner.json"
+    private val _data = MutableStateFlow<Data?>(null)
+    val data: StateFlow<Data?> = _data
+
+    @Synchronized
+    fun last(ctx: Context): Data {
+        _data.value?.let { return it }
+        val fil = File(ctx.filesDir, FIL)
+        val d = if (fil.exists()) runCatching { fraJson(JSONObject(fil.readText())) }.getOrElse { Data() } else Data()
+        _data.value = d
+        return d
+    }
+
+    @Synchronized
+    fun endre(ctx: Context, endring: (Data) -> Data) {
+        val ny = endring(last(ctx))
+        _data.value = ny
+        val fil = File(ctx.filesDir, FIL)
+        val tmp = File(ctx.filesDir, "$FIL.tmp")
+        tmp.writeText(tilJson(ny).toString())
+        tmp.renameTo(fil)
+    }
+
+    fun settVerdi(ctx: Context, id: String, dato: LocalDate, verdi: Int) = endre(ctx) { d ->
+        val dager = (d.logg[id] ?: emptyMap()).toMutableMap()
+        if (verdi == 0) dager.remove(dato) else dager[dato] = verdi
+        d.copy(logg = d.logg + (id to dager))
+    }
+
+    fun lagreVane(ctx: Context, v: Vane) = endre(ctx) { d ->
+        val finnes = d.vaner.any { it.id == v.id }
+        val ny = if (finnes) d.vaner.map { if (it.id == v.id) v else it }
+        else d.vaner + v.copy(rekkefolge = (d.vaner.maxOfOrNull { it.rekkefolge } ?: 0) + 1)
+        d.copy(vaner = ny)
+    }
+
+    fun slettVane(ctx: Context, id: String) = endre(ctx) { d ->
+        d.copy(vaner = d.vaner.filterNot { it.id == id }, logg = d.logg - id)
+    }
+
+    private fun tilJson(d: Data): JSONObject = JSONObject().apply {
+        put("versjon", 1)
+        put("vaner", JSONArray().apply {
+            d.vaner.forEach { v ->
+                put(JSONObject().apply {
+                    put("id", v.id); put("navn", v.navn); put("ikon", v.ikon); put("farge", v.farge)
+                    put("tid", v.tid.name); put("frekvens", v.frekvens.name)
+                    put("dager", JSONArray(v.dager.map { it.value }))
+                    put("perUke", v.perUke); put("type", v.type.name); put("maal", v.maal)
+                    put("enhet", v.enhet); put("maalTekst", v.maalTekst)
+                    put("paminnelse", v.paminnelse?.toString() ?: "")
+                    put("hvorfor", v.hvorfor); put("opprettet", v.opprettet.toString())
+                    put("rekkefolge", v.rekkefolge)
+                })
+            }
+        })
+        put("logg", JSONObject().apply {
+            d.logg.forEach { (id, dager) ->
+                put(id, JSONObject().apply { dager.forEach { (dato, n) -> put(dato.toString(), n) } })
+            }
+        })
+    }
+
+    private fun fraJson(o: JSONObject): Data {
+        val vaner = mutableListOf<Vane>()
+        val arr = o.optJSONArray("vaner") ?: JSONArray()
+        for (i in 0 until arr.length()) {
+            val v = arr.getJSONObject(i)
+            val dagerArr = v.optJSONArray("dager") ?: JSONArray()
+            val dager = (0 until dagerArr.length()).map { DayOfWeek.of(dagerArr.getInt(it)) }.toSet()
+            vaner += Vane(
+                id = v.getString("id"),
+                navn = v.optString("navn"),
+                ikon = v.optString("ikon", "spa"),
+                farge = v.optInt("farge", 0),
+                tid = runCatching { Tid.valueOf(v.optString("tid")) }.getOrDefault(Tid.NAAR),
+                frekvens = runCatching { Frekvens.valueOf(v.optString("frekvens")) }.getOrDefault(Frekvens.HVER_DAG),
+                dager = dager.ifEmpty { DayOfWeek.entries.toSet() },
+                perUke = v.optInt("perUke", 3),
+                type = runCatching { Type.valueOf(v.optString("type")) }.getOrDefault(Type.KRYSS),
+                maal = v.optInt("maal", 1),
+                enhet = v.optString("enhet"),
+                maalTekst = v.optString("maalTekst"),
+                paminnelse = v.optString("paminnelse").takeIf { it.isNotBlank() }?.let { runCatching { LocalTime.parse(it) }.getOrNull() },
+                hvorfor = v.optString("hvorfor"),
+                opprettet = runCatching { LocalDate.parse(v.optString("opprettet")) }.getOrDefault(LocalDate.now()),
+                rekkefolge = v.optInt("rekkefolge", i),
+            )
+        }
+        val logg = mutableMapOf<String, Map<LocalDate, Int>>()
+        val lo = o.optJSONObject("logg") ?: JSONObject()
+        lo.keys().forEach { id ->
+            val dagerO = lo.getJSONObject(id)
+            val m = mutableMapOf<LocalDate, Int>()
+            dagerO.keys().forEach { k -> runCatching { m[LocalDate.parse(k)] = dagerO.getInt(k) } }
+            logg[id] = m
+        }
+        return Data(vaner.sortedBy { it.rekkefolge }, logg)
+    }
+}

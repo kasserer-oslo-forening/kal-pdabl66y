@@ -545,7 +545,14 @@ final class Store: ObservableObject {
         await apply(n, undoText: nil, prev: t)
     }
 
-    func add(_ text: String) async {
+    /// Legger til og huker av med en gang (noe du allerede har gjort).
+    func addDone(_ text: String) async {
+        guard let id = await add(text), let t = tasks.first(where: { $0.id == id }) else { return }
+        await complete(t)
+    }
+
+    @discardableResult
+    func add(_ text: String) async -> String? {
         let id = "i" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36)
         let row: [String: Any] = ["id": id, "t": text, "p": "inn", "i": 1, "m": 0, "needs_triage": true, "origin": "ios"]
         do {
@@ -554,8 +561,10 @@ final class Store: ObservableObject {
                                  needs_triage: true, created_at: Day.nowISO()))
             publishWidget()
             scheduleSync()
+            return id
         } catch {
             self.error = "Kunne ikke lagre: \(error.localizedDescription)"
+            return nil
         }
     }
 

@@ -58,6 +58,7 @@ struct LoginView: View {
 struct MainView: View {
     @EnvironmentObject var store: Store
     @State private var newText = ""
+    @FocusState private var writing: Bool
     @State private var selected: TaskRow?
     @State private var extra = 0   // hvor mange flere enn toppen som vises («Vis fem til»)
     @State private var showSettings = false
@@ -84,10 +85,11 @@ struct MainView: View {
                 Section {
                     HStack {
                         TextField("Noe du må huske?", text: $newText)
-                            .onSubmit(add)
+                            .focused($writing)
+                            .onSubmit { add() }
                             .submitLabel(.done)
-                        Button("Legg til", action: add)
-                            .disabled(newText.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button("Legg til") { add() }
+                            .disabled(isEmpty)
                     }
                 }
                 Section { HeroView() }
@@ -151,6 +153,18 @@ struct MainView: View {
                 }
             }
             .toolbar {
+                // Bare mens du skriver: linjen over tastaturet.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Button { add(.done) } label: { Label("Gjort med en gang", systemImage: "checkmark.circle") }
+                        .labelStyle(.titleAndIcon)
+                        .disabled(isEmpty)
+                    Spacer()
+                    Button { add(.next) } label: { Label("Neste", systemImage: "plus") }
+                        .labelStyle(.titleAndIcon)
+                        .disabled(isEmpty)
+                }
+            }
+            .toolbar {
                 // Vanlige ikonknapper havner i knapperaden på siden. Tallet for i dag tegnes inn i ikonet.
                 ForEach(Chains.groups, id: \.id) { g in
                     ToolbarItem(placement: .topBarTrailing) { ChainToolbarButton(group: g) }
@@ -183,11 +197,19 @@ struct MainView: View {
         store.openTaskId = nil
     }
 
-    private func add() {
+    private enum AddMode { case close, next, done }
+    private var isEmpty: Bool { newText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Standard: legg til og lukk tastaturet. «Neste» lar tastaturet stå åpent, «Gjort» huker av med en gang.
+    private func add(_ mode: AddMode = .close) {
         let v = newText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !v.isEmpty else { return }
         newText = ""
-        Task { await store.add(v) }
+        switch mode {
+        case .close: writing = false; Task { await store.add(v) }
+        case .next: writing = true; Task { await store.add(v) }
+        case .done: writing = false; Task { await store.addDone(v) }
+        }
     }
 }
 

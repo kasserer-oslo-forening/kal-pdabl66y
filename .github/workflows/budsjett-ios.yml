@@ -78,6 +78,41 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
 
+      # Registrerer bundle-ID-en hos Apple hvis den mangler (via App Store Connect-API-et),
+      # så den dukker opp når appen skal lages i App Store Connect.
+      - name: Registrer bundle-ID hos Apple
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUNDLE_ID: no.sparhell.budsjett
+          APP_NAVN: Budsjett
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet pyjwt cryptography
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          nokkel = open(os.environ["KEY_PATH"]).read()
+          token = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600,
+                              "aud": "appstoreconnect-v1"}, nokkel, algorithm="ES256",
+                             headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+          def kall(metode, sti, data=None):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + sti, method=metode,
+                                           data=json.dumps(data).encode() if data else None,
+                                           headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+              with urllib.request.urlopen(req) as r:
+                  return json.load(r)
+          bid = os.environ["BUNDLE_ID"]
+          funnet = kall("GET", "/v1/bundleIds?filter[identifier]=" + bid)["data"]
+          if any(b["attributes"]["identifier"] == bid for b in funnet):
+              print("Bundle-ID-en finnes allerede:", bid)
+          else:
+              try:
+                  kall("POST", "/v1/bundleIds", {"data": {"type": "bundleIds", "attributes": {
+                      "identifier": bid, "name": os.environ["APP_NAVN"], "platform": "IOS"}}})
+                  print("Registrerte bundle-ID:", bid)
+              except urllib.error.HTTPError as e:
+                  print("::warning::Klarte ikke å registrere bundle-ID:", e.code, e.read().decode()[:500])
+          PY
+
       - name: Bygg arkiv (usignert – signeres med Apples skysertifikat ved opplasting)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

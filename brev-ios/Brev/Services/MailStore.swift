@@ -63,7 +63,7 @@ final class MailStore: ObservableObject {
         var folders: [SpecialFolder: [MailItem]]
     }
 
-    private static var cacheURL: URL {
+    nonisolated private static var cacheURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("brev-epostliste.json")
@@ -75,11 +75,11 @@ final class MailStore: ObservableObject {
     }
 
     private static func saveCache(items: [MailItem], folders: [SpecialFolder: [MailItem]]) {
-        let cache = MailCache(items: items, folders: folders)
+        // Kodes på hovedtråden (MailItem er hovedaktør-isolert); bare skrivingen til disk skjer i bakgrunnen.
+        guard let data = try? JSONEncoder().encode(MailCache(items: items, folders: folders)) else { return }
+        let url = cacheURL
         Task.detached(priority: .utility) {
-            if let data = try? JSONEncoder().encode(cache) {
-                try? data.write(to: cacheURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            }
+            try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
     }
 

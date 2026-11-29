@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 private let accent = Color(red: 0.12, green: 0.42, blue: 0.33)
 
@@ -79,6 +80,7 @@ struct MainView: View {
         NavigationStack {
             List {
                 Section { HeroView() }
+                ChainsSection()
                 let open = store.openList()
                 let n = store.topCount(open)
                 Section(store.urgentCount(open) > 0 ? "Gjør disse først" : "Neste") {
@@ -142,11 +144,6 @@ struct MainView: View {
             }
             .toolbar {
                 // Vanlige ikonknapper havner i knapperaden på siden. Tallet for i dag tegnes inn i ikonet.
-                choreItem("oppvask")
-                choreItem("soppel")
-                choreItem("vask")
-                choreItem("tork")
-                choreItem("brett")
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
                         Label("Innstillinger og historikk", systemImage: "ellipsis.circle")
@@ -494,10 +491,10 @@ struct SettingsView: View {
                     }
                     ForEach(store.chores) { c in
                         HStack(spacing: 12) {
-                            Image(systemName: Store.choreInfo[c.chore]?.symbol ?? "checkmark")
+                            Image(systemName: Store.choreInfo[c.chore]?.symbol ?? Chains.step(c.chore)?.symbol ?? (c.kind == "bonus" ? "star.fill" : "checkmark"))
                                 .foregroundStyle(accent)
                                 .frame(width: 24)
-                            Text(Store.choreInfo[c.chore]?.name ?? c.chore)
+                            Text(Store.choreInfo[c.chore]?.name ?? c.label ?? Chains.step(c.chore)?.task ?? c.chore)
                             Spacer()
                             Text(Self.when(c.at)).font(.callout).foregroundStyle(.secondary)
                         }
@@ -637,6 +634,122 @@ private struct FlowChips: View {
         case "mote": return Color.blue.opacity(0.13)
         case "reise": return Color.red.opacity(0.13)
         default: return Color.secondary.opacity(0.12)
+        }
+    }
+}
+
+
+// MARK: - Kjedeknapper (oppvask, klesvask, søppel)
+
+/// Tre knapper. Trykk på én, så folder stegene i kjeden seg ut horisontalt.
+struct ChainsSection: View {
+    @EnvironmentObject var store: Store
+    @State private var open: String?
+
+    var body: some View {
+        Section {
+            HStack(spacing: 8) {
+                ForEach(Chains.groups, id: \.id) { g in
+                    let on = open == g.id
+                    Button {
+                        withAnimation(.snappy) { open = on ? nil : g.id }
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: g.symbol).font(.title2)
+                            Text(g.name).font(.footnote.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .foregroundStyle(on ? Color.white : accent)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(on ? accent : accent.opacity(0.12)))
+                        .overlay(alignment: .topTrailing) {
+                            if store.groupHasOpenRun(g.id) {
+                                Circle().fill(Color.orange).frame(width: 9, height: 9).padding(6)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(g.name + (store.groupHasOpenRun(g.id) ? ", ikke ferdig" : ""))
+                }
+            }
+            .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8))
+            if let g = open {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(Chains.chains(in: g), id: \.id) { c in ChainRow(chain: c) }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8))
+                .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+        } footer: {
+            if open != nil { Text("Hold inne på et steg for «Var allerede ren», «Elisabeth tok den» eller «Ikke aktuelt».") }
+        }
+        .onAppear {
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        }
+    }
+}
+
+struct ChainRow: View {
+    @EnvironmentObject var store: Store
+    let chain: Chain
+
+    var body: some View {
+        let run = store.displayRun(chain)
+        HStack(spacing: 6) {
+            ForEach(chain.steps, id: \.id) { s in
+                StepChip(step: s, kind: store.stepKind(s.id, run: run))
+            }
+            if chain.bonus > 0 {
+                let got = store.bonusEarned(chain, run: run)
+                Text("+\(chain.bonus)\nbonus")
+                    .multilineTextAlignment(.center)
+                    .font(.caption.weight(.heavy))
+                    .frame(minWidth: 56, minHeight: 64)
+                    .foregroundStyle(got ? Color.white : Color.secondary)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(got ? Color.green : Color.secondary.opacity(0.12)))
+                    .animation(.default, value: got)
+            }
+        }
+    }
+}
+
+struct StepChip: View {
+    @EnvironmentObject var store: Store
+    let step: ChainStep
+    let kind: String?
+
+    var body: some View {
+        let mine = kind == "done" || kind == "clean"
+        Button {
+            Task { await store.logStep(step.id) }
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: kind == nil ? step.symbol : (mine ? "checkmark.circle.fill" : "minus.circle"))
+                    .font(.title3)
+                Text(step.title).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(kind == nil ? "+\(store.stepPoints(step))" : (mine ? "gjort" : (kind == "elisabeth" ? "Elisabeth" : "ikke aktuelt")))
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .foregroundStyle(mine ? Color.green : Color.secondary)
+            }
+            .frame(minWidth: 72, minHeight: 64)
+            .padding(.horizontal, 4)
+            .foregroundStyle(kind == nil ? accent : (mine ? Color.green : Color.secondary))
+            .background(RoundedRectangle(cornerRadius: 12).fill(mine ? Color.green.opacity(0.15) : accent.opacity(0.08)))
+            .animation(.default, value: kind)
+        }
+        .buttonStyle(.plain)
+        .disabled(kind != nil)
+        .contextMenu {
+            if kind == nil {
+                Button { Task { await store.logStep(step.id) } } label: { Label("Gjort", systemImage: "checkmark") }
+                if step.canBeClean {
+                    Button { Task { await store.logStep(step.id, kind: "clean") } } label: { Label("Var allerede ren", systemImage: "sparkles") }
+                }
+                Button { Task { await store.logStep(step.id, kind: "elisabeth") } } label: { Label("Elisabeth tok den", systemImage: "person.fill.checkmark") }
+                Button { Task { await store.logStep(step.id, kind: "na") } } label: { Label("Ikke aktuelt", systemImage: "xmark") }
+            }
         }
     }
 }

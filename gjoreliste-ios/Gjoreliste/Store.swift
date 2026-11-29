@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import UIKit
 import WidgetKit
+import UserNotifications
 
 // MARK: - Modeller (samme kolonner som i Supabase)
 
@@ -55,6 +56,10 @@ struct ChoreEntry: Codable, Identifiable, Hashable {
     var at: String
     var task_id: String?
     var log_day: String
+    var run: String? = nil      // runde i en kjede (oppvask, klesvask, søppel)
+    var kind: String? = nil     // done, clean (var allerede ren), elisabeth, na (ikke aktuelt), bonus
+    var pts: Int? = nil
+    var label: String? = nil
 }
 
 struct UndoItem: Identifiable {
@@ -409,6 +414,7 @@ final class Store: ObservableObject {
     func tick() { now = Date() }
 
     func complete(_ t: TaskRow, fromReminders: Bool = false) async {
+        if let sid = Chains.stepId(fromTask: t.id) { await logStep(sid); return }
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
         var n = cur
         if let e = n.e {
@@ -428,6 +434,7 @@ final class Store: ObservableObject {
         await apply(n, undoText: "Utsatt til \(Day.label(to, today: today)).", prev: cur)
     }
     func drop(_ t: TaskRow) async {
+        if let sid = Chains.stepId(fromTask: t.id) { await logStep(sid, kind: "na"); return }
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
         var n = cur; n.dropped = true; n.done_at = Day.nowISO()
         await apply(n, undoText: "Strøket.", prev: cur)
@@ -482,6 +489,18 @@ final class Store: ObservableObject {
         do { try await API.shared.delete("chore_log", id: id) }
         catch { self.error = "Kunne ikke slette: \(error.localizedDescription)" }
         wins.removeAll { $0.id == "chore-" + id }
+        if let run = entry.run, entry.kind != "bonus" {
+            // Kjeden er ikke lenger fullført: fjern bonusen og legg tilbake påminnelsen om neste steg
+            for b in chores where b.run == run && b.kind == "bonus" {
+                chores.removeAll { $0.id == b.id }
+                wins.removeAll { $0.id == "chore-" + b.id }
+                try? await API.shared.delete("chore_log", id: b.id)
+            }
+            if let c = Chains.chain(of: entry.chore) {
+                if chores.contains(where: { $0.run == run }) { await scheduleFollowUp(c, run: run) }
+                else { await clearFollowUps(run: run) }
+            }
+        }
         guard let tid = entry.task_id, let t = tasks.first(where: { $0.id == tid }) else { publishWidget(); return }
         var n = t
         var log = n.log ?? []
@@ -491,6 +510,8 @@ final class Store: ObservableObject {
             let next = log.max().map { Day.add($0, e) } ?? today
             n.next = next
             n.snooze = next > today ? next : nil
+        } else if n.done == true, n.done_at?.prefix(10) == today.prefix(10) {
+            n.done = false; n.done_at = nil
         }
         await apply(n, undoText: nil, prev: t)
     }
@@ -529,5 +550,217 @@ final class Store: ObservableObject {
         guard let idx = tasks.firstIndex(where: { $0.id == taskId }), tasks[idx].reminder_id != rid else { return }
         tasks[idx].reminder_id = rid
         try? await API.shared.update("tasks", id: taskId, ["reminder_id": nn(rid)])
+    }
+}
+
+
+// MARK: - Kjeder (oppvask, klesvask, søppel)
+
+struct ChainStep {
+    let id: String
+    let title: String
+    let task: String          // teksten på påminnelsen hvis steget blir liggende
+    let symbol: String
+    let pts: Int
+    let delay: Int            // minutter etter forrige steg før påminnelsen dukker opp
+    var tody: String? = nil   // Tody-oppgaven steget krysser av
+    var canBeClean = false
+}
+struct Chain { let id: String; let group: String; let steps: [ChainStep]; let bonus: Int }
+struct ChainGroup { let id: String; let name: String; let symbol: String }
+
+enum Chains {
+    static let groups = [
+        ChainGroup(id: "oppvask", name: "Oppvask", symbol: "fork.knife"),
+        ChainGroup(id: "klesvask", name: "Klesvask", symbol: "washer.fill"),
+        ChainGroup(id: "soppel", name: "Søppel", symbol: "trash.fill"),
+    ]
+    static let all: [Chain] = [
+        Chain(id: "oppvask", group: "oppvask", steps: [
+            ChainStep(id: "oppvask-ut", title: "Ta ut", task: "Ta ut av oppvaskmaskinen", symbol: "tray.and.arrow.up.fill", pts: 5, delay: 0),
+            ChainStep(id: "oppvask-inn", title: "Sett inn", task: "Sett inn i oppvaskmaskinen", symbol: "tray.and.arrow.down.fill", pts: 5, delay: 15, tody: "tody-kitchen-do-the-dishes"),
+            ChainStep(id: "oppvask-benk", title: "Benken", task: "Tørk av kjøkkenbenken", symbol: "sparkles", pts: 5, delay: 10, tody: "tody-kitchen-wipe-counters", canBeClean: true),
+            ChainStep(id: "oppvask-vask", title: "Vasken", task: "Rengjør kjøkkenvasken", symbol: "drop.fill", pts: 5, delay: 10, canBeClean: true),
+        ], bonus: 15),
+        Chain(id: "klesvask", group: "klesvask", steps: [
+            ChainStep(id: "vask-pa", title: "Vask på", task: "Sett på en klesvask", symbol: "washer.fill", pts: 5, delay: 0),
+            ChainStep(id: "vask-tork", title: "Til tørk", task: "Heng klesvasken til tørk eller legg den i tørketrommelen", symbol: "wind", pts: 5, delay: 60),
+            ChainStep(id: "vask-brett", title: "Brettet", task: "Brett klærne og legg dem på plass", symbol: "tshirt.fill", pts: 10, delay: 120),
+        ], bonus: 15),
+        Chain(id: "rest", group: "soppel", steps: [
+            ChainStep(id: "rest-ut", title: "Restavfall", task: "Ta ut restavfallet", symbol: "trash.fill", pts: 5, delay: 0, tody: "tody-kitchen-take-out-garbage"),
+            ChainStep(id: "rest-pose", title: "Ny pose", task: "Sett ny pose i restavfallet", symbol: "bag.fill", pts: 3, delay: 5),
+        ], bonus: 5),
+        Chain(id: "mat", group: "soppel", steps: [
+            ChainStep(id: "mat-ut", title: "Matavfall", task: "Ta ut matavfallet", symbol: "leaf.fill", pts: 5, delay: 0),
+        ], bonus: 0),
+        Chain(id: "papp", group: "soppel", steps: [
+            ChainStep(id: "papp-ut", title: "Papp", task: "Ta ut pappen", symbol: "shippingbox.fill", pts: 5, delay: 0),
+        ], bonus: 0),
+    ]
+    static let kindLabel = ["clean": "var allerede ren", "elisabeth": "Elisabeth tok den", "na": "ikke aktuelt"]
+    static func chain(of step: String) -> Chain? { all.first { c in c.steps.contains { $0.id == step } } }
+    static func step(_ id: String) -> ChainStep? { all.flatMap { $0.steps }.first { $0.id == id } }
+    static func chains(in group: String) -> [Chain] { all.filter { $0.group == group } }
+    /// Påminnelsene heter «kjede-<runde>-<steg>».
+    static func taskId(run: String, step: String) -> String { "kjede-\(run.prefix(8))-\(step)" }
+    static func stepId(fromTask id: String) -> String? {
+        guard id.hasPrefix("kjede-") else { return nil }
+        let rest = id.dropFirst(6)
+        guard rest.count > 9 else { return nil }
+        let sid = String(rest.dropFirst(9))
+        return step(sid) == nil ? nil : sid
+    }
+}
+
+extension Store {
+    static func isoDate(_ s: String) -> Date? {
+        let clean = s.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
+        return ISO8601DateFormatter().date(from: clean)
+    }
+    static func hm(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    func stepKind(_ step: String, run: String?) -> String? {
+        guard let run else { return nil }
+        return chores.first { $0.run == run && $0.chore == step }.map { $0.kind ?? "done" }
+    }
+    func isRunClosed(_ c: Chain, _ run: String) -> Bool {
+        c.steps.allSatisfy { stepKind($0.id, run: run) != nil }
+    }
+    /// Runden som vises: en åpen runde fra siste 18 timer, eller en fullført runde fra siste halvtime.
+    func displayRun(_ c: Chain) -> String? {
+        let ids = Set(c.steps.map { $0.id })
+        guard let last = chores.first(where: { ids.contains($0.chore) && $0.run != nil }), let run = last.run,
+              let d = Self.isoDate(last.at) else { return nil }
+        let age = Date().timeIntervalSince(d)
+        return isRunClosed(c, run) ? (age < 30 * 60 ? run : nil) : (age < 18 * 3600 ? run : nil)
+    }
+    func openRun(_ c: Chain) -> String? {
+        guard let r = displayRun(c), !isRunClosed(c, r) else { return nil }
+        return r
+    }
+    func groupHasOpenRun(_ g: String) -> Bool {
+        Chains.chains(in: g).contains { c in
+            guard let r = openRun(c) else { return false }
+            return c.steps.count > 1 && chores.contains { $0.run == r }
+        }
+    }
+    func bonusEarned(_ c: Chain, run: String?) -> Bool {
+        guard let run else { return false }
+        return chores.contains { $0.run == run && $0.kind == "bonus" }
+    }
+    /// Tody-oppgaven steget krysser av, hvis den finnes og kan krysses av nå.
+    private func todyTask(_ step: ChainStep) -> TaskRow? {
+        guard let tid = step.tody, let t = tasks.first(where: { $0.id == tid }) else { return nil }
+        return (t.e != nil || isOpenIgnoringTime(t)) ? t : nil
+    }
+    func stepPoints(_ step: ChainStep) -> Int { todyTask(step).map { pts($0) } ?? step.pts }
+
+    /// Registrerer et steg i en kjede. kind: done, clean, elisabeth eller na.
+    func logStep(_ stepId: String, kind: String = "done") async {
+        guard let c = Chains.chain(of: stepId), let step = Chains.step(stepId) else { return }
+        var run = openRun(c)
+        if let r = run, stepKind(stepId, run: r) != nil { run = nil }   // steget er alt gjort: ny runde
+        if run == nil { await clearOldFollowUps(c) }
+        let runId = run ?? UUID().uuidString.lowercased()
+        let tody = kind == "done" ? todyTask(step) : nil
+        let p = tody != nil ? 0 : (kind == "done" ? step.pts : (kind == "clean" ? max(1, step.pts - 2) : 0))
+        let id = UUID().uuidString.lowercased()
+        let entry = ChoreEntry(id: id, chore: stepId, at: Day.nowISO(), task_id: tody?.id, log_day: today,
+                               run: runId, kind: kind, pts: p, label: step.task + (kind == "clean" ? " (var allerede ren)" : ""))
+        guard await saveChore(entry) else { return }
+        if kind == "done" || kind == "clean" { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        var gained = p
+        if let t = tody {
+            var n = t
+            if let e = n.e { let nx = Day.add(today, e); n.next = nx; n.snooze = nx; n.log = (n.log ?? []) + [today] }
+            else { n.done = true; n.done_at = Day.nowISO() }
+            await apply(n, undoText: nil, prev: t)
+            gained += pts(t)
+        }
+        var text: String
+        switch kind {
+        case "elisabeth": text = "\(step.title): Elisabeth tok den."
+        case "na": text = "\(step.title): ikke aktuelt."
+        default: text = "\(step.title) ✓ +\(gained) poeng"
+        }
+        if isRunClosed(c, runId) {
+            await clearFollowUps(run: runId)
+            let mine = c.steps.allSatisfy { ["done", "clean"].contains(stepKind($0.id, run: runId) ?? "") }
+            if c.bonus > 0 && mine {
+                let b = ChoreEntry(id: UUID().uuidString.lowercased(), chore: c.id + "-bonus", at: Day.nowISO(), task_id: nil,
+                                   log_day: today, run: runId, kind: "bonus", pts: c.bonus,
+                                   label: "Hele kjeden: " + (Chains.groups.first { $0.id == c.group }?.name ?? c.id).lowercased())
+                if await saveChore(b) { text += " · Kjeden fullført! +\(c.bonus) bonus" }
+            }
+        } else {
+            await scheduleFollowUp(c, run: runId)
+        }
+        publishWidget()
+        showUndo(text, nil, choreId: id)
+    }
+
+    /// Lagrer en rad i chore_log. Databasen gjør poengene om til en wins-rad («chore-<id>»).
+    private func saveChore(_ e: ChoreEntry) async -> Bool {
+        chores.insert(e, at: 0)
+        do {
+            try await API.shared.insert("chore_log", ["id": e.id, "chore": e.chore, "task_id": nn(e.task_id),
+                                                      "log_day": e.log_day, "run": nn(e.run), "kind": e.kind ?? "done",
+                                                      "pts": e.pts ?? 0, "label": nn(e.label)])
+        } catch {
+            chores.removeAll { $0.id == e.id }
+            self.error = "Kunne ikke lagre: \(error.localizedDescription)"
+            return false
+        }
+        if e.task_id == nil, let p = e.pts, p > 0 { wins.append(Win(id: "chore-" + e.id, d: e.log_day, pts: p)) }
+        return true
+    }
+
+    /// Legger inn en påminnelse om neste steg som ikke er gjort, synlig etter steget sin ventetid.
+    func scheduleFollowUp(_ c: Chain, run: String) async {
+        await clearFollowUps(run: run)
+        guard let next = c.steps.first(where: { stepKind($0.id, run: run) == nil }) else { return }
+        let at = Date().addingTimeInterval(TimeInterval(max(next.delay, 1) * 60))
+        let tid = Chains.taskId(run: run, step: next.id)
+        let day = Day.iso(at), kl = Self.hm(at)
+        let fields: [String: Any] = ["id": tid, "t": next.task, "w": "Neste steg i kjeden. Gjør du hele kjeden, får du bonus.",
+                                     "p": "hjem", "c": "Hjemme", "m": 5, "i": 1, "d": day, "kl": kl,
+                                     "origin": "kjede", "needs_triage": false]
+        do {
+            try await API.shared.insert("tasks", fields)
+            tasks.append(TaskRow(id: tid, t: next.task, p: "hjem", c: "Hjemme", m: 5, i: 1, d: day,
+                                 done: false, dropped: false, log: [], needs_triage: false,
+                                 created_at: Day.nowISO(), kl: kl))
+        } catch { return }
+        let content = UNMutableNotificationContent()
+        content.title = next.task
+        content.body = "Kjeden er ikke ferdig – gjør resten for bonus."
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, at.timeIntervalSinceNow), repeats: false)
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: tid, content: content, trigger: trigger))
+    }
+
+    /// Fjerner påminnelsene for en runde (oppgavene og varslene).
+    func clearFollowUps(run: String) async {
+        let prefix = "kjede-\(run.prefix(8))-"
+        let ids = tasks.filter { $0.id.hasPrefix(prefix) }.map { $0.id }
+        await removeFollowUps(ids)
+    }
+    /// Når en ny runde starter, fjernes påminnelser fra tidligere runder av samme kjede.
+    private func clearOldFollowUps(_ c: Chain) async {
+        let ids = tasks.filter { t in
+            guard let sid = Chains.stepId(fromTask: t.id) else { return false }
+            return c.steps.contains { $0.id == sid } && t.done != true && t.dropped != true
+        }.map { $0.id }
+        await removeFollowUps(ids)
+    }
+    private func removeFollowUps(_ ids: [String]) async {
+        guard !ids.isEmpty else { return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+        tasks.removeAll { ids.contains($0.id) }
+        for id in ids { try? await API.shared.delete("tasks", id: id) }
     }
 }

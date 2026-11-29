@@ -80,7 +80,6 @@ struct MainView: View {
         NavigationStack {
             List {
                 Section { HeroView() }
-                ChainsSection()
                 let open = store.openList()
                 let n = store.topCount(open)
                 Section(store.urgentCount(open) > 0 ? "Gjør disse først" : "Neste") {
@@ -144,6 +143,9 @@ struct MainView: View {
             }
             .toolbar {
                 // Vanlige ikonknapper havner i knapperaden på siden. Tallet for i dag tegnes inn i ikonet.
+                ForEach(Chains.groups, id: \.id) { g in
+                    ToolbarItem(placement: .topBarTrailing) { ChainToolbarButton(group: g) }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
                         Label("Innstillinger og historikk", systemImage: "ellipsis.circle")
@@ -750,6 +752,39 @@ struct StepChip: View {
                 Button { Task { await store.logStep(step.id, kind: "elisabeth") } } label: { Label("Elisabeth tok den", systemImage: "person.fill.checkmark") }
                 Button { Task { await store.logStep(step.id, kind: "na") } } label: { Label("Ikke aktuelt", systemImage: "xmark") }
             }
+        }
+    }
+}
+
+
+/// Knapp i sidemenyen. Trykk, så spretter stegene i kjeden ut som en liten meny ved knappen.
+struct ChainToolbarButton: View {
+    @EnvironmentObject var store: Store
+    let group: ChainGroup
+    @State private var open = false
+
+    var body: some View {
+        let n = store.groupStepsToday(group.id)
+        Button { open = true } label: {
+            Label { Text(group.name) } icon: { Image(uiImage: choreIcon(group.symbol, count: n)) }
+        }
+        .id("\(group.id)-\(n)")
+        .accessibilityValue(store.groupHasOpenRun(group.id) ? "ikke ferdig" : "\(n) i dag")
+        .popover(isPresented: $open, arrowEdge: .top) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(group.name).font(.headline)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(Chains.chains(in: group.id), id: \.id) { c in ChainRow(chain: c) }
+                    }
+                }
+                Text("Hold inne for «Var allerede ren», «Elisabeth tok den» eller «Ikke aktuelt».")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .frame(maxWidth: 360)
+            .environmentObject(store)
+            .presentationCompactAdaptation(.popover)
         }
     }
 }

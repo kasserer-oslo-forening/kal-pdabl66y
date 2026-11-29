@@ -648,6 +648,11 @@ extension Store {
             return c.steps.count > 1 && chores.contains { $0.run == r }
         }
     }
+    /// Antall steg i gruppen gjort i dag (tallet på knappen i sidemenyen).
+    func groupStepsToday(_ g: String) -> Int {
+        let ids = Set(Chains.chains(in: g).flatMap { $0.steps.map { $0.id } })
+        return chores.filter { ids.contains($0.chore) && $0.log_day == today && ($0.kind == "done" || $0.kind == "clean") }.count
+    }
     func bonusEarned(_ c: Chain, run: String?) -> Bool {
         guard let run else { return false }
         return chores.contains { $0.run == run && $0.kind == "bonus" }

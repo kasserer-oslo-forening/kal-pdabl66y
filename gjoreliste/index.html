@@ -65,7 +65,7 @@ nav.tabs .n{font:500 .72rem var(--mono);margin-left:5px;padding:1px 6px;border-r
 .log li .pts{font:600 .8rem var(--mono);color:var(--accent);margin-left:auto;white-space:nowrap}
 .log li .winsrc{font:500 .72rem var(--mono);color:var(--muted);font-style:normal}
 ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-li.card{display:grid;grid-template-columns:44px 1fr;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:10px;transition:opacity .3s,transform .3s}
+li.card{touch-action:pan-y;position:relative;display:grid;grid-template-columns:44px 1fr;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:10px;transition:opacity .3s,transform .3s}
 li.card.lead{border:2px solid var(--accent)}
 li.card.leaving{opacity:0;transform:translateX(24px)}
 .chk{width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;padding:0}
@@ -82,6 +82,11 @@ li.card.leaving{opacity:0;transform:translateX(24px)}
 .th .due{font-family:var(--mono);font-weight:500;font-size:.82rem;color:var(--muted);white-space:nowrap}
 .th .due.today{color:var(--crit)}.th .due.soon{color:var(--warn)}
 .add.top{margin-bottom:14px}
+li.card.swiping{transition:none;user-select:none;-webkit-user-select:none}
+ul.list{overflow-x:clip}
+li.card.sw-l{background:color-mix(in srgb,var(--crit) 16%,var(--surface))}li.card.sw-r{background:color-mix(in srgb,var(--warn) 18%,var(--surface))}
+li.card.sw-l::after,li.card.sw-r::after{position:absolute;top:50%;transform:translateY(-50%);font-weight:700;font-size:.82rem;pointer-events:none}
+li.card.sw-l::after{content:"Stryk ✕";right:12px;color:var(--crit)}li.card.sw-r::after{content:"↻ I morgen";left:12px;color:var(--warn)}
 .addx[hidden]{display:none}.addx{display:flex;gap:6px;margin:-8px 0 14px}.addx .btn{flex:1;min-height:44px}
 .meta .due.today{color:var(--crit)}
 .meta .due.soon{color:var(--warn)}
@@ -307,9 +312,24 @@ function put(id,patch,silent){
   S[id]=Object.assign({},prev,patch);
   Object.keys(S[id]).forEach(k=>{if(S[id][k]===null)delete S[id][k]});
   pushState(id,patch);
-  if(!silent)render();
+  if(!silent){
+    render();
+    // Alle handlinger kan angres. Viser ikke handlingen selv en boble med egen tekst, kommer en vanlig en.
+    const t0=Date.now();
+    setTimeout(()=>{if(toastAt>=t0)return;toast(putText(patch),()=>restore(id,prev))},0);
+  }
   return prev;
 }
+function putText(p){
+  if("star" in p)return p.star===1?"Merket som viktig.":p.star===-1?"Merket som kan vente.":"Merkingen er fjernet.";
+  if("kl" in p)return p.kl?"Vises fra kl. "+p.kl+".":"Klokkeslettet er fjernet.";
+  if(p.done===null||p.drop===null)return "Satt tilbake i lista.";
+  if(p.done)return "Gjort.";
+  if("deleg" in p&&!p.deleg)return "Tilbake til deg.";
+  if(p.snooze)return "Utsatt til "+fmt(p.snooze)+".";
+  return "Endret.";
+}
+async function removeTask(id){delete ROWS.tasks[id];rebuild();render();await sb.from("tasks").delete().eq("id",id)}
 function restore(id,prev){const cur=st(id),patch={};STATE_KEYS.forEach(k=>{patch[k]=k in prev?prev[k]:null});Object.keys(cur).forEach(k=>{if(!(k in prev))patch[k]=null});S[id]=Object.assign({},prev);pushState(id,patch);render()}
 
 /* ---------- utvalg ---------- */
@@ -376,13 +396,15 @@ function confetti(){
   for(let i=0;i<26;i++){const p=document.createElement("i");p.style.left=(10+Math.random()*80)+"%";p.style.background=cols[i%cols.length];p.style.setProperty("--x",(Math.random()*240-120)+"px");p.style.animationDelay=(Math.random()*.25)+"s";c.appendChild(p)}
   document.body.appendChild(c);setTimeout(()=>c.remove(),1800);
 }
-let toastT=null;
+let toastT=null,toastAt=0;
+/* Angre-boblen nederst står i tre sekunder, som i e-postappene. */
 function toast(msg,undo){
+  toastAt=Date.now();
   document.querySelectorAll(".toast").forEach(x=>x.remove());clearTimeout(toastT);
   const t=document.createElement("div");t.className="toast";t.setAttribute("role","status");
   t.innerHTML="<span>"+esc(msg)+"</span>";
   if(undo){const b=document.createElement("button");b.textContent="Angre";b.onclick=()=>{undo();t.remove()};t.appendChild(b)}
-  document.body.appendChild(t);toastT=setTimeout(()=>t.remove(),6000);
+  document.body.appendChild(t);toastT=setTimeout(()=>t.remove(),3000);
 }
 
 /* ---------- handlinger ---------- */
@@ -404,11 +426,31 @@ function complete(t,li){
   };
   if(li&&!matchMedia("(prefers-reduced-motion: reduce)").matches){li.classList.add("leaving");li.querySelector(".chk").classList.add("on");setTimeout(go,300)}else go();
 }
+/* Sveip: til venstre stryker, til høyre utsetter til i morgen. Et raskt eller langt sveip utfører det med en gang. */
+function swipeable(li,t){
+  let x0=0,y0=0,dx=0,t0=0,on=false,locked=false;
+  const reset=()=>{li.style.transform="";li.style.removeProperty("--sw");li.classList.remove("sw-l","sw-r","swiping")};
+  li.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button!==0)return;if(e.target.closest("button,input,a,textarea,select,.more"))return;x0=e.clientX;y0=e.clientY;dx=0;t0=performance.now();on=true;locked=false});
+  li.addEventListener("pointermove",e=>{if(!on)return;const mx=e.clientX-x0,my=e.clientY-y0;
+    if(!locked){if(Math.abs(my)>10&&Math.abs(my)>Math.abs(mx)){on=false;return}if(Math.abs(mx)<10)return;locked=true;li.classList.add("swiping");try{li.setPointerCapture(e.pointerId)}catch(_){}}
+    dx=mx;li.style.transform="translateX("+dx+"px)";li.classList.toggle("sw-l",dx<0);li.classList.toggle("sw-r",dx>0)});
+  const end=()=>{if(!on)return;on=false;if(!locked){reset();return}
+    const w=li.offsetWidth,v=Math.abs(dx)/Math.max(1,performance.now()-t0);
+    const go=Math.abs(dx)>w*0.3||(v>0.5&&Math.abs(dx)>50);
+    const eat=ev=>{ev.stopPropagation();ev.preventDefault()};
+    li.addEventListener("click",eat,{capture:true,once:true});setTimeout(()=>li.removeEventListener("click",eat,{capture:true}),400);
+    if(!go){li.style.transition="transform .2s";reset();setTimeout(()=>li.style.transition="",220);return}
+    li.style.transition="transform .2s,opacity .2s";li.style.transform="translateX("+(dx<0?-w:w)+"px)";li.style.opacity="0";
+    setTimeout(()=>{if(dx<0){const p=put(t.id,{drop:true,doneAt:new Date().toISOString()},true);render();toast("Strøket.",()=>restore(t.id,p))}
+      else{const to=add(TODAY,1);const p=t.purrDeleg?put(t.id,{delegPurr:to},true):put(t.id,{snooze:to},true);render();toast("Utsatt til i morgen.",()=>restore(t.id,p))}},200)};
+  li.addEventListener("pointerup",end);li.addEventListener("pointercancel",()=>{on=false;reset()});
+}
 function card(t,lead){
   const s=st(t.id),d=dueOf(t);
   const li=document.createElement("li");li.className="card"+(lead?" lead":"");li.dataset.id=t.id;
   const chk=document.createElement("button");chk.className="chk";chk.setAttribute("aria-label",t.purr||t.purrDeleg?"Merk som purret":"Merk som gjort");
   chk.onclick=e=>{e.stopPropagation();complete(t,li)};
+  swipeable(li,t);
   const main=document.createElement("div");main.className="main";main.tabIndex=0;main.setAttribute("role","button");main.setAttribute("aria-expanded",openId===t.id);
   let dueTxt="",dueCls="";
   if(d){const k=diff(d,TODAY);dueTxt=k<=0?"i dag":k===1?"i morgen":fmt(d);dueCls=k<=0?"today":k<=2?"soon":""}
@@ -423,7 +465,7 @@ function card(t,lead){
     {const cb=ctxBox(t.id);if(cb)more.appendChild(cb)}
     {const lab=document.createElement("label");lab.style.cssText="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)";lab.onclick=e=>e.stopPropagation();
      lab.innerHTML='Ikke før kl. <input type="time" step="300" style="font:inherit;padding:4px 6px"> <small>(tom = når som helst)</small>';
-     const inp=lab.querySelector("input");inp.value=s.kl||"";inp.onchange=()=>{const v=inp.value||null;S[t.id]=Object.assign({},st(t.id));if(v)S[t.id].kl=v;else delete S[t.id].kl;pushState(t.id,{kl:v});render()};more.appendChild(lab)}
+     const inp=lab.querySelector("input");inp.value=s.kl||"";inp.onchange=()=>{const v=inp.value||null;const pk=Object.assign({},st(t.id));setTimeout(()=>toast(v?"Vises fra kl. "+v+".":"Klokkeslettet er fjernet.",()=>restore(t.id,pk)),0);S[t.id]=Object.assign({},st(t.id));if(v)S[t.id].kl=v;else delete S[t.id].kl;pushState(t.id,{kl:v});render()};more.appendChild(lab)}
     const a=document.createElement("div");a.className="acts";
     const B=(txt,fn,cls)=>{const b=document.createElement("button");b.className="btn "+(cls||"");b.textContent=txt;b.onclick=e=>{e.stopPropagation();fn()};a.appendChild(b);return b};
     if(t.purr){
@@ -575,10 +617,10 @@ function vNaa(root){
     const {error}=await sb.from("tasks").insert(row);
     if(error){inp.value=v;toast("Kunne ikke lagre: "+error.message);return}
     addRow("tasks",Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},row));
-    if(mode==="done"){const t=allTasks().find(x=>x.id===id);if(t){complete(t);return}}
+    if(mode==="done"){const t=allTasks().find(x=>x.id===id);if(t){complete(t);toast("Lagt til og gjort.",()=>removeTask(id));return}}
     render();
     if(mode==="next"){const n=document.getElementById("newt");if(n)n.focus()}
-    toast("Lagt til.")};
+    toast("Lagt til.",()=>removeTask(id))};
   a.onsubmit=e=>{e.preventDefault();addNew("close")};
   ax.querySelectorAll("button").forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onmousedown=e=>e.preventDefault();b.onclick=()=>addNew(b.dataset.m)});
   inp.onfocus=()=>{ax.hidden=false};inp.onblur=()=>{setTimeout(()=>{if(document.activeElement!==inp)ax.hidden=true},200)};

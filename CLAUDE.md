@@ -12,6 +12,7 @@ Flere Claude-chatter jobber i dette repoet samtidig, gjerne én per app. Jobb ba
 | Jobb | `jobb-ios/` | – | `jobb-ios.yml` | `no.sparhell.jobb` |
 | Almanakk (kalender) | `almanakk-ios/` | – | `almanakk-ios.yml` | `no.sparhell.almanakk` |
 | Brev (e-post) | `brev-ios/` | `brev/` | `brev-ios.yml` | `no.sparhell.brev` |
+| Budsjett | `budsjett-ios/` | – | `budsjett-ios.yml` | `no.sparhell.budsjett` |
 
 `novrlf4snrcbjik7bnan/` er turnusfiler (.ics) med en hemmelig mappesti. Ikke endre navnet og ikke lenk til den.
 
@@ -53,6 +54,7 @@ Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det g
 
 ## Supabase
 - Alle appene bruker prosjektet `gjoreliste` (`oqdjxiokzjepznvhbvkn`, eu-north-1).
+- Budsjett-appen bruker det private skjemaet `budsjett` (ikke PostgREST) via Edge-funksjonen `budsjett`. Se `budsjett-ios/README.md`.
 - Tabeller: `tasks`, `waiting`, `events`, `meetings`, `projects`, `wins`, `ctx`, `notes`, `config`, `tody`, `chore_log`, `oppgaveforslag`, `kjoringer`, `endringslogg`, `referat_sessions`, `referat_settings`.
 - Radtilgang (RLS) er på for alle tabeller. Nye tabeller skal ha RLS med policyen `owner_all` (`is_owner()`), som de andre.
 - `endringslogg` fylles av triggere og skiller Tor (`aktor = 'tor'`, fra appene) fra Claude (`'claude'`, SQL direkte). Legg nye tabeller som Tor endrer fra appene inn i den, med trigger på `logg_endring()`.

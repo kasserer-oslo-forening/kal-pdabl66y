@@ -82,6 +82,7 @@ li.card.leaving{opacity:0;transform:translateX(24px)}
 .th .due{font-family:var(--mono);font-weight:500;font-size:.82rem;color:var(--muted);white-space:nowrap}
 .th .due.today{color:var(--crit)}.th .due.soon{color:var(--warn)}
 .add.top{margin-bottom:14px}
+.addx[hidden]{display:none}.addx{display:flex;gap:6px;margin:-8px 0 14px}.addx .btn{flex:1;min-height:44px}
 .meta .due.today{color:var(--crit)}
 .meta .due.soon{color:var(--warn)}
 .meta .star{color:var(--star)}
@@ -562,14 +563,26 @@ function vNotat(root){
 }
 
 function vNaa(root){
-  // legg til
-  const a=document.createElement("form");a.className="add top";a.innerHTML='<input id="newt" placeholder="Noe du må huske? Skriv det inn her" aria-label="Ny oppgave" maxlength="200"><button class="btn primary">Legg til</button>';
-  a.onsubmit=async e=>{e.preventDefault();const inp=a.querySelector("input");const v=inp.value.trim();if(!v)return;const id="u"+Date.now().toString(36);
+  // legg til. Enter/«Legg til» lukker tastaturet. Mens du skriver: «Gjort med en gang» og «Neste».
+  const a=document.createElement("form");a.className="add top";a.innerHTML='<input id="newt" placeholder="Noe du må huske?" aria-label="Ny oppgave" maxlength="200" enterkeyhint="done"><button class="btn primary">Legg til</button>';
+  const ax=document.createElement("div");ax.className="addx";ax.hidden=true;
+  ax.innerHTML='<button type="button" class="btn" data-m="done">✓ Gjort med en gang</button><button type="button" class="btn" data-m="next">+ Neste</button>';
+  const inp=a.querySelector("input");
+  const addNew=async mode=>{const v=inp.value.trim();if(!v)return;const id="u"+Date.now().toString(36);
     const row={id,t:v,p:"inn",i:1,m:0,needs_triage:true,origin:"web"};
+    inp.value="";
+    if(mode==="next")inp.focus();else inp.blur();
     const {error}=await sb.from("tasks").insert(row);
-    if(error){toast("Kunne ikke lagre: "+error.message);return}
-    inp.value="";addRow("tasks",Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},row));render();toast("Lagt til.")};
-  root.appendChild(a);
+    if(error){inp.value=v;toast("Kunne ikke lagre: "+error.message);return}
+    addRow("tasks",Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},row));
+    if(mode==="done"){const t=allTasks().find(x=>x.id===id);if(t){complete(t);return}}
+    render();
+    if(mode==="next"){const n=document.getElementById("newt");if(n)n.focus()}
+    toast("Lagt til.")};
+  a.onsubmit=e=>{e.preventDefault();addNew("close")};
+  ax.querySelectorAll("button").forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onmousedown=e=>e.preventDefault();b.onclick=()=>addNew(b.dataset.m)});
+  inp.onfocus=()=>{ax.hidden=false};inp.onblur=()=>{setTimeout(()=>{if(document.activeElement!==inp)ax.hidden=true},200)};
+  root.appendChild(a);root.appendChild(ax);
   (DATA.meetings||[]).filter(m=>diff(m.d,TODAY)>=0&&diff(m.d,TODAY)<=(m.brief?7:1)&&!meetOver(m)&&DATA.tasks.some(t=>t.mt===m.id&&!st(t.id).done&&!st(t.id).drop)).forEach(m=>meetBlock(root,m));
   const all=openList(), list=all;
   const urgent=list.filter(t=>bucket(t)===0).length;

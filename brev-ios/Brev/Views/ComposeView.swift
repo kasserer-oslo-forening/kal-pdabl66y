@@ -12,7 +12,9 @@ struct ComposeView: View {
     @State private var confirmCancel = false
     @FocusState private var focus: Field?
 
-    private enum Field { case to, subject, body }
+    private enum Field { case to, cc, subject, body }
+    @ObservedObject private var directory = ContactDirectory.shared
+    @State private var history: [(name: String, address: String)] = []
 
     init(context: ComposeContext) {
         _context = State(initialValue: context)
@@ -47,14 +49,21 @@ struct ComposeView: View {
                         Button("Kopi") { showCc = true }.font(.caption)
                     }
                 }
+                if focus == .to, !suggestions(for: context.to).isEmpty {
+                    suggestionList(suggestions(for: context.to)) { context.to = $0 }
+                } else {
                 if showCc {
                     field("Kopi") {
                         TextField("", text: $context.cc)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                            .focused($focus, equals: .cc)
                     }
                 }
+                if focus == .cc, !suggestions(for: context.cc).isEmpty {
+                    suggestionList(suggestions(for: context.cc)) { context.cc = $0 }
+                } else {
                 if accounts.active.count > 1 {
                     field("Fra") {
                         Picker("Fra", selection: Binding(
@@ -77,6 +86,12 @@ struct ComposeView: View {
                     .focused($focus, equals: .body)
                     .padding(.horizontal, 12)
                     .scrollContentBackground(.hidden)
+                }
+                }
+            }
+            .task {
+                history = mail.peopleHistory()
+                await directory.refresh(accounts: accounts.active)
             }
             .navigationTitle(context.subject.isEmpty ? "Ny e-post" : context.subject)
             .navigationBarTitleDisplayMode(.inline)
@@ -178,6 +193,37 @@ struct ComposeView: View {
         guard let account, let email = buildEmail(account) else { return }
         mail.queueSend(email, from: account.id, context: context)
         dismiss()
+    }
+
+    // MARK: Adresseforslag (som Spark)
+
+    private func suggestions(for text: String) -> [ContactDirectory.Contact] {
+        let already = Set(Self.addresses(context.to + "," + context.cc).map { $0.lowercased() })
+        return directory.suggestions(for: text, history: history, exclude: already)
+    }
+
+    private func suggestionList(_ list: [ContactDirectory.Contact], apply: @escaping (String) -> Void) -> some View {
+        List(list, id: \.address) { contact in
+            Button {
+                let current = focus == .cc ? context.cc : context.to
+                apply(ContactDirectory.complete(current, with: contact))
+            } label: {
+                HStack(spacing: 12) {
+                    Avatar(name: contact.name.isEmpty ? contact.address : contact.name, key: contact.address, size: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(contact.name.isEmpty ? contact.address : contact.name)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                        if !contact.name.isEmpty {
+                            Text(contact.address).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .listStyle(.plain)
     }
 
     static func addresses(_ text: String) -> [String] {

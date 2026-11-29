@@ -293,6 +293,20 @@ final class MailStore: ObservableObject {
             .prefix(limit).map { $0 }
     }
 
+    /// Alle avsendere og mottakere i e-posten som er lastet (én oppføring per gang, så de du ofte
+    /// har e-post med teller mest). Brukes til adresseforslag i skrivevinduet.
+    func peopleHistory() -> [(name: String, address: String)] {
+        var list: [(name: String, address: String)] = []
+        for item in items + folderItems.values.flatMap({ $0 }) {
+            list.append((item.senderName, item.senderAddress))
+            for a in MailItem.all(item.info.toAddresses) + MailItem.all(item.info.ccAddresses) {
+                list.append((a.name ?? "", a.address))
+            }
+        }
+        let own = Set(accounts.accounts.map { $0.email.lowercased() })
+        return list.filter { !$0.address.isEmpty && !own.contains($0.address.lowercased()) }
+    }
+
     /// Søketeksten for «e-post fra denne personen»: navnet i hermetegn, som Spark viser det
     static func fromToken(name: String, address: String) -> String {
         let clean = name.trimmingCharacters(in: CharacterSet(charactersIn: "\" "))

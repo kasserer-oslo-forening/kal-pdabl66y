@@ -86,3 +86,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Varselet viser avsender, emne og omtrent fire linjer tekst (som Spark). Teksten hentes før varselet vises, så det endrer ikke størrelse når du holder inne. Brev har ingen egen varselutvidelse som laster noe etterpå, så knappene står stille.
 - Hold inne et varsel for **Arkiver** og **Svar** (hurtigsvar). Svaret får Sv:-emne, signatur og sitat, og sendes fra «Svar og send fra»-kontoen. Feiler sendingen, får du et eget varsel om det.
 - Brede nyhetsbrev skaleres ned til skjermbredden, som i Mail.
+
+## Adresseforslag og knapper nederst (0.15)
+- Når du skriver i Til eller Kopi, foreslår Brev adresser (som Spark). Forslagene kommer fra avsendere og mottakere i e-posten din, kontaktene på telefonen og Google-kontaktene (både kontakter og «Andre kontakter», altså folk du har sendt e-post til fra Gmail). De du ofte har e-post med, kommer først. Trykk på et forslag for å legge til adressen.
+- Google-kontaktene krever People API i Google Cloud-prosjektet brev-516113, og at Gmail-kontoen logger inn med Google på nytt én gang (Innstillinger → kontoen → Logg inn med Google), så Brev får lese kontaktene.
+- I lesevisningen ligger tilbake øverst, og svar, arkiver og «…» samlet nederst i sidemenyen.

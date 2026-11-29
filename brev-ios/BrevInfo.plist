@@ -10,6 +10,8 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<key>NSContactsUsageDescription</key>
+	<string>Brev foreslår adresser fra kontaktene dine når du skriver e-post.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Brev bruker posisjonen din til å vise været fra Yr i kalenderen.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

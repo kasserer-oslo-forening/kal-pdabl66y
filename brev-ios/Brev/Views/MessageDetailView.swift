@@ -192,20 +192,20 @@ struct MessageDetailView: View {
 
     // MARK: Verktøylinje
 
-    /// Bare arkiver og svar som egne knapper (tilbake gir systemet); resten ligger i «…»-menyen.
+    /// Tilbake øverst (gir systemet); svar, arkiver og «…» samlet nederst, der tommelen er (som Spark).
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .bottomBar) {
             if let item {
-                Button {
-                    act(on: item) { await mail.archive(item) }
-                } label: { Image(systemName: "archivebox") }
-                .accessibilityLabel("Arkiver")
-
                 Button { compose = .reply(item, message, all: false) } label: {
                     Image(systemName: "arrowshape.turn.up.left")
                 }
                 .accessibilityLabel("Svar")
+
+                Button {
+                    act(on: item) { await mail.archive(item) }
+                } label: { Image(systemName: "archivebox") }
+                .accessibilityLabel("Arkiver")
 
                 Menu {
                     Section {

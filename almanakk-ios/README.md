@@ -5,6 +5,7 @@ Henter rett fra Google-kalenderne til kontoene som er logget inn (flere Google-k
 ## Innhold
 - Månedsvisning med ukenummer, bånd for heldags- og flerdagshendelser, vær fra Yr og valg av hvor mange uker som vises.
 - Kalendersett, hendelseskort, redigering med gjentakelse og invitasjoner, varsler.
+- **Søk** (fra 0.8): forstørrelsesglasset øverst. Søker i tittel, sted, notat og deltakere, fem år tilbake og to år fram, i kalenderne i settet som vises. Treff blant det som alt er hentet vises med en gang; resten kommer fra Google etter et øyeblikk. Kommende hendelser først, så «Tidligere».
 - «Skjul bursdager»: skjuler hendelser med «bursdag» i navnet eller beskrivelsen.
 - **Widgets** (fra 0.4):
   - Hjemskjermen: «Hendelsesliste» (liten, middels og stor). Velg kalendersett («Som i appen», «Alle kalendere» eller et sett) og om været skal vises.

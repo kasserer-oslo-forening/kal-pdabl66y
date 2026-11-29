@@ -47,6 +47,7 @@ struct RootView: View {
     @State private var newEvent: EventDraft?
     @State private var showSets = false
     @State private var showSettings = false
+    @State private var showSearch = false
 
     var body: some View {
         Group {
@@ -59,6 +60,11 @@ struct RootView: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             // Sidemenyen ovenfra: kalendersett, innstillinger, ny hendelse
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
+                                    .accessibilityLabel("Søk")
+                            }
+                            ToolbarSpacer(.fixed, placement: .topBarTrailing)
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button { showSets = true } label: { Image(systemName: "square.stack.3d.up") }
                                     .accessibilityLabel("Kalendersett: \(calendar.activeSetName)")
@@ -74,6 +80,7 @@ struct RootView: View {
                                     .accessibilityLabel("Ny hendelse")
                             }
                         }
+                        .navigationDestination(isPresented: $showSearch) { EventSearchView() }
                         .sheet(isPresented: $showSets) { CalendarsSheet() }
                         .sheet(isPresented: $showSettings) { SettingsView() }
                 }

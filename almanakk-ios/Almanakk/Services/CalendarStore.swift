@@ -62,11 +62,72 @@ final class CalendarStore: ObservableObject {
     var activeSetName: String { activeSet?.name ?? "Alle kalendere" }
 
     func events(on day: Date) -> [CalEvent] {
-        var list = byDay[CalendarMath.cal.startOfDay(for: day)] ?? []
-        if settings.hideBirthdays { list.removeAll(where: \.isBirthday) }
-        guard let set = activeSet else { return list }
-        let keys = Set(set.calendarKeys)
-        return list.filter { keys.contains($0.calendarKey) }
+        (byDay[CalendarMath.cal.startOfDay(for: day)] ?? []).filter(isVisible)
+    }
+
+    /// Om en hendelse vises: kalendersettet og «Skjul bursdager» gjelder
+    func isVisible(_ event: CalEvent) -> Bool {
+        if settings.hideBirthdays && event.isBirthday { return false }
+        guard let set = activeSet else { return true }
+        return set.calendarKeys.contains(event.calendarKey)
+    }
+
+    // MARK: Søk
+
+    /// Treff blant hendelsene som allerede er hentet (vises med en gang mens du skriver)
+    func localMatches(_ text: String) -> [CalEvent] {
+        let words = Self.words(text)
+        guard !words.isEmpty else { return [] }
+        return allEvents.values.filter { isVisible($0) && Self.matches($0, words) }
+    }
+
+    /// Søker hos Google i alle kalenderne som vises: fem år tilbake og to år fram.
+    /// Treffene legges i hurtiglageret, så hendelseskortet kan åpne dem.
+    func search(_ text: String) async throws -> [CalEvent] {
+        let words = Self.words(text)
+        guard !words.isEmpty else { return [] }
+        await loadCalendarsIfNeeded()
+        let now = Date()
+        let past = CalendarMath.add(.year, -5, to: now)
+        let future = CalendarMath.add(.year, 2, to: now)
+        let list = calendars.filter { cal in activeSet.map { $0.calendarKeys.contains(cal.id) } ?? true }
+        var found: [CalEvent] = []
+        var failures = 0
+        await withTaskGroup(of: [CalEvent]?.self) { group in
+            for c in list {
+                group.addTask {
+                    // Fram i tid og bakover hver for seg, så en ukentlig serie ikke fyller opp alle plassene
+                    async let ahead = GoogleCalendarAPI.search(text, in: c, from: now, to: future, limit: 250)
+                    async let behind = GoogleCalendarAPI.search(text, in: c, from: past, to: now, limit: 2500)
+                    guard let a = try? await ahead, let b = try? await behind else { return nil }
+                    return a + b.suffix(250)
+                }
+            }
+            for await events in group {
+                if let events { found += events } else { failures += 1 }
+            }
+        }
+        if failures > 0 && failures == list.count { throw CalendarAPIError.server("søket feilet") }
+        // Google søker også i deltakere; behold bare treff der alle ordene finnes et sted
+        let hits = found.filter { isVisible($0) && Self.matches($0, words, includeAttendees: true) }
+        var added = false
+        for e in hits where allEvents[e.id] == nil {
+            allEvents[e.id] = e
+            added = true
+        }
+        if added { rebuild() }
+        return hits
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
+    private static func matches(_ e: CalEvent, _ words: [String], includeAttendees: Bool = false) -> Bool {
+        var fields = [e.title, e.location ?? "", e.notes ?? ""]
+        if includeAttendees { fields += e.attendees.flatMap { [$0.email, $0.name ?? ""] } }
+        let haystack = fields.joined(separator: " ")
+        return words.allSatisfy { haystack.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
 
     func event(_ id: String) -> CalEvent? { allEvents[id] }

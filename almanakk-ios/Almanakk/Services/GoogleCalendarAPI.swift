@@ -106,6 +106,22 @@ enum GoogleCalendarAPI {
         return result
     }
 
+    /// Søk i én kalender. Google søker i tittel, beskrivelse, sted og deltakere.
+    static func search(_ text: String, in calendar: GCalendar, from: Date, to: Date, limit: Int) async throws -> [CalEvent] {
+        struct Page: Decodable { let items: [EventDTO]? }
+        let query = [
+            URLQueryItem(name: "q", value: text),
+            URLQueryItem(name: "timeMin", value: iso.string(from: from)),
+            URLQueryItem(name: "timeMax", value: iso.string(from: to)),
+            URLQueryItem(name: "singleEvents", value: "true"),
+            URLQueryItem(name: "orderBy", value: "startTime"),
+            URLQueryItem(name: "maxResults", value: String(limit))
+        ]
+        let data = try await request(calendar.accountID, path: eventsPath(calendar), query: query)
+        let page = try JSONDecoder().decode(Page.self, from: data)
+        return (page.items ?? []).compactMap { event($0, in: calendar) }
+    }
+
     /// Henter én hendelse (brukes for «hovedhendelsen» i en gjentakende serie). Gir også gjentakelsesreglene.
     static func get(_ eventID: String, in calendar: GCalendar) async throws -> (event: CalEvent, recurrence: [String]) {
         let data = try await request(calendar.accountID, path: eventsPath(calendar) + "/" + encode(eventID))

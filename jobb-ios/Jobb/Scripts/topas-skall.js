@@ -172,6 +172,9 @@
   .alarmset { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 13px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
   .alarmset .grow { font-size: 13px; opacity: .85; }
   .alarmok { display: block; width: 100%; text-align: left; border: 0; font: inherit; padding: 11px 14px; margin: 0 0 10px; border-radius: 12px; background: rgba(52,199,89,.22); color: var(--tx); font-size: 15px; font-weight: 600; }
+  .lokwrap { margin: 0 0 10px; } .lokwrap .lokban { margin: 0; }
+  .lokmeta { display: flex; align-items: center; gap: 8px; padding: 6px 4px 0; font-size: 13px; color: var(--mut, #888); }
+  .lokmeta .tk { min-height: 36px; }
   .lokban { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 11px 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 15px; }
   .info { background: var(--surf); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
   .irow { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
@@ -526,8 +529,10 @@
     if (inf.lok) {
       const l = inf.lok;
       h += `<div class="irow"><span class="ilab">Lok</span><span class="grow"><b>${esc(l.tekst || '')}</b>${l.sted ? `<div class="xs mut" style="white-space:pre-line">${esc(l.sted)}</div>` : ''}${l.kilde ? `<div class="xs dim">${esc(l.kilde)}</div>` : ''}</span>${l.kart ? `<button class="tk sm" data-act="kart" data-v="${esc(l.kart)}">Kart</button>` : ''}</div>`;
+      h += lokMeta(inf);
     } else if (APP) {
       h += `<div class="irow"><span class="ilab">Lok</span><span class="grow mut sm">${esc(inf.lokStatus || 'Leter i vendingslista …')}</span></div>`;
+      if (inf.lokStatus) h += lokMeta(inf);
     }
     const v = inf.vogn;
     if (v) {
@@ -546,23 +551,47 @@
   // Alarmer før oppmøte (appen setter dem med AlarmKit). Vises når det er under 24 t til jobb.
   // Alltid to: den dempede, og en med vanlig alarmlyd 5 min etter. Ved nattevakt (oppmøte
   // 20:00–03:59) foreslås 2 t før, ellers 1 t. Selve valget tas i en dialog i appen.
-  function nextDutyStart() {
-    const t0 = now();
-    let best = null;
+  // Arbeidsøkter: oppgaver med under 3 t mellomrom hører sammen. Et delt dagsverk (f.eks. ut
+  // til KRS, hvile, og retur neste dag) blir da to økter, og alarm for returen vises først når
+  // du er framme. Lange oppgaver som ikke er kjøring (hvile/overnatting) teller ikke.
+  function workBlocks() {
+    const iv = [], seen = new Set();
     for (const k of ['prev', 'curr', 'next']) {
       const p = S.plan && S.plan[k];
       for (const d of (p && p.dutyAggregates) || []) {
-        const st = new Date(d.startTime);
-        if (st > t0 && (!best || st < best.st)) best = { st, duty: d.dutyId, from: shortName(d.startStationName) };
+        const key = d.dutyId + '|' + d.startTime;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const ts = (d.taskAggregates || []).filter((t) => t.type === 'DRIVING.TRAIN' || new Date(t.endTime) - new Date(t.startTime) < 3 * 3600e3)
+          .map((t) => ({ st: new Date(t.startTime), en: new Date(t.endTime) })).sort((a, b) => a.st - b.st);
+        const ds = new Date(d.startTime), de = new Date(d.endTime);
+        if (!ts.length) { iv.push({ st: ds, en: de, duty: d.dutyId, from: shortName(d.startStationName) }); continue; }
+        ts[0].st = ds < ts[0].st ? ds : ts[0].st;   // oppmøtet hører til første økt
+        ts[0].duty = d.dutyId; ts[0].from = shortName(d.startStationName);
+        if (de - ts[ts.length - 1].en < 3 * 3600e3 && de > ts[ts.length - 1].en) ts[ts.length - 1].en = de;
+        iv.push(...ts.map((t) => ({ ...t, duty: d.dutyId })));
       }
     }
-    return best;
+    iv.sort((a, b) => a.st - b.st);
+    const blocks = [];
+    for (const x of iv) {
+      const b = blocks[blocks.length - 1];
+      if (b && x.st - b.en < 3 * 3600e3) { if (x.en > b.en) b.en = x.en; }
+      else blocks.push({ st: x.st, en: x.en, duty: x.duty, from: x.from || '' });
+    }
+    return blocks;
+  }
+  function blockOf(iso) {
+    const t = new Date(iso);
+    return workBlocks().find((b) => b.st <= t && t <= b.en) || null;
   }
   function isNightShift(st) { const h = parseInt(hm(st.toISOString()), 10); return h >= 20 || h < 4; }
   function alarmBanner() {
     if (!APP) return '';
-    const n = nextDutyStart();
-    if (!n || n.st - now() > 24 * 3600e3) return '';
+    const bl = workBlocks(), t0 = now();
+    if (bl.some((b) => b.st <= t0 && t0 < b.en)) return '';   // på jobb nå: vent til du er framme
+    const n = bl.find((b) => b.st > t0);
+    if (!n || n.st - t0 > 24 * 3600e3) return '';
     const a = S.alarm;
     if (a && a.satt && a.oppmote && Math.abs(new Date(a.oppmote) - n.st) < 60e3) {
       const lead = Math.round((n.st - new Date(a.tid)) / 3600e3);
@@ -574,15 +603,24 @@
     if (at <= now()) return '';
     const at2 = new Date(at.getTime() + 5 * 60e3);
     const tittel = `Jobb kl. ${hm(n.st.toISOString())}${n.duty ? ' – dagsverk ' + n.duty : ''}${n.from ? ', ' + n.from : ''}`;
-    return `<button class="alarmset" data-act="alarm" data-v="${esc(n.st.toISOString())}" data-natt="${natt ? 1 : 0}" data-title="${esc(tittel)}"><b>Sett alarmer kl. ${hm(at.toISOString())} og ${hm(at2.toISOString())}</b><span class="grow">${lead} t før ${natt ? 'nattevakt' : 'oppmøte'} ${hm(n.st.toISOString())} · nr. 2 med vanlig lyd</span>›</button>`;
+    return `<button class="alarmset" data-act="alarm" data-v="${esc(n.st.toISOString())}" data-natt="${natt ? 1 : 0}" data-title="${esc(tittel)}"><b>Sett alarmer kl. ${hm(at.toISOString())} og ${hm(at2.toISOString())}</b><span class="grow">${lead} t før ${natt ? 'nattevakt' : 'oppmøte'} ${hm(n.st.toISOString())} · nr. 2 fem min etter</span>›</button>`;
   }
 
   // Dagsverk-siden: hvilket lok du skal ha til neste tog, og hvor det står
   function lokBanner() {
     const t = pickTrain();
-    const l = t && S.info[t.id] && S.info[t.id].lok;
-    if (!l) return '';
-    return `<button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow"><b>${esc(t.id)}: ${esc(l.tekst)}</b>${l.sted ? `<div class="xs" style="white-space:pre-line">${esc(l.sted)}</div>` : ''}</span>›</button>`;
+    const inf = t && S.info[t.id];
+    const l = inf && inf.lok;
+    if (!l && !(inf && inf.lokStatus)) return '';
+    const main = l ? `<b>${esc(t.id)}: ${esc(l.tekst)}</b>${l.sted ? `<div class="xs" style="white-space:pre-line">${esc(l.sted)}</div>` : ''}`
+                   : `<b>${esc(t.id)}: lok ikke funnet</b><div class="xs">${esc(inf.lokStatus)}</div>`;
+    return `<div class="lokwrap"><button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow">${main}</span>›</button>${lokMeta(inf)}</div>`;
+  }
+  // «Oppdatert 19:42» og knapp for å lese lokparkering på nytt
+  function lokMeta(inf) {
+    if (!APP || !inf) return '';
+    const txt = inf.lokHenter ? 'Henter lokparkering …' : inf.lokHentet ? `Lokparkering lest ${esc(inf.lokHentet)}` : '';
+    return `<div class="lokmeta"><span class="grow">${txt}</span><button class="tk sm" data-act="lokrefresh" ${inf.lokHenter ? 'disabled' : ''} aria-label="Hent lokparkering på nytt">↻ Hent på nytt</button></div>`;
   }
 
   // Resten av dagsverket etter dette toget
@@ -836,7 +874,7 @@
     if (!APP) return;
     const t0 = now();
     const list = allDrives().filter((x) => new Date(x.t.endTime) > t0).slice(0, 4)
-      .map((x) => ({ id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime }));
+      .map((x) => { const b = blockOf(x.t.startTime); return { id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime, oppmote: b ? b.st.toISOString() : '' }; });
     const key = JSON.stringify(list);
     if (key !== lastToldNext && list.length) { lastToldNext = key; toApp({ next: list }); }
   }
@@ -854,6 +892,7 @@
     else if (a === 'togmeny') { S.togMeny = !S.togMeny; render(); }
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
+    else if (a === 'lokrefresh') { toApp({ lokRefresh: true }); }
     else if (a === 'alarmliste') { toApp({ alarmliste: true }); }
     else if (a === 'alarm') { toApp({ alarm: v, natt: b.dataset.natt === '1', tittel: b.dataset.title || 'Jobb' }); }
     else if (a === 'togfane') { S.togFane = v; render(); refresh(false); }

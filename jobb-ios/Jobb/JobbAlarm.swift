@@ -4,11 +4,10 @@ import AlarmKit
 import ActivityKit
 
 /// Alarmer før oppmøte, satt med AlarmKit (ringer som en vanlig vekkeklokke, også i stille modus).
-/// Det settes alltid to:
-///  1. den dempede lyden «jobbalarm.wav» (spilt inn svakere – apper kan ikke stille volumet selv,
-///     så den spilles i forhold til alarmvolumet på telefonen),
-///  2. fem minutter etter med systemets vanlige alarmlyd, som reserve hvis den første ikke vekker
-///     eller lydfila ikke virker.
+/// Det settes alltid to, begge med systemets vanlige alarmlyd og telefonens alarmvolum:
+///  1. alarmen, og
+///  2. en til fem minutter etter, siden Tor bruker et par minutter på å våkne.
+/// (Den dempede lydfila ble fjernet 29.11 – den var altfor svak.)
 /// Appen ser bare alarmer den har satt selv, ikke Klokke-appens.
 struct JobbAlarmMeta: AlarmMetadata {}
 
@@ -42,7 +41,7 @@ enum JobbAlarm {
         return State(first: first, backup: backup, oppmote: d.object(forKey: oppmoteKey) as? Date)
     }
 
-    /// Setter alarm 1 (dempet) kl. `date` og alarm 2 (vanlig lyd) fem minutter etter.
+    /// Setter alarm 1 kl. `date` og alarm 2 fem minutter etter.
     static func schedule(at date: Date, oppmote: Date, title: String) async throws {
         switch AlarmManager.shared.authorizationState {
         case .notDetermined:
@@ -77,7 +76,7 @@ enum JobbAlarm {
         let stop = AlarmButton(text: "Stopp", textColor: .white, systemImageName: "stop.circle")
         let alert = AlarmPresentation.Alert(title: LocalizedStringResource(stringLiteral: title), stopButton: stop)
         let attributes = AlarmAttributes<JobbAlarmMeta>(presentation: AlarmPresentation(alert: alert), metadata: JobbAlarmMeta(), tintColor: .orange)
-        return AlarmManager.AlarmConfiguration<JobbAlarmMeta>(schedule: .fixed(date), attributes: attributes, sound: soft ? .named("jobbalarm.wav") : .default)
+        return AlarmManager.AlarmConfiguration<JobbAlarmMeta>(schedule: .fixed(date), attributes: attributes, sound: .default)
     }
 
     /// Fjerner alle alarmer appen har satt (også den gamle enkeltalarmen fra før).
@@ -94,10 +93,10 @@ enum JobbAlarm {
     enum Kind: String { case dempet, vanlig, testDempet, testVanlig
         var label: String {
             switch self {
-            case .dempet: "Dempet lyd"
-            case .vanlig: "Vanlig alarmlyd – reserve"
-            case .testDempet: "Test · dempet lyd"
-            case .testVanlig: "Test · vanlig alarmlyd"
+            case .dempet: "Alarm 1"
+            case .vanlig: "Alarm 2 – 5 min etter"
+            case .testDempet: "Test 1"
+            case .testVanlig: "Test 2"
             }
         }
     }
@@ -138,7 +137,7 @@ enum JobbAlarm {
         forget(id)
     }
 
-    /// Prøvealarmer: dempet om 1 min og vanlig lyd om 2 min. Alarmene før jobb røres ikke.
+    /// Prøvealarmer om 1 og 2 min. Alarmene før jobb røres ikke.
     static func scheduleTest() async throws {
         if AlarmManager.shared.authorizationState == .notDetermined {
             guard try await AlarmManager.shared.requestAuthorization() == .authorized else { throw err("Jobb har ikke lov til å sette alarmer") }
@@ -148,7 +147,7 @@ enum JobbAlarm {
         let now = Date()
         for (min, soft) in [(1, true), (2, false)] {
             let id = UUID(), at = now.addingTimeInterval(TimeInterval(min * 60))
-            _ = try await AlarmManager.shared.schedule(id: id, configuration: config(at: at, title: soft ? "Test – dempet lyd" : "Test – vanlig alarmlyd", soft: soft))
+            _ = try await AlarmManager.shared.schedule(id: id, configuration: config(at: at, title: soft ? "Test – alarm 1" : "Test – alarm 2", soft: soft))
             remember(id, at: at, kind: soft ? .testDempet : .testVanlig)
         }
     }

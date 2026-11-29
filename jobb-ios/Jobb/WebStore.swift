@@ -30,6 +30,9 @@ final class WebStore: NSObject, ObservableObject {
     @Published var trainInfo: [String: TrainInfo] = [:]
     @Published var lokSummary: String = ""
     var briefingRunning = false
+    var lokRefreshing = false
+    /// Lok lest fra vendingslista per tog (tekstgjenkjenning er treg, så den gjøres ikke på nytt ved hver oppfrisking)
+    var vendingShorts: [String: [String]] = [:]
     var lastBriefing: Date?
     /// Har du selv gått et annet sted i FIDO/GTPS? Da lar appen den være.
     var fidoUserNavigated = false
@@ -194,6 +197,8 @@ final class WebStore: NSObject, ObservableObject {
         } else {
             runBriefing()
         }
+        // Rundt oppmøtet: står ikke loket klart, les lokparkering på nytt hver gang appen åpnes
+        if !briefingRunning { refreshLok() }
     }
 
     /// Legg kollegaene inn i Kontakter som «Fornavn CN Etternavn». Første gang spør iOS om lov;
@@ -298,12 +303,13 @@ final class WebStore: NSObject, ObservableObject {
         if let list = msg["next"] as? [[String: Any]] {
             trainsChanged(list.compactMap { d in
                 guard let id = d["id"] as? String, let date = d["date"] as? String else { return nil }
-                return NextTrain(id: id, date: date, start: d["start"] as? String ?? "", end: d["end"] as? String ?? "")
+                return NextTrain(id: id, date: date, start: d["start"] as? String ?? "", end: d["end"] as? String ?? "", oppmote: d["oppmote"] as? String ?? "")
             })
             return
         }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
         if msg["alarmliste"] != nil { showAlarms = true; return }
+        if msg["lokRefresh"] != nil { refreshLok(manual: true); return }
         if let iso = msg["alarm"] as? String {
             let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             guard let date = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return }

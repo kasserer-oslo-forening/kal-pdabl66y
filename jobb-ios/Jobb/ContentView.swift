@@ -53,13 +53,14 @@ struct ContentView: View {
             }
             Button("Avbryt", role: .cancel) {}
         } message: { req in
-            Text("\(req.natt ? "Nattevakt: 2 t før er foreslått. " : "")To alarmer: først den dempede, så \(JobbAlarm.backupMinutes) min etter med vanlig alarmlyd og telefonens alarmvolum.")
+            Text("\(req.natt ? "Nattevakt: 2 t før er foreslått. " : "")To alarmer med vanlig alarmlyd, nr. 2 \(JobbAlarm.backupMinutes) min etter.")
         }
         .sheet(isPresented: $store.showAlarms, onDismiss: { store.pushAlarmState() }) { AlarmsSheet() }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10 * 60))
                 store.runBriefing()
+                store.refreshLok()
             }
         }
     }
@@ -156,7 +157,7 @@ struct AlarmsSheet: View {
                 Section {
                     Button { test() } label: { Label("Prøv alarmene", systemImage: "alarm.waves.left.and.right") }
                 } footer: {
-                    Text("Ringer om 1 min med dempet lyd og om 2 min med vanlig alarmlyd. Alarmene før jobb røres ikke.")
+                    Text("Ringer om 1 og 2 min med vanlig alarmlyd. Alarmene før jobb røres ikke.")
                 }
             }
             .listStyle(.insetGrouped)

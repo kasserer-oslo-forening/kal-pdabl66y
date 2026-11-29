@@ -11,6 +11,12 @@ struct NextTrain: Equatable {
     var date: String   // ÅÅÅÅ-MM-DD
     var start: String
     var end: String
+    var oppmote: String = ""   // start på arbeidsøkta toget hører til (ISO)
+
+    var oppmoteDate: Date? {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.date(from: oppmote) ?? ISO8601DateFormatter().date(from: oppmote)
+    }
 }
 
 struct LokInfo: Codable, Equatable {
@@ -18,6 +24,7 @@ struct LokInfo: Codable, Equatable {
     var sted: String        // «Alnabru, spor R52 (2. fra venstre)» / «Nær Hønefoss»
     var kilde: String       // hvor opplysningene kommer fra
     var kart: String?       // GTPS-id for «Kart»-knappen
+    var klar: Bool? = nil   // alle lokene står på et spor på Alnabru
 }
 
 struct VognInfo: Codable, Equatable {
@@ -33,6 +40,8 @@ struct VognInfo: Codable, Equatable {
 struct TrainInfo: Codable, Equatable {
     var lok: LokInfo?
     var lokStatus: String?
+    var lokHentet: String?  // «19:42» – når lokparkering sist ble lest
+    var lokHenter: Bool?
     var vogn: VognInfo?
     var vognStatus: String?
 }
@@ -85,6 +94,25 @@ extension WebStore {
         }
     }
 
+    /// Er vi i tidsrommet fra 1 t før oppmøtet til 30 min etter, og står loket ikke klart på et spor?
+    /// Da leses lokparkering på nytt hver gang appen åpnes.
+    func lokNeedsWatching() -> NextTrain? {
+        guard let t = nextTrains.first, let opp = t.oppmoteDate else { return nil }
+        let dt = Date().timeIntervalSince(opp)
+        guard dt >= -3600, dt <= 1800 else { return nil }
+        return trainInfo[t.id]?.lok?.klar == true ? nil : t
+    }
+
+    /// Les lokparkering (og GTPS) på nytt for neste tog. `manual`: du trykket på knappen.
+    func refreshLok(manual: Bool = false) {
+        guard let t = manual ? nextTrains.first : lokNeedsWatching(), !lokRefreshing else { return }
+        lokRefreshing = true
+        Task {
+            defer { lokRefreshing = false }
+            await lookupLok(t, reloadParking: true)
+        }
+    }
+
     private func setInfo(_ id: String, _ change: (inout TrainInfo) -> Void) {
         var i = trainInfo[id] ?? TrainInfo()
         change(&i)
@@ -107,6 +135,32 @@ extension WebStore {
         // 1. Vognopptak og vendingslister fra SharePoint
         let vending = await fetchVognopptak(t, withVending: true)
         if vending.isEmpty { problemer.append("ingen vendingsliste på SharePoint") }
+
+        // 3. Vendingslista (håndskrevet, tekstgjenkjenning) – bekrefter eller erstatter
+        var shorts: [String] = []
+        for v in vending {
+            shorts = await Self.lokFromVendingsliste(pdf: v.data, train: t.id)
+            if !shorts.isEmpty { break }
+        }
+        vendingShorts[t.id] = shorts
+        // Last lokparkering på nytt hvis den har vært åpen en stund, ellers leses gamle kort
+        await lookupLok(t, problemer: problemer, reloadParking: views[.lok]?.url != nil)
+    }
+
+    /// Ser i lokparkering og GTPS hvor loket er. Bruker vendingslista som allerede er lest.
+    func lookupLok(_ t: NextTrain, problemer start: [String] = [], reloadParking: Bool = false) async {
+        var problemer = start
+        let shorts = vendingShorts[t.id] ?? []
+        setInfo(t.id) { $0.lokHenter = true }
+        defer {
+            let f = DateFormatter(); f.dateFormat = "HH:mm"
+            let tid = f.string(from: Date())
+            setInfo(t.id) { $0.lokHenter = nil; $0.lokHentet = tid }
+        }
+        if reloadParking, let v = views[.lok] {
+            v.reload()
+            try? await Task.sleep(for: .milliseconds(800))
+        }
 
         // 2. Lokparkering: kortene viser hvilket tog loket er satt opp til («5811-20:36»)
         struct Kort { var lok: String; var sted: String; var nr: Int; var av: Int; var ute: Bool }
@@ -139,13 +193,6 @@ extension WebStore {
         let trainRe = try? NSRegularExpression(pattern: "(^|[^0-9])" + NSRegularExpression.escapedPattern(for: t.id) + "([^0-9]|$)")
         let oppsatt = cards { _, info in info.contains { trainRe?.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil } }
 
-        // 3. Vendingslista (håndskrevet, tekstgjenkjenning) – bekrefter eller erstatter
-        var shorts: [String] = []
-        for v in vending {
-            shorts = await Self.lokFromVendingsliste(pdf: v.data, train: t.id)
-            if !shorts.isEmpty { break }
-        }
-
         // 4. GTPS: fullt loknummer, posisjon og kart
         var vehicles: [GTPSVehicle] = []
         do {
@@ -162,7 +209,9 @@ extension WebStore {
         var lokNavn: [String] = []
         var steder: [String] = []
         var kilde = ""
+        var klar = false
         if !oppsatt.isEmpty {
+            klar = oppsatt.allSatisfy { !$0.ute }
             lokNavn = oppsatt.map(\.lok)
             // Står loket på et spor, er det her. Ellers: hvor er det nå (GTPS)?
             for k in oppsatt {
@@ -180,7 +229,7 @@ extension WebStore {
             for s in shorts {
                 if let k = cards(where: { lok, _ in lok.hasSuffix(s) }).first { steder.append(k.sted) }
             }
-            if !steder.isEmpty { kilde += " · lokparkering" }
+            if !steder.isEmpty { kilde += " · lokparkering"; klar = steder.count == shorts.count && steder.allSatisfy { $0.hasPrefix("Alnabru") } }
         } else if let inTrain = vehicles.first(where: { $0.tog == t.id }) {
             lokNavn = [inTrain.navn]
             kilde = "GTPS (loket går i toget)"
@@ -204,7 +253,7 @@ extension WebStore {
         let tekst = "lok " + lokNavn.joined(separator: " + ")
         let sted = unikeSteder.joined(separator: "\n")
         let kart = lokNavn.compactMap(gtps).first?.id
-        setInfo(t.id) { $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart); $0.lokStatus = nil }
+        setInfo(t.id) { $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart, klar: klar); $0.lokStatus = nil }
         if let kart { openGTPSDefault(kart) }
         lokSummary = "\(t.id): \(tekst)" + (sted.isEmpty ? "" : " (\(sted))")
     }

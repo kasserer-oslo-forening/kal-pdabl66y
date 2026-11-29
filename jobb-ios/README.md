@@ -36,6 +36,7 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 - **Tog-fanen** viser toget du kjører nå, ellers det neste. Det forrige toget vises bare hvis det er mer enn 24 timer til det neste.
 - **Lok:** først sjekkes lokparkering, der hvert lokkort viser toget det er satt opp til (for eksempel «5811-20:36»). Kort som står på et spor (R52–R55) er lok som er der. Kort til høyre for sporene er planlagt parkert der, men har ikke kommet ennå. Da hentes posisjonen fra GTPS («Ikke på Alnabru ennå (planlagt R54) · nå nær Tretten»). Vendingslista (håndskrevne numre via Apple Vision) brukes som kontroll. Svaret vises på Dagsverk og Tog med Kart-knapp. Finner appen ikke loket, står det hvorfor.
 - **Vognopptak og ATC:** når vognopptaket for toget ligger på SharePoint, viser Tog lengde, vekt, bremseprosent, bremsegruppe og største hastighet, og regner ut ATC-verdiene (sth, lengde, T, R) fra ATC-tabellen rev. 13.1 (C-70-GEN-0001). Hele tabellen ligger bak «ATC-tabell». Appen ser etter vognopptaket hvert 10. minutt.
+- **Lok rundt oppmøtet:** fra 1 t før oppmøtet til 30 min etter leser appen lokparkering (og GTPS) på nytt hver gang du åpner den, så lenge lokene ikke står på et spor på Alnabru. Den gjør det også hvert 10. minutt mens appen er åpen. Under lokboksen står når lokparkering sist ble lest, og en knapp for å hente på nytt. Lokparkering lastes alltid på nytt før den leses, så gamle kort ikke blir brukt.
 - **FIDO og GTPS** åpner på neste tog/lok når appen kommer fram etter mer enn 30 minutter, med mindre du selv har gått et annet sted.
 - **Sirkulærer:** et oransje banner på Dagsverk og Tog når du har sirkulærer som må kvitteres. Banneret åpner Ordrekontroll i TOPAS, der du leser og kvitterer selv.
 - **TPO:** ramme vises med navn og tid. Ledige tjenester hentes 31 dager fram og vises i en kalender sammen med dagsverkene dine og private avtaler fra Almanakk. Almanakk deler dem gjennom den delte nøkkelringen `58JTXHRBED.no.sparhell.almanakk.shared`, se `Jobb.entitlements` og steget i workflowen. Kalenderen viser om en tjeneste passer, krasjer eller gir under 11 timer hvile.
@@ -48,11 +49,9 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 
 ## Alarm før jobb
 - Når det er under 24 timer til neste oppmøte, viser Dagsverk et oransje banner, for eksempel «Sett alarmer kl. 21:15 og 21:20». Trykker du, spør appen om du vil ha alarmene **1 t eller 2 t før** oppmøtet. Ved nattevakt (oppmøte 20:00–03:59) er 2 t før foreslått først, ellers 1 t.
-- **Det settes alltid to alarmer** med AlarmKit. De ringer som Klokke-alarmen, også i stille modus:
-  1. **Alarm 1** bruker den dempede lyden `jobbalarm.wav`. Det er en egen lydfil på 28 sekunder, spilt inn svakere (topp på ca. 19 % av full styrke). Den spilles i forhold til alarmvolumet på telefonen. Står telefonen på 10 %, blir den altså enda svakere.
-  2. **Alarm 2** går 5 minutter etter med systemets vanlige alarmlyd på telefonens alarmvolum. Den er reserven hvis alarm 1 ikke vekker deg eller lydfila ikke virker.
-- Å stoppe alarm 1 stopper ikke alarm 2.
+- **Det settes alltid to alarmer** med AlarmKit, begge med systemets vanlige alarmlyd og telefonens alarmvolum. Nr. 2 går 5 minutter etter nr. 1. Å stoppe nr. 1 stopper ikke nr. 2. De ringer som Klokke-alarmen, også i stille modus. (Den dempede lyden fra første versjon er fjernet – den var for svak.)
+- **Delt dagsverk:** banneret vises ikke mens du er på jobb. Oppgaver med under 3 t mellomrom regnes som én arbeidsøkt. Lange oppgaver som ikke er kjøring (hvile, overnatting) teller ikke. Kjører du til Kristiansand og har retur neste dag, kommer alarmbanneret for returen først når du er framme.
 - Står alarmene, vises en grønn boks med begge tidene i stedet for banneret. Setter du nye, fjernes de gamle fra appen først.
 - **Alarmene vises ikke i Klokke-appen.** iOS viser ikke alarmer fra andre apper der. Se dem under *Mer → Alarmer*, eller trykk på den grønne boksen. Lista viser det iOS har registrert for Jobb akkurat nå. Sveip for å slette.
-- **Prøv alarmene** i samme liste: ringer om 1 min med dempet lyd og om 2 min med vanlig lyd, uten å røre alarmene før jobb.
+- **Prøv alarmene** i samme liste: ringer om 1 og 2 min, uten å røre alarmene før jobb.
 - Appen ser bare alarmer den har satt selv. Alarmer i Klokke-appen kan ikke leses av andre apper.

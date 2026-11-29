@@ -73,7 +73,7 @@ struct MessageListView: View {
         .searchSuggestions { suggestions }
         .onSubmit(of: .search) {
             mail.rememberSearch(search)
-            Task { await mail.search(search, scope: searchScope) }
+            Task { await mail.search(search, scope: searchScope, force: true) }
         }
         .task(id: "\(search)|\(searchScope.rawValue)|\(title)") {
             guard isSearchActive else {
@@ -153,9 +153,14 @@ struct MessageListView: View {
         }
     }
 
+    private var isFolderScopeForSearch: Bool {
+        if case .folder = mail.scope { return true }
+        return false
+    }
+
     private var searchStatus: String {
         let n = mail.searchResults.count
-        let place = searchScope == .all ? "alle mapper" : title.lowercased()
+        let place = searchScope == .all ? "alle mapper" : (isFolderScopeForSearch ? title.lowercased() : "\(title.lowercased()) og arkiv")
         if mail.isSearching { return "Søker i \(place) … \(n) treff så langt" }
         return n == 1 ? "1 treff i \(place)" : "\(n) treff i \(place)"
     }

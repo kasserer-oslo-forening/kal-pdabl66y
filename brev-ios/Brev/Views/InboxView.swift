@@ -62,13 +62,6 @@ struct InboxView: View {
                     ToolbarItem(placement: .topBarTrailing) { calendarSetMenu }
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                if !showCalendar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { searchPresented = true } label: { Image(systemName: "magnifyingglass") }
-                            .accessibilityLabel("Søk")
-                    }
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Innstillinger")
@@ -165,11 +158,17 @@ struct InboxView: View {
             }
         }
         .listStyle(.plain)
-        .refreshable { await refresh() }
+        .refreshable {
+            if isSearchActive {
+                await mail.search(searchText, scope: searchScope, force: true)
+            } else {
+                await refresh()
+            }
+        }
         .animation(.smooth(duration: 0.32), value: listItems.map(\.id))
         // Søk: fritekst, "eksakt frase", fra:/til:/emne: – i denne mappen eller alle mapper
         .searchable(text: $searchText, isPresented: $searchPresented,
-                    placement: .navigationBarDrawer(displayMode: .automatic),
+                    placement: .toolbarPrincipal,
                     prompt: "Søk i \(title.lowercased())")
         .searchScopes($searchScope, activation: .onSearchPresentation) {
             Text(title).tag(SearchScope.current)
@@ -178,11 +177,11 @@ struct InboxView: View {
         .searchSuggestions { searchSuggestionRows }
         .onSubmit(of: .search) {
             mail.rememberSearch(searchText)
-            Task { await mail.search(searchText, scope: searchScope) }
+            Task { await mail.search(searchText, scope: searchScope, force: true) }
         }
         .task(id: "\(searchText)|\(searchScope.rawValue)|\(title)") {
             guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
-                mail.clearSearch()
+                if path.isEmpty { mail.clearSearch() }
                 return
             }
             try? await Task.sleep(for: .milliseconds(350))
@@ -263,9 +262,14 @@ struct InboxView: View {
         isSearchActive ? mail.searchResults : mail.visibleItems
     }
 
+    private var isFolderScopeForSearch: Bool {
+        if case .folder = mail.scope { return true }
+        return false
+    }
+
     private var searchStatus: String {
         let n = mail.searchResults.count
-        let place = searchScope == .all ? "alle mapper" : title.lowercased()
+        let place = searchScope == .all ? "alle mapper" : (isFolderScopeForSearch ? title.lowercased() : "\(title.lowercased()) og arkiv")
         if mail.isSearching { return n == 0 ? "Søker i \(place) …" : "\(n) treff så langt i \(place) …" }
         return n == 1 ? "1 treff i \(place)" : "\(n) treff i \(place)"
     }

@@ -113,11 +113,16 @@ final class MailStore: ObservableObject {
     @Published private(set) var searchResults: [MailItem] = []
     @Published private(set) var isSearching = false
     @Published private(set) var searchedText = ""
+    private var searchKey = ""
 
     /// Søker i det som er hentet med en gang, og på serverne i bakgrunnen.
     /// `scope: .current` søker bare i mappen du står i, som i Spark.
-    func search(_ text: String, scope: SearchScope) async {
+    func search(_ text: String, scope: SearchScope, force: Bool = false) async {
         let query = MailSearchQuery(text)
+        // Samme søk som sist (f.eks. tilbake fra en e-post): behold lista, ikke søk på nytt
+        let key = "\(text)|\(scope.rawValue)|\(self.scope)|\(accountFilter?.uuidString ?? "alle")"
+        if !force, key == searchKey, searchedText == text { return }
+        searchKey = key
         searchedText = text
         guard !query.isEmpty else {
             searchResults = []
@@ -143,8 +148,12 @@ final class MailStore: ObservableObject {
                 boxes = await svc.allSearchMailboxes()
             } else if case .folder(let f) = self.scope {
                 if let name = try? await svc.folderName(f) { boxes = [name] }
-            } else if !acc.inboxHidden {
-                boxes = ["INBOX"]
+            } else {
+                // Innboks søker også i arkivet (Gmail: «Alle e-poster»)
+                if !acc.inboxHidden { boxes.append("INBOX") }
+                if let archive = try? await svc.folderName(.archive), !boxes.contains(archive) {
+                    boxes.append(archive)
+                }
             }
             if !boxes.isEmpty { jobs.append((acc.id, svc, boxes)) }
         }
@@ -202,6 +211,7 @@ final class MailStore: ObservableObject {
     }
 
     func clearSearch() {
+        searchKey = ""
         searchedText = ""
         searchResults = []
         isSearching = false

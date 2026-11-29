@@ -18,6 +18,7 @@ final class WebStore: NSObject, ObservableObject {
     @Published var alarmSetCount = 0
     /// Dagsverk ba om alarm: ContentView viser valget (1 t eller 2 t før).
     @Published var alarmRequest: AlarmRequest?
+    @Published var showAlarms = false
     @Published var tpo: TPOSnapshot? = TPOStore.load()
     @Published var tpoStatus: String = ""
     @Published var tpoFetchedAt: Date?
@@ -302,6 +303,7 @@ final class WebStore: NSObject, ObservableObject {
             return
         }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
+        if msg["alarmliste"] != nil { showAlarms = true; return }
         if let iso = msg["alarm"] as? String {
             let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             guard let date = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return }

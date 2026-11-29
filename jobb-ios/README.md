@@ -53,4 +53,6 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
   2. **Alarm 2** går 5 minutter etter med systemets vanlige alarmlyd på telefonens alarmvolum. Den er reserven hvis alarm 1 ikke vekker deg eller lydfila ikke virker.
 - Å stoppe alarm 1 stopper ikke alarm 2.
 - Står alarmene, vises en grønn boks med begge tidene i stedet for banneret. Setter du nye, fjernes de gamle fra appen først.
+- **Alarmene vises ikke i Klokke-appen.** iOS viser ikke alarmer fra andre apper der. Se dem under *Mer → Alarmer*, eller trykk på den grønne boksen. Lista viser det iOS har registrert for Jobb akkurat nå. Sveip for å slette.
+- **Prøv alarmene** i samme liste: ringer om 1 min med dempet lyd og om 2 min med vanlig lyd, uten å røre alarmene før jobb.
 - Appen ser bare alarmer den har satt selv. Alarmer i Klokke-appen kan ikke leses av andre apper.

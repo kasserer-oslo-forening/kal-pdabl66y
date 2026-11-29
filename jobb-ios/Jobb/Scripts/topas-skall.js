@@ -171,7 +171,7 @@
   .plink { color: var(--acc); font-weight: 600; text-decoration: none; }
   .alarmset { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 13px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
   .alarmset .grow { font-size: 13px; opacity: .85; }
-  .alarmok { padding: 11px 14px; margin: 0 0 10px; border-radius: 12px; background: rgba(52,199,89,.22); color: var(--tx); font-size: 15px; font-weight: 600; }
+  .alarmok { display: block; width: 100%; text-align: left; border: 0; font: inherit; padding: 11px 14px; margin: 0 0 10px; border-radius: 12px; background: rgba(52,199,89,.22); color: var(--tx); font-size: 15px; font-weight: 600; }
   .lokban { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 11px 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 15px; }
   .info { background: var(--surf); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
   .irow { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
@@ -566,7 +566,7 @@
     const a = S.alarm;
     if (a && a.satt && a.oppmote && Math.abs(new Date(a.oppmote) - n.st) < 60e3) {
       const lead = Math.round((n.st - new Date(a.tid)) / 3600e3);
-      return `<div class="alarmok">⏰ Alarmer kl. ${hm(a.tid)} og ${hm(a.tid2)} – ${lead} t før oppmøte ${hm(n.st.toISOString())}</div>`;
+      return `<button class="alarmok" data-act="alarmliste">⏰ Alarmer kl. ${hm(a.tid)} og ${hm(a.tid2)} – ${lead} t før oppmøte ${hm(n.st.toISOString())}<span class="grow"> · vis ›</span></button>`;
     }
     const natt = isNightShift(n.st);
     const lead = natt && n.st - now() > 2 * 3600e3 ? 2 : 1;
@@ -854,6 +854,7 @@
     else if (a === 'togmeny') { S.togMeny = !S.togMeny; render(); }
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
+    else if (a === 'alarmliste') { toApp({ alarmliste: true }); }
     else if (a === 'alarm') { toApp({ alarm: v, natt: b.dataset.natt === '1', tittel: b.dataset.title || 'Jobb' }); }
     else if (a === 'togfane') { S.togFane = v; render(); refresh(false); }
     else if (a === 'addtel') { S.editTel = b.dataset.emp; render(); const i = root.querySelector('[data-telinp]'); if (i) i.focus(); }

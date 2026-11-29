@@ -98,11 +98,41 @@ async function icloudAlbum(adresse: string) {
   return { tittel: s.streamName, bilder: ut };
 }
 
+
+// ---------- Engangs-sjekk for Claude (bare lesing) ----------
+// Claude legger en kode med utløpstid i hjem_innstillinger (id «claude-sjekk») og kaller med
+// headeren x-claude-kode. Koden slettes etter bruk. Gir bare navn og tilstand, aldri nøkler.
+async function claudeSjekk(req: Request) {
+  const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const h = { apikey: SR, Authorization: `Bearer ${SR}` };
+  const r = await fetch(`${SB_URL}/rest/v1/hjem_innstillinger?id=eq.claude-sjekk&select=data`, { headers: h });
+  const rad = (await r.json())?.[0]?.data;
+  const kode = req.headers.get("x-claude-kode");
+  if (!rad || !kode || rad.kode !== kode || Date.parse(rad.utloper) < Date.now()) return svar({ feil: "Ingen tilgang" }, 403);
+  await fetch(`${SB_URL}/rest/v1/hjem_innstillinger?id=eq.claude-sjekk`, { method: "DELETE", headers: h });
+  const ut: Record<string, unknown> = {
+    ha_url_satt: !!Deno.env.get("HA_URL"), ha_token_satt: !!Deno.env.get("HA_TOKEN"),
+    julegave_satt: !!Deno.env.get("JULEGAVE_URL") && !!Deno.env.get("JULEGAVE_TOKEN"),
+  };
+  try {
+    const st = await ha("/api/states");
+    if ((st as any).ikkeOppsatt) ut.ha = "ikke oppsatt";
+    else {
+      const vis = ["light", "switch", "vacuum", "climate", "media_player", "button", "lock", "cover", "device_tracker"];
+      const liste = (st as any[]).filter((e) => vis.includes(e.entity_id.split(".")[0]) || (e.entity_id.startsWith("sensor.") && /batter|tesla|model/i.test(e.entity_id)));
+      ut.ha = liste.map((e) => ({ id: e.entity_id, navn: e.attributes?.friendly_name, state: e.state }));
+      ut.antall_totalt = (st as any[]).length;
+    }
+  } catch (e) { ut.ha_feil = (e as Error).message; }
+  return svar(ut);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    if (!(await erEier(req.headers.get("Authorization")))) return svar({ feil: "Ingen tilgang" }, 403);
     const handling = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+    if (handling === "claude-sjekk") return await claudeSjekk(req);
+    if (!(await erEier(req.headers.get("Authorization")))) return svar({ feil: "Ingen tilgang" }, 403);
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
 
     switch (handling) {

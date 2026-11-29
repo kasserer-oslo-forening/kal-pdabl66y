@@ -50,6 +50,9 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
   Appen kontrollerer at alle fire felt stemmer, trykker Send og venter på bekreftelsen fra Forms. Raden viser «Sender …», deretter «✓ Sendt kl. 21:42: 29.11.2026 · 5811 · Lok til stamme · Ja». Går noe galt (for eksempel utlogget fra Microsoft), står det «✗ Ikke sendt: …» med knappen **Åpne**, som viser det utfylte skjemaet slik at du kan trykke Send selv. Bruker samme Microsoft-innlogging som SharePoint-fanen.
 - **Lokboksen** viser når lokparkering sist ble lest («· lest 20:22»), og ↻ ved siden av henter på nytt.
 
+## Omkjøring (Tog-fanen)
+Kjører toget en annen vei enn planlagt (for eksempel gamle Drammenbanen Sandvika–Asker), sorterer TOPAS stasjonene etter plantid og blander inn den andre kjøreveien. Appen merker det: stasjonene du har passert sorteres etter faktisk tid, posisjonen («Ved …») blir den siste stasjonen du faktisk passerte, og stasjoner på den planlagte veien som toget ikke kjørte, listes i en melding over tabellen («Ikke kjørt forbi: …»). Gjelder alle steder dette kan skje.
+
 ## Brief før jobb (fra versjon med Briefing.swift)
 - **Tog-fanen** viser toget du kjører nå, ellers det neste. Det forrige toget vises bare hvis det er mer enn 24 timer til det neste.
 - **Lok:** først sjekkes lokparkering, der hvert lokkort viser toget det er satt opp til (for eksempel «5811-20:36»). Kort som står på et spor (R52–R55) er lok som er der. Kort til høyre for sporene er planlagt parkert der, men har ikke kommet ennå. Da hentes posisjonen fra GTPS («Ikke på Alnabru ennå (planlagt R54) · nå nær Tretten»). Vendingslista (håndskrevne numre via Apple Vision) brukes som kontroll. Svaret vises på Dagsverk og Tog med Kart-knapp. Finner appen ikke loket, står det hvorfor.

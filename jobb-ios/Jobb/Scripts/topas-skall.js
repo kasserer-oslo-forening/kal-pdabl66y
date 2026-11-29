@@ -423,12 +423,38 @@
     return `<button class="circban" data-act="orig" data-path="/resources/order-control"><b>${u.length} ${u.length === 1 ? 'sirkulære' : 'sirkulærer'} må kvitteres</b><span class="grow">${esc(u.map((c) => c.circularId).join(', '))}</span>Les ›</button>`;
   }
 
+  // Omkjøring (f.eks. annet spor Sandvika–Asker): TOPAS sorterer stasjonene etter plantid og
+  // blander inn den andre kjøreveien, så stasjoner du har passert havner etter der du er.
+  // Her sorteres passerte stasjoner etter faktisk tid, og stasjoner på den planlagte veien som
+  // toget ikke kjørte (ingen faktisk tid, men beregnet tid før siste passering) legges til side.
+  const actT = (s) => { const x = s.actualDepartureTime || s.actualArrivalTime; return x ? new Date(x).getTime() : null; };
+  const expT = (s) => { const x = s.estimatedDepartureTime || s.estimatedArrivalTime || s.scheduledDepartureTime || s.scheduledArrivalTime; return x ? new Date(x).getTime() : null; };
+  function arrangeStops(stops) {
+    const idx = stops.map((s, i) => ({ s, i, a: actT(s) }));
+    const acts = idx.filter((x) => x.a != null);
+    let ordered = true;
+    for (let k = 1; k < acts.length; k++) if (acts[k].a < acts[k - 1].a - 60e3) { ordered = false; break; }
+    if (ordered) {
+      const last = acts.length ? acts[acts.length - 1].i : -1;
+      return { list: idx, last, rerouted: false, skipped: [] };
+    }
+    const passed = [...acts].sort((x, y) => x.a - y.a);
+    const lastA = passed[passed.length - 1].a;
+    const maxI = Math.max(...acts.map((x) => x.i));
+    const rest = idx.filter((x) => x.a == null);
+    const skipped = rest.filter((x) => x.i < maxI && (expT(x.s) || 0) < lastA);
+    const upcoming = rest.filter((x) => !skipped.includes(x)).sort((x, y) => (expT(x.s) || 0) - (expT(y.s) || 0) || x.i - y.i);
+    const list = [...passed, ...upcoming];
+    return { list, last: passed[passed.length - 1].i, lastPos: passed.length - 1, rerouted: true, skipped: skipped.map((x) => x.s) };
+  }
+
   function trainStatus(data) {
     if (!data || !data.stops) return null;
-    let last = -1;
-    data.stops.forEach((s, i) => { if (s.actualDepartureTime || s.actualArrivalTime) last = i; });
-    const finished = last === data.stops.length - 1;
-    return { last, finished, started: last >= 0, pos: last >= 0 ? shortName(data.stops[last].stopName) : '', delay: data.delayInMinutes };
+    const ar = arrangeStops(data.stops);
+    const last = ar.last;
+    const lastStop = data.stops[data.stops.length - 1];
+    const finished = !!actT(lastStop) && last === data.stops.length - 1;
+    return { last, finished, started: last >= 0, pos: last >= 0 ? shortName(data.stops[last].stopName) : '', delay: data.delayInMinutes, rerouted: ar.rerouted };
   }
 
   // ---------- visninger ----------
@@ -940,8 +966,13 @@
     }
     h += infoCard(d);
     h += `<div class="cols"><span style="width:8px"></span><span class="grow">Stasjon</span><span style="width:22px;text-align:right">Sp</span><span style="width:42px;text-align:right">Plan</span><span style="width:42px;text-align:right">Fakt.</span><span style="width:28px;text-align:right">Avv</span></div><ol class="list" style="gap:0;padding-top:2px">`;
-    stops.forEach((s, i) => {
-      const passed = i < ts.last, cur = i === ts.last && !ts.finished;
+    const ar = arrangeStops(stops);
+    if (ar.rerouted) {
+      h = h.replace('<div class="cols">', `<div class="ev">Toget har kjørt en annen vei enn planlagt. Stasjonene er sortert etter faktisk tid, ikke slik TOPAS viser dem.${ar.skipped.length ? ` Ikke kjørt forbi: ${esc(ar.skipped.map((x) => shortName(x.stopName)).join(', '))}.` : ''}</div><div class="cols">`);
+    }
+    const curPos = ar.list.findIndex((x) => x.i === ts.last);
+    ar.list.forEach(({ s, i }, pos) => {
+      const passed = pos < curPos, cur = pos === curPos && !ts.finished;
       const you = leg && (s.stopId === leg.startStation || s.stopId === leg.endStation);
       const plan = s.scheduledDepartureTime || s.scheduledArrivalTime;
       const actIso = s.actualDepartureTime || s.actualArrivalTime;

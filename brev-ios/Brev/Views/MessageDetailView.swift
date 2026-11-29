@@ -19,6 +19,7 @@ struct MessageDetailView: View {
     @State private var item: MailItem?
     @State private var previewURL: URL?
     @State private var composingTask: TaskComposeRequest?
+    @State private var showDetails = false
     @EnvironmentObject var tasks: TaskStore
 
     var body: some View {
@@ -70,39 +71,51 @@ struct MessageDetailView: View {
 
     // MARK: Topp
 
+    /// Kompakt topp (som Mail/Spark): avsender og tid på én linje, emnet under. Trykk for adresser.
     private func header(_ item: MailItem) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(item.subject)
-                .font(.title3.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-
-            HStack(alignment: .top, spacing: 12) {
-                Avatar(name: item.senderName, key: item.senderAddress, size: 44)
+        Button {
+            withAnimation(.snappy) { showDetails.toggle() }
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Avatar(name: item.senderName, key: item.senderAddress, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.senderName).font(.headline)
-                    if item.senderAddress != item.senderName {
-                        Text(item.senderAddress).font(.caption).foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(item.senderName)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        if let acc = accounts.account(item.accountID), accounts.accounts.count > 1 {
+                            Circle().fill(acc.color).frame(width: 7, height: 7)
+                                .accessibilityLabel(acc.label)
+                        }
+                        Text(DateText.list(item.date))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
-                    if !item.toLine.isEmpty {
-                        Text("Til: \(item.toLine)").font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(DateText.list(item.date)).font(.caption).foregroundStyle(.secondary)
-                    if let acc = accounts.account(item.accountID), accounts.accounts.count > 1 {
-                        Text(acc.label)
-                            .font(.caption2.weight(.medium))
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(acc.color.opacity(0.15), in: Capsule())
-                            .foregroundStyle(acc.color)
+                    Text(item.subject)
+                        .font(.headline)
+                        .lineLimit(showDetails ? nil : 2)
+                        .multilineTextAlignment(.leading)
+                    if showDetails {
+                        Group {
+                            if item.senderAddress != item.senderName { Text("Fra: \(item.senderAddress)") }
+                            if !item.toLine.isEmpty { Text("Til: \(item.toLine)") }
+                            if let acc = accounts.account(item.accountID) { Text("Konto: \(acc.label)") }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                     }
                 }
             }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
+        .foregroundStyle(.primary)
+        .accessibilityHint(showDetails ? "Skjuler adressene" : "Viser adressene")
     }
 
     // MARK: Innhold
@@ -179,64 +192,61 @@ struct MessageDetailView: View {
 
     // MARK: Verktøylinje
 
+    /// Bare arkiver og svar som egne knapper (tilbake gir systemet); resten ligger i «…»-menyen.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            if let item {
-                Button {
-                    Task { await mail.toggleFlag(item) }
-                } label: {
-                    Image(systemName: item.isFlagged ? "pin.fill" : "pin")
-                }
-                .tint(Theme.flag)
-            }
-        }
-        ToolbarItemGroup(placement: .bottomBar) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
             if let item {
                 Button {
                     act(on: item) { await mail.archive(item) }
                 } label: { Image(systemName: "archivebox") }
+                .accessibilityLabel("Arkiver")
 
-                Spacer()
-                Button {
-                    act(on: item) { await mail.trash(item) }
-                } label: { Image(systemName: "trash") }
-
-                Spacer()
-                Button { moving = item } label: { Image(systemName: "folder") }
-
-                Spacer()
-                Button {
-                    Task { await mail.toggleSeen(item) }
-                } label: {
-                    Image(systemName: item.isSeen ? "envelope.badge" : "envelope.open")
-                }
-
-                Spacer()
-                Menu {
-                    Button { compose = .forward(item, message) } label: {
-                        Label("Videresend", systemImage: "arrowshape.turn.up.right")
-                    }
-                    Button { compose = .reply(item, message, all: true) } label: {
-                        Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
-                    }
-                    Divider()
-                    Button { composingTask = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item)) } label: {
-                        Label("Lag gjøremål", systemImage: "checklist")
-                    }
-                    Menu {
-                        SnoozeMenuItems(item: item) { if !path.isEmpty { path.removeLast() } }
-                    } label: {
-                        Label("Utsett", systemImage: "clock")
-                    }
-                } label: {
-                    Image(systemName: "arrowshape.turn.up.right")
-                }
-
-                Spacer()
                 Button { compose = .reply(item, message, all: false) } label: {
-                    Image(systemName: "arrowshape.turn.up.left.fill")
+                    Image(systemName: "arrowshape.turn.up.left")
                 }
+                .accessibilityLabel("Svar")
+
+                Menu {
+                    Section {
+                        Button { compose = .reply(item, message, all: true) } label: {
+                            Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
+                        }
+                        Button { compose = .forward(item, message) } label: {
+                            Label("Videresend", systemImage: "arrowshape.turn.up.right")
+                        }
+                    }
+                    Section {
+                        Button {
+                            Task { await mail.toggleFlag(item) }
+                        } label: {
+                            Label(item.isFlagged ? "Løsne" : "Fest", systemImage: item.isFlagged ? "pin.slash" : "pin")
+                        }
+                        Button {
+                            Task { await mail.toggleSeen(item) }
+                        } label: {
+                            Label(item.isSeen ? "Merk som ulest" : "Merk som lest",
+                                  systemImage: item.isSeen ? "envelope.badge" : "envelope.open")
+                        }
+                        Menu {
+                            SnoozeMenuItems(item: item) { if !path.isEmpty { path.removeLast() } }
+                        } label: {
+                            Label("Utsett", systemImage: "clock")
+                        }
+                        Button { composingTask = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item)) } label: {
+                            Label("Lag gjøremål", systemImage: "checklist")
+                        }
+                    }
+                    Section {
+                        Button { moving = item } label: { Label("Flytt til mappe", systemImage: "folder") }
+                        Button(role: .destructive) {
+                            act(on: item) { await mail.trash(item) }
+                        } label: { Label("Slett", systemImage: "trash") }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .accessibilityLabel("Flere valg")
             }
         }
     }

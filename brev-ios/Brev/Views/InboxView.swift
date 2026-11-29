@@ -18,6 +18,9 @@ struct InboxView: View {
     @State private var searchText = ""
     @State private var searchPresented = false
     @State private var searchScope: SearchScope = .current
+    /// Søket som sto oppe sist (som i Spark): vises igjen når appen åpnes, uansett hvor lenge siden
+    @AppStorage("brev.activeSearch") private var savedSearch = ""
+    @AppStorage("brev.activeSearchScope") private var savedSearchScope = SearchScope.current.rawValue
     @EnvironmentObject var tasks: TaskStore
     @ObservedObject private var notifications = NotificationManager.shared
     @EnvironmentObject var calendar: CalendarStore
@@ -85,6 +88,11 @@ struct InboxView: View {
                 // Lista fra forrige gang vises med en gang; hent nytt i bakgrunnen én gang ved oppstart
                 if !didInitialRefresh {
                     didInitialRefresh = true
+                    if !savedSearch.isEmpty {
+                        searchScope = SearchScope(rawValue: savedSearchScope) ?? .current
+                        searchText = savedSearch
+                        searchPresented = true
+                    }
                     await refresh()
                 }
             }
@@ -184,6 +192,11 @@ struct InboxView: View {
             mail.rememberSearch(searchText)
             Task { await mail.search(searchText, scope: searchScope, force: true) }
         }
+        .onChange(of: searchText) { _, text in
+            // Lagres bare etter oppstart, så et tomt felt ved start ikke sletter forrige søk
+            if didInitialRefresh { savedSearch = text.trimmingCharacters(in: .whitespaces).isEmpty ? "" : text }
+        }
+        .onChange(of: searchScope) { _, scope in savedSearchScope = scope.rawValue }
         .task(id: "\(searchText)|\(searchScope.rawValue)|\(title)") {
             guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
                 if path.isEmpty { mail.clearSearch() }

@@ -74,5 +74,10 @@ Innstillinger → kontoen → «Pause kontoen» (eller sveip mot høyre på kont
 ## Søk (0.9)
 Trykk 🔍 i sidemenyen. Søket gjelder mappen du står i (som Spark), eller «Alle mapper». Treff i det som er lastet vises med en gang, og serveren søker i eldre e-post.
 - Ord: alle må finnes. `"eksakt frase"`: nøyaktig teksten. `fra:navn/adresse`, `til:…`, `emne:…`.
+- Står et søk oppe når du forlater appen, vises det igjen neste gang du åpner den, uansett hvor lenge siden (som Spark). Trykk Avbryt for å gå tilbake til innboksen.
 - Uten tekst vises «Nylige søk». Mens du skriver foreslås kontakter (trykk = e-post fra personen) og «eksakt frase», «i emnefeltet», «fra» og «til», så du slipper å huske kodeordene.
 - Lista er delt i I dag, I går, Denne uken, Forrige uke og måneder, med én linje forhåndsvisning.
+
+## Lesevisning (0.13)
+- Toppen er kompakt: avsender og tid på én linje, emnet under. Trykk på toppen for å se fra-adresse, til og konto.
+- Sidemenyen har bare tilbake, arkiver, svar og «…». I «…» ligger svar alle, videresend, fest, lest/ulest, utsett, lag gjøremål, flytt og slett.

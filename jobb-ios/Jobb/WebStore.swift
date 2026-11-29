@@ -20,6 +20,8 @@ final class WebStore: NSObject, ObservableObject {
     @Published var alarmRequest: AlarmRequest?
     @Published var showAlarms = false
     @Published var skjema: SkjemaRequest?
+    var skjemaSender: SkjemaSender?
+    @Published var skjemaResult = 0
     @Published var sporvalg: SporValg?
     /// SharePoint-fanen viser en PDF (vognopptak): ATC-tabellen vises i et ark under
     @Published var spPdf: URL?
@@ -201,6 +203,27 @@ final class WebStore: NSObject, ObservableObject {
         return (nil, nil)
     }
 
+    /// Fyll ut og send «Lok til stamme»-skjemaet i bakgrunnen, og vis resultatet på raden i Dagsverk.
+    func sendSkjema(_ req: SkjemaRequest) {
+        guard skjemaSender == nil else { return }
+        pushSkjemaStatus(req.key, ["status": "sender", "svar": req.svar])
+        let sender = SkjemaSender()
+        skjemaSender = sender
+        sender.send(req) { [weak self] ok, msg, sum in
+            guard let self else { return }
+            self.skjemaSender = nil
+            let f = DateFormatter(); f.dateFormat = "HH:mm"
+            self.pushSkjemaStatus(req.key, ["status": ok ? "sendt" : "feil", "svar": req.svar, "tid": f.string(from: Date()), "msg": ok ? sum : msg])
+            self.skjemaResult += ok ? 1 : 0
+        }
+    }
+
+    private func pushSkjemaStatus(_ key: String, _ st: [String: String]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: [key, st]), let args = String(data: data, encoding: .utf8) else { return }
+        let js = "window.__jobbSkjemaStatus && window.__jobbSkjemaStatus(...\(args))"
+        for site in [Site.dagsverk, .tog] { views[site]?.evaluateJavaScript(js, in: nil, in: .page, completionHandler: nil) }
+    }
+
     /// Sporet du valgte i arket: tilbake til Dagsverk-siden.
     func setSpor(_ v: SporValg, _ spor: String) {
         guard let k = try? JSONSerialization.data(withJSONObject: [v.key, v.felt, spor]),
@@ -337,7 +360,8 @@ final class WebStore: NSObject, ObservableObject {
             return
         }
         if let d = msg["skjema"] as? [String: Any] {
-            skjema = SkjemaRequest(svar: d["svar"] as? String ?? "ja", tog: d["tog"] as? String ?? "", dato: d["dato"] as? String ?? "")
+            let req = SkjemaRequest(svar: d["svar"] as? String ?? "ja", tog: d["tog"] as? String ?? "", dato: d["dato"] as? String ?? "")
+            if d["aapne"] as? Bool == true { skjema = req } else { sendSkjema(req) }
             return
         }
         if let r = msg["lokRefresh"] {

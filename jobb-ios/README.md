@@ -35,12 +35,19 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 ## Dagsverk-siden (landingssiden)
 - **Oppmøtetiden står stort øverst**, med stasjon og dato. Bytt dag med ‹ › ved siden av oppdater-knappen. Ser du på en annen dag enn i dag, står det med oransje under overskriften.
 - **Delt dagsverk:** slutter dagsverket et annet sted enn det startet (for eksempel Alnabru → KRS), og neste dags dagsverk starter der innen 22 timer, vises de sammen. Toppen viser begge numrene («Dagsverk 70 → 72»). Hver del får en tydelig overskrift med starttid, dato og startsted, og oppgavene fra del 2 står under del 1.
+- **Tog du kjører** står som hvite kort med › – trykk for å åpne toget i Tog-fanen.
 - **NÅ** på oppgaven du holder på med viser hvor lenge det er igjen, for eksempel «NÅ · 14 min igjen».
 - **Minimert skifte-/parkeringsboks** blir en liten svart knapp på lok-linja (for eksempel «⇄ R54/R42», eller «P R53/–» for parkering). Trykk på knappen for å få fram boksen igjen.
 - **Skifting (start):** før første tog fra Alnabru i en økt (til 30 min etter avgang) viser Dagsverk en boks med to svarte felt. *Lok* er forhåndsutfylt med sporet fra lokparkering (R52–R55). *Stamme* velger du selv (R31, R32, R42–R45). Trykk på et felt, så kommer et ark med store sporknapper. «Ring teamleder» ringer teamleder. Første gang skriver du inn nummeret, og det lagres bare på telefonen, ikke i koden. ⌃ minimerer boksen til én linje, og trykk på linja for å vise den igjen. ↻ leser lokparkering på nytt.
 - **Parkering (slutt):** på siste tog i økta som ender på Alnabru (og 2 t etter) vises en tilsvarende boks. *Lok* er forhåndsutfylt med parkeringen fra lokparkering, med grønn beskjed «✓ Funnet i lokparkering kl. 19:42: planlagt R54» eller rød beskjed om at den ikke er funnet. Mens du kjører siste tog, leser appen lokparkering på nytt ved hver åpning til parkeringen er funnet.
 - Valgene huskes på telefonen per tog og dato og ryddes etter 3 dager.
-- **Skjemaet «I rute til stammen»:** i Dagsverk-lista står en egen rad 40 min før avgang med første tog fra Alnabru i økta, med knappene **Ja** og **Nei**. Raden blir oransje 15 min før. Trykker du, åpnes skjemaet (Microsoft Forms) i et ark med samme innlogging som SharePoint. Appen krysser av svaret og fyller inn tog og dato der den finner slike felt (`Scripts/skjema-utfyll.js`). Den trykker aldri Send – det gjør du selv. Deretter står det «✓ Åpnet med «Ja»» på raden.
+- **Skjemaet «Lok til stamme»** (Microsoft Forms, «Forsinkelser tog / Lok til stamme»): fra 30 min før til 30 min etter avgang med første tog fra Alnabru står det **øverst på Dagsverk** (og som rad i lista 40 min før avgang), med **Ja** og **Nei**. Trykker du, fyller appen ut skjemaet i bakgrunnen (`Scripts/skjema-utfyll.js`):
+  1. Dato fra utgangsstasjon (dd.MM.yyyy)
+  2. Tognummer
+  3. Type rapportering: «Lok til stamme (kun Alnabru)»
+  4. Var loket på stammen minst 40 min før avgangstiden: Ja/Nei
+
+  Appen kontrollerer at alle fire felt stemmer, trykker Send og venter på bekreftelsen fra Forms. Raden viser «Sender …», deretter «✓ Sendt kl. 21:42: 29.11.2026 · 5811 · Lok til stamme · Ja». Går noe galt (for eksempel utlogget fra Microsoft), står det «✗ Ikke sendt: …» med knappen **Åpne**, som viser det utfylte skjemaet slik at du kan trykke Send selv. Bruker samme Microsoft-innlogging som SharePoint-fanen.
 - **Lokboksen** viser når lokparkering sist ble lest («· lest 20:22»), og ↻ ved siden av henter på nytt.
 
 ## Brief før jobb (fra versjon med Briefing.swift)

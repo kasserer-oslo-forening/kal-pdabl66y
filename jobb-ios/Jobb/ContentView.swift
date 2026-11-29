@@ -40,6 +40,7 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(store.alarmError ?? "") }
         .sensoryFeedback(.success, trigger: store.alarmSetCount)
+        .sensoryFeedback(.success, trigger: store.skjemaResult)
         .confirmationDialog(store.alarmRequest.map { "Oppmøte kl. \(Self.hm($0.oppmote))" } ?? "",
                             isPresented: Binding(get: { store.alarmRequest != nil }, set: { if !$0 { store.alarmRequest = nil } }),
                             titleVisibility: .visible, presenting: store.alarmRequest) { req in

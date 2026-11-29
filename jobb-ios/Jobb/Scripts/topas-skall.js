@@ -196,7 +196,11 @@
   .sref-mini { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; padding: 0 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 14px; }
   .task.skjema { display: flex; align-items: center; gap: 10px; border: 1px dashed rgba(127,127,127,.5); }
   .task.skjema.due { border: 2px solid var(--late); background: rgba(242,166,90,.14); }
-  .task.skjema.done { opacity: .75; }
+  .task.skjema.done { opacity: .8; border-style: solid; border-color: rgba(52,199,89,.6); }
+  .task.skjema.err { border: 2px solid #d33; } .task.skjema.err .sk-sub { color: #d33; }
+  .task.skjema.sending { opacity: .85; }
+  .task.skjema .t-main { flex: 1; min-width: 0; } .task.skjema .sk-sub { white-space: normal; }
+  .skban { margin: 0 0 10px; } .skban .task.skjema { background: var(--surf2); }
   .sk-btns { display: flex; gap: 6px; flex-shrink: 0; }
   .sk-btns button { min-width: 52px; height: 44px; border-radius: 10px; font-weight: 700; font-size: 15px; background: var(--acc); color: var(--bg); }
   .sk-btns button + button { background: var(--surf2); color: var(--tx); border: 1px solid rgba(127,127,127,.5); }
@@ -576,6 +580,9 @@
   // «I rute til stammen»-skjemaet: 40 min før avgang med første tog fra Alnabru i økta
   const SKJEMA_KEY = 'jobb-skjema';
   const skjemaDone = (() => { try { return JSON.parse(localStorage.getItem(SKJEMA_KEY) || '{}'); } catch (e) { return {}; } })();
+  const saveSkjema = () => { try { localStorage.setItem(SKJEMA_KEY, JSON.stringify(skjemaDone)); } catch (e) { /* privat modus */ } };
+  // Svar fra appen: sender / sendt / feil
+  window.__jobbSkjemaStatus = (key, st) => { skjemaDone[key] = st; saveSkjema(); if (host) render(); };
   function needsSkjema(t) {
     if (t.type !== 'DRIVING.TRAIN') return false;
     const fromAln = /alnabru/i.test(t.startStationName || '') || /^aln/i.test(t.startStation || '');
@@ -585,17 +592,43 @@
     const first = allDrives().find((x) => new Date(x.t.startTime) >= b.st && new Date(x.t.startTime) <= b.en);
     return !!first && first.t.startTime === t.startTime;
   }
-  function skjemaRow(p, t) {
-    if (!APP) return '';
+  const skjemaState = (key) => {
+    const v = skjemaDone[key];
+    if (typeof v === 'string') return { svar: v, status: 'aapnet' };
+    if (v && v.status === 'sender' && Date.now() - (v.at || 0) > 120e3) return { ...v, status: 'feil', msg: 'Sendingen ble avbrutt – åpne skjemaet og sjekk' };
+    return v || null;
+  };
+  function skjemaInfo(p, t) {
     const tog = trainNo(t.display), dato = isoDate(p.date), key = tog + '|' + dato;
     const at = new Date(new Date(t.startTime).getTime() - 40 * 60e3);
-    const svar = skjemaDone[key];
-    const t0 = now(), due = !svar && t0 >= at.getTime() - 15 * 60e3 && t0 < new Date(t.endTime).getTime();
-    const sub = svar ? `✓ Åpnet med «${svar === 'ja' ? 'Ja' : 'Nei'}» – husk å trykke Send` : 'Var du i rute til stammen 40 min før avgang?';
-    return `<li><div class="task skjema${due ? ' due' : ''}${svar ? ' done' : ''}"><div class="t-time"><b>${hm(at.toISOString())}</b><span>skjema</span></div>
-      <div class="t-main"><b>I rute til stammen – ${esc(tog)}</b><span>${sub}</span></div>
-      <div class="sk-btns"><button data-act="skjema" data-v="ja" data-tog="${esc(tog)}" data-dato="${esc(dato)}">Ja</button><button data-act="skjema" data-v="nei" data-tog="${esc(tog)}" data-dato="${esc(dato)}">Nei</button></div></div></li>`;
+    const st = skjemaState(key);
+    let sub = 'Var loket på stammen 40 min før avgang?', cls = '';
+    if (st && st.status === 'sender') { sub = 'Sender skjemaet …'; cls = ' sending'; }
+    else if (st && st.status === 'sendt') { sub = `✓ Sendt kl. ${esc(st.tid || '')}: ${esc(st.msg || (st.svar === 'ja' ? 'Ja' : 'Nei'))}`; cls = ' done'; }
+    else if (st && st.status === 'feil') { sub = `✗ Ikke sendt: ${esc(st.msg || '')}`; cls = ' err'; }
+    else if (st) sub = `Åpnet med «${st.svar === 'ja' ? 'Ja' : 'Nei'}» – husk å trykke Send`;
+    const t0 = now(), due = !(st && st.status === 'sendt') && t0 >= at.getTime() - 30 * 60e3 && t0 < new Date(t.startTime).getTime() + 30 * 60e3;
+    const btns = st && st.status === 'sender' ? '<span class="pill">…</span>'
+      : st && st.status === 'feil' ? `<div class="sk-btns"><button data-act="skjema" data-v="${esc(st.svar)}" data-aapne="1" data-tog="${esc(tog)}" data-dato="${esc(dato)}">Åpne</button></div>`
+      : `<div class="sk-btns"><button data-act="skjema" data-v="ja" data-tog="${esc(tog)}" data-dato="${esc(dato)}">Ja</button><button data-act="skjema" data-v="nei" data-tog="${esc(tog)}" data-dato="${esc(dato)}">Nei</button></div>`;
+    return { tog, at, due, html: `<div class="task skjema${due ? ' due' : ''}${cls}"><div class="t-time"><b>${hm(at.toISOString())}</b><span>skjema</span></div>
+      <div class="t-main"><b>Lok til stamme – ${esc(tog)}</b><span class="sk-sub">${sub}</span></div>${btns}</div>` };
   }
+  function skjemaRow(p, t) {
+    if (!APP) return '';
+    return `<li>${skjemaInfo(p, t).html}</li>`;
+  }
+  // Øverst på Dagsverk når det er tid for skjemaet (30 min før til 30 min etter avgang), så du slipper å lete
+  function skjemaBanner() {
+    if (!APP) return '';
+    for (const x of allDrives()) {
+      if (!needsSkjema(x.t)) continue;
+      const inf = skjemaInfo(x.p, x.t);
+      if (inf.due || (skjemaState(inf.tog + '|' + isoDate(x.p.date)) || {}).status === 'sender') return `<div class="skban">${inf.html}</div>`;
+    }
+    return '';
+  }
+
 
   function renderTaskList(p, tasks) {
     if (!tasks.length) return '<div class="empty">Ingen oppgaver.</div>';
@@ -632,7 +665,7 @@
       return (needsSkjema(t) ? skjemaRow(p, t) : '') + before + `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
         <div class="t-time"><b>${hm(t.startTime)}</b><span>${hm(t.endTime)}</span></div>
         <div class="t-main"><b class="${drive ? '' : 'light'}">${esc(taskTitle(t))}</b><span>${esc(taskSub(t))}</span></div>
-        ${live}${isNow ? `<span class="pill">NÅ · ${leftTxt(et - t0)}</span>` : ''}</button></li>` + after;
+        ${live}${isNow ? `<span class="pill">NÅ · ${leftTxt(et - t0)}</span>` : drive ? '<span class="mut" aria-hidden="true">›</span>' : ''}</button></li>` + after;
     }).join('') + '</ol>';
     // kollegaer som ikke hører til et av dine tog
     const loose = folk.filter((c) => !tasks.some((t) => t.type === 'DRIVING.TRAIN' && trainNo(t.display) === c.train));
@@ -1004,7 +1037,7 @@
     if (!root) return;
     const scroll = mainEl.scrollTop;
     let html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
-    if (S.view === 'dag') { lokBannerShown = false; const lb = lokBanner(); html = alarmBanner() + lb + skiftRef() + html; }
+    if (S.view === 'dag') { lokBannerShown = false; const lb = lokBanner(); html = skjemaBanner() + alarmBanner() + lb + skiftRef() + html; }
     if (S.view === 'dag' || S.view === 'tog') html = circBanner() + html;
     // behold fokus i søkefeltet
     const active = root.activeElement && root.activeElement.dataset && root.activeElement.dataset.inp;
@@ -1106,9 +1139,9 @@
     }
     else if (a === 'skjema') {
       const key = b.dataset.tog + '|' + b.dataset.dato;
-      skjemaDone[key] = v;
-      try { localStorage.setItem(SKJEMA_KEY, JSON.stringify(skjemaDone)); } catch (e) { /* privat modus */ }
-      toApp({ skjema: { svar: v, tog: b.dataset.tog, dato: b.dataset.dato } });
+      const aapne = b.dataset.aapne === '1';
+      if (!aapne) { skjemaDone[key] = { svar: v, status: 'sender', at: Date.now() }; saveSkjema(); }
+      toApp({ skjema: { svar: v, tog: b.dataset.tog, dato: b.dataset.dato, aapne } });
       render();
     }
     else if (a === 'skiftmin') { const k = b.dataset.key; skift[k] = { ...(skift[k] || {}), min: v === '1' }; saveSkift(); render(); }

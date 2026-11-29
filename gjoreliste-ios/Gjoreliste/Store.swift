@@ -67,6 +67,8 @@ struct UndoItem: Identifiable {
     let text: String
     let prev: TaskRow?
     var choreId: String? = nil
+    /// Egen angre-handling for ting som ikke bare er en endret oppgave (for eksempel en ny oppgave).
+    var action: (@MainActor () async -> Void)? = nil
 }
 
 // MARK: - Datoer (som "YYYY-MM-DD", lokal tid)
@@ -422,11 +424,13 @@ final class Store: ObservableObject {
         publishWidget()
         scheduleSync()
     }
-    private func showUndo(_ text: String, _ prev: TaskRow?, choreId: String? = nil) {
-        let item = UndoItem(text: text, prev: prev, choreId: choreId)
+    /// Angre-boblen nederst. Den står i tre sekunder, som i e-postappene.
+    private func showUndo(_ text: String, _ prev: TaskRow?, choreId: String? = nil,
+                          action: (@MainActor () async -> Void)? = nil) {
+        let item = UndoItem(text: text, prev: prev, choreId: choreId, action: action)
         undoItem = item
         Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
             if self?.undoItem?.id == item.id { self?.undoItem = nil }
         }
     }
@@ -436,7 +440,7 @@ final class Store: ObservableObject {
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
         var n = cur
         n.kl = kl
-        await apply(n, undoText: nil, prev: cur)
+        await apply(n, undoText: kl.map { "Vises fra kl. \($0)." } ?? "Klokkeslettet er fjernet.", prev: cur)
     }
 
     /// Kalles hvert minutt, så oppgaver dukker opp når klokkeslettet deres er nådd.
@@ -471,10 +475,13 @@ final class Store: ObservableObject {
     func star(_ t: TaskRow, _ v: Int) async {
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
         var n = cur; n.star = (cur.star == v) ? nil : v
-        await apply(n, undoText: nil, prev: cur)
+        let text = n.star == 1 ? "Merket som viktig." : (n.star == -1 ? "Merket som kan vente." : "Merkingen er fjernet.")
+        await apply(n, undoText: text, prev: cur)
     }
     func undo(_ item: UndoItem) async {
         undoItem = nil
+        UISelectionFeedbackGenerator().selectionChanged()
+        if let a = item.action { await a(); return }
         if let cid = item.choreId { await removeChore(cid); return }
         if let prev = item.prev { await apply(prev, undoText: nil, prev: prev) }
     }
@@ -547,12 +554,20 @@ final class Store: ObservableObject {
 
     /// Legger til og huker av med en gang (noe du allerede har gjort).
     func addDone(_ text: String) async {
-        guard let id = await add(text), let t = tasks.first(where: { $0.id == id }) else { return }
+        guard let id = await add(text, undo: false), let t = tasks.first(where: { $0.id == id }) else { return }
         await complete(t)
+        if let u = undoItem { showUndo(u.text, nil) { [weak self] in await self?.removeTask(id) } }
+    }
+
+    /// Fjerner en oppgave helt (brukes når du angrer en ny oppgave).
+    func removeTask(_ id: String) async {
+        tasks.removeAll { $0.id == id }
+        try? await API.shared.delete("tasks", id: id)
+        publishWidget()
     }
 
     @discardableResult
-    func add(_ text: String) async -> String? {
+    func add(_ text: String, undo: Bool = true) async -> String? {
         let id = "i" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36)
         let row: [String: Any] = ["id": id, "t": text, "p": "inn", "i": 1, "m": 0, "needs_triage": true, "origin": "ios"]
         do {
@@ -561,6 +576,7 @@ final class Store: ObservableObject {
                                  needs_triage: true, created_at: Day.nowISO()))
             publishWidget()
             scheduleSync()
+            if undo { showUndo("Lagt til.", nil) { [weak self] in await self?.removeTask(id) } }
             return id
         } catch {
             self.error = "Kunne ikke lagre: \(error.localizedDescription)"

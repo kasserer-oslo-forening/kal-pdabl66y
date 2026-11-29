@@ -186,6 +186,7 @@ struct MainView: View {
             .overlay(alignment: .bottom) {
                 if let u = store.undoItem { UndoBanner(item: u) }
             }
+            .animation(.spring(duration: 0.3), value: store.undoItem?.id)
         }
         .tint(accent)
     }
@@ -280,14 +281,18 @@ struct TaskRowView: View {
             .onTapGesture(perform: open)
             Spacer(minLength: 0)
         }
-        .swipeActions(edge: .trailing) {
-            Button("Stryk", role: .destructive) { Task { await store.drop(task) } }
-            Button("I morgen") { Task { await store.snooze(task, to: Day.add(store.today, 1)) } }
-                .tint(.blue)
+        // Sveip til venstre: stryk. Sveip til høyre: utsett til i morgen.
+        // Én handling per side, så et langt sveip utfører den med en gang uten trykk (som i Mail).
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(role: .destructive) { Task { await store.drop(task) } } label: {
+                Label("Stryk", systemImage: "xmark")
+            }
         }
-        .swipeActions(edge: .leading) {
-            Button("Gjort") { Task { await store.complete(task) } }
-                .tint(accent)
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button { Task { await store.snooze(task, to: Day.add(store.today, 1)) } } label: {
+                Label("I morgen", systemImage: "clock.arrow.circlepath")
+            }
+            .tint(.orange)
         }
     }
 
@@ -319,6 +324,10 @@ struct DetailView: View {
                     Text("Oppgaven finnes ikke lenger.").foregroundStyle(.secondary)
                 }
             }
+            .overlay(alignment: .bottom) {
+                if let u = store.undoItem { UndoBanner(item: u) }
+            }
+            .animation(.spring(duration: 0.3), value: store.undoItem?.id)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } }
             }
@@ -427,18 +436,18 @@ struct UndoBanner: View {
     let item: UndoItem
 
     var body: some View {
-        HStack {
-            Text(item.text).bold()
-            Spacer()
+        // Liten boble nederst, som «Angre» i e-postappene.
+        HStack(spacing: 12) {
+            Text(item.text).font(.subheadline).lineLimit(1)
             Button("Angre") { Task { await store.undo(item) } }
-                .buttonStyle(.bordered)
-                .tint(.white)
+                .font(.subheadline.bold())
+                .frame(minHeight: 44)
         }
-        .foregroundStyle(.white)
-        .padding()
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(0.85)))
-        .padding()
+        .padding(.horizontal, 18)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.bottom, 8)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+        .id(item.id)
     }
 }
 

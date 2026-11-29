@@ -56,6 +56,7 @@ struct ContentView: View {
             Text("\(req.natt ? "Nattevakt: 2 t før er foreslått. " : "")To alarmer med vanlig alarmlyd, nr. 2 \(JobbAlarm.backupMinutes) min etter.")
         }
         .sheet(isPresented: $store.showAlarms, onDismiss: { store.pushAlarmState() }) { AlarmsSheet() }
+        .sheet(item: $store.skjema) { SkjemaSheet(req: $0) }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10 * 60))

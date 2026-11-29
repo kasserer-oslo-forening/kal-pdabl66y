@@ -19,6 +19,7 @@ final class WebStore: NSObject, ObservableObject {
     /// Dagsverk ba om alarm: ContentView viser valget (1 t eller 2 t før).
     @Published var alarmRequest: AlarmRequest?
     @Published var showAlarms = false
+    @Published var skjema: SkjemaRequest?
     @Published var tpo: TPOSnapshot? = TPOStore.load()
     @Published var tpoStatus: String = ""
     @Published var tpoFetchedAt: Date?
@@ -309,6 +310,10 @@ final class WebStore: NSObject, ObservableObject {
         }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
         if msg["alarmliste"] != nil { showAlarms = true; return }
+        if let d = msg["skjema"] as? [String: Any] {
+            skjema = SkjemaRequest(svar: d["svar"] as? String ?? "ja", tog: d["tog"] as? String ?? "", dato: d["dato"] as? String ?? "")
+            return
+        }
         if let r = msg["lokRefresh"] {
             let d = r as? [String: Any]
             refreshLok(manual: true, id: d?["id"] as? String, date: d?["date"] as? String)

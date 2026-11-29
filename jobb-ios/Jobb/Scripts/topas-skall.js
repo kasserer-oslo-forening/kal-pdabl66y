@@ -192,6 +192,12 @@
   .sref-tl { display: inline-flex; gap: 4px; } .sref-tl input { width: 120px; height: 38px; border-radius: 8px; font-size: 16px; padding: 0 8px; }
   .sref-note { font-size: 13px; padding: 0 2px 8px; color: var(--late); font-weight: 600; } .sref-note.ok { color: var(--early); }
   .sref-mini { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; padding: 0 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 14px; }
+  .task.skjema { display: flex; align-items: center; gap: 10px; border: 1px dashed rgba(127,127,127,.5); }
+  .task.skjema.due { border: 2px solid var(--late); background: rgba(242,166,90,.14); }
+  .task.skjema.done { opacity: .75; }
+  .sk-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .sk-btns button { min-width: 52px; height: 44px; border-radius: 10px; font-weight: 700; font-size: 15px; background: var(--acc); color: var(--bg); }
+  .sk-btns button + button { background: var(--surf2); color: var(--tx); border: 1px solid rgba(127,127,127,.5); }
   .srefs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .sref { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 84px; border-radius: 12px; background: #000; color: #fff; border: 1px solid rgba(127,127,127,.35); }
   .sref-lab { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
@@ -565,6 +571,30 @@
     return m < 60 ? `${m} min igjen` : `${Math.floor(m / 60)} t ${m % 60} min igjen`;
   }
 
+  // «I rute til stammen»-skjemaet: 40 min før avgang med første tog fra Alnabru i økta
+  const SKJEMA_KEY = 'jobb-skjema';
+  const skjemaDone = (() => { try { return JSON.parse(localStorage.getItem(SKJEMA_KEY) || '{}'); } catch (e) { return {}; } })();
+  function needsSkjema(t) {
+    if (t.type !== 'DRIVING.TRAIN') return false;
+    const fromAln = /alnabru/i.test(t.startStationName || '') || /^aln/i.test(t.startStation || '');
+    if (!fromAln) return false;
+    const b = blockOf(t.startTime);
+    if (!b) return false;
+    const first = allDrives().find((x) => new Date(x.t.startTime) >= b.st && new Date(x.t.startTime) <= b.en);
+    return !!first && first.t.startTime === t.startTime;
+  }
+  function skjemaRow(p, t) {
+    if (!APP) return '';
+    const tog = trainNo(t.display), dato = isoDate(p.date), key = tog + '|' + dato;
+    const at = new Date(new Date(t.startTime).getTime() - 40 * 60e3);
+    const svar = skjemaDone[key];
+    const t0 = now(), due = !svar && t0 >= at.getTime() - 15 * 60e3 && t0 < new Date(t.endTime).getTime();
+    const sub = svar ? `✓ Åpnet med «${svar === 'ja' ? 'Ja' : 'Nei'}» – husk å trykke Send` : 'Var du i rute til stammen 40 min før avgang?';
+    return `<li><div class="task skjema${due ? ' due' : ''}${svar ? ' done' : ''}"><div class="t-time"><b>${hm(at.toISOString())}</b><span>skjema</span></div>
+      <div class="t-main"><b>I rute til stammen – ${esc(tog)}</b><span>${sub}</span></div>
+      <div class="sk-btns"><button data-act="skjema" data-v="ja" data-tog="${esc(tog)}" data-dato="${esc(dato)}">Ja</button><button data-act="skjema" data-v="nei" data-tog="${esc(tog)}" data-dato="${esc(dato)}">Nei</button></div></div></li>`;
+  }
+
   function renderTaskList(p, tasks) {
     if (!tasks.length) return '<div class="empty">Ingen oppgaver.</div>';
     let h = '';
@@ -597,7 +627,7 @@
       const after = mine.filter((c) => c.kind !== 'before').map((c) => c.kind === 'after'
         ? personLine(`${PERSON} tar over etter deg på ${esc(c.legEnd || '')}`, c)
         : personLine(`${PERSON}${c.role2 ? ' (' + esc(roleName(c.role2)) + ')' : ''} er også på toget`, c)).join('');
-      return before + `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
+      return (needsSkjema(t) ? skjemaRow(p, t) : '') + before + `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
         <div class="t-time"><b>${hm(t.startTime)}</b><span>${hm(t.endTime)}</span></div>
         <div class="t-main"><b class="${drive ? '' : 'light'}">${esc(taskTitle(t))}</b><span>${esc(taskSub(t))}</span></div>
         ${live}${isNow ? `<span class="pill">NÅ · ${leftTxt(et - t0)}</span>` : ''}</button></li>` + after;
@@ -1059,6 +1089,13 @@
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
     else if (a === 'lokrefresh') { toApp({ lokRefresh: b.dataset.id ? { id: b.dataset.id, date: b.dataset.date } : true }); }
+    else if (a === 'skjema') {
+      const key = b.dataset.tog + '|' + b.dataset.dato;
+      skjemaDone[key] = v;
+      try { localStorage.setItem(SKJEMA_KEY, JSON.stringify(skjemaDone)); } catch (e) { /* privat modus */ }
+      toApp({ skjema: { svar: v, tog: b.dataset.tog, dato: b.dataset.dato } });
+      render();
+    }
     else if (a === 'skiftmin') { const k = b.dataset.key; skift[k] = { ...(skift[k] || {}), min: v === '1' }; saveSkift(); render(); }
     else if (a === 'tlsave') { const i = root.querySelector('[data-tlinp]'); const n = i && i.value.trim(); if (n) { try { localStorage.setItem(TL_KEY, n); } catch (e) { /* privat modus */ } } render(); }
     else if (a === 'alarmliste') { toApp({ alarmliste: true }); }

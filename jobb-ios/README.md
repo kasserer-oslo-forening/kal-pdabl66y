@@ -33,8 +33,10 @@ Skriptene ligger i `Jobb/Scripts/` og er de samme som Safari-versjonene. Appen l
 Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 
 ## Dagsverk-siden (landingssiden)
-- **Oppmøtetiden står stort øverst**, med stasjon og dato. Under står når du er ferdig.
-- **Delt dagsverk:** slutter dagsverket et annet sted enn det startet (for eksempel Alnabru → KRS), og neste dags dagsverk starter der innen 22 timer, vises de sammen. Toppen viser begge numrene («Dagsverk 70 → 72») og en linje per del. Oppgavene fra del 2 står under del 1 med egen overskrift. Det gjelder både når du ser på dag 1 og dag 2.
+- **Oppmøtetiden står stort øverst**, med stasjon og dato. Bytt dag med ‹ › ved siden av oppdater-knappen. Ser du på en annen dag enn i dag, står det med oransje under overskriften.
+- **Delt dagsverk:** slutter dagsverket et annet sted enn det startet (for eksempel Alnabru → KRS), og neste dags dagsverk starter der innen 22 timer, vises de sammen. Toppen viser begge numrene («Dagsverk 70 → 72»). Hver del får en tydelig overskrift med starttid, dato og startsted, og oppgavene fra del 2 står under del 1.
+- **NÅ** på oppgaven du holder på med viser hvor lenge det er igjen, for eksempel «NÅ · 14 min igjen».
+- **Lokboksen** viser når lokparkering sist ble lest («· lest 20:22»), og ↻ ved siden av henter på nytt.
 
 ## Brief før jobb (fra versjon med Briefing.swift)
 - **Tog-fanen** viser toget du kjører nå, ellers det neste. Det forrige toget vises bare hvis det er mer enn 24 timer til det neste.

@@ -162,7 +162,11 @@
   .oppm-tid { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--acc); }
   .oppm-txt { display: flex; flex-direction: column; font-size: 15px; } .oppm-txt span { font-size: 13px; color: var(--mut); }
   .delt { padding: 0 6px 8px; font-size: 13px; color: var(--mut); line-height: 1.5; } .delt .dn { font-weight: 700; color: var(--tx); }
-  .delthdr { padding: 12px 6px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
+  .delthdr { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 8px 0 6px; border-radius: 12px; background: var(--surf2); border-left: 4px solid var(--acc); }
+  .delthdr.del2 { margin-top: 18px; }
+  .delthdr .dh-tid { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--acc); }
+  .delthdr b { display: block; font-size: 16px; } .delthdr span { font-size: 13px; color: var(--mut); }
+  .iconbtn[disabled] { opacity: .3; }
   .grow { flex: 1; min-width: 0; }
   .mut { color: var(--mut); } .dim { color: var(--dim); } .sm { font-size: 12px; } .xs { font-size: 11px; }
   .iconbtn { width: 40px; height: 40px; border-radius: 10px; background: var(--surf2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -177,7 +181,9 @@
   .alarmset { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 13px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
   .alarmset .grow { font-size: 13px; opacity: .85; }
   .alarmok { display: block; width: 100%; text-align: left; border: 0; font: inherit; padding: 11px 14px; margin: 0 0 10px; border-radius: 12px; background: rgba(52,199,89,.22); color: var(--tx); font-size: 15px; font-weight: 600; }
-  .lokwrap { margin: 0 0 10px; } .lokwrap .lokban { margin: 0; }
+  .lokwrap { display: flex; gap: 6px; margin: 0 0 10px; } .lokwrap .lokban { margin: 0; flex: 1; min-width: 0; }
+  .lokre { flex-shrink: 0; width: 44px; border-radius: 12px; background: var(--surf2); font-size: 20px; color: var(--acc); }
+  .lokre[disabled] { opacity: .4; }
   .lokmeta { display: flex; align-items: center; gap: 8px; padding: 6px 4px 0; font-size: 13px; color: var(--mut, #888); }
   .lokmeta .tk { min-height: 36px; }
   .lokban { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 11px 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 15px; }
@@ -492,22 +498,17 @@
     const label = {};
     for (const k of ['prev', 'curr', 'next']) label[k] = relLabel(S.plan && S.plan[k] && S.plan[k].date) || { prev: 'Forrige', curr: 'Denne', next: 'Neste' }[k];
     const nums = parts.map((x) => x.duties.map((d) => d.dutyId).join(', ')).filter(Boolean);
-    let h = `<div class="hdr"><div class="grow"><h1>${nums.length ? 'Dagsverk ' + esc(nums.join(' → ')) : 'Dagsverk'}</h1></div>
-      <button class="iconbtn" data-act="refresh" aria-label="Oppdater">${ICON_REFRESH}</button></div>`;
+    const ord = ['prev', 'curr', 'next'], di = ord.indexOf(S.day);
+    const dayNav = `<button class="iconbtn" data-act="day" data-v="${ord[di - 1] || ''}" ${di > 0 ? '' : 'disabled'} aria-label="${esc(label[ord[di - 1]] || 'Forrige dag')}">‹</button>` +
+      `<button class="iconbtn" data-act="day" data-v="${ord[di + 1] || ''}" ${di < 2 ? '' : 'disabled'} aria-label="${esc(label[ord[di + 1]] || 'Neste dag')}">›</button>`;
+    let h = `<div class="hdr"><div class="grow"><h1>${nums.length ? 'Dagsverk ' + esc(nums.join(' → ')) : 'Dagsverk'}</h1>${S.day !== 'curr' ? `<div class="sm" style="color:var(--late);font-weight:600">${esc(label[S.day])}</div>` : ''}</div>
+      ${dayNav}<button class="iconbtn" data-act="refresh" aria-label="Oppdater">${ICON_REFRESH}</button></div>`;
     if (first) {
       const sluttTid = lastTask && new Date(lastTask.endTime) > new Date(lastD.endTime) ? lastTask.endTime : lastD.endTime;
       h += `<div class="oppm"><div class="oppm-tid">${hm(first.startTime)}</div>
         <div class="oppm-txt"><b>Oppmøte ${esc(shortName(first.startStationName))}</b><span>${esc(dayLabel(parts[0].p.date))}</span></div></div>`;
-      if (delt) {
-        h += '<div class="delt">' + parts.map((x, n) => {
-          const a = x.tasks[0], b = x.tasks[x.tasks.length - 1], d0 = x.duties[0];
-          return `<div><span class="dn">Del ${n + 1}</span> ${esc(dayLabel(x.p.date))} · ${hm(n === 0 ? d0.startTime : a.startTime)}–${hm(b.endTime)} · ${esc(shortName(a.startStationName || a.startStation))} → ${esc(shortName(b.endStationName || b.endStation))}</div>`;
-        }).join('') + '</div>';
-      } else {
-        h += `<div class="sm mut" style="padding:0 6px 6px">Ferdig ${hm(sluttTid)} · ${dur(first.startTime, sluttTid)}</div>`;
-      }
+      if (!delt) h += `<div class="sm mut" style="padding:0 6px 6px">Ferdig ${hm(sluttTid)} · ${dur(first.startTime, sluttTid)}</div>`;
     }
-    h += `<div class="seg">${['prev', 'curr', 'next'].map((k) => `<button data-act="day" data-v="${k}" class="${S.day === k ? 'on' : ''}">${label[k]}</button>`).join('')}</div>`;
     if (S.err) h += `<div class="err">${esc(S.err)}</div>`;
     for (const x of parts) {
       if (x.p.requiresAcknowledgement) h += `<button class="warn" data-act="orig" data-path="/"><b>Dagsverket må kvitteres${delt ? ' (' + esc(dayLabel(x.p.date)) + ')' : ''}</b><span class="grow"></span>Åpne TOPAS</button>`;
@@ -521,11 +522,20 @@
       h += `<a class="vo-link" href="${esc(url)}" target="_blank" rel="noopener"><b>Vognopptak</b><span>${esc(voTog.join(', '))}</span><span aria-hidden="true">›</span></a>`;
     }
     parts.forEach((x, n) => {
-      if (delt) h += `<div class="delthdr">Dagsverk ${esc(x.duties.map((d) => d.dutyId).join(', '))} · ${esc(dayLabel(x.p.date))}${n === 1 ? ' · retur' : ''}</div>`;
+      if (delt) {
+        const d0 = x.duties[0], a = x.tasks[0];
+        const st = n === 0 ? d0.startTime : (a ? a.startTime : d0.startTime);
+        h += `<div class="delthdr${n ? ' del2' : ''}"><div class="dh-tid">${hm(st)}</div><div class="grow"><b>Dagsverk ${esc(x.duties.map((d) => d.dutyId).join(', '))}${n === 1 ? ' – retur' : ''}</b><span>${esc(dayLabel(x.p.date))} · start ${esc(shortName((a && (a.startStationName || a.startStation)) || d0.startStationName))}</span></div></div>`;
+      }
       h += renderTaskList(x.p, x.tasks);
     });
     h += `<div class="xs dim" style="padding:8px 6px">Oppdatert ${hm(new Date(S.planAt).toISOString())}</div>`;
     return h;
+  }
+
+  function leftTxt(ms) {
+    const m = Math.max(0, Math.ceil(ms / 60000));
+    return m < 60 ? `${m} min igjen` : `${Math.floor(m / 60)} t ${m % 60} min igjen`;
   }
 
   function renderTaskList(p, tasks) {
@@ -563,7 +573,7 @@
       return before + `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
         <div class="t-time"><b>${hm(t.startTime)}</b><span>${hm(t.endTime)}</span></div>
         <div class="t-main"><b class="${drive ? '' : 'light'}">${esc(taskTitle(t))}</b><span>${esc(taskSub(t))}</span></div>
-        ${live}${isNow ? '<span class="pill">NÅ</span>' : ''}</button></li>` + after;
+        ${live}${isNow ? `<span class="pill">NÅ · ${leftTxt(et - t0)}</span>` : ''}</button></li>` + after;
     }).join('') + '</ol>';
     // kollegaer som ikke hører til et av dine tog
     const loose = folk.filter((c) => !tasks.some((t) => t.type === 'DRIVING.TRAIN' && trainNo(t.display) === c.train));
@@ -672,7 +682,8 @@
     if (!l && !(inf && inf.lokStatus)) return '';
     const main = l ? `<b>${esc(t.id)}: ${esc(l.tekst)}</b>${l.sted ? `<div class="xs" style="white-space:pre-line">${esc(l.sted)}</div>` : ''}`
                    : `<b>${esc(t.id)}: lok ikke funnet</b><div class="xs">${esc(inf.lokStatus)}</div>`;
-    return `<div class="lokwrap"><button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow">${main}</span>›</button>${lokMeta(inf)}</div>`;
+    const lest = APP ? (inf.lokHenter ? ' · henter …' : inf.lokHentet ? ` · lest ${esc(inf.lokHentet)}` : '') : '';
+    return `<div class="lokwrap"><button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow">${main.replace(/<\/div>$/, lest + '</div>')}</span>›</button>${APP ? `<button class="lokre" data-act="lokrefresh" ${inf.lokHenter ? 'disabled' : ''} aria-label="Hent lokparkering på nytt">↻</button>` : ''}</div>`;
   }
   // «Oppdatert 19:42» og knapp for å lese lokparkering på nytt
   function lokMeta(inf) {

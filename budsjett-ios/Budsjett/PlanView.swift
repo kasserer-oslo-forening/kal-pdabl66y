@@ -305,6 +305,7 @@ struct OverTidView: View {
     @State var valgteKategorier: Set<String> = []
     @State var visVelger = false
     @State var hverForSeg = true
+    @State var somLinje = true
 
     struct Punkt: Identifiable { let maned: Date; let serie: String; let sum: Double; var id: String { "\(serie)\(maned.timeIntervalSince1970)" } }
 
@@ -327,6 +328,20 @@ struct OverTidView: View {
             return d.nettoformue.compactMap { r in Fmt.dag(r.maned).map { Punkt(maned: $0, serie: "Nettoformue", sum: r.sum) } }
         }
     }
+    /// Sum per måned (alle valgte serier), sortert.
+    private var totalPerMnd: [(Date, Double)] {
+        Dictionary(grouping: punkter, by: \.maned).mapValues { $0.reduce(0) { $0 + $1.sum } }
+            .sorted { $0.key < $1.key }
+    }
+    /// Glidende snitt over 12 måneder (eller så mange som finnes) – viser trenden uten månedsstøy.
+    private var trend: [Punkt] {
+        let t = totalPerMnd
+        return t.indices.map { i in
+            let fra = max(0, i - 11)
+            let vindu = t[fra...i].map { $0.1 }
+            return Punkt(maned: t[i].0, serie: "Trend (12 mnd snitt)", sum: vindu.reduce(0, +) / Double(vindu.count))
+        }
+    }
     private var snitt: Double {
         let perMnd = Dictionary(grouping: punkter, by: \.maned).mapValues { $0.reduce(0) { $0 + $1.sum } }
         let verdier = Array(perMnd.values)
@@ -344,15 +359,44 @@ struct OverTidView: View {
             if data == nil {
                 HStack { Spacer(); ProgressView(); Spacer() }.frame(height: 200)
             } else {
-                Chart(punkter) { p in
+                Chart {
                     if visning == .netto {
-                        AreaMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
-                            .foregroundStyle(Color.accentColor.opacity(0.2))
-                        LineMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
-                            .foregroundStyle(Color.accentColor)
+                        ForEach(punkter) { p in
+                            AreaMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
+                                .foregroundStyle(Color.accentColor.opacity(0.2))
+                            LineMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
+                                .foregroundStyle(Color.accentColor)
+                                .interpolationMethod(.monotone)
+                        }
+                    } else if somLinje {
+                        ForEach(punkter) { p in
+                            LineMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum),
+                                     series: .value("Serie", p.serie))
+                                .foregroundStyle(by: .value("Serie", p.serie))
+                                .interpolationMethod(.monotone)
+                                .symbol(.circle)
+                                .symbolSize(18)
+                        }
                     } else {
-                        BarMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
-                            .foregroundStyle(by: .value("Serie", p.serie))
+                        ForEach(punkter) { p in
+                            BarMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum))
+                                .foregroundStyle(by: .value("Serie", p.serie))
+                        }
+                    }
+                    if visning != .netto {
+                        ForEach(trend) { p in
+                            LineMark(x: .value("Måned", p.maned, unit: .month), y: .value("Beløp", p.sum),
+                                     series: .value("Serie", "trend"))
+                                .foregroundStyle(Color.primary.opacity(0.7))
+                                .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                                .interpolationMethod(.monotone)
+                        }
+                        RuleMark(y: .value("Snitt", snitt))
+                            .foregroundStyle(Color.secondary.opacity(0.6))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                            .annotation(position: .top, alignment: .leading) {
+                                Text("Snitt \(Fmt.kolonne(snitt))").font(.caption2).foregroundStyle(.secondary)
+                            }
                     }
                 }
                 .chartLegend(visning == .netto || (visning == .utgifter && !hverForSeg) ? .hidden : .visible)
@@ -362,6 +406,15 @@ struct OverTidView: View {
                 .padding(.vertical, 6)
 
                 LabeledContent(visning == .netto ? "Nå" : "Snitt per måned", value: Fmt.belop(snitt)).monospacedDigit()
+                if visning != .netto {
+                    Picker("Diagram", selection: $somLinje) {
+                        Text("Linjer").tag(true)
+                        Text("Søyler").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    Text("Den stiplede linjen er snittet for de siste 12 månedene, så du ser om det går opp eller ned over tid.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
 
             switch visning {

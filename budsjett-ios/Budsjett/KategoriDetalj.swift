@@ -44,7 +44,7 @@ struct KategoriDetalj: View {
                         Section("Hurtigvalg") {
                             ForEach(hurtig) { h in
                                 Button {
-                                    Task { await store.fordel(k.id, h.belop); lagret += 1; oppdaterTekst() }
+                                    Task { await store.fordel(k.id, h.belop); lagret += 1; dismiss() }
                                 } label: {
                                     LabeledContent(h.tittel, value: Fmt.belop(h.belop))
                                 }

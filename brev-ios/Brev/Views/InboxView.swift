@@ -14,6 +14,7 @@ struct InboxView: View {
     @State private var taskCompose: TaskComposeRequest?
     @State private var showCalendars = false
     @State private var snoozing: MailItem?
+    @State private var didInitialRefresh = false
     @State private var searchText = ""
     @State private var searchPresented = false
     @State private var searchScope: SearchScope = .current
@@ -81,7 +82,11 @@ struct InboxView: View {
                 }
             }
             .task {
-                if mail.items.isEmpty { await refresh() }
+                // Lista fra forrige gang vises med en gang; hent nytt i bakgrunnen én gang ved oppstart
+                if !didInitialRefresh {
+                    didInitialRefresh = true
+                    await refresh()
+                }
             }
             .sheet(item: $taskCompose) { request in
                 TaskComposerView(item: request.item, suggestion: request.suggestion)

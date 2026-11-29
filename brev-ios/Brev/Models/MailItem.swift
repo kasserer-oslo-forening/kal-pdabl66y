@@ -90,3 +90,6 @@ struct MailItem: Identifiable, Hashable, Sendable {
 
     func hash(into h: inout Hasher) { h.combine(id) }
 }
+
+/// Lagres på disk, så lista vises med en gang neste gang appen åpnes
+extension MailItem: Codable {}

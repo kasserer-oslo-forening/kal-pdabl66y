@@ -3,6 +3,7 @@ import Foundation
 import UIKit
 #endif
 import SwiftMail
+import Combine
 
 /// Felles innboks for alle kontoer. Det skjermene leser fra.
 @MainActor
@@ -42,6 +43,44 @@ final class MailStore: ObservableObject {
         self.settings = settings
         let dismissed = Set(scanCache.dismissed)
         suggestions = scanCache.found.filter { !dismissed.contains($0.key) && $0.value.end > Date() }
+        // Vis lista slik den var sist med en gang; synk erstatter den når den er ferdig
+        if let cached = Self.loadCache() {
+            items = cached.items
+            folderItems = cached.folders
+        }
+        cacheSaver = Publishers.CombineLatest($items, $folderItems)
+            .dropFirst()
+            .debounce(for: .seconds(1), scheduler: RunLoop.main)
+            .sink { items, folders in Self.saveCache(items: items, folders: folders) }
+    }
+
+    // MARK: Hurtigbuffer på disk
+
+    private var cacheSaver: AnyCancellable?
+
+    private struct MailCache: Codable {
+        var items: [MailItem]
+        var folders: [SpecialFolder: [MailItem]]
+    }
+
+    private static var cacheURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("brev-epostliste.json")
+    }
+
+    private static func loadCache() -> MailCache? {
+        guard let data = try? Data(contentsOf: cacheURL) else { return nil }
+        return try? JSONDecoder().decode(MailCache.self, from: data)
+    }
+
+    private static func saveCache(items: [MailItem], folders: [SpecialFolder: [MailItem]]) {
+        let cache = MailCache(items: items, folders: folders)
+        Task.detached(priority: .utility) {
+            if let data = try? JSONEncoder().encode(cache) {
+                try? data.write(to: cacheURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            }
+        }
     }
 
     var visibleItems: [MailItem] { items(in: scope) }

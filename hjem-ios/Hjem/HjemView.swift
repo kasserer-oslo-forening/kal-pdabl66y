@@ -151,7 +151,7 @@ struct HuskSeksjon: View {
             ForEach(huske) { r in ListeRadView(rad: r, visFrist: false) }
             if !handle.isEmpty {
                 Label {
-                    Text("**Handle:** ") + Text(handle.prefix(4).map(\.tekst).joined(separator: ", ") + (handle.count > 4 ? " og \(handle.count - 4) til" : ""))
+                    Text("**Handle:** \(handleTekst(handle))")
                 } icon: {
                     Image(systemName: "cart.fill").foregroundStyle(.green)
                 }
@@ -165,6 +165,10 @@ struct HuskSeksjon: View {
             }
         }
     }
+}
+
+private func handleTekst(_ h: [ListeRad]) -> String {
+    h.prefix(4).map(\.tekst).joined(separator: ", ") + (h.count > 4 ? " og \(h.count - 4) til" : "")
 }
 
 // MARK: - Lister

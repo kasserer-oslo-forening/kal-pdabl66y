@@ -149,47 +149,18 @@ struct InboxView: View {
                 .listRowSeparator(.hidden)
             }
 
-            ForEach(listItems) { item in
-                // Usynlig lenke under raden: ingen pil til høyre, som i Mail
-                MessageRow(item: item, account: accounts.account(item.accountID),
-                           showAccount: showAccountDots,
-                           showRecipient: showsRecipient,
-                           snoozedUntil: mail.snoozeDate(for: item),
-                           hasSuggestion: mail.suggestion(for: item.id) != nil,
-                           task: tasks.task(for: item))
-                    .background {
-                        if mail.scope != .folder(.drafts) {
-                            NavigationLink(value: item) { EmptyView() }.opacity(0)
-                        }
+            ForEach(DateSections.group(listItems, enabled: mail.scope != .snoozed)) { section in
+                Section {
+                    ForEach(section.items) { item in
+                        messageRow(item)
                     }
-                    // Kladd åpnes i skrivevinduet (gjelder bare i Kladd-mappen)
-                    .simultaneousGesture(TapGesture().onEnded {
-                        Task {
-                            let message = try? await mail.message(for: item)
-                            compose = .fromDraft(item, message)
-                        }
-                    }, including: mail.scope == .folder(.drafts) ? .all : .subviews)
-                .modifier(DirectSwipe(enabled: settings.directSwipe,
-                                      left: settings.swipeLeftFirst,
-                                      right: settings.swipeRightFirst,
-                                      perform: { perform($0, on: item) }))
-                .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeLeftFirst != .none) {
-                    if !settings.directSwipe {
-                        swipeButton(settings.swipeLeftFirst, item)
-                        swipeButton(settings.swipeLeftSecond, item)
+                } header: {
+                    if let title = section.title {
+                        Text(title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(nil)
                     }
-                }
-                .swipeActions(edge: .leading, allowsFullSwipe: settings.swipeRightFirst != .none) {
-                    if !settings.directSwipe {
-                        swipeButton(settings.swipeRightFirst, item)
-                        swipeButton(settings.swipeRightSecond, item)
-                    }
-                }
-                .contextMenu {
-                    MessageActions(item: item, compose: $compose, moving: $moving, taskCompose: $taskCompose)
-                } preview: {
-                    MessagePeek(item: item)
-                        .environmentObject(mail)
                 }
             }
         }
@@ -205,7 +176,10 @@ struct InboxView: View {
             Text("Alle mapper").tag(SearchScope.all)
         }
         .searchSuggestions { searchSuggestionRows }
-        .onSubmit(of: .search) { Task { await mail.search(searchText, scope: searchScope) } }
+        .onSubmit(of: .search) {
+            mail.rememberSearch(searchText)
+            Task { await mail.search(searchText, scope: searchScope) }
+        }
         .task(id: "\(searchText)|\(searchScope.rawValue)|\(title)") {
             guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
                 mail.clearSearch()
@@ -214,6 +188,9 @@ struct InboxView: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             await mail.search(searchText, scope: searchScope)
+            // Et søk som får stå i fred en liten stund, huskes under «Nylige søk»
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { mail.rememberSearch(searchText) }
         }
         .overlay {
             if isSearchActive && listItems.isEmpty && !mail.isSearching {
@@ -226,6 +203,53 @@ struct InboxView: View {
                                            description: Text("Dra ned for å oppdatere."))
                 }
             }
+        }
+    }
+
+    // MARK: Rad
+
+    @ViewBuilder
+    private func messageRow(_ item: MailItem) -> some View {
+        // Usynlig lenke under raden: ingen pil til høyre, som i Mail
+        MessageRow(item: item, account: accounts.account(item.accountID),
+                   showAccount: showAccountDots,
+                   showRecipient: showsRecipient,
+                   snoozedUntil: mail.snoozeDate(for: item),
+                   hasSuggestion: mail.suggestion(for: item.id) != nil,
+                   task: tasks.task(for: item))
+            .background {
+                if mail.scope != .folder(.drafts) {
+                    NavigationLink(value: item) { EmptyView() }.opacity(0)
+                }
+            }
+            // Kladd åpnes i skrivevinduet (gjelder bare i Kladd-mappen)
+            .simultaneousGesture(TapGesture().onEnded {
+                Task {
+                    let message = try? await mail.message(for: item)
+                    compose = .fromDraft(item, message)
+                }
+            }, including: mail.scope == .folder(.drafts) ? .all : .subviews)
+        .modifier(DirectSwipe(enabled: settings.directSwipe,
+                              left: settings.swipeLeftFirst,
+                              right: settings.swipeRightFirst,
+                              perform: { perform($0, on: item) }))
+        .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeLeftFirst != .none) {
+            if !settings.directSwipe {
+                swipeButton(settings.swipeLeftFirst, item)
+                swipeButton(settings.swipeLeftSecond, item)
+            }
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: settings.swipeRightFirst != .none) {
+            if !settings.directSwipe {
+                swipeButton(settings.swipeRightFirst, item)
+                swipeButton(settings.swipeRightSecond, item)
+            }
+        }
+        .contextMenu {
+            MessageActions(item: item, compose: $compose, moving: $moving, taskCompose: $taskCompose)
+        } preview: {
+            MessagePeek(item: item)
+                .environmentObject(mail)
         }
     }
 
@@ -246,32 +270,59 @@ struct InboxView: View {
         return n == 1 ? "1 treff i \(place)" : "\(n) treff i \(place)"
     }
 
-    /// Forslag mens du skriver: personer (fra:/til:) og hvordan du søker etter en eksakt frase
+    /// Forslag: nylige søk med en gang, så kontakter og «eksakt frase»/«i emnet» mens du skriver (som Spark)
     @ViewBuilder
     private var searchSuggestionRows: some View {
-        let people = mail.contactSuggestions(for: searchText)
-        if !people.isEmpty {
-            Section("Personer") {
-                ForEach(people, id: \.address) { person in
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text("Fra: \(person.name)")
-                            Text(person.address).font(.caption).foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "person.crop.circle")
+        let typed = searchText.trimmingCharacters(in: .whitespaces)
+        if typed.isEmpty {
+            if !mail.recentSearches.isEmpty {
+                Section("Nylige søk") {
+                    ForEach(mail.recentSearches, id: \.self) { recent in
+                        Label(recent, systemImage: "clock.arrow.circlepath")
+                            .foregroundStyle(.primary)
+                            .searchCompletion(recent)
                     }
-                    .searchCompletion(replacingLastWord(with: "fra:\(person.address) "))
-                    Label("Til: \(person.name)", systemImage: "paperplane")
-                        .searchCompletion(replacingLastWord(with: "til:\(person.address) "))
+                    Button("Tøm nylige søk", role: .destructive) { mail.clearRecentSearches() }
+                        .font(.footnote)
                 }
             }
-        }
-        if searchText.isEmpty {
-            Section("Tips") {
-                Text("\"eksakt frase\" – nøyaktig denne teksten").foregroundStyle(.secondary)
-                Text("fra:navn eller til:adresse – bestemte personer").foregroundStyle(.secondary)
-                Text("emne:faktura – bare i emnefeltet").foregroundStyle(.secondary)
+        } else {
+            let recents = mail.recentSearches.filter {
+                $0.localizedCaseInsensitiveContains(typed) && $0.caseInsensitiveCompare(typed) != .orderedSame
+            }.prefix(3)
+            if !recents.isEmpty {
+                Section("Nylige søk") {
+                    ForEach(Array(recents), id: \.self) { recent in
+                        Label(recent, systemImage: "clock.arrow.circlepath").searchCompletion(recent)
+                    }
+                }
+            }
+            let people = mail.contactSuggestions(for: searchText)
+            if !people.isEmpty {
+                Section("Kontakter") {
+                    ForEach(people, id: \.address) { person in
+                        HStack(spacing: 12) {
+                            Avatar(name: person.name, key: person.address, size: 34)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(person.name).foregroundStyle(.primary).lineLimit(1)
+                                Text(person.address).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                        .searchCompletion(replacingLastWord(with: MailStore.fromToken(name: person.name, address: person.address) + " "))
+                    }
+                }
+            }
+            if !typed.contains("\"") && !typed.contains(":") {
+                Section("Søk etter") {
+                    Label("«\(typed)» som eksakt frase", systemImage: "quote.opening")
+                        .searchCompletion("\"\(typed)\" ")
+                    Label("«\(typed)» i emnefeltet", systemImage: "textformat")
+                        .searchCompletion("emne:\"\(typed)\" ")
+                    Label("E-post fra «\(typed)»", systemImage: "person")
+                        .searchCompletion("fra:\"\(typed)\" ")
+                    Label("E-post til «\(typed)»", systemImage: "paperplane")
+                        .searchCompletion("til:\"\(typed)\" ")
+                }
             }
         }
     }
@@ -698,7 +749,7 @@ struct MessageRow: View {
                 Text(item.preview ?? " ")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .redacted(reason: item.preview == nil ? .placeholder : [])
             }
         }

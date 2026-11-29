@@ -88,3 +88,40 @@ enum DateText {
         return short.string(from: date)
     }
 }
+
+/// Skillelinjer i lista som i Spark: I dag, I går, Denne uken, Forrige uke, så måned for måned
+struct DateSection: Identifiable {
+    let id: String
+    let title: String?
+    var items: [MailItem]
+}
+
+enum DateSections {
+    static func group(_ items: [MailItem], enabled: Bool = true, now: Date = Date()) -> [DateSection] {
+        guard enabled else { return [DateSection(id: "alle", title: nil, items: items)] }
+        var sections: [DateSection] = []
+        for item in items {
+            let title = Self.title(for: item.date, now: now)
+            if sections.last?.title == title {
+                sections[sections.count - 1].items.append(item)
+            } else {
+                sections.append(DateSection(id: title + "\(sections.count)", title: title, items: [item]))
+            }
+        }
+        return sections
+    }
+
+    static func title(for date: Date, now: Date = Date()) -> String {
+        let cal = CalendarMath.cal
+        if cal.isDateInToday(date) { return "I dag" }
+        if cal.isDateInYesterday(date) { return "I går" }
+        let thisWeek = cal.dateInterval(of: .weekOfYear, for: now)
+        if let thisWeek, thisWeek.contains(date) { return "Denne uken" }
+        if let thisWeek, let lastStart = cal.date(byAdding: .weekOfYear, value: -1, to: thisWeek.start),
+           date >= lastStart, date < thisWeek.start { return "Forrige uke" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "nb_NO")
+        f.dateFormat = cal.isDate(date, equalTo: now, toGranularity: .year) ? "LLLL" : "LLLL yyyy"
+        return f.string(from: date).capitalized(with: Locale(identifier: "nb_NO"))
+    }
+}

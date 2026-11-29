@@ -74,4 +74,5 @@ Innstillinger → kontoen → «Pause kontoen» (eller sveip mot høyre på kont
 ## Søk (0.9)
 Trykk 🔍 i sidemenyen. Søket gjelder mappen du står i (som Spark), eller «Alle mapper». Treff i det som er lastet vises med en gang, og serveren søker i eldre e-post.
 - Ord: alle må finnes. `"eksakt frase"`: nøyaktig teksten. `fra:navn/adresse`, `til:…`, `emne:…`.
-- Mens du skriver foreslås personer du har e-post med (Fra/Til).
+- Uten tekst vises «Nylige søk». Mens du skriver foreslås kontakter (trykk = e-post fra personen) og «eksakt frase», «i emnefeltet», «fra» og «til», så du slipper å huske kodeordene.
+- Lista er delt i I dag, I går, Denne uken, Forrige uke og måneder, med én linje forhåndsvisning.

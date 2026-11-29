@@ -36,21 +36,14 @@ struct MessageListView: View {
                     Text(searchStatus).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            ForEach(items) { item in
-                MacMessageRow(item: item,
-                              account: accounts.account(item.accountID),
-                              showAccount: mail.accountFilter == nil && accounts.inboxAccounts.count > 1,
-                              showRecipient: showsRecipient,
-                              snoozedUntil: mail.snoozeDate(for: item))
-                    .tag(item.id)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        swipeButton(settings.swipeLeftFirst, item)
-                        swipeButton(settings.swipeLeftSecond, item)
+            ForEach(DateSections.group(items, enabled: mail.scope != .snoozed)) { section in
+                Section {
+                    ForEach(section.items) { item in
+                        row(item)
                     }
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        swipeButton(settings.swipeRightFirst, item)
-                        swipeButton(settings.swipeRightSecond, item)
-                    }
+                } header: {
+                    if let title = section.title { Text(title) }
+                }
             }
         }
         .listStyle(.inset)
@@ -77,15 +70,11 @@ struct MessageListView: View {
             Text(title).tag(SearchScope.current)
             Text("Alle mapper").tag(SearchScope.all)
         }
-        .searchSuggestions {
-            ForEach(mail.contactSuggestions(for: search), id: \.address) { person in
-                Label("Fra: \(person.name) <\(person.address)>", systemImage: "person.crop.circle")
-                    .searchCompletion(replacingLastWord(with: "fra:\(person.address) "))
-                Label("Til: \(person.name)", systemImage: "paperplane")
-                    .searchCompletion(replacingLastWord(with: "til:\(person.address) "))
-            }
+        .searchSuggestions { suggestions }
+        .onSubmit(of: .search) {
+            mail.rememberSearch(search)
+            Task { await mail.search(search, scope: searchScope) }
         }
-        .onSubmit(of: .search) { Task { await mail.search(search, scope: searchScope) } }
         .task(id: "\(search)|\(searchScope.rawValue)|\(title)") {
             guard isSearchActive else {
                 mail.clearSearch()
@@ -94,6 +83,8 @@ struct MessageListView: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             await mail.search(search, scope: searchScope)
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { mail.rememberSearch(search) }
         }
         .navigationTitle(title)
         .navigationSubtitle(subtitle)
@@ -116,6 +107,48 @@ struct MessageListView: View {
             Task {
                 try? await Task.sleep(for: .seconds(1))
                 if state.selection == [id] { await mail.markSeen(item) }
+            }
+        }
+    }
+
+    private func row(_ item: MailItem) -> some View {
+        MacMessageRow(item: item,
+                      account: accounts.account(item.accountID),
+                      showAccount: mail.accountFilter == nil && accounts.inboxAccounts.count > 1,
+                      showRecipient: showsRecipient,
+                      snoozedUntil: mail.snoozeDate(for: item))
+            .tag(item.id)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        swipeButton(settings.swipeLeftFirst, item)
+                        swipeButton(settings.swipeLeftSecond, item)
+                    }
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        swipeButton(settings.swipeRightFirst, item)
+                        swipeButton(settings.swipeRightSecond, item)
+                    }
+    }
+
+    @ViewBuilder
+    private var suggestions: some View {
+        let typed = search.trimmingCharacters(in: .whitespaces)
+        if typed.isEmpty {
+            if !mail.recentSearches.isEmpty {
+                Section("Nylige søk") {
+                    ForEach(mail.recentSearches, id: \.self) { recent in
+                        Label(recent, systemImage: "clock.arrow.circlepath").searchCompletion(recent)
+                    }
+                }
+            }
+        } else {
+            ForEach(mail.contactSuggestions(for: search), id: \.address) { person in
+                Label("\(person.name) – \(person.address)", systemImage: "person.crop.circle")
+                    .searchCompletion(replacingLastWord(with: MailStore.fromToken(name: person.name, address: person.address) + " "))
+            }
+            if !typed.contains("\"") && !typed.contains(":") {
+                Label("«\(typed)» som eksakt frase", systemImage: "quote.opening").searchCompletion("\"\(typed)\" ")
+                Label("«\(typed)» i emnefeltet", systemImage: "textformat").searchCompletion("emne:\"\(typed)\" ")
+                Label("E-post fra «\(typed)»", systemImage: "person").searchCompletion("fra:\"\(typed)\" ")
+                Label("E-post til «\(typed)»", systemImage: "paperplane").searchCompletion("til:\"\(typed)\" ")
             }
         }
     }
@@ -284,7 +317,7 @@ struct MacMessageRow: View {
                 Text(item.preview ?? " ")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(1)
             }
         }
         .padding(.vertical, 5)

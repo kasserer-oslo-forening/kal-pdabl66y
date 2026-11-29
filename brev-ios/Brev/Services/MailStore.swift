@@ -177,6 +177,30 @@ final class MailStore: ObservableObject {
         }
     }
 
+    // MARK: Nylige søk
+
+    @Published private(set) var recentSearches: [String] =
+        UserDefaults.standard.stringArray(forKey: "brev.recentSearches") ?? []
+
+    func rememberSearch(_ text: String) {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        guard t.count >= 2 else { return }
+        recentSearches.removeAll { $0.caseInsensitiveCompare(t) == .orderedSame }
+        recentSearches.insert(t, at: 0)
+        recentSearches = Array(recentSearches.prefix(12))
+        UserDefaults.standard.set(recentSearches, forKey: "brev.recentSearches")
+    }
+
+    func forgetSearch(_ text: String) {
+        recentSearches.removeAll { $0 == text }
+        UserDefaults.standard.set(recentSearches, forKey: "brev.recentSearches")
+    }
+
+    func clearRecentSearches() {
+        recentSearches = []
+        UserDefaults.standard.removeObject(forKey: "brev.recentSearches")
+    }
+
     func clearSearch() {
         searchedText = ""
         searchResults = []
@@ -218,6 +242,13 @@ final class MailStore: ObservableObject {
         return found.map { (name: $0.value, address: $0.key) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             .prefix(limit).map { $0 }
+    }
+
+    /// Søketeksten for «e-post fra denne personen»: navnet i hermetegn, som Spark viser det
+    static func fromToken(name: String, address: String) -> String {
+        let clean = name.trimmingCharacters(in: CharacterSet(charactersIn: "\" "))
+        if clean.isEmpty || clean.lowercased() == address.lowercased() { return "fra:\(address)" }
+        return "fra:\"\(clean)\""
     }
 
     // MARK: Spesialmapper

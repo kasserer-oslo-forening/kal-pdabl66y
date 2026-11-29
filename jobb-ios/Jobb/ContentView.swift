@@ -86,7 +86,22 @@ struct SitePage: View {
                 }
                 .navigationTitle(site.title)
                 .navigationBarTitleDisplayMode(.inline)
+                // Vognopptak (PDF) i SharePoint: ATC-tabellen i et ark under, så PDF-en kan leses samtidig
+                .sheet(isPresented: Binding(
+                    get: { site == .vognopptak && store.selected == .vognopptak && store.spPdf != nil && !store.atcHidden },
+                    set: { if !$0 { store.atcHidden = true } })) {
+                    let a = store.atcTrain()
+                    ATCSheet(tog: a.0, vogn: a.1)
+                        .presentationDetents([.fraction(0.35), .medium, .large])
+                        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                        .presentationDragIndicator(.visible)
+                }
                 .toolbar {
+                    if site == .vognopptak && store.spPdf != nil && store.atcHidden {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { store.atcHidden = false } label: { Label("ATC-tabell", systemImage: "tablecells") }
+                        }
+                    }
                     ToolbarItem(placement: .topBarLeading) {
                         Button { store.back(site) } label: { Label("Tilbake", systemImage: "chevron.backward") }
                     }

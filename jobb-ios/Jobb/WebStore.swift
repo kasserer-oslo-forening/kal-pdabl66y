@@ -21,6 +21,9 @@ final class WebStore: NSObject, ObservableObject {
     @Published var showAlarms = false
     @Published var skjema: SkjemaRequest?
     @Published var sporvalg: SporValg?
+    /// SharePoint-fanen viser en PDF (vognopptak): ATC-tabellen vises i et ark under
+    @Published var spPdf: URL?
+    @Published var atcHidden = false
     @Published var tpo: TPOSnapshot? = TPOStore.load()
     @Published var tpoStatus: String = ""
     @Published var tpoFetchedAt: Date?
@@ -186,6 +189,16 @@ final class WebStore: NSObject, ObservableObject {
             catch { alarmError = error.localizedDescription }
             pushAlarmState()
         }
+    }
+
+    /// Toget vognopptaket i SharePoint gjelder (tognummer i filnavnet), ellers neste tog.
+    func atcTrain() -> (String?, VognInfo?) {
+        let name = spPdf?.lastPathComponent.removingPercentEncoding ?? ""
+        if let hit = trainInfo.first(where: { k, v in v.vogn != nil && name.range(of: "(^|[^0-9])\(k)([^0-9]|$)", options: .regularExpression) != nil }) {
+            return (hit.key, hit.value.vogn)
+        }
+        if let t = nextTrains.first { return (t.id, trainInfo[t.id]?.vogn) }
+        return (nil, nil)
     }
 
     /// Sporet du valgte i arket: tilbake til Dagsverk-siden.
@@ -407,6 +420,12 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let s = site(of: webView) else { return }
         loading[s] = false
+        if s == .vognopptak {
+            let u = webView.url
+            let isPdf = u.map { $0.pathExtension.lowercased() == "pdf" || $0.absoluteString.lowercased().contains(".pdf") } ?? false
+            if isPdf, u != spPdf { atcHidden = false }
+            spPdf = isPdf ? u : nil
+        }
         // TOPAS-skallet starter litt etter at siden er lastet: gi det lok-/vognopptaksinfo
         if s.topasView != nil {
             Task { @MainActor in

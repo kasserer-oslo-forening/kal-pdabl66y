@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FIDO-drakt
 // @description  Mobilvennlig utseende på FIDO (Bane NOR). Endrer bare utseendet – all henting og lagring skjer i FIDO selv.
-// @version      0.7.1
+// @version      0.7.2
 // @match        https://fido.banenor.no/*
 // @run-at       document-start
 // @noframes
@@ -209,7 +209,15 @@
   .bekjentgjoring .kvittering label { display: flex !important; align-items: center !important; gap: 10px !important; min-height: 44px !important; font-size: 15px !important; font-weight: 600 !important; }
   .bekjentgjoring .kvittering input[type=checkbox] { width: 28px !important; height: 28px !important; flex-shrink: 0; }
   /* ID med hake og «lest og forstått»-tekst vises ikke. Avkrysningsboksen vises fortsatt når FIDO viser den. */
-  .bekjentgjoring > div:first-child { display: none !important; }
+  /* Tittelen (hva kunngjøringen gjelder) vises alltid, stort. ID/hake skjules. */
+  .bekjentgjoring > div:first-child { display: flex !important; order: 0; opacity: 1 !important; font-size: 0 !important; }
+  .bekjentgjoring > div:first-child > :not(h3):not(img) { display: none !important; }
+  .bekjentgjoring > div:first-child h3 { display: block !important; margin: 0 !important; font-size: 17px !important; font-weight: 700 !important; line-height: 1.3 !important; opacity: 1 !important; }
+  .bekjentgjoring > div:first-child img { width: 22px !important; }
+  /* Uten tilleggsinformasjon: vis de andre feltene (type, gyldighet o.l.) som små linjer, så det er klart hva den gjelder */
+  .bekjentgjoring.fd-uten-tillegg > .block:not(.fd-tom):not(.kvittering):not(.fd-k-sted):not(.fd-k-spor):not(.fd-k-km) {
+    display: flex !important; order: 1; flex: 1 1 100% !important; gap: 6px !important; align-items: baseline !important; margin: 0 !important; font-size: 15px !important; font-weight: 600 !important; line-height: 1.35 !important; }
+  .bekjentgjoring.fd-uten-tillegg > .block > .label { font-size: 12px !important; font-weight: 400 !important; opacity: .7; width: auto !important; flex-shrink: 0; }
   .bekjentgjoring .kvittering .kvittert { display: none !important; }
   .bekjentgjoring > .block.kvittering:not(:has(input:not([type=hidden]))) { display: none !important; }
   /* kunngjøringsrader i ruten: rykket inn under stasjonen */
@@ -273,6 +281,7 @@
         const val = [...b.children].filter((c) => !c.classList.contains('label') && !c.classList.contains('traseLenke')).map((c) => c.textContent.trim()).join('');
         b.classList.toggle('fd-tom', !val);
       });
+      k.classList.toggle('fd-uten-tillegg', !k.querySelector(':scope > .block.fd-k-tillegg:not(.fd-tom)'));
       const cb = k.querySelector('.kvittering input[type=checkbox]');
       const ukvittert = !!cb && !cb.checked && cb.offsetParent !== null;
       k.classList.toggle('fd-ukvittert', ukvittert);

@@ -191,6 +191,8 @@
   .sref-call { display: inline-flex; align-items: center; height: 40px; padding: 0 12px; border-radius: 10px; background: #34c759; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
   .sref-tl { display: inline-flex; gap: 4px; } .sref-tl input { width: 120px; height: 38px; border-radius: 8px; font-size: 16px; padding: 0 8px; }
   .sref-note { font-size: 13px; padding: 0 2px 8px; color: var(--late); font-weight: 600; } .sref-note.ok { color: var(--early); }
+  .sref-chip { flex-shrink: 0; min-width: 44px; padding: 0 10px; border-radius: 12px; background: #000; color: #fff; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; border: 1px solid rgba(127,127,127,.35); }
+  .chiprow { display: flex; justify-content: flex-end; gap: 6px; margin: 0 0 10px; } .chiprow .sref-chip { height: 44px; }
   .sref-mini { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; text-align: left; padding: 0 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 14px; }
   .task.skjema { display: flex; align-items: center; gap: 10px; border: 1px dashed rgba(127,127,127,.5); }
   .task.skjema.due { border: 2px solid var(--late); background: rgba(242,166,90,.14); }
@@ -732,6 +734,7 @@
   }
 
   // Dagsverk-siden: hvilket lok du skal ha til neste tog, og hvor det står
+  let lokBannerShown = false;
   function lokBanner() {
     const t = pickTrain();
     const inf = t && S.info[t.id];
@@ -740,7 +743,9 @@
     const main = l ? `<b>${esc(t.id)}: ${esc(l.tekst)}</b>${l.sted ? `<div class="xs" style="white-space:pre-line">${esc(l.sted)}</div>` : ''}`
                    : `<b>${esc(t.id)}: lok ikke funnet</b><div class="xs">${esc(inf.lokStatus)}</div>`;
     const lest = APP ? (inf.lokHenter ? ' · henter …' : inf.lokHentet ? ` · lest ${esc(inf.lokHentet)}` : '') : '';
-    return `<div class="lokwrap"><button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow">${main.replace(/<\/div>$/, lest + '</div>')}</span>›</button>${APP ? `<button class="lokre" data-act="lokrefresh" ${inf.lokHenter ? 'disabled' : ''} aria-label="Hent lokparkering på nytt">↻</button>` : ''}</div>`;
+    lokBannerShown = true;
+    const chips = skiftParts().chips;
+    return `<div class="lokwrap"><button class="lokban" data-act="train" data-id="${esc(t.id)}" data-date="${esc(t.date)}"><span class="grow">${main.replace(/<\/div>$/, lest + '</div>')}</span>›</button>${APP ? `<button class="lokre" data-act="lokrefresh" ${inf.lokHenter ? 'disabled' : ''} aria-label="Hent lokparkering på nytt">↻</button>` : ''}${chips}</div>`;
   }
   // Skifting og parkering: to svarte bokser (lok og stamme) med knapp for å ringe teamleder.
   // Start: lokets spor er forhåndsutfylt fra lokparkering. Slutt (siste tog hjem til Alnabru):
@@ -794,7 +799,8 @@
     const lok = mine.lok || auto, stamme = mine.stamme || '';
     const title = kind === 'start' ? `Skifting ${esc(d.id)}` : `Parkering ${esc(d.id)}`;
     if (mine.min) {
-      return `<button class="sref-mini" data-act="skiftmin" data-key="${esc(key)}" data-v="0"><b>${title}</b><span class="grow">Lok ${esc(lok || '–')} · Stamme ${esc(stamme || '–')}</span>›</button>`;
+      // Minimert: liten knapp på lok-linja over (se lokBanner)
+      return { chip: `<button class="sref-chip" data-act="skiftmin" data-key="${esc(key)}" data-v="0" aria-label="Vis ${kind === 'start' ? 'skifting' : 'parkering'}: lok ${esc(lok || 'ikke valgt')}, stamme ${esc(stamme || 'ikke valgt')}">${kind === 'start' ? '⇄' : 'P'} ${esc(lok || '–')}/${esc(stamme || '–')}</button>` };
     }
     // Trykk på et felt: appen viser et ark med store knapper (lett å treffe i farta)
     const box = (felt, label, val, opts) => `<button class="sref" data-act="sporvalg" data-key="${esc(key)}" data-felt="${felt}" data-opts="${opts.join(',')}" data-val="${esc(val || '')}" data-title="${esc(label + ' – ' + (kind === 'start' ? 'skifting ' : 'parkering ') + d.id)}" aria-label="${label}: ${esc(val || 'ikke valgt')}. Trykk for å velge spor"><span class="sref-lab">${label}</span><span class="sref-val">${esc(val || 'Velg')}</span></button>`;
@@ -806,10 +812,16 @@
       <button class="lokre" data-act="skiftmin" data-key="${esc(key)}" data-v="1" aria-label="Minimer">⌃</button></div>
       ${note}<div class="srefs">${box('lok', 'Lok', lok, LOK_SPOR)}${box('stamme', 'Stamme', stamme, STAMME_SPOR)}</div></section>`;
   }
-  function skiftRef() {
-    if (!APP) return '';
+  function skiftParts() {
+    if (!APP) return { boxes: '', chips: '' };
     const tg = skiftTargets();
-    return (tg.park ? skiftBox('park', tg.park) : '') + (tg.start ? skiftBox('start', tg.start) : '');
+    const all = [tg.park && skiftBox('park', tg.park), tg.start && skiftBox('start', tg.start)].filter(Boolean);
+    return { boxes: all.filter((x) => typeof x === 'string').join(''), chips: all.filter((x) => x.chip).map((x) => x.chip).join('') };
+  }
+  function skiftRef() {
+    const sp = skiftParts();
+    // har lokBanner ikke vist knappene (ingen lokboks), vis dem på egen linje
+    return (lokBannerShown ? '' : (sp.chips ? `<div class="chiprow">${sp.chips}</div>` : '')) + sp.boxes;
   }
 
   // «Oppdatert 19:42» og knapp for å lese lokparkering på nytt
@@ -992,7 +1004,7 @@
     if (!root) return;
     const scroll = mainEl.scrollTop;
     let html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
-    if (S.view === 'dag') html = alarmBanner() + lokBanner() + skiftRef() + html;
+    if (S.view === 'dag') { lokBannerShown = false; const lb = lokBanner(); html = alarmBanner() + lb + skiftRef() + html; }
     if (S.view === 'dag' || S.view === 'tog') html = circBanner() + html;
     // behold fokus i søkefeltet
     const active = root.activeElement && root.activeElement.dataset && root.activeElement.dataset.inp;

@@ -33,23 +33,46 @@ final class Store: ObservableObject {
         feil = e.localizedDescription
     }
 
-    func last() async {
+    func last(bareFor onsket: Date? = nil) async {
         guard innlogget else { return }
         laster = true
         defer { laster = false }
+        let iso = manedIso
         do {
-            async let o = API.shared.hent(Oversikt.self, "oversikt", ["maned": manedIso])
+            async let o = API.shared.hent(Oversikt.self, "oversikt", ["maned": iso])
             async let k = API.shared.hent(KategoriListe.self, "kategorier")
             let (ov, kl) = try await (o, k)
+            // Har brukeren byttet måned mens vi ventet, vises ikke dette svaret.
+            if let onsket, onsket != maned { return }
+            guard iso == manedIso else { return }
             oversikt = ov
             kategorier = kl.kategorier
             grupper = kl.grupper
         } catch { vis(error) }
     }
 
-    func byttManed(_ n: Int) async {
+    private var manedLasting: Task<Void, Never>?
+
+    /// Bytter måned med en gang (tittelen oppdateres straks) og henter tallene
+    /// først når brukeren har sluttet å trykke. Eldre svar som kommer for sent, forkastes.
+    func byttManed(_ n: Int) {
         maned = maned.leggTilManeder(n)
-        await last()
+        lastManedSnart()
+    }
+
+    func gaTilDenneManed() {
+        maned = Date().forsteIManed
+        lastManedSnart()
+    }
+
+    private func lastManedSnart() {
+        manedLasting?.cancel()
+        let onsket = maned
+        manedLasting = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, let self, self.maned == onsket else { return }
+            await self.last(bareFor: onsket)
+        }
     }
 
     func synk() async {

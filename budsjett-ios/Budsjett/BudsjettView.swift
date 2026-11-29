@@ -101,14 +101,25 @@ struct BudsjettView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    HStack(spacing: 14) {
-                        Button { Task { await store.byttManed(-1) } } label: { Image(systemName: "chevron.left") }
-                            .accessibilityLabel("Forrige måned")
+                    HStack(spacing: 0) {
+                        Button { store.byttManed(-1) } label: {
+                            Image(systemName: "chevron.left")
+                                .frame(width: 48, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Forrige måned")
                         Text(Fmt.manedNavn(store.maned)).font(.headline).monospacedDigit()
-                            .onTapGesture { store.maned = Date().forsteIManed; Task { await store.last() } }
-                        Button { Task { await store.byttManed(1) } } label: { Image(systemName: "chevron.right") }
-                            .accessibilityLabel("Neste måned")
+                            .contentTransition(.numericText())
+                            .frame(minWidth: 110)
+                            .onTapGesture { store.gaTilDenneManed() }
+                        Button { store.byttManed(1) } label: {
+                            Image(systemName: "chevron.right")
+                                .frame(width: 48, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Neste måned")
                     }
+                    .sensoryFeedback(.selection, trigger: store.maned)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { visInnboks = true } label: {

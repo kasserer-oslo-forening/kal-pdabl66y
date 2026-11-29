@@ -81,3 +81,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## Lesevisning (0.13)
 - Toppen er kompakt: avsender og tid på én linje, emnet under. Trykk på toppen for å se fra-adresse, til og konto.
 - Sidemenyen har bare tilbake, arkiver, svar og «…». I «…» ligger svar alle, videresend, fest, lest/ulest, utsett, lag gjøremål, flytt og slett.
+
+## Varsler og brede e-poster (0.14)
+- Varselet viser avsender, emne og omtrent fire linjer tekst (som Spark). Teksten hentes før varselet vises, så det endrer ikke størrelse når du holder inne. Brev har ingen egen varselutvidelse som laster noe etterpå, så knappene står stille.
+- Hold inne et varsel for **Arkiver** og **Svar** (hurtigsvar). Svaret får Sv:-emne, signatur og sitat, og sendes fra «Svar og send fra»-kontoen. Feiler sendingen, får du et eget varsel om det.
+- Brede nyhetsbrev skaleres ned til skjermbredden, som i Mail.

@@ -15,11 +15,13 @@ struct BrevApp: App {
         let prefs = SettingsStore()
         _accounts = StateObject(wrappedValue: store)
         _settings = StateObject(wrappedValue: prefs)
-        _mail = StateObject(wrappedValue: MailStore(accounts: store, settings: prefs))
+        let mailStore = MailStore(accounts: store, settings: prefs)
+        _mail = StateObject(wrappedValue: mailStore)
         _calendar = StateObject(wrappedValue: CalendarStore(accounts: store, settings: prefs))
         _tasks = StateObject(wrappedValue: TaskStore(settings: prefs))
         _weather = StateObject(wrappedValue: WeatherStore(settings: prefs))
-        _ = NotificationManager.shared   // gjør Brev til mottaker av varseltrykk
+        // Gjør Brev til mottaker av varseltrykk, og gir varselhandlingene (arkiver/svar) tilgang til kontoene
+        NotificationManager.shared.configure(accounts: store, mail: mailStore)
     }
 
     var body: some Scene {

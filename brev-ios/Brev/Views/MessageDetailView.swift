@@ -292,6 +292,23 @@ struct HTMLView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate {
         var loaded: String?
 
+        /// Nyhetsbrev er ofte laget fast 600–700 px brede. Skaler hele e-posten ned til skjermbredden,
+        /// som Mail gjør, i stedet for å klippe den på høyre side. (Kjøres i appens egen JS-verden;
+        /// skript i selve e-posten er fortsatt slått av.)
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            let script = """
+            (function () {
+              var b = document.body; if (!b) return 0;
+              b.style.zoom = 1;
+              var w = window.innerWidth;
+              var sw = Math.max(document.documentElement.scrollWidth, b.scrollWidth);
+              if (sw > w + 2) { b.style.zoom = (w / sw).toFixed(4); }
+              return sw;
+            })();
+            """
+            webView.evaluateJavaScript(script, in: nil, in: .defaultClient) { _ in }
+        }
+
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let url = action.request.url {

@@ -3,6 +3,7 @@ import Foundation
 import UIKit
 #endif
 import UserNotifications
+import SwiftMail
 #if os(iOS)
 import BackgroundTasks
 #endif
@@ -18,10 +19,35 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     @Published private(set) var authorized = false
 
     private let center = UNUserNotificationCenter.current()
+    static let mailCategory = "brev.mail"
+
+    /// Settes av appen ved oppstart, så handlingene i varselet (arkiver/svar) kan utføres i bakgrunnen
+    private weak var accounts: AccountStore?
+    private weak var mail: MailStore?
 
     override init() {
         super.init()
         center.delegate = self
+        registerCategories()
+    }
+
+    func configure(accounts: AccountStore, mail: MailStore) {
+        self.accounts = accounts
+        self.mail = mail
+    }
+
+    /// Hold inne et e-postvarsel: Arkiver og Svar (hurtigsvar), som i Spark.
+    /// Ingen egen varselutvidelse: varselet har teksten fra start, så det endrer ikke størrelse og
+    /// knappene står stille når du trykker.
+    private func registerCategories() {
+        let archive = UNNotificationAction(identifier: "archive", title: "Arkiver", options: [],
+                                           icon: UNNotificationActionIcon(systemImageName: "archivebox"))
+        let reply = UNTextInputNotificationAction(identifier: "reply", title: "Svar", options: [],
+                                                  icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
+                                                  textInputButtonTitle: "Send", textInputPlaceholder: "Skriv svar")
+        let mailCategory = UNNotificationCategory(identifier: Self.mailCategory, actions: [archive, reply],
+                                                  intentIdentifiers: [], options: [])
+        center.setNotificationCategories([mailCategory])
     }
 
     func refreshStatus() async {
@@ -58,27 +84,139 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             let fresh = mails.filter { $0.uid > lastSeen && !$0.isSeen }.sorted { $0.date < $1.date }
             if let maxUID = mails.map(\.uid).max() { Self.setLastSeenUID(maxUID, for: account.id) }
             guard prefs.enabled, lastSeen > 0 else { continue }
+            let service = MailService(account: account)
             for mail in fresh.suffix(5) {
-                await notify(mail, account: account, prefs: prefs)
+                // Hent teksten før varselet vises (som Spark): da står forhåndsvisningen der fra start
+                var message: Message?
+                if prefs.showPreview { message = try? await service.fetchMessage(mail) }
+                await notify(mail, message: message, account: account, prefs: prefs)
             }
+            await service.disconnect()
         }
         if settings.badgeUnread { try? await center.setBadgeCount(unreadTotal) }
     }
 
-    private func notify(_ mail: MailItem, account: Account, prefs: AccountNotify) async {
+    private func notify(_ mail: MailItem, message: Message?, account: Account, prefs: AccountNotify) async {
         let content = UNMutableNotificationContent()
         content.title = mail.senderName
         if prefs.showPreview {
             content.subtitle = mail.subject
-            if let preview = mail.preview { content.body = String(preview.prefix(180)) }
+            // Omtrent fire linjer, som Spark. Kort nok til at varselet ikke vokser når du holder inne.
+            let text = message.map(MailStore.preview(of:)) ?? mail.preview ?? ""
+            content.body = String(Self.cleanPreview(text).prefix(170))
         } else {
             content.body = "Ny e-post til \(account.label)"
         }
         if prefs.sound { content.sound = .default }
         content.threadIdentifier = account.id.uuidString
-        content.userInfo = ["itemID": mail.id]
+        content.categoryIdentifier = Self.mailCategory
+        var info: [String: Any] = [
+            "itemID": mail.id,
+            "accountID": account.id.uuidString,
+            "uid": Int(mail.uid),
+            "folder": mail.folder,
+            "replyTo": mail.replyAddress?.address ?? mail.senderAddress,
+            "senderName": mail.senderName,
+            "subject": mail.subject,
+            "date": mail.date.timeIntervalSince1970,
+        ]
+        if let id = mail.info.messageId?.description { info["messageID"] = id }
+        info["references"] = ((mail.info.references ?? []) + [mail.info.messageId].compactMap { $0 }).map(\.description)
+        if let message {
+            let body = message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? ""
+            info["quote"] = String(body.prefix(4000))
+        }
+        content.userInfo = info
         let request = UNNotificationRequest(identifier: "mail-" + mail.id, content: content, trigger: nil)
         try? await center.add(request)
+    }
+
+    /// Fjerner vanlig nyhetsbrev-støy øverst («Har du problemer med å se denne e-posten? …»)
+    static func cleanPreview(_ text: String) -> String {
+        var t = text
+        let noise = [
+            "(?i)^har du problemer med å se (denne )?e-?posten\\??\\s*(vis (denne e-?posten )?i (nettleseren|nettleser)( din)?\\.?)?\\s*",
+            "(?i)^(se|vis|åpne) (denne )?e-?posten i (nettleseren|nettleser)( din)?\\.?\\s*",
+            "(?i)^(having trouble viewing this (e-?mail|message)\\??|view (this e-?mail )?in (your )?browser\\.?)\\s*",
+        ]
+        for _ in 0..<2 {
+            for pattern in noise { t = t.replacingOccurrences(of: pattern, with: "", options: .regularExpression) }
+        }
+        return t.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: Handlinger fra varselet
+
+    private func handleMailAction(_ response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        guard let accountText = info["accountID"] as? String, let accountID = UUID(uuidString: accountText),
+              let uid = info["uid"] as? Int, let account = accounts?.account(accountID) else { return }
+        let folder = info["folder"] as? String ?? "INBOX"
+        let itemID = info["itemID"] as? String
+
+        switch response.actionIdentifier {
+        case "archive":
+            if let itemID, let mail, let item = mail.item(itemID) {
+                await mail.archive(item, quiet: true)
+            } else {
+                let service = MailService(account: account)
+                try? await service.archive(UInt32(uid), in: folder)
+                await service.disconnect()
+            }
+        case "reply":
+            guard let text = (response as? UNTextInputNotificationResponse)?.userText,
+                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            do {
+                try await sendQuickReply(text, info: info, account: account)
+                let service = MailService(account: account)
+                try? await service.setSeen(UInt32(uid), true, in: folder)
+                await service.disconnect()
+            } catch {
+                let content = UNMutableNotificationContent()
+                content.title = "Svaret ble ikke sendt"
+                content.body = "Til \(info["senderName"] as? String ?? "mottakeren"): \(MailStore.describe(error))"
+                content.sound = .default
+                content.userInfo = ["itemID": itemID ?? ""]
+                try? await center.add(UNNotificationRequest(identifier: "replyfail-" + UUID().uuidString,
+                                                            content: content, trigger: nil))
+            }
+        default:
+            break
+        }
+    }
+
+    /// Hurtigsvar: samme oppsett som «Svar» i appen (Sv:-emne, signatur, sitat, svar-tråd, «send fra»-konto)
+    private func sendQuickReply(_ text: String, info: [AnyHashable: Any], account: Account) async throws {
+        guard let to = info["replyTo"] as? String else { return }
+        let sending = accounts?.sendingAccount(for: account.id) ?? account
+        let subject = info["subject"] as? String ?? ""
+        let lower = subject.lowercased()
+        let replySubject = ["sv:", "re:", "svar:"].contains(where: { lower.hasPrefix($0) }) ? subject : "Sv: " + subject
+
+        var body = text
+        let signature = (account.signature ?? sending.signature)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !signature.isEmpty { body += "\n\n-- \n" + signature }
+        if let quote = info["quote"] as? String, !quote.isEmpty {
+            let date = Date(timeIntervalSince1970: info["date"] as? Double ?? Date().timeIntervalSince1970)
+            let name = info["senderName"] as? String ?? to
+            body += "\n\n\(DateText.long.string(from: date)) skrev \(name):\n"
+                + quote.components(separatedBy: .newlines).map { "> " + $0 }.joined(separator: "\n")
+        }
+
+        var email = Email(
+            sender: EmailAddress(name: sending.displayName.isEmpty ? nil : sending.displayName, address: sending.email),
+            recipients: [EmailAddress(address: to)],
+            subject: replySubject,
+            textBody: body
+        )
+        var headers: [String: String] = [:]
+        if let id = info["messageID"] as? String { headers["In-Reply-To"] = id }
+        if let refs = info["references"] as? [String], !refs.isEmpty { headers["References"] = refs.joined(separator: " ") }
+        if !headers.isEmpty { email.additionalHeaders = headers }
+
+        let service = MailService(account: sending)
+        try await service.send(email)
+        await service.disconnect()
     }
 
     // Høyeste UID vi har sett per konto (så bare nye e-poster varsles)
@@ -158,6 +296,11 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let action = response.actionIdentifier
+        if action == "archive" || action == "reply" {
+            await handleMailAction(response)
+            return
+        }
         let id = response.notification.request.content.userInfo["itemID"] as? String
         await MainActor.run { self.openItemID = id }
     }

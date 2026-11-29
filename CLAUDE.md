@@ -1,6 +1,6 @@
 # Regler for Claude i dette repoet
 
-Svar alltid på norsk. Eieren er Tor Sparhell. GitHub-kontoen `kasserer-oslo-forening` er hans private konto, selv om navnet sier noe annet.
+Svar alltid på norsk. Eieren er Tor Sparhell. GitHub-kontoen er hans private `torsparhell` (het tidligere `kasserer-oslo-forening`; byttet navn 29.11.2026). Nettsidene ligger på `torsparhell.github.io/kal-pdabl66y/`.
 
 Flere Claude-chatter jobber i dette repoet samtidig, gjerne én per app. Jobb bare i mappene til appen du har fått i oppgave. Endre ikke fellesting (se under) uten at Tor har bedt om det.
 
@@ -49,7 +49,7 @@ Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det g
 - Byggnummeret settes fra `github.run_number`. Endre `MARKETING_VERSION` ved en ny versjon.
 - Legg `ITSAppUsesNonExemptEncryption = NO` i Info.plist (appene bruker bare HTTPS).
 - **Ny app:** kopier en eksisterende workflow og bytt navn, `paths`, `concurrency.group`, `PROJECT` og `SCHEME`. Første bygg registrerer bundle-ID-en, men opplastingen feiler med «Error Downloading App Information» til Tor har laget appen i App Store Connect med nøyaktig samme bundle-ID. Bekreft bundle-ID-en med Tor før han lager den.
-- **Følge med på bygg uten token** (repoet er offentlig): `https://api.github.com/repos/kasserer-oslo-forening/kal-pdabl66y/actions/runs?per_page=10`, og `…/actions/jobs/<job-id>/logs` for logger.
+- **Følge med på bygg uten token** (repoet er offentlig): `https://api.github.com/repos/torsparhell/kal-pdabl66y/actions/runs?per_page=10`, og `…/actions/jobs/<job-id>/logs` for logger.
 
 ## Supabase
 - Alle appene bruker prosjektet `gjoreliste` (`oqdjxiokzjepznvhbvkn`, eu-north-1).

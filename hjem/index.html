@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="no"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Hjem">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="icon" href="ikon-192.png">
+<title>Hjem</title>
+<style>
+:root{
+  --bg:#f2f2f7; --card:#ffffff; --fg:#000; --fg2:rgba(60,60,67,.6); --fg3:rgba(60,60,67,.3);
+  --sep:rgba(60,60,67,.18); --fill:rgba(120,120,128,.12); --tint:#007aff; --red:#ff3b30; --green:#34c759; --orange:#ff9500; --pink:#ff2d55;
+  --r:12px; color-scheme:light dark;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#000; --card:#1c1c1e; --fg:#fff; --fg2:rgba(235,235,245,.6); --fg3:rgba(235,235,245,.3);
+  --sep:rgba(84,84,88,.6); --fill:rgba(118,118,128,.24); --tint:#0a84ff; --red:#ff453a; --green:#30d158; --orange:#ff9f0a; --pink:#ff375f}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+body{font-size:17px;line-height:1.3;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-font-smoothing:antialiased}
+button{font:inherit;color:var(--tint);background:none;border:0;padding:0;cursor:pointer;min-height:44px}
+input,select{font:inherit;color:var(--fg)}
+h2{font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.02em;color:var(--fg2);margin:0 0 6px 16px}
+.wrap{max-width:1400px;margin:0 auto}
+.grid{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+.col{display:flex;flex-direction:column;gap:22px;min-width:0}
+.card{background:var(--card);border-radius:var(--r);overflow:hidden}
+.pad{padding:14px 16px}
+.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 16px;position:relative}
+.row+.row::before{content:"";position:absolute;top:0;left:52px;right:0;border-top:.5px solid var(--sep)}
+.row.plain+.row.plain::before{left:16px}
+.muted{color:var(--fg2)}
+.small{font-size:15px}
+.tiny{font-size:13px}
+/* topp */
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:4px 4px 14px}
+.klokke{font-size:34px;font-weight:700;letter-spacing:.01em;line-height:1.1}
+.dato{color:var(--fg2);font-size:17px}
+.toppknapper{display:flex;gap:6px}
+.ikonknapp{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;font-size:20px}
+/* vær */
+.vaer-naa{display:flex;align-items:center;gap:14px;padding:14px 16px 6px}
+.vaer-naa .sym{font-size:52px;line-height:1}
+.vaer-naa .temp{font-size:48px;font-weight:300;line-height:1}
+.vaer-naa .info{display:flex;flex-direction:column;gap:2px}
+.timer{display:flex;gap:0;overflow-x:auto;padding:6px 8px 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.timer::-webkit-scrollbar{display:none}
+.time{flex:0 0 auto;width:54px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px}
+.time .s{font-size:24px}
+.time .p{font-size:12px;color:var(--tint);min-height:14px}
+/* lister */
+.sjekk{width:24px;height:24px;border-radius:12px;border:1.5px solid var(--fg3);flex:0 0 24px;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.done .sjekk{background:var(--tint);border-color:var(--tint)}
+.done .sjekk::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.done .tekst{color:var(--fg2)}
+.tekst{flex:1;min-width:0;padding:11px 0;overflow-wrap:anywhere}
+.frist{font-size:15px;color:var(--fg2);white-space:nowrap}
+.frist.idag{color:var(--red)}
+.slett{color:var(--fg3);font-size:20px;width:36px}
+.ny{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:44px;position:relative}
+.ny::before{content:"";position:absolute;top:0;left:52px;right:0;border-top:.5px solid var(--sep)}
+.ny .pluss{width:24px;height:24px;border-radius:12px;background:var(--tint);color:#fff;display:grid;place-items:center;font-size:20px;line-height:1;flex:0 0 24px}
+.ny input{flex:1;min-width:0;border:0;background:none;padding:11px 0;outline:none}
+.fristvalg{display:flex;gap:8px;padding:0 16px 12px 52px;flex-wrap:wrap}
+.chip{min-height:32px;padding:0 12px;border-radius:16px;background:var(--fill);color:var(--fg);font-size:15px}
+.chip.on{background:var(--tint);color:#fff}
+.tom{padding:12px 16px;color:var(--fg2)}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:0 0 10px}
+.seg button{flex:1;min-height:32px;border-radius:7px;color:var(--fg);font-size:15px}
+.seg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
+/* husk i dag */
+.husk .row{min-height:50px}
+.prikk{width:10px;height:10px;border-radius:5px;flex:0 0 10px;margin:0 7px}
+/* beskjeder */
+.beskjed{padding:12px 16px;position:relative}
+.beskjed+.beskjed::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.beskjed .meta{font-size:13px;color:var(--fg2);display:flex;justify-content:space-between;gap:8px}
+.beskjed .btxt{font-size:19px;margin:4px 0;overflow-wrap:anywhere}
+.beskjed svg{width:100%;max-height:260px;display:block;margin:6px 0;background:var(--fill);border-radius:10px}
+.beskjed.ny-til-meg{background:color-mix(in srgb,var(--pink) 9%,var(--card))}
+.knapper{display:flex;gap:16px;justify-content:flex-end}
+.knapper button{min-height:36px;font-size:15px}
+/* tegneark */
+.ark-bakgrunn{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+.ark{background:var(--bg);width:100%;max-width:760px;border-radius:14px 14px 0 0;padding:6px 16px max(16px,env(safe-area-inset-bottom));max-height:96vh;overflow:auto;animation:opp .35s cubic-bezier(.2,.9,.3,1)}
+@media (min-width:800px){.ark-bakgrunn{align-items:center}.ark{border-radius:14px}}
+.handtak{width:36px;height:5px;border-radius:3px;background:var(--fg3);margin:4px auto 4px}
+.arktopp{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.arktopp b{font-size:17px}
+@keyframes fade{from{opacity:0}}
+@keyframes opp{from{transform:translateY(40px);opacity:.6}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+canvas.tegn{width:100%;aspect-ratio:4/3;background:var(--card);border-radius:12px;touch-action:none;display:block}
+.farger{display:flex;gap:10px;align-items:center;margin:10px 0}
+.farge{width:32px;height:32px;min-height:32px;border-radius:16px;border:3px solid transparent}
+.farge.on{border-color:var(--fg)}
+.felt{width:100%;border:0;border-radius:10px;background:var(--card);padding:12px 14px;min-height:44px;outline:none}
+.hovedknapp{width:100%;background:var(--tint);color:#fff;border-radius:12px;min-height:50px;font-weight:600;margin-top:12px}
+.lenkeknapp{font-size:17px}
+/* innlogging */
+.login{max-width:420px;margin:12vh auto 0;display:flex;flex-direction:column;gap:12px}
+.login h1{font-size:34px;margin:0 0 8px}
+.melding{color:var(--fg2);font-size:15px;min-height:20px}
+.status{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));background:var(--card);color:var(--fg2);padding:8px 14px;border-radius:18px;font-size:13px;box-shadow:0 4px 20px rgba(0,0,0,.12);z-index:40}
+
+/* ---------- vegg (iPad) ---------- */
+body.vegg .grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr)}
+body.vegg .klokke{font-size:64px}
+body.vegg .dato{font-size:22px}
+body.vegg .beskjed .btxt{font-size:24px}
+body.vegg .beskjed svg{max-height:340px}
+body.vegg.staaende .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body.vegg.staaende .col.c3{grid-column:1 / -1}
+@media (min-width:700px) and (max-width:1023px){body:not(.vegg) .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body:not(.vegg) .col.c3{grid-column:1 / -1}}
+@media (min-width:1024px){body:not(.vegg) .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ---------- e-ink ---------- */
+body.eink{--bg:#fff;--card:#fff;--fg:#000;--fg2:#000;--fg3:#000;--sep:#000;--fill:#fff;--tint:#000;--red:#000;--pink:#000;color-scheme:light}
+body.eink *{animation:none!important;transition:none!important;box-shadow:none!important}
+body.eink .card{border:2px solid #000}
+body.eink .muted,body.eink .frist,body.eink .tiny{color:#000}
+body.eink .klokke{font-size:56px}
+body.eink .chip.on,body.eink .seg button.on{background:#000;color:#fff}
+body.eink .ny .pluss{background:#000}
+body.eink .beskjed.ny-til-meg{background:#fff;border-left:6px solid #000}
+body.eink .time .p{color:#000}
+html:has(body.eink){background:#fff}
+body.eink .prikk{background:#000!important}
+body.eink canvas.tegn,body.eink .felt{border:2px solid #000}
+</style></head>
+<body>
+<div class="wrap">
+
+<form class="login" id="loginform" hidden>
+  <h1>Hjem</h1>
+  <input class="felt" id="email" type="email" autocomplete="username" placeholder="E-post" required>
+  <input class="felt" id="pw" type="password" autocomplete="current-password" placeholder="Passord">
+  <button class="hovedknapp" type="submit">Logg inn</button>
+  <button class="lenkeknapp" type="button" id="lenke">Send meg en innloggingslenke i stedet</button>
+  <div class="melding" id="loginmsg"></div>
+</form>
+
+<div id="app" hidden>
+  <div class="top">
+    <div><div class="klokke" id="klokke">--:--</div><div class="dato" id="dato"></div></div>
+    <div class="toppknapper">
+      <button class="ikonknapp" id="tegneknapp" aria-label="Ny beskjed">✏️</button>
+      <button class="ikonknapp" id="innstknapp" aria-label="Innstillinger">⚙️</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="col c1">
+      <section><h2>Været</h2><div class="card" id="vaer"><div class="tom">Henter været …</div></div></section>
+      <section><h2>Husk i dag</h2><div class="card husk" id="husk"></div></section>
+    </div>
+    <div class="col c2">
+      <section><h2>Beskjeder</h2><div class="card" id="beskjeder"></div></section>
+    </div>
+    <div class="col c3">
+      <section>
+        <div class="seg" id="listevalg"><button data-l="handle" class="on">Handleliste</button><button data-l="huske">Huskeliste</button></div>
+        <div class="card" id="liste"></div>
+      </section>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="status" id="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SB_URL="https://oqdjxiokzjepznvhbvkn.supabase.co", SB_KEY="sb_publishable_PxQBW9-6M1Xm3YKiSWI6ow_1XNsT0YH";
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem("hjem-"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("hjem-"+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- enhet ---------- */
+const ENHET={hvem:LS.get("hvem","Tor"),modus:LS.get("modus","auto")};
+const qs=new URLSearchParams(location.search);
+if(qs.get("modus"))ENHET.modus=qs.get("modus");
+function brukModus(){
+  const b=document.body;
+  const vegg=ENHET.modus==="vegg"||ENHET.modus==="eink";
+  b.classList.toggle("vegg",vegg);
+  b.classList.toggle("eink",ENHET.modus==="eink");
+  b.classList.toggle("staaende",innerHeight>innerWidth);
+  if(vegg)holdVaaken();
+}
+addEventListener("resize",()=>document.body.classList.toggle("staaende",innerHeight>innerWidth));
+let wakeLock=null;
+async function holdVaaken(){try{if("wakeLock" in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>wakeLock=null)}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(document.body.classList.contains("vegg"))holdVaaken();lastInn()}});
+
+/* ---------- dato ---------- */
+const pad=n=>String(n).padStart(2,"0");
+const isoDag=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const idag=()=>isoDag(new Date());
+const imorgen=()=>{const d=new Date();d.setDate(d.getDate()+1);return isoDag(d)};
+function fristTekst(f){
+  if(!f)return"";
+  if(f<=idag())return"I dag";
+  if(f===imorgen())return"I morgen";
+  const d=new Date(f+"T12:00");const diff=Math.round((d-new Date())/864e5);
+  if(diff<7)return d.toLocaleDateString("nb-NO",{weekday:"long"});
+  return d.toLocaleDateString("nb-NO",{day:"numeric",month:"short"});
+}
+function tick(){
+  const n=new Date();
+  $("klokke").textContent=pad(n.getHours())+":"+pad(n.getMinutes());
+  const ds=n.toLocaleDateString("nb-NO",{weekday:"long",day:"numeric",month:"long"});$("dato").textContent=ds.charAt(0).toUpperCase()+ds.slice(1);
+}
+let sisteDag=idag();
+setInterval(()=>{tick();if(idag()!==sisteDag){sisteDag=idag();render();hentVaer(true)}},15000);
+
+/* ---------- data ---------- */
+const D={liste:[],beskjed:[],innst:{}};
+async function lastListe(){const{data,error}=await sb.from("hjem_liste").select("*").or("done.eq.false,done_at.gte."+new Date(Date.now()-6*3600e3).toISOString()).order("created_at");if(error)throw error;D.liste=data}
+async function lastBeskjed(){const{data,error}=await sb.from("hjem_beskjed").select("*").eq("arkivert",false).order("created_at",{ascending:false}).limit(20);if(error)throw error;D.beskjed=data}
+async function lastInnst(){const{data,error}=await sb.from("hjem_innstillinger").select("*");if(error)throw error;D.innst=Object.fromEntries(data.map(r=>[r.id,r.data]))}
+async function lastInn(){try{await Promise.all([lastListe(),lastBeskjed(),lastInnst()]);render();status()}catch(e){status("Får ikke kontakt: "+(e.message||e))}}
+const vent={};
+function lastSenere(t){clearTimeout(vent[t]);vent[t]=setTimeout(async()=>{try{if(t==="hjem_liste")await lastListe();else if(t==="hjem_beskjed")await lastBeskjed();else{await lastInnst();hentVaer()}render()}catch(e){}},250)}
+function status(t){const s=$("status");if(!t){s.hidden=true;return}s.textContent=t;s.hidden=false}
+
+/* ---------- render ---------- */
+let valgtListe=LS.get("liste","handle");
+function render(){renderHusk();renderListe();renderBeskjeder()}
+
+function renderHusk(){
+  const huske=D.liste.filter(r=>!r.done&&r.liste==="huske"&&r.frist&&r.frist<=idag());
+  const handle=D.liste.filter(r=>!r.done&&r.liste==="handle");
+  const nyeTilMeg=D.beskjed.filter(b=>!b.sett_at&&erTilMeg(b));
+  let h="";
+  huske.forEach(r=>{h+=`<div class="row" data-id="${r.id}" data-a="sjekk"><span class="sjekk"></span><span class="tekst">${esc(r.tekst)}</span></div>`});
+  if(handle.length){
+    const navn=handle.slice(0,4).map(r=>esc(r.tekst)).join(", ")+(handle.length>4?` og ${handle.length-4} til`:"");
+    h+=`<div class="row" data-a="tilhandle"><span class="prikk" style="background:var(--green)"></span><span class="tekst"><b>Handle:</b> ${navn}</span></div>`;
+  }
+  if(nyeTilMeg.length)h+=`<div class="row" data-a="tilbeskjed"><span class="prikk" style="background:var(--pink)"></span><span class="tekst">${nyeTilMeg.length===1?"Ny beskjed fra "+esc(nyeTilMeg[0].fra):nyeTilMeg.length+" nye beskjeder"}</span></div>`;
+  $("husk").innerHTML=h||`<div class="tom">Ingenting å huske i dag.</div>`;
+}
+
+function renderListe(){
+  document.querySelectorAll("#listevalg button").forEach(b=>b.classList.toggle("on",b.dataset.l===valgtListe));
+  let rader=D.liste.filter(r=>r.liste===valgtListe);
+  rader.sort((a,b)=>(a.done-b.done)||((a.frist||"9")<(b.frist||"9")?-1:(a.frist||"9")>(b.frist||"9")?1:0)||(a.created_at<b.created_at?-1:1));
+  let h=rader.map(r=>{const f=fristTekst(r.frist);return`<div class="row${r.done?" done":""}" data-id="${r.id}">
+    <span class="sjekk" data-a="sjekk" role="checkbox" aria-checked="${r.done}" aria-label="Kryss av"></span>
+    <span class="tekst" data-a="sjekk">${esc(r.tekst)}</span>
+    ${f?`<span class="frist${!r.done&&r.frist<=idag()?" idag":""}">${esc(f)}</span>`:""}
+    <button class="slett" data-a="slett" aria-label="Slett">×</button></div>`}).join("");
+  const ph=valgtListe==="handle"?"Legg til vare":"Legg til noe å huske";
+  h+=`<form class="ny" id="nyform"><span class="pluss" aria-hidden="true">+</span><input id="nytekst" placeholder="${ph}" enterkeyhint="done" autocomplete="off"></form>`;
+  if(valgtListe==="huske")h+=`<div class="fristvalg" id="fristvalg">${[["","Ingen dato"],[idag(),"I dag"],[imorgen(),"I morgen"]].map(([v,t])=>`<button type="button" class="chip${(nyFrist||"")===v?" on":""}" data-f="${v}">${t}</button>`).join("")}<input type="date" class="chip" id="fristdato" value="${nyFrist&&nyFrist!==idag()&&nyFrist!==imorgen()?nyFrist:""}" aria-label="Velg dato"></div>`;
+  const behold=document.activeElement&&document.activeElement.id==="nytekst";
+  const tidligere=behold?$("nytekst").value:"";
+  $("liste").innerHTML=h;
+  if(behold){const i=$("nytekst");i.value=tidligere;i.focus()}
+  $("nyform").onsubmit=e=>{e.preventDefault();leggTil()};
+  if($("fristvalg")){
+    $("fristvalg").querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{nyFrist=b.dataset.f||null;renderListe()});
+    $("fristdato").onchange=e=>{nyFrist=e.target.value||null;renderListe()};
+  }
+}
+let nyFrist=idag();
+
+function erTilMeg(b){return ENHET.modus!=="vegg"&&ENHET.modus!=="eink"?(b.til===ENHET.hvem||(b.til==="Alle"&&b.fra!==ENHET.hvem)):false}
+function renderBeskjeder(){
+  const vegg=document.body.classList.contains("vegg");
+  let h=D.beskjed.map(b=>{
+    const tid=new Date(b.created_at);const naar=isoDag(tid)===idag()?"i dag "+pad(tid.getHours())+":"+pad(tid.getMinutes()):tid.toLocaleDateString("nb-NO",{weekday:"short",day:"numeric",month:"short"});
+    const nyTilMeg=!b.sett_at&&(erTilMeg(b)||vegg);
+    return`<div class="beskjed${nyTilMeg?" ny-til-meg":""}" data-id="${b.id}">
+      <div class="meta"><span>Fra ${esc(b.fra||"?")} til ${esc(b.til||"alle")}</span><span>${naar}${b.fra===ENHET.hvem&&b.sett_at?" · Sett":""}</span></div>
+      ${b.tekst?`<div class="btxt">${esc(b.tekst)}</div>`:""}
+      ${b.tegning?tegningSvg(b.tegning):""}
+      <div class="knapper"><button data-a="arkiver">Fjern</button></div></div>`}).join("");
+  $("beskjeder").innerHTML=h||`<div class="tom">Ingen beskjeder. Trykk på ✏️ for å skrive eller tegne en.</div>`;
+  markerSett();
+}
+async function markerSett(){
+  const ids=D.beskjed.filter(b=>!b.sett_at&&erTilMeg(b)).map(b=>b.id);
+  if(!ids.length||document.visibilityState!=="visible")return;
+  setTimeout(async()=>{await sb.from("hjem_beskjed").update({sett_at:new Date().toISOString(),updated_at:new Date().toISOString()}).in("id",ids)},4000);
+}
+function tegningSvg(t){
+  const W=1000,H=Math.round(1000*(t.h||3)/(t.w||4));
+  const paths=(t.strokes||[]).map(s=>{
+    if(!s.p||!s.p.length)return"";
+    const pts=s.p.map(([x,y])=>[x*W,y*H]);
+    let d="M"+pts[0][0].toFixed(1)+" "+pts[0][1].toFixed(1);
+    if(pts.length===1)d+="l0.1 0";
+    for(let i=1;i<pts.length-1;i++){const mx=(pts[i][0]+pts[i+1][0])/2,my=(pts[i][1]+pts[i+1][1])/2;d+=`Q${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`}
+    if(pts.length>1){const l=pts[pts.length-1];d+=`L${l[0].toFixed(1)} ${l[1].toFixed(1)}`}
+    const avg=s.p.reduce((a,p)=>a+(p[2]||.5),0)/s.p.length;
+    const farge=document.body.classList.contains("eink")?"#000":s.c;
+    return`<path d="${d}" fill="none" stroke="${esc(farge)}" stroke-width="${(s.w||6)*(.6+avg)*1.6}" stroke-linecap="round" stroke-linejoin="round"/>`}).join("");
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tegning">${paths}</svg>`;
+}
+
+/* ---------- handlinger ---------- */
+document.addEventListener("click",async e=>{
+  const a=e.target.closest("[data-a]");if(!a)return;
+  const rad=a.closest("[data-id]");const id=rad&&rad.dataset.id;
+  const act=a.dataset.a;
+  if(act==="sjekk"){const r=D.liste.find(x=>x.id===id);if(!r)return;r.done=!r.done;r.done_at=r.done?new Date().toISOString():null;haptikk();render();
+    const{error}=await sb.from("hjem_liste").update({done:r.done,done_at:r.done_at,updated_at:new Date().toISOString()}).eq("id",id);if(error)status("Kunne ikke lagre: "+error.message)}
+  else if(act==="slett"){D.liste=D.liste.filter(x=>x.id!==id);render();const{error}=await sb.from("hjem_liste").delete().eq("id",id);if(error)status("Kunne ikke slette: "+error.message)}
+  else if(act==="arkiver"){D.beskjed=D.beskjed.filter(x=>x.id!==id);render();await sb.from("hjem_beskjed").update({arkivert:true,updated_at:new Date().toISOString()}).eq("id",id)}
+  else if(act==="tilhandle"){valgtListe="handle";LS.set("liste",valgtListe);renderListe();$("liste").scrollIntoView({behavior:"smooth",block:"start"})}
+  else if(act==="tilbeskjed"){$("beskjeder").scrollIntoView({behavior:"smooth",block:"start"})}
+});
+document.querySelectorAll("#listevalg button").forEach(b=>b.onclick=()=>{valgtListe=b.dataset.l;LS.set("liste",valgtListe);renderListe()});
+function haptikk(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
+async function leggTil(){
+  const i=$("nytekst");const tekst=i.value.trim();if(!tekst)return;
+  const rad={liste:valgtListe,tekst,frist:valgtListe==="huske"?nyFrist:null,laget_av:ENHET.hvem};
+  i.value="";
+  const{data,error}=await sb.from("hjem_liste").insert(rad).select().single();
+  if(error){status("Kunne ikke legge til: "+error.message);i.value=tekst;return}
+  D.liste.push(data);renderListe();$("nytekst").focus();
+}
+
+/* ---------- vær (MET Norway / yr) ---------- */
+const SYM={clearsky:"☀️",fair:"🌤️",partlycloudy:"⛅",cloudy:"☁️",fog:"🌫️",lightrain:"🌦️",rain:"🌧️",heavyrain:"🌧️",lightrainshowers:"🌦️",rainshowers:"🌦️",heavyrainshowers:"🌧️",lightsleet:"🌨️",sleet:"🌨️",heavysleet:"🌨️",lightsleetshowers:"🌨️",sleetshowers:"🌨️",heavysleetshowers:"🌨️",lightsnow:"🌨️",snow:"❄️",heavysnow:"❄️",lightsnowshowers:"🌨️",snowshowers:"🌨️",heavysnowshowers:"❄️",thunder:"⛈️"};
+const NAVN={clearsky:"Klarvær",fair:"Lettskyet",partlycloudy:"Delvis skyet",cloudy:"Skyet",fog:"Tåke",lightrain:"Lett regn",rain:"Regn",heavyrain:"Kraftig regn",lightrainshowers:"Lette regnbyger",rainshowers:"Regnbyger",heavyrainshowers:"Kraftige regnbyger",lightsleet:"Lett sludd",sleet:"Sludd",heavysleet:"Kraftig sludd",lightsleetshowers:"Lette sluddbyger",sleetshowers:"Sluddbyger",heavysleetshowers:"Kraftige sluddbyger",lightsnow:"Lett snø",snow:"Snø",heavysnow:"Kraftig snø",lightsnowshowers:"Lette snøbyger",snowshowers:"Snøbyger",heavysnowshowers:"Kraftige snøbyger",thunder:"Torden"};
+function symbol(code){if(!code)return{s:"",n:""};const natt=/_night$/.test(code),base=code.replace(/_(day|night|polartwilight)$/,"").replace(/andthunder$/,"");
+  let s=/thunder/.test(code)?"⛈️":(SYM[base]||"☁️");if(natt&&(base==="clearsky"))s="🌙";if(natt&&(base==="fair"||base==="partlycloudy"))s="☁️";
+  return{s,n:(NAVN[base]||"")+(/thunder/.test(code)?" og torden":"")}}
+async function hentVaer(tving){
+  const sted=D.innst.sted;
+  if(!sted||sted.lat==null){$("vaer").innerHTML=`<div class="tom">Velg hvor været skal vises fra.</div><div class="row plain"><button data-a="posisjon" id="posbtn">Bruk posisjonen til denne enheten</button></div>`;$("posbtn").onclick=settPosisjon;return}
+  const lat=(+sted.lat).toFixed(4),lon=(+sted.lon).toFixed(4);
+  let c=LS.get("vaer",null);
+  if(tving||!c||c.lat!==lat||c.lon!==lon||Date.now()-c.t>15*60e3){
+    try{const r=await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`);if(!r.ok)throw new Error("HTTP "+r.status);
+      const j=await r.json();c={lat,lon,t:Date.now(),ts:j.properties.timeseries.slice(0,60)};LS.set("vaer",c)}
+    catch(e){if(!c){$("vaer").innerHTML=`<div class="tom">Får ikke hentet været nå.</div>`;return}}
+  }
+  visVaer(c.ts,sted.navn);
+}
+function visVaer(ts,navn){
+  const naa=Date.now();
+  const rest=ts.filter(t=>new Date(t.time).getTime()>naa-3600e3);
+  if(!rest.length)return;
+  const f=rest[0],d=f.data.instant.details;
+  const sym=symbol((f.data.next_1_hours||f.data.next_6_hours||{}).summary?.symbol_code);
+  const slutt=new Date();slutt.setHours(23,59,0,0);
+  const idagT=rest.filter(t=>new Date(t.time)<=slutt);
+  const temps=idagT.map(t=>t.data.instant.details.air_temperature);
+  const nedbor=idagT.reduce((a,t)=>a+(t.data.next_1_hours?.details?.precipitation_amount||0),0);
+  let timer=rest.slice(0,Math.max(8,idagT.length)).slice(0,24).map((t,i)=>{const dt=new Date(t.time);const s=symbol((t.data.next_1_hours||t.data.next_6_hours||{}).summary?.symbol_code);const p=t.data.next_1_hours?.details?.precipitation_amount;
+    return`<div class="time"><span class="muted">${i===0?"Nå":pad(dt.getHours())}</span><span class="s">${s.s}</span><span>${Math.round(t.data.instant.details.air_temperature)}°</span><span class="p">${p?p.toFixed(1).replace(".",","):""}</span></div>`}).join("");
+  $("vaer").innerHTML=`<div class="vaer-naa"><span class="sym">${sym.s}</span><span class="temp">${Math.round(d.air_temperature)}°</span>
+    <div class="info"><span>${esc(sym.n)}</span><span class="muted small">Resten av dagen ${temps.length?Math.round(Math.min(...temps))+"° til "+Math.round(Math.max(...temps))+"°":""}${nedbor>=.1?", "+nedbor.toFixed(1).replace(".",",")+" mm":", oppholdsvær"}</span>
+    <span class="muted tiny">Vind ${Math.round(d.wind_speed)} m/s${navn?" · "+esc(navn):""}</span></div></div>
+    <div class="timer">${timer}</div><div class="tiny muted" style="padding:0 16px 10px">Data fra MET Norway (yr)</div>`;
+}
+setInterval(()=>hentVaer(),10*60e3);
+function settPosisjon(){
+  if(!navigator.geolocation){status("Enheten gir ikke posisjon.");return}
+  status("Finner posisjonen …");
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const data={lat:+p.coords.latitude.toFixed(4),lon:+p.coords.longitude.toFixed(4),navn:"Hjemme"};
+    const{error}=await sb.from("hjem_innstillinger").upsert({id:"sted",data,updated_at:new Date().toISOString()});
+    if(error){status("Kunne ikke lagre: "+error.message);return}
+    D.innst.sted=data;status();hentVaer(true)},
+    err=>status("Fikk ikke posisjonen: "+err.message),{enableHighAccuracy:false,timeout:15000});
+}
+
+/* ---------- ark: ny beskjed med tegning ---------- */
+function aapneArk(html,etter){
+  const bg=document.createElement("div");bg.className="ark-bakgrunn";
+  bg.innerHTML=`<div class="ark" role="dialog" aria-modal="true"><div class="handtak"></div>${html}</div>`;
+  document.body.appendChild(bg);
+  const lukk=()=>bg.remove();
+  bg.addEventListener("click",e=>{if(e.target===bg)lukk()});
+  bg.querySelectorAll("[data-lukk]").forEach(b=>b.onclick=lukk);
+  etter(bg,lukk);
+}
+$("tegneknapp").onclick=()=>{
+  const vegg=document.body.classList.contains("vegg");
+  const fra=vegg?LS.get("sistefra","Tor"):ENHET.hvem;
+  const til=fra==="Tor"?"Elisabeth":fra==="Elisabeth"?"Tor":"Alle";
+  aapneArk(`<div class="arktopp"><button data-lukk>Avbryt</button><b>Ny beskjed</b><button id="send" style="font-weight:600">Send</button></div>
+    <div class="seg" id="fraseg">${["Tor","Elisabeth"].map(n=>`<button data-v="${n}" class="${n===fra?"on":""}">Fra ${n}</button>`).join("")}</div>
+    <div class="seg" id="tilseg">${["Elisabeth","Tor","Alle"].map(n=>`<button data-v="${n}" class="${n===til?"on":""}">Til ${n.toLowerCase()==="alle"?"alle":n}</button>`).join("")}</div>
+    <input class="felt" id="btekst" placeholder="Skriv en beskjed (valgfritt)" autocomplete="off">
+    <div class="farger" id="farger">${["#ff2d55","#ff3b30","#ff9500","#34c759","#007aff","#af52de","#000000"].map((c,i)=>`<button class="farge${i===0?" on":""}" data-c="${c}" style="background:${c}" aria-label="Farge"></button>`).join("")}
+      <span style="flex:1"></span><button id="angre">Angre</button><button id="tom">Tøm</button></div>
+    <canvas class="tegn" id="lerret"></canvas>
+    <div class="tiny muted" style="margin-top:6px">Tegn med fingeren eller Apple Pencil.</div>`,(bg,lukk)=>{
+    const segVal=id=>bg.querySelector(`#${id} .on`).dataset.v;
+    ["fraseg","tilseg"].forEach(id=>bg.querySelectorAll(`#${id} button`).forEach(b=>b.onclick=()=>{bg.querySelectorAll(`#${id} button`).forEach(x=>x.classList.remove("on"));b.classList.add("on")}));
+    const cv=bg.querySelector("#lerret"),ctx=cv.getContext("2d");
+    let farge="#ff2d55",strokes=[],cur=null;
+    function str(){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;tegnAlt()}
+    function tegnAlt(){ctx.clearRect(0,0,cv.width,cv.height);strokes.forEach(tegnStrek)}
+    function tegnStrek(s){const W=cv.width,H=cv.height;ctx.strokeStyle=s.c;ctx.lineCap="round";ctx.lineJoin="round";
+      for(let i=1;i<s.p.length;i++){const a=s.p[i-1],b=s.p[i];ctx.lineWidth=(s.w)*(.6+(b[2]||.5))*1.6*W/1000;ctx.beginPath();ctx.moveTo(a[0]*W,a[1]*H);ctx.lineTo(b[0]*W,b[1]*H);ctx.stroke()}
+      if(s.p.length===1){const a=s.p[0];ctx.fillStyle=s.c;ctx.beginPath();ctx.arc(a[0]*W,a[1]*H,s.w*1.6*W/1000,0,7);ctx.fill()}}
+    const pt=e=>{const r=cv.getBoundingClientRect();return[+((e.clientX-r.left)/r.width).toFixed(4),+((e.clientY-r.top)/r.height).toFixed(4),+(e.pointerType==="pen"?(e.pressure||.5):.5).toFixed(2)]};
+    cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur={c:farge,w:6,p:[pt(e)]};strokes.push(cur);tegnStrek(cur)};
+    cv.onpointermove=e=>{if(!cur)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];evs.forEach(ev=>cur.p.push(pt(ev)));tegnAlt()};
+    cv.onpointerup=cv.onpointercancel=()=>{cur=null};
+    bg.querySelectorAll("#farger [data-c]").forEach(b=>b.onclick=()=>{farge=b.dataset.c;bg.querySelectorAll("#farger [data-c]").forEach(x=>x.classList.toggle("on",x===b))});
+    bg.querySelector("#angre").onclick=()=>{strokes.pop();tegnAlt()};
+    bg.querySelector("#tom").onclick=()=>{strokes=[];tegnAlt()};
+    requestAnimationFrame(str);
+    bg.querySelector("#send").onclick=async()=>{
+      const tekst=bg.querySelector("#btekst").value.trim();
+      if(!tekst&&!strokes.length){status("Skriv eller tegn noe først.");setTimeout(()=>status(),2500);return}
+      const fra=segVal("fraseg"),til=segVal("tilseg");LS.set("sistefra",fra);
+      const rad={fra,til,tekst:tekst||null,tegning:strokes.length?{w:4,h:3,strokes}:null};
+      const{data,error}=await sb.from("hjem_beskjed").insert(rad).select().single();
+      if(error){status("Kunne ikke sende: "+error.message);return}
+      D.beskjed.unshift(data);render();haptikk();lukk();
+    };
+  });
+};
+
+/* ---------- innstillinger ---------- */
+$("innstknapp").onclick=()=>{
+  aapneArk(`<div class="arktopp"><span style="width:60px"></span><b>Innstillinger</b><button data-lukk style="font-weight:600">Ferdig</button></div>
+    <h2>Denne enheten</h2>
+    <div class="card" style="margin-bottom:22px">
+      <div class="row plain"><span class="tekst">Hvem bruker den</span><select id="ihvem" style="border:0;background:none;color:var(--fg2)">${["Tor","Elisabeth"].map(n=>`<option ${ENHET.hvem===n?"selected":""}>${n}</option>`).join("")}</select></div>
+      <div class="row plain"><span class="tekst">Visning</span><select id="imodus" style="border:0;background:none;color:var(--fg2)">${[["auto","Telefon/nettbrett"],["vegg","Veggskjerm"],["eink","E-ink-skjerm"]].map(([v,t])=>`<option value="${v}" ${ENHET.modus===v?"selected":""}>${t}</option>`).join("")}</select></div>
+    </div>
+    <h2>Været</h2>
+    <div class="card" style="margin-bottom:22px">
+      <div class="row plain"><span class="tekst">${D.innst.sted?"Posisjon lagret ("+esc(D.innst.sted.navn||"")+")":"Ingen posisjon"}</span><button id="ipos">Bruk denne enheten</button></div>
+    </div>
+    <h2>Konto</h2>
+    <div class="card"><div class="row plain"><span class="tekst muted small" id="ihvemkonto"></span><button id="iut" style="color:var(--red)">Logg ut</button></div></div>
+    <p class="tiny muted" style="margin:14px 16px">Veggskjerm holder skjermen våken mens siden er åpen. På iPad: Legg til på Hjem-skjerm fra Del-menyen, og slå på Veiledet tilgang for å låse den til appen.</p>`,(bg,lukk)=>{
+    bg.querySelector("#ihvem").onchange=e=>{ENHET.hvem=e.target.value;LS.set("hvem",ENHET.hvem);render()};
+    bg.querySelector("#imodus").onchange=e=>{ENHET.modus=e.target.value;LS.set("modus",ENHET.modus);brukModus();render();hentVaer()};
+    bg.querySelector("#ipos").onclick=()=>{settPosisjon();lukk()};
+    sb.auth.getUser().then(({data})=>{const el=bg.querySelector("#ihvemkonto");if(el&&data.user)el.textContent=data.user.email});
+    bg.querySelector("#iut").onclick=async()=>{await sb.auth.signOut();location.reload()};
+  });
+};
+
+/* ---------- innlogging og start ---------- */
+const LE=$("email"),LP=$("pw"),LM=$("loginmsg");
+LE.value=LS.get("email","");
+$("loginform").onsubmit=async e=>{e.preventDefault();const email=LE.value.trim().toLowerCase(),password=LP.value;if(!email||!password){LM.textContent="Skriv inn e-post og passord.";return}
+  LS.set("email",email);LM.textContent="Logger inn …";
+  const{error}=await sb.auth.signInWithPassword({email,password});
+  if(error)LM.textContent=/Invalid login/i.test(error.message)?"Feil e-post eller passord.":"Feil: "+error.message};
+$("lenke").onclick=async()=>{const email=LE.value.trim().toLowerCase();if(!email){LM.textContent="Skriv inn e-posten først.";return}
+  LS.set("email",email);LM.textContent="Sender …";
+  const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:false}});
+  LM.textContent=error?"Feil: "+error.message:"Sjekk e-posten og trykk på lenken."};
+
+let startet=false;
+async function start(){
+  $("loginform").hidden=true;$("app").hidden=false;
+  brukModus();tick();
+  await lastInn();hentVaer();
+  const ch=sb.channel("hjem");
+  ["hjem_liste","hjem_beskjed","hjem_innstillinger"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},()=>lastSenere(t)));
+  ch.subscribe();
+  setInterval(lastInn,5*60e3);
+}
+sb.auth.onAuthStateChange((ev,s)=>{if(s&&!startet){startet=true;start()}});
+sb.auth.getSession().then(({data})=>{if(data.session&&!startet){startet=true;start()}else if(!data.session)$("loginform").hidden=false});
+</script>
+</body></html>

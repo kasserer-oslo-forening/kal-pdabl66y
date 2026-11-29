@@ -169,6 +169,9 @@
   .pinfo { display: flex; gap: 8px; align-items: baseline; padding: 4px 10px 8px 62px; font-size: 14px; color: var(--mut); list-style: none; }
   .pinfo .pico { color: var(--dim); }
   .plink { color: var(--acc); font-weight: 600; text-decoration: none; }
+  .alarmset { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 13px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
+  .alarmset .grow { font-size: 13px; opacity: .85; }
+  .alarmok { padding: 11px 14px; margin: 0 0 10px; border-radius: 12px; background: rgba(52,199,89,.22); color: var(--tx); font-size: 15px; font-weight: 600; }
   .lokban { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 11px 12px; margin: 0 0 10px; border-radius: 12px; background: var(--surf2); font-size: 15px; }
   .info { background: var(--surf); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
   .irow { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
@@ -540,6 +543,33 @@
     return (inf.lok || v || APP) ? h : '';
   }
 
+  // Alarm 1 t før oppmøte (appen setter den med AlarmKit). Vises når det er under 24 t til jobb.
+  function nextDutyStart() {
+    const t0 = now();
+    let best = null;
+    for (const k of ['prev', 'curr', 'next']) {
+      const p = S.plan && S.plan[k];
+      for (const d of (p && p.dutyAggregates) || []) {
+        const st = new Date(d.startTime);
+        if (st > t0 && (!best || st < best.st)) best = { st, duty: d.dutyId, from: shortName(d.startStationName) };
+      }
+    }
+    return best;
+  }
+  function alarmBanner() {
+    if (!APP) return '';
+    const n = nextDutyStart();
+    if (!n || n.st - now() > 24 * 3600e3) return '';
+    const at = new Date(n.st.getTime() - 3600e3);
+    const a = S.alarm;
+    if (a && a.satt && Math.abs(new Date(a.tid) - at) < 60e3) {
+      return at > now() ? `<div class="alarmok">⏰ Alarm satt kl. ${hm(at.toISOString())} – 1 t før oppmøte ${hm(n.st.toISOString())}</div>` : '';
+    }
+    if (at <= now()) return '';
+    const tittel = `Jobb kl. ${hm(n.st.toISOString())}${n.duty ? ' – dagsverk ' + n.duty : ''}${n.from ? ', ' + n.from : ''}`;
+    return `<button class="alarmset" data-act="alarm" data-v="${esc(at.toISOString())}" data-title="${esc(tittel)}"><b>Sett alarm kl. ${hm(at.toISOString())}</b><span class="grow">1 t før oppmøte ${hm(n.st.toISOString())} · 25 % lyd</span>›</button>`;
+  }
+
   // Dagsverk-siden: hvilket lok du skal ha til neste tog, og hvor det står
   function lokBanner() {
     const t = pickTrain();
@@ -721,7 +751,7 @@
     if (!root) return;
     const scroll = mainEl.scrollTop;
     let html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
-    if (S.view === 'dag') html = lokBanner() + html;
+    if (S.view === 'dag') html = alarmBanner() + lokBanner() + html;
     if (S.view === 'dag' || S.view === 'tog') html = circBanner() + html;
     // behold fokus i søkefeltet
     const active = root.activeElement && root.activeElement.dataset && root.activeElement.dataset.inp;
@@ -817,6 +847,7 @@
     else if (a === 'togmeny') { S.togMeny = !S.togMeny; render(); }
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
+    else if (a === 'alarm') { toApp({ alarm: v, tittel: b.dataset.title || 'Jobb' }); }
     else if (a === 'togfane') { S.togFane = v; render(); refresh(false); }
     else if (a === 'addtel') { S.editTel = b.dataset.emp; render(); const i = root.querySelector('[data-telinp]'); if (i) i.focus(); }
     else if (a === 'savetel') {
@@ -863,6 +894,7 @@
     return false;
   };
 
+  window.__jobbSetAlarm = (a) => { S.alarm = a || null; if (host) render(); };
   window.__jobbSetInfo = (all) => { S.info = all || {}; if (host) render(); };
   // Etter en stund borte: vis toget du kjører nå / skal kjøre (som ved første åpning)
   window.__jobbResetTrain = () => { S.train = null; S.togFane = 'sanntid'; if (host) { pendingScroll = true; refresh(true); } };

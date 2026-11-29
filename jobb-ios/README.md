@@ -45,3 +45,9 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 - **Kontakter:** *Mer → Synk kolleger til Kontakter* legger alle i telefonlista inn i Kontakter som «Fornavn CN Etternavn» (firma CargoNet, stilling «Lokfører, depot», gruppe «CargoNet»). Første gang spør iOS om tilgang. Etter det synkes det av seg selv hver gang telefonlista hentes på nytt.
   - Kontakter du har lagret selv med samme nummer, endres ikke.
   - Ingen kontakter slettes.
+
+## Alarm før jobb
+- Når det er under 24 timer til neste oppmøte, viser Dagsverk et oransje banner: «Sett alarm kl. 07:15 – 1 t før oppmøte». Når du trykker, setter appen en ekte alarm med AlarmKit. Den ringer som Klokke-alarmen, også i stille modus.
+- Lyden (`jobbalarm.wav`) er laget med 25 % styrke. Apper kan ikke stille volumet på en alarm, så det er selve lyden som er dempet. Den spilles i forhold til alarmvolumet på telefonen.
+- Står alarmen, vises en grønn boks i stedet. Den forsvinner når alarmtidspunktet er passert.
+- Appen ser bare alarmer den har satt selv. Alarmer i Klokke-appen kan ikke leses av andre apper.

@@ -36,6 +36,10 @@ struct ContentView: View {
             }
         }
         // Se etter vognopptaket jevnlig (det legges ut like før avgang)
+        .alert("Alarmen ble ikke satt", isPresented: Binding(get: { store.alarmError != nil }, set: { if !$0 { store.alarmError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(store.alarmError ?? "") }
+        .sensoryFeedback(.success, trigger: store.alarmSetCount)
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10 * 60))

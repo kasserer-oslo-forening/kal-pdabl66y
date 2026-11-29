@@ -14,6 +14,8 @@ final class WebStore: NSObject, ObservableObject {
     private var phonebookPending = false
     @Published var phonebookStatus: String = ""
     @Published var contactsStatus: String = ""
+    @Published var alarmError: String?
+    @Published var alarmSetCount = 0
     @Published var tpo: TPOSnapshot? = TPOStore.load()
     @Published var tpoStatus: String = ""
     @Published var tpoFetchedAt: Date?
@@ -156,7 +158,18 @@ final class WebStore: NSObject, ObservableObject {
 
     /// Appen kommer fram etter en stund borte (på vei til jobb): vis toget du skal kjøre
     /// i Tog og FIDO, oppdater TOPAS og hent lok/vognopptak på nytt.
+    /// Fortell Dagsverk om alarmen appen har satt (grønn boks), eller at det ikke er noen.
+    func pushAlarmState() {
+        var js = "window.__jobbSetAlarm && window.__jobbSetAlarm(null)"
+        if let d = JobbAlarm.current() {
+            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            js = "window.__jobbSetAlarm && window.__jobbSetAlarm({tid: '\(f.string(from: d))', satt: true})"
+        }
+        for site in [Site.tog, .dagsverk] { views[site]?.evaluateJavaScript(js, in: nil, in: .page, completionHandler: nil) }
+    }
+
     func wakeUp(after seconds: TimeInterval) {
+        pushAlarmState()
         if seconds > 30 * 60 {
             fidoUserNavigated = false
             gtpsUserNavigated = false
@@ -275,6 +288,17 @@ final class WebStore: NSObject, ObservableObject {
             return
         }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
+        if let iso = msg["alarm"] as? String {
+            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard let date = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return }
+            let title = msg["tittel"] as? String ?? "Jobb"
+            Task {
+                do { try await JobbAlarm.schedule(at: date, title: title); alarmSetCount += 1 }
+                catch { alarmError = error.localizedDescription }
+                pushAlarmState()
+            }
+            return
+        }
         if let go = msg["go"] as? String, let target = Site.fromTopasView(go) {
             selected = target
         } else if let t = msg["train"] as? [String: Any],
@@ -344,9 +368,13 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
         guard let s = site(of: webView) else { return }
         loading[s] = false
         // TOPAS-skallet starter litt etter at siden er lastet: gi det lok-/vognopptaksinfo
-        if s.topasView != nil, !trainInfo.isEmpty {
+        if s.topasView != nil {
             Task { @MainActor in
-                for delay in [1.5, 5.0] { try? await Task.sleep(for: .seconds(delay)); self.pushInfoToTopas() }
+                for delay in [1.5, 5.0] {
+                    try? await Task.sleep(for: .seconds(delay))
+                    if !self.trainInfo.isEmpty { self.pushInfoToTopas() }
+                    self.pushAlarmState()
+                }
             }
         }
         if s == .tpo, isTPOLoggedIn(webView.url) {

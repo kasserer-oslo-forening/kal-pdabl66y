@@ -4,6 +4,8 @@
 <dict>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Jobb setter en alarm én time før du skal på jobb, når du ber om det.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Jobb legger kollegaene fra CargoNets telefonliste inn i Kontakter som «Fornavn CN Etternavn», så du ser at det er en kollega som ringer.</string>
 	<key>LSApplicationQueriesSchemes</key>

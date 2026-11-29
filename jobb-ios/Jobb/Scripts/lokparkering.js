@@ -52,9 +52,17 @@
 
   // Finn spor/grupper ut fra overskriftene siden viser (R52, R53 …, Tømmer, Sarpsborg, Fuel)
   // For appen Jobb: hvor står lokene? [{ spor, lok: ['16-2202', …] }] (venstre → høyre)
-  window.__jobbLokBoard = () => {
-    const gs = readBoard();
-    return gs ? gs.map((g) => ({ spor: g.name, lok: g.cards.map((c) => c.no), merknad: g.cards.map((c) => c.flag || '') })) : null;
+  // Hvert kort har også toget loket er satt opp til, f.eks. «5811-20:36» / «SØNDAG».
+  window.__jobbLokBoard = async () => {
+    // vent til siden har tegnet kortene (opptil 15 s)
+    for (let i = 0; i < 30; i++) {
+      const gs = readBoard();
+      if (gs && gs.some((g) => g.cards.length)) {
+        return gs.map((g) => ({ spor: g.name, kort: g.cards.map((c) => ({ lok: c.no, info: c.rest || [], ved: c.flag || '' })) }));
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return null;
   };
 
   function readBoard() {

@@ -34,7 +34,7 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 
 ## Brief før jobb (fra versjon med Briefing.swift)
 - **Tog-fanen** viser toget du kjører nå, ellers det neste. Det forrige toget vises bare hvis det er mer enn 24 timer til det neste.
-- **Lok:** appen leser vendingslista (Vendingslister/DD.MM.ÅÅÅÅ på SharePoint). Den er skannet med håndskrevne loknummer, så appen bruker tekstgjenkjenning (Apple Vision) og kontrollerer nummeret mot GTPS sin lokliste. Etterpå sjekker den lokparkering på Alnabru og ellers GTPS-posisjonen («Nær Hønefoss»). Svaret vises på Dagsverk og Tog. Kart-knappen og GTPS-fanen åpner på loket.
+- **Lok:** først sjekkes lokparkering, der hvert lokkort viser toget det er satt opp til (for eksempel «5811-20:36»). Det gir lokene og hvor de står. Deretter leses vendingslista (håndskrevne numre via Apple Vision) som en kontroll. Hvis loket ikke står på Alnabru, brukes GTPS-posisjonen («Nær Hønefoss»). Svaret vises på Dagsverk og Tog med Kart-knapp. Finner appen ikke loket, står det hvorfor (for eksempel at du ikke er innlogget i lokparkering).
 - **Vognopptak og ATC:** når vognopptaket for toget ligger på SharePoint, viser Tog lengde, vekt, bremseprosent, bremsegruppe og største hastighet, og regner ut ATC-verdiene (sth, lengde, T, R) fra ATC-tabellen rev. 13.1 (C-70-GEN-0001). Hele tabellen ligger bak «ATC-tabell». Appen ser etter vognopptaket hvert 10. minutt.
 - **FIDO og GTPS** åpner på neste tog/lok når appen kommer fram etter mer enn 30 minutter, med mindre du selv har gått et annet sted.
 - **Sirkulærer:** et oransje banner på Dagsverk og Tog når du har sirkulærer som må kvitteres. Banneret åpner Ordrekontroll i TOPAS, der du leser og kvitterer selv.

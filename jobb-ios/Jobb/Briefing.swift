@@ -102,56 +102,97 @@ extension WebStore {
     // MARK: Hovedløp for neste tog
 
     private func briefing(_ t: NextTrain) async {
+        var problemer: [String] = []
+
         // 1. Vognopptak og vendingslister fra SharePoint
         let vending = await fetchVognopptak(t, withVending: true)
+        if vending.isEmpty { problemer.append("ingen vendingsliste på SharePoint") }
 
-        // 2. Lok fra vendingslista (håndskrevet, leses med tekstgjenkjenning)
+        // 2. Lokparkering: kortene viser hvilket tog loket er satt opp til («5811-20:36»)
+        struct Kort { var lok: String; var sted: String; var nr: Int; var av: Int }
+        var board: [[String: Any]] = []
+        do {
+            board = (try await runJS(.lok, file: nil, inline: "return window.__jobbLokBoard ? await window.__jobbLokBoard() : null",
+                                     world: .defaultClient, ready: { $0.host?.contains("cnlok.org") == true }) as? [[String: Any]]) ?? []
+            if board.isEmpty { problemer.append("lokparkering viste ingen lok") }
+        } catch { problemer.append("lokparkering: \(error.localizedDescription)") }
+        func cards(where match: (String, [String]) -> Bool) -> [Kort] {
+            var out: [Kort] = []
+            for g in board {
+                let spor = g["spor"] as? String ?? ""
+                let kort = g["kort"] as? [[String: Any]] ?? []
+                for (i, k) in kort.enumerated() {
+                    let lok = k["lok"] as? String ?? ""
+                    let info = k["info"] as? [String] ?? []
+                    guard match(lok, info) else { continue }
+                    let ved = (k["ved"] as? String ?? "")
+                    var sted = "Alnabru, " + (!ved.isEmpty ? ved : (spor.hasPrefix("R") ? "spor " + spor : spor))
+                    if ved.isEmpty, spor.hasPrefix("R"), kort.count > 1 { sted += " (\(i + 1). fra venstre)" }
+                    out.append(Kort(lok: lok, sted: sted, nr: i, av: kort.count))
+                }
+            }
+            return out
+        }
+        let trainRe = try? NSRegularExpression(pattern: "(^|[^0-9])" + NSRegularExpression.escapedPattern(for: t.id) + "([^0-9]|$)")
+        let oppsatt = cards { _, info in info.contains { trainRe?.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil } }
+
+        // 3. Vendingslista (håndskrevet, tekstgjenkjenning) – bekrefter eller erstatter
         var shorts: [String] = []
         for v in vending {
             shorts = await Self.lokFromVendingsliste(pdf: v.data, train: t.id)
             if !shorts.isEmpty { break }
         }
 
-        // 3. Alle lok i GTPS (fullt nummer, posisjon)
+        // 4. GTPS: fullt loknummer, posisjon og kart
         var vehicles: [GTPSVehicle] = []
-        if let raw = try? await runJS(.gtps, file: "gtps-lok", world: .page, ready: { $0.path.hasPrefix("/main.page") }),
-           let data = try? JSONSerialization.data(withJSONObject: raw) {
-            vehicles = (try? JSONDecoder().decode([GTPSVehicle].self, from: data)) ?? []
+        do {
+            if let raw = try await runJS(.gtps, file: "gtps-lok", world: .page, ready: { $0.path.hasPrefix("/main.page") }),
+               let data = try? JSONSerialization.data(withJSONObject: raw) {
+                vehicles = (try? JSONDecoder().decode([GTPSVehicle].self, from: data)) ?? []
+            }
+        } catch { problemer.append("GTPS: \(error.localizedDescription)") }
+        func gtps(_ s: String) -> GTPSVehicle? {
+            let m = vehicles.filter { $0.navn == s || $0.navn.hasSuffix("-" + s) || $0.navn.replacingOccurrences(of: "-", with: "").hasSuffix(s.replacingOccurrences(of: "-", with: "")) }
+            return m.count == 1 ? m[0] : nil
         }
-        // GTPS vet også hvilket lok som går i toget når det er i gang
-        if shorts.isEmpty, let inTrain = vehicles.first(where: { $0.tog == t.id }) {
-            shorts = [inTrain.navn]
+
+        var lokNavn: [String] = []
+        var steder: [String] = []
+        var kilde = ""
+        if !oppsatt.isEmpty {
+            lokNavn = oppsatt.map(\.lok)
+            steder = oppsatt.map(\.sted)
+            kilde = "Lokparkering (oppsatt på \(t.id))"
+            let bekreftet = !shorts.isEmpty && shorts.allSatisfy { s in lokNavn.contains { $0.hasSuffix(s) } }
+            if bekreftet { kilde += " · stemmer med vendingslista" }
+            else if !shorts.isEmpty { kilde += " · vendingslista leses som \(shorts.joined(separator: "+")) – sjekk" }
+        } else if !shorts.isEmpty {
+            lokNavn = shorts.map { gtps($0)?.navn ?? $0 }
+            kilde = "Vendingslista (håndskrift lest automatisk)"
+            // står de på Alnabru likevel?
+            for s in shorts {
+                if let k = cards(where: { lok, _ in lok.hasSuffix(s) }).first { steder.append(k.sted) }
+            }
+            if !steder.isEmpty { kilde += " · lokparkering" }
+        } else if let inTrain = vehicles.first(where: { $0.tog == t.id }) {
+            lokNavn = [inTrain.navn]
+            kilde = "GTPS (loket går i toget)"
         }
-        guard !shorts.isEmpty else {
-            setInfo(t.id) { $0.lokStatus = vending.isEmpty ? "Fant ingen vendingsliste for dagen" : "Fant ikke tog \(t.id) i vendingslista" }
+
+        guard !lokNavn.isEmpty else {
+            let why = problemer.isEmpty ? "Fant ikke \(t.id) i lokparkering eller vendingslista" : "Fant ikke loket – " + problemer.joined(separator: "; ")
+            setInfo(t.id) { $0.lokStatus = why }
             return
         }
-        let full: [(navn: String, v: GTPSVehicle?)] = shorts.map { s in
-            let match = vehicles.filter { $0.navn == s || $0.navn.hasSuffix("-" + s) || $0.navn.replacingOccurrences(of: "-", with: "").hasSuffix(s) }
-            return match.count == 1 ? (match[0].navn, match[0]) : (s, nil)
-        }
-        let tekst = "lok " + full.map(\.navn).joined(separator: " + ")
-
-        // 4. Står det på Alnabru? (lokparkering)
-        var sted = ""
-        var kilde = "Vendingslista"
-        if let board = try? await runJS(.lok, file: nil, inline: "return window.__jobbLokBoard ? window.__jobbLokBoard() : null", world: .defaultClient, ready: { _ in true }) as? [[String: Any]] {
-            for g in board {
-                let spor = g["spor"] as? String ?? ""
-                let lok = g["lok"] as? [String] ?? []
-                if let i = lok.firstIndex(where: { card in shorts.contains { card.contains($0) } }) {
-                    sted = "Alnabru, \(spor.hasPrefix("R") ? "spor " + spor : spor)" + (lok.count > 1 ? " (\(i + 1). fra venstre av \(lok.count))" : "")
-                    kilde += " · lokparkering"
-                    break
-                }
-            }
-        }
-        // 5. Ellers: GTPS-posisjon
-        if sted.isEmpty, let v = full.compactMap(\.v).first {
-            sted = await Self.describe(v)
+        // Ikke på Alnabru: posisjon fra GTPS
+        if steder.isEmpty, let v = lokNavn.compactMap(gtps).first {
+            steder = [await Self.describe(v)]
             kilde += " · GTPS"
         }
-        let kart = full.compactMap(\.v).first?.id
+        let unikeSteder = Array(NSOrderedSet(array: steder)) as? [String] ?? steder
+        let tekst = "lok " + lokNavn.joined(separator: " + ")
+        let sted = unikeSteder.joined(separator: " / ")
+        let kart = lokNavn.compactMap(gtps).first?.id
         setInfo(t.id) { $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart); $0.lokStatus = nil }
         if let kart { openGTPSDefault(kart) }
         lokSummary = "\(t.id): \(tekst)" + (sted.isEmpty ? "" : " (\(sted))")
@@ -271,7 +312,7 @@ extension WebStore {
             let rowH = max(til.box.height, 0.008)
             let cands = obs.filter { o in
                 abs(o.box.midY - til.box.midY) < rowH * 0.9 &&
-                o.box.maxX <= til.box.minX + 0.01 && o.box.minX >= til.box.minX - 0.13 && o !== til
+                o.box.maxX <= til.box.minX + 0.02 && o.box.maxX >= til.box.minX - 0.2 && o !== til
             }
             var numbers: [String] = []
             for c in cands.sorted(by: { $0.box.minX < $1.box.minX }) {

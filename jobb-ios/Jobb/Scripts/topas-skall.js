@@ -125,7 +125,7 @@
     circs: null, circQ: '', circFilter: 'naa',
     events: null, eventsAt: 0,
     err: '', loading: false,
-    editTel: null, togMeny: false, togFane: 'sanntid', traffic: {}, // ansattnummer som får nytt telefonnummer nå
+    prognose: (() => { try { return localStorage.getItem('jobb-prognose') || 'gronn'; } catch (e) { return 'gronn'; } })(), editTel: null, togMeny: false, togFane: 'sanntid', traffic: {}, // ansattnummer som får nytt telefonnummer nå
   };
 
   // Telefonnumre du selv legger inn. Lagres bare i Safari på denne telefonen.
@@ -258,6 +258,7 @@
   .c-sp { width: 22px; text-align: right; font-size: 13px; color: var(--mut); }
   .c-pl { width: 42px; text-align: right; font-size: 13px; color: var(--mut); }
   .c-ac { width: 42px; text-align: right; font-size: 14px; font-weight: 600; }
+  .progbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 4px 8px; } .progbar .chips { margin: 0; }
   .c-dv { width: 28px; text-align: right; font-size: 13px; font-weight: 700; }
   .strike { text-decoration: line-through; }
   .ev { background: var(--warnbg); color: var(--warntx); border-radius: 10px; padding: 8px 12px; margin: 4px 0 8px; font-size: 13px; white-space: pre-line; }
@@ -446,6 +447,35 @@
     const upcoming = rest.filter((x) => !skipped.includes(x)).sort((x, y) => (expT(x.s) || 0) - (expT(y.s) || 0) || x.i - y.i);
     const list = [...passed, ...upcoming];
     return { list, last: passed[passed.length - 1].i, lastPos: passed.length - 1, rerouted: true, skipped: skipped.map((x) => x.s) };
+  }
+
+  // «Grønn bølge»-prognose: fra siste faktiske passering kjører toget planlagt kjøretid mellom
+  // stasjonene. Kryssinger bortfaller så lenge toget er forsinket (oppholdet kortes ned til 1 min
+  // der toget stopper, 0 der det kjører forbi), men det går aldri fra et stopp før rutetid –
+  // en kryssing som ville skjedd før rutetid antas ikke å bli flyttet, så da står du til rutetid.
+  function greenWave(stops, ar, curPos) {
+    const out = new Map();
+    if (curPos < 0) return out;
+    const t = (x) => (x ? new Date(x).getTime() : null);
+    const cur = ar.list[curPos].s;
+    let prevDep = t(cur.actualDepartureTime) || t(cur.actualArrivalTime);
+    let prevSDep = t(cur.scheduledDepartureTime) || t(cur.scheduledArrivalTime);
+    if (prevDep == null || prevSDep == null) return out;
+    // har toget bare ankommet: regn med 1 min opphold / til rutetid som ved andre stopp
+    if (!cur.actualDepartureTime && cur.actualArrivalTime && !cur.justPassingThrough) prevDep = Math.max(prevDep + 60e3, prevSDep);
+    for (let k = curPos + 1; k < ar.list.length; k++) {
+      const s = ar.list[k].s;
+      const sArr = t(s.scheduledArrivalTime) || t(s.scheduledDepartureTime);
+      const sDep = t(s.scheduledDepartureTime) || sArr;
+      if (sArr == null) continue;
+      const run = Math.max(0, sArr - prevSDep);
+      const arr = prevDep + run;
+      const stop = !s.justPassingThrough && sDep - sArr > 0;
+      const dep = stop ? Math.max(sDep, arr + 60e3) : (s.justPassingThrough ? arr : Math.max(sDep, arr));
+      out.set(ar.list[k].i, { arr, dep, dv: Math.round((dep - sDep) / 60e3), stop });
+      prevDep = dep; prevSDep = sDep;
+    }
+    return out;
   }
 
   function trainStatus(data) {
@@ -971,13 +1001,25 @@
       h = h.replace('<div class="cols">', `<div class="ev">Toget har kjørt en annen vei enn planlagt. Stasjonene er sortert etter faktisk tid, ikke slik TOPAS viser dem.${ar.skipped.length ? ` Ikke kjørt forbi: ${esc(ar.skipped.map((x) => shortName(x.stopName)).join(', '))}.` : ''}</div><div class="cols">`);
     }
     const curPos = ar.list.findIndex((x) => x.i === ts.last);
+    const gw = S.prognose !== 'topas' ? greenWave(stops, ar, curPos) : new Map();
+    if (curPos >= 0 && !ts.finished && stops.length) {
+      const endS = ar.list[ar.list.length - 1];
+      const g = gw.get(endS.i);
+      const back = [...gw.entries()].find(([, v]) => v.dv <= 0);
+      const backStop = back && stops[back[0]];
+      const prog = S.prognose !== 'topas'
+        ? `${g ? `Framme ${esc(shortName(endS.s.stopName))} ca. ${hm(new Date(g.arr).toISOString())} (${fmtDelay(Math.round((g.arr - new Date(endS.s.scheduledArrivalTime || endS.s.scheduledDepartureTime).getTime()) / 60e3))})` : ''}${backStop && (ts.delay || 0) > 0 ? ` · i rute igjen ved ${esc(shortName(backStop.stopName))}` : ''}`
+        : 'TOPAS sin beregning';
+      h = h.replace('<div class="cols">', `<div class="progbar"><div class="chips">${[['gronn', 'Grønn bølge'], ['topas', 'TOPAS']].map(([k, l]) => `<button data-act="prognose" data-v="${k}" class="${(S.prognose || 'gronn') === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="xs mut">${prog}</div></div><div class="cols">`);
+    }
     ar.list.forEach(({ s, i }, pos) => {
       const passed = pos < curPos, cur = pos === curPos && !ts.finished;
       const you = leg && (s.stopId === leg.startStation || s.stopId === leg.endStation);
       const plan = s.scheduledDepartureTime || s.scheduledArrivalTime;
       const actIso = s.actualDepartureTime || s.actualArrivalTime;
       const estIso = s.estimatedDepartureTime || s.estimatedArrivalTime;
-      const act = actIso ? hm(actIso) : estIso ? hm(estIso) : '';
+      const gv = !actIso ? gw.get(i) : null;
+      const act = actIso ? hm(actIso) : gv ? hm(new Date(gv.stop ? gv.dep : gv.arr).toISOString()) : estIso ? hm(estIso) : '';
       const dv = s.departureDelay ?? s.arrivalDelay;
       const trackChanged = s.actualTrack && s.scheduledTrack && s.actualTrack !== s.scheduledTrack;
       const cls = ['stop', passed ? 'pass' : '', cur ? 'cur' : '', you && !cur ? 'you' : ''].join(' ');
@@ -991,9 +1033,9 @@
         <span class="c-sp" style="${trackChanged ? 'color:var(--late);font-weight:700' : ''}">${esc(s.actualTrack || s.plannedTrack || '')}</span>
         <span class="c-pl">${hm(plan)}</span>
         <span class="c-ac" style="${actIso ? '' : 'font-style:italic;font-weight:400'}">${act}</span>
-        <span class="c-dv ${dv > 0 ? 'late' : 'early'}">${actIso ? fmtDelay(dv) : ''}</span></li>`;
+        <span class="c-dv ${(gv ? gv.dv : dv) > 0 ? 'late' : 'early'}" style="${gv ? 'font-style:italic;opacity:.8' : ''}">${actIso ? fmtDelay(dv) : gv ? fmtDelay(gv.dv) : ''}</span></li>`;
     });
-    h += `</ol><div class="xs dim" style="padding:8px 6px">Fet = stopp · kursiv = beregnet · rødt spor = sporendring · oppdatert ${hm(new Date(c.at).toISOString())}</div>`;
+    h += `</ol><div class="xs dim" style="padding:8px 6px">Fet = stopp · kursiv = beregnet (${S.prognose === 'topas' ? 'TOPAS' : 'grønn bølge: kryssinger bortfaller, aldri før rutetid fra stopp'}) · rødt spor = sporendring · oppdatert ${hm(new Date(c.at).toISOString())}</div>`;
     h += restOfDuty(leg);
     return h;
   }
@@ -1165,6 +1207,7 @@
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
     else if (a === 'lokrefresh') { toApp({ lokRefresh: b.dataset.id ? { id: b.dataset.id, date: b.dataset.date } : true }); }
+    else if (a === 'prognose') { S.prognose = v; try { localStorage.setItem('jobb-prognose', v); } catch (e) { /* privat */ } render(); }
     else if (a === 'sporvalg') {
       toApp({ sporvalg: { key: b.dataset.key, felt: b.dataset.felt, valg: b.dataset.opts.split(','), valgt: b.dataset.val, tittel: b.dataset.title } });
     }

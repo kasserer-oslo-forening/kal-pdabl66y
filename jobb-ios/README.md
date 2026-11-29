@@ -50,6 +50,14 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
   Appen kontrollerer at alle fire felt stemmer, trykker Send og venter på bekreftelsen fra Forms. Raden viser «Sender …», deretter «✓ Sendt kl. 21:42: 29.11.2026 · 5811 · Lok til stamme · Ja». Går noe galt (for eksempel utlogget fra Microsoft), står det «✗ Ikke sendt: …» med knappen **Åpne**, som viser det utfylte skjemaet slik at du kan trykke Send selv. Bruker samme Microsoft-innlogging som SharePoint-fanen.
 - **Lokboksen** viser når lokparkering sist ble lest («· lest 20:22»), og ↻ ved siden av henter på nytt.
 
+## Prognose i Tog-fanen («Grønn bølge»)
+Over stasjonstabellen kan du velge **Grønn bølge** (standard) eller **TOPAS**. Grønn bølge regner fra siste faktiske passering:
+- Mellom stasjonene brukes planlagt kjøretid.
+- Er du forsinket, bortfaller kryssingene: der toget stopper, regnes 1 min opphold, og der det kjører forbi, 0 min.
+- Toget går aldri fra et stopp før rutetid. En kryssing som ville skjedd før rutetid, antas ikke å bli flyttet, så da står du til rutetid.
+
+Kursiv tid og avvik på stasjonene foran deg er prognosen. Over tabellen står når du er framme og hvor du er i rute igjen. Valget huskes.
+
 ## Omkjøring (Tog-fanen)
 Kjører toget en annen vei enn planlagt (for eksempel gamle Drammenbanen Sandvika–Asker), sorterer TOPAS stasjonene etter plantid og blander inn den andre kjøreveien. Appen merker det: stasjonene du har passert sorteres etter faktisk tid, posisjonen («Ved …») blir den siste stasjonen du faktisk passerte, og stasjoner på den planlagte veien som toget ikke kjørte, listes i en melding over tabellen («Ikke kjørt forbi: …»). Gjelder alle steder dette kan skje.
 

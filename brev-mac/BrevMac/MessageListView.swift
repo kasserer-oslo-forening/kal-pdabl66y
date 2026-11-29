@@ -9,16 +9,12 @@ struct MessageListView: View {
     @EnvironmentObject var state: MacState
     @Environment(\.openWindow) private var openWindow
     @State private var search = ""
+    @State private var searchScope: SearchScope = .current
+
+    private var isSearchActive: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var items: [MailItem] {
-        let list = mail.visibleItems
-        guard !search.isEmpty else { return list }
-        return list.filter {
-            $0.subject.localizedCaseInsensitiveContains(search)
-                || $0.senderName.localizedCaseInsensitiveContains(search)
-                || $0.senderAddress.localizedCaseInsensitiveContains(search)
-                || ($0.preview ?? "").localizedCaseInsensitiveContains(search)
-        }
+        isSearchActive ? mail.searchResults : mail.visibleItems
     }
 
     private var isDrafts: Bool { mail.scope == .folder(.drafts) }
@@ -33,6 +29,12 @@ struct MessageListView: View {
                 Label(line, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.red)
+            }
+            if isSearchActive {
+                HStack(spacing: 6) {
+                    if mail.isSearching { ProgressView().controlSize(.small) }
+                    Text(searchStatus).font(.caption).foregroundStyle(.secondary)
+                }
             }
             ForEach(items) { item in
                 MacMessageRow(item: item,
@@ -69,7 +71,30 @@ struct MessageListView: View {
             state.selection = []
             Task { for item in selected { await mail.trash(item) } }
         }
-        .searchable(text: $search, placement: .toolbar, prompt: "Søk i e-post")
+        // Fritekst, "eksakt frase", fra:/til:/emne: – i denne mappen (som Spark) eller alle mapper
+        .searchable(text: $search, placement: .toolbar, prompt: "Søk i \(title.lowercased())")
+        .searchScopes($searchScope) {
+            Text(title).tag(SearchScope.current)
+            Text("Alle mapper").tag(SearchScope.all)
+        }
+        .searchSuggestions {
+            ForEach(mail.contactSuggestions(for: search), id: \.address) { person in
+                Label("Fra: \(person.name) <\(person.address)>", systemImage: "person.crop.circle")
+                    .searchCompletion(replacingLastWord(with: "fra:\(person.address) "))
+                Label("Til: \(person.name)", systemImage: "paperplane")
+                    .searchCompletion(replacingLastWord(with: "til:\(person.address) "))
+            }
+        }
+        .onSubmit(of: .search) { Task { await mail.search(search, scope: searchScope) } }
+        .task(id: "\(search)|\(searchScope.rawValue)|\(title)") {
+            guard isSearchActive else {
+                mail.clearSearch()
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            await mail.search(search, scope: searchScope)
+        }
         .navigationTitle(title)
         .navigationSubtitle(subtitle)
         .animation(.smooth(duration: 0.3), value: items.map(\.id))
@@ -77,8 +102,8 @@ struct MessageListView: View {
             if items.isEmpty {
                 if mail.isLoading || mail.loadingFolder != nil {
                     ProgressView()
-                } else if !search.isEmpty {
-                    ContentUnavailableView.search(text: search)
+                } else if isSearchActive {
+                    if mail.isSearching { ProgressView() } else { ContentUnavailableView.search(text: search) }
                 } else {
                     ContentUnavailableView("Ingen e-post her", systemImage: "tray")
                 }
@@ -93,6 +118,19 @@ struct MessageListView: View {
                 if state.selection == [id] { await mail.markSeen(item) }
             }
         }
+    }
+
+    private var searchStatus: String {
+        let n = mail.searchResults.count
+        let place = searchScope == .all ? "alle mapper" : title.lowercased()
+        if mail.isSearching { return "Søker i \(place) … \(n) treff så langt" }
+        return n == 1 ? "1 treff i \(place)" : "\(n) treff i \(place)"
+    }
+
+    private func replacingLastWord(with token: String) -> String {
+        var parts = search.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        if !parts.isEmpty { parts.removeLast() }
+        return (parts + [token]).joined(separator: " ").trimmingCharacters(in: .init(charactersIn: " ")) + " "
     }
 
     private var errorLines: [String] {

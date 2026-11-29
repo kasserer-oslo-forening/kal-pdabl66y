@@ -14,6 +14,9 @@ struct InboxView: View {
     @State private var taskCompose: TaskComposeRequest?
     @State private var showCalendars = false
     @State private var snoozing: MailItem?
+    @State private var searchText = ""
+    @State private var searchPresented = false
+    @State private var searchScope: SearchScope = .current
     @EnvironmentObject var tasks: TaskStore
     @ObservedObject private var notifications = NotificationManager.shared
     @EnvironmentObject var calendar: CalendarStore
@@ -59,6 +62,13 @@ struct InboxView: View {
                     ToolbarItem(placement: .topBarTrailing) { calendarSetMenu }
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                if !showCalendar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { searchPresented = true } label: { Image(systemName: "magnifyingglass") }
+                            .accessibilityLabel("Søk")
+                    }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Innstillinger")
@@ -129,7 +139,17 @@ struct InboxView: View {
                     .listRowBackground(Color.red.opacity(0.08))
             }
 
-            ForEach(mail.visibleItems) { item in
+            if isSearchActive {
+                HStack(spacing: 8) {
+                    if mail.isSearching { ProgressView().controlSize(.small) }
+                    Text(searchStatus)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .listRowSeparator(.hidden)
+            }
+
+            ForEach(listItems) { item in
                 // Usynlig lenke under raden: ingen pil til høyre, som i Mail
                 MessageRow(item: item, account: accounts.account(item.accountID),
                            showAccount: showAccountDots,
@@ -174,11 +194,31 @@ struct InboxView: View {
             }
         }
         .listStyle(.plain)
-        .animation(.default, value: mail.visibleItems.map(\.id))
         .refreshable { await refresh() }
-        .animation(.smooth(duration: 0.32), value: mail.visibleItems.map(\.id))
+        .animation(.smooth(duration: 0.32), value: listItems.map(\.id))
+        // Søk: fritekst, "eksakt frase", fra:/til:/emne: – i denne mappen eller alle mapper
+        .searchable(text: $searchText, isPresented: $searchPresented,
+                    placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: "Søk i \(title.lowercased())")
+        .searchScopes($searchScope, activation: .onSearchPresentation) {
+            Text(title).tag(SearchScope.current)
+            Text("Alle mapper").tag(SearchScope.all)
+        }
+        .searchSuggestions { searchSuggestionRows }
+        .onSubmit(of: .search) { Task { await mail.search(searchText, scope: searchScope) } }
+        .task(id: "\(searchText)|\(searchScope.rawValue)|\(title)") {
+            guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
+                mail.clearSearch()
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            await mail.search(searchText, scope: searchScope)
+        }
         .overlay {
-            if mail.visibleItems.isEmpty {
+            if isSearchActive && listItems.isEmpty && !mail.isSearching {
+                ContentUnavailableView.search(text: searchText)
+            } else if !isSearchActive && listItems.isEmpty {
                 if mail.isLoading || (isFolderScope && mail.loadingFolder != nil) {
                     ProgressView("Henter e-post …")
                 } else {
@@ -187,6 +227,59 @@ struct InboxView: View {
                 }
             }
         }
+    }
+
+    // MARK: Søk
+
+    private var isSearchActive: Bool {
+        !searchText.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private var listItems: [MailItem] {
+        isSearchActive ? mail.searchResults : mail.visibleItems
+    }
+
+    private var searchStatus: String {
+        let n = mail.searchResults.count
+        let place = searchScope == .all ? "alle mapper" : title.lowercased()
+        if mail.isSearching { return n == 0 ? "Søker i \(place) …" : "\(n) treff så langt i \(place) …" }
+        return n == 1 ? "1 treff i \(place)" : "\(n) treff i \(place)"
+    }
+
+    /// Forslag mens du skriver: personer (fra:/til:) og hvordan du søker etter en eksakt frase
+    @ViewBuilder
+    private var searchSuggestionRows: some View {
+        let people = mail.contactSuggestions(for: searchText)
+        if !people.isEmpty {
+            Section("Personer") {
+                ForEach(people, id: \.address) { person in
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text("Fra: \(person.name)")
+                            Text(person.address).font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "person.crop.circle")
+                    }
+                    .searchCompletion(replacingLastWord(with: "fra:\(person.address) "))
+                    Label("Til: \(person.name)", systemImage: "paperplane")
+                        .searchCompletion(replacingLastWord(with: "til:\(person.address) "))
+                }
+            }
+        }
+        if searchText.isEmpty {
+            Section("Tips") {
+                Text("\"eksakt frase\" – nøyaktig denne teksten").foregroundStyle(.secondary)
+                Text("fra:navn eller til:adresse – bestemte personer").foregroundStyle(.secondary)
+                Text("emne:faktura – bare i emnefeltet").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func replacingLastWord(with token: String) -> String {
+        var parts = searchText.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        if !parts.isEmpty { parts.removeLast() }
+        return (parts + [token]).joined(separator: " ").trimmingCharacters(in: .init(charactersIn: " ")) + " "
     }
 
     // MARK: Sveip

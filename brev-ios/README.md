@@ -70,3 +70,8 @@ Innstillinger → kontoen → «Pause kontoen» (eller sveip mot høyre på kont
 - Innstillinger → Angre sending (standard 5 s). E-posten holdes igjen, og «Angre sending» vises nederst.
 - Avbryt i skrivevinduet spør «Slett kladd / Lagre kladd» som i Apple Mail. Kladder lagres i kontoens Kladd-mappe på serveren og åpnes fra Kladd.
 - På hver konto: «Vis innboksen» (av for tor@sparhell.no når den videresendes til Gmail) og «Svar og send fra» (Gmail-svar sendes fra tor@sparhell.no via SMTP, og havner i Sendt der).
+
+## Søk (0.9)
+Trykk 🔍 i sidemenyen. Søket gjelder mappen du står i (som Spark), eller «Alle mapper». Treff i det som er lastet vises med en gang, og serveren søker i eldre e-post.
+- Ord: alle må finnes. `"eksakt frase"`: nøyaktig teksten. `fra:navn/adresse`, `til:…`, `emne:…`.
+- Mens du skriver foreslås personer du har e-post med (Fra/Til).

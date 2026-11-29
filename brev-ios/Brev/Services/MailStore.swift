@@ -102,7 +102,122 @@ final class MailStore: ObservableObject {
     }
 
     func item(_ id: String) -> MailItem? {
-        items.first { $0.id == id } ?? folderItems.values.lazy.flatMap { $0 }.first { $0.id == id }
+        items.first { $0.id == id }
+            ?? folderItems.values.lazy.flatMap { $0 }.first { $0.id == id }
+            ?? searchResults.first { $0.id == id }
+    }
+
+    // MARK: Søk
+
+    /// Treffene for søket som vises nå (lokale treff først, så serverens)
+    @Published private(set) var searchResults: [MailItem] = []
+    @Published private(set) var isSearching = false
+    @Published private(set) var searchedText = ""
+
+    /// Søker i det som er hentet med en gang, og på serverne i bakgrunnen.
+    /// `scope: .current` søker bare i mappen du står i, som i Spark.
+    func search(_ text: String, scope: SearchScope) async {
+        let query = MailSearchQuery(text)
+        searchedText = text
+        guard !query.isEmpty else {
+            searchResults = []
+            isSearching = false
+            return
+        }
+        // 1. Med en gang: det som allerede er lastet
+        let localPool: [MailItem] = scope == .current
+            ? items(in: self.scope)
+            : items + folderItems.values.flatMap { $0 }
+        let local = localPool.filter { query.matches($0) }
+        searchResults = Self.merge(local, [])
+        isSearching = true
+        defer { if searchedText == text { isSearching = false } }
+
+        // 2. Serveren: hvilke mapper i hvilke kontoer
+        let wanted = accounts.active.filter { accountFilter == nil || $0.id == accountFilter }
+        var jobs: [(UUID, MailService, [String])] = []
+        for acc in wanted {
+            let svc = service(for: acc)
+            var boxes: [String] = []
+            if scope == .all {
+                boxes = await svc.allSearchMailboxes()
+            } else if case .folder(let f) = self.scope {
+                if let name = try? await svc.folderName(f) { boxes = [name] }
+            } else if !acc.inboxHidden {
+                boxes = ["INBOX"]
+            }
+            if !boxes.isEmpty { jobs.append((acc.id, svc, boxes)) }
+        }
+        var remote: [MailItem] = []
+        await withTaskGroup(of: [MailItem].self) { group in
+            for (_, svc, boxes) in jobs {
+                for box in boxes {
+                    group.addTask { (try? await svc.search(query, in: box)) ?? [] }
+                }
+            }
+            for await found in group { remote += found }
+        }
+        guard searchedText == text else { return }   // nytt søk har startet
+        // Det som står i Utsatt/Ulest/Festet filtreres også lokalt
+        let filtered: [MailItem]
+        switch self.scope {
+        case .unread where scope == .current: filtered = remote.filter { !$0.isSeen }
+        case .flagged where scope == .current: filtered = remote.filter(\.isFlagged)
+        default: filtered = remote
+        }
+        searchResults = Self.merge(local, filtered)
+        // Forhåndsvisning for de øverste treffene
+        for item in searchResults.prefix(20) where item.preview == nil {
+            guard searchedText == text, let svc = service(item.accountID),
+                  let message = try? await svc.fetchMessage(item) else { continue }
+            bodies[item.id] = message
+            if let i = searchResults.firstIndex(where: { $0.id == item.id }) {
+                searchResults[i].preview = Self.preview(of: message)
+            }
+        }
+    }
+
+    func clearSearch() {
+        searchedText = ""
+        searchResults = []
+        isSearching = false
+    }
+
+    /// Slår sammen og fjerner doble (samme e-post i innboks og «Alle e-poster», eller videresendt kopi)
+    private static func merge(_ a: [MailItem], _ b: [MailItem]) -> [MailItem] {
+        var seenIDs = Set<String>()
+        var seenMessageIDs = Set<String>()
+        var out: [MailItem] = []
+        for item in a + b {
+            if seenIDs.contains(item.id) { continue }
+            if let mid = item.info.messageId?.description {
+                if seenMessageIDs.contains(mid) { continue }
+                seenMessageIDs.insert(mid)
+            }
+            seenIDs.insert(item.id)
+            out.append(item)
+        }
+        return out.sorted { $0.date > $1.date }
+    }
+
+    /// Kjente personer (avsendere og mottakere) som passer med det som er skrevet, til forslag i søket
+    func contactSuggestions(for text: String, limit: Int = 5) -> [(name: String, address: String)] {
+        let needle = text.split(separator: " ").last.map(String.init)?.lowercased() ?? ""
+        guard needle.count >= 2, !needle.contains(":") else { return [] }
+        var found: [String: String] = [:]
+        for item in items + folderItems.values.flatMap({ $0 }) {
+            let people = [(item.senderName, item.senderAddress)]
+                + MailItem.all(item.info.toAddresses).map { ($0.name ?? $0.address, $0.address) }
+            for (name, address) in people where !address.isEmpty {
+                if name.lowercased().contains(needle) || address.lowercased().contains(needle) {
+                    found[address.lowercased()] = name
+                }
+                if found.count >= limit * 3 { break }
+            }
+        }
+        return found.map { (name: $0.value, address: $0.key) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            .prefix(limit).map { $0 }
     }
 
     // MARK: Spesialmapper
@@ -504,6 +619,8 @@ final class MailStore: ObservableObject {
 
     private func remove(_ item: MailItem, quiet: Bool = false, _ action: (MailService) async throws -> Void) async {
         guard let svc = service(item.accountID) else { return }
+        let wasSearchHit = searchResults.contains { $0.id == item.id }
+        searchResults.removeAll { $0.id == item.id }
         if let index = items.firstIndex(where: { $0.id == item.id }) {
             let removed = items.remove(at: index)
             do {
@@ -529,6 +646,16 @@ final class MailStore: ObservableObject {
             }
             return
         }
+        // Bare funnet i søket (eldre e-post som ikke er lastet i lista)
+        if wasSearchHit {
+            do {
+                try await action(svc)
+            } catch {
+                searchResults.append(item)
+                searchResults.sort { $0.date > $1.date }
+                if !quiet { actionError = Self.describe(error) }
+            }
+        }
     }
 
     // MARK: Sende
@@ -541,6 +668,7 @@ final class MailStore: ObservableObject {
     // MARK: Hjelpere
 
     private func update(_ id: String, _ change: (inout MailItem) -> Void) {
+        if let i = searchResults.firstIndex(where: { $0.id == id }) { change(&searchResults[i]) }
         if let i = items.firstIndex(where: { $0.id == id }) {
             change(&items[i])
             return

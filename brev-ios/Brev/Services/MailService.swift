@@ -205,6 +205,34 @@ actor MailService {
         }
     }
 
+    // MARK: Søk
+
+    /// Søker på serveren i én mappe. Gir de nyeste treffene (maks `limit`).
+    func search(_ query: MailSearchQuery, in mailbox: String, limit: Int = 60) async throws -> [MailItem] {
+        let id = account.id
+        return try await inMailbox(mailbox) { server, _ in
+            let found: UIDSet = try await server.search(criteria: query.criteria)
+            let newest = Array(found.toArray().suffix(limit))
+            guard !newest.isEmpty else { return [] }
+            let infos = try await server.fetchMessageInfosBulk(using: UIDSet(newest))
+            return infos.compactMap { info -> MailItem? in
+                var item = MailItem(accountID: id, info: info)
+                item?.folder = mailbox
+                return item
+            }
+        }
+    }
+
+    /// Mappene et søk i «alle mapper» går gjennom (Gmail: «Alle e-poster» dekker alt)
+    func allSearchMailboxes() async -> [String] {
+        if account.kind == .gmail, let all = try? await folderName(.archive) { return [all] }
+        var names = ["INBOX"]
+        for folder in [SpecialFolder.sent, .archive, .drafts] {
+            if let name = try? await folderName(folder), !names.contains(name) { names.append(name) }
+        }
+        return names
+    }
+
     // MARK: Kladd
 
     /// Lagrer en kladd i Kladd-mappen. Returnerer ingenting; gammel kladd slettes av den som kaller.

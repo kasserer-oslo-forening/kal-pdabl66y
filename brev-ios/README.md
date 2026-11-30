@@ -157,3 +157,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## Gjøreliste-innlogging i stedet for felles nøkkel (01.12.2026)
 - Brev kobler seg til gjørelista med din vanlige innlogging (samme e-post og passord som i Gjøreliste): Innstillinger → Gjøremål → Gjøreliste-konto på iPhone, Innstillinger → Gjøreliste på Mac. Én gang per enhet; innloggingen ligger bare i nøkkelringen på enheten.
 - Funksjonene `brev_*` godtar innloggingen (`is_owner()`). Den gamle felles nøkkelen `BREV_TOKEN` brukes bare til du har logget inn, og fjernes deretter (hemmeligheten, `config.brev-token-sha256` og kodelinjene).
+
+## Usynlig kopi til deg selv fra sparhell (0.26 / Mac 0.8, 01.12.2026)
+- Alt som sendes fra en konto der serveren ikke lagrer Sendt selv (sparhell), får deg selv som usynlig mottaker (Bcc). Mottakerne ser det ikke.
+- Hvis dekningen forsvinner midt i sendingen, ser Brev etter kopien i innboksene (sparhell og Gmail). Finnes den, kom e-posten fram, og den sendes ikke en gang til.
+- Kopien vises ikke i lista og gir ikke varsel. Brev flytter den til papirkurven i alle innboksene, og leter i tre dager etter hver sending. Kopien i Sendt lagres som før.
+- Er en av dine egne adresser allerede mottaker, legges ingen kopi til (da er det ekte post til deg selv).

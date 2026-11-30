@@ -303,6 +303,16 @@ actor MailService {
         }
     }
 
+    /// E-poster i innboksen med en av disse Message-ID-ene (kopien til deg selv, se EgenKopi)
+    func inboxUIDs(messageIDs: [String]) async throws -> [UInt32] {
+        guard var criteria = messageIDs.first.map({ SearchCriteria.header("Message-ID", $0) }) else { return [] }
+        for mid in messageIDs.dropFirst() { criteria = .or(criteria, .header("Message-ID", mid)) }
+        return try await inInbox { server, _ in
+            let found: UIDSet = try await server.search(criteria: [criteria])
+            return found.toArray().map(\.value)
+        }
+    }
+
     /// Ligger en e-post med denne Message-ID-en i Sendt? Brukes før et nytt sendeforsøk.
     func sentContains(messageID: String) async throws -> Bool {
         let sent = try await folderName(.sent)

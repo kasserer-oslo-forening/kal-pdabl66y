@@ -612,11 +612,24 @@ final class MailStore: ObservableObject {
             if entry.delivered != true {
                 // Har et tidligere forsøk kommet fram selv om svaret fra serveren forsvant (dårlig dekning)?
                 // Gmail legger alt som sendes i Sendt, så der kan vi sjekke Message-ID-en og unngå å sende to ganger.
+                // Andre servere (sparhell) får en usynlig kopi til deg selv: finnes den i en innboks, kom e-posten fram.
+                let kopi = EgenKopi.skalHa(email, account: account, egne: accounts.accounts)
                 var already = false
-                if entry.attempts > 0, account.serverSavesSent, let mid = entry.messageID {
-                    already = (try? await svc.sentContains(messageID: mid)) == true
+                if entry.attempts > 0, let mid = entry.messageID {
+                    if account.serverSavesSent {
+                        already = (try? await svc.sentContains(messageID: mid)) == true
+                    } else if kopi {
+                        already = await finnesIInnboks(mid)
+                    }
                 }
-                if !already { try await svc.deliver(email) }
+                if !already {
+                    if kopi, let mid = entry.messageID {
+                        EgenKopi.legg(mid)   // før sendingen, så kopien ryddes bort selv om svaret fra serveren forsvinner
+                        try await svc.deliver(EgenKopi.medKopi(email, account: account))
+                    } else {
+                        try await svc.deliver(email)
+                    }
+                }
                 markDelivered(entry.id)
             }
             if !account.serverSavesSent {
@@ -638,6 +651,28 @@ final class MailStore: ObservableObject {
                 actionError = "E-posten ligger i utboksen og blir ikke sendt før dette er fikset: " + Self.describe(error)
             }
             scheduleRetry()
+        }
+    }
+
+    /// Ligger kopien til deg selv i en av innboksene (sparhell eller Gmail, som sparhell videresender til)?
+    private func finnesIInnboks(_ mid: String) async -> Bool {
+        for account in accounts.active {
+            if let uids = try? await service(for: account).inboxUIDs(messageIDs: [mid]), !uids.isEmpty { return true }
+        }
+        return false
+    }
+
+    /// Flytter kopiene til deg selv til papirkurven i alle innboksene. Brev leter i tre dager etter sendingen.
+    private var rydderKopier = false
+    func ryddEgenKopi() async {
+        let mids = Array(EgenKopi.ids)
+        guard !mids.isEmpty, !rydderKopier else { return }
+        rydderKopier = true
+        defer { rydderKopier = false }
+        for account in accounts.active {
+            let svc = service(for: account)
+            guard let uids = try? await svc.inboxUIDs(messageIDs: mids) else { continue }
+            for uid in uids { try? await svc.trash(uid) }
         }
     }
 
@@ -759,14 +794,16 @@ final class MailStore: ObservableObject {
         let kept = items.filter { failed.contains($0.accountID) && shown.contains($0.accountID) }
         let previews = Dictionary(items.compactMap { i in i.preview.map { (i.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let queued = queuedItemIDs
+        let kopier = EgenKopi.ids
         items = (fetched.map { var i = $0; i.preview = previews[i.id]; return i } + kept)
-            .filter { !queued.contains($0.id) }
+            .filter { !queued.contains($0.id) && !kopier.contains($0.info.messageId?.description ?? "") }
             .sorted { $0.date > $1.date }
 
         // Husk høyeste UID per konto, så bakgrunnssjekken bare varsler om e-post som kom etterpå
         for (id, list) in Dictionary(grouping: fetched, by: \.accountID) {
             if let maxUID = list.map(\.uid).max() { NotificationManager.setLastSeenUID(maxUID, for: id) }
         }
+        await ryddEgenKopi()
         await applyRules()
         await loadPreviews()
         await scanForEvents()

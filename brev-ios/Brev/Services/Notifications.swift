@@ -83,7 +83,9 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             guard let mails = try? await MailService(account: account).fetchInbox(limit: 25) else { continue }
             unreadTotal += mails.filter { !$0.isSeen }.count
             let lastSeen = Self.lastSeenUID(account.id)
-            let fresh = mails.filter { $0.uid > lastSeen && !$0.isSeen }.sorted { $0.date < $1.date }
+            let kopier = EgenKopi.ids   // kopien til deg selv av det du sender fra sparhell, varsles ikke
+            let fresh = mails.filter { $0.uid > lastSeen && !$0.isSeen && !kopier.contains($0.info.messageId?.description ?? "") }
+                .sorted { $0.date < $1.date }
             if let maxUID = mails.map(\.uid).max() { Self.setLastSeenUID(maxUID, for: account.id) }
             // Reglene kjøres også når appen ikke er åpen, og det de rydder bort (spam o.l.) varsles ikke (fra 0.24)
             let quiet = await self.mail?.applyRulesInBackground(fresh) ?? []
@@ -97,6 +99,7 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             }
             await service.disconnect()
         }
+        await mail?.ryddEgenKopi()
         if settings.badgeUnread { try? await center.setBadgeCount(unreadTotal) }
     }
 

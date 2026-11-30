@@ -8,6 +8,7 @@ struct AlmanakkApp: App {
     @StateObject private var weather: WeatherStore
 
     init() {
+        Krasjrapport.start(app: "almanakk")
         let store = AccountStore()
         let prefs = SettingsStore()
         _accounts = StateObject(wrappedValue: store)

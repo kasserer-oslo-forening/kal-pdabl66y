@@ -26,6 +26,8 @@ struct ContentView: View {
                 }
             }
         }
+        // Menyen med alle sidene skal alltid stå fremme, aldri krympes til bare gjeldende side
+        .tabBarMinimizeBehavior(.never)
         // Telefonlisten hentes fra SharePoint av seg selv (én gang i døgnet)
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
@@ -98,11 +100,6 @@ struct SitePage: View {
                         .presentationDragIndicator(.visible)
                 }
                 .toolbar {
-                    if site == .vognopptak && store.spPdf != nil && store.atcHidden {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button { store.atcHidden = false } label: { Label("ATC-tabell", systemImage: "tablecells") }
-                        }
-                    }
                     ToolbarItem(placement: .topBarLeading) {
                         Button { store.back(site) } label: { Label("Tilbake", systemImage: "chevron.backward") }
                     }
@@ -116,6 +113,9 @@ struct SitePage: View {
                                 Button { UIApplication.shared.open(url) } label: { Label("Åpne i Safari", systemImage: "safari") }
                             }
                             Button { store.showAlarms = true } label: { Label("Alarmer", systemImage: "alarm") }
+                            if site == .vognopptak && store.spPdf != nil {
+                                Button { store.atcHidden = false } label: { Label("ATC-tabell", systemImage: "tablecells") }
+                            }
                             Divider()
                             Button { store.refreshPhonebook(force: true) } label: {
                                 Label(store.phonebookCount > 0 ? "Oppdater telefonliste (\(store.phonebookCount))" : "Hent telefonliste",

@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import Network
 
 /// Hvor mye av en gjentakende serie en endring eller sletting gjelder.
 enum EditScope {
@@ -46,6 +47,133 @@ final class CalendarStore: ObservableObject {
             for e in c.events { allEvents[e.id] = e }
             rebuild()
         }
+        if !ko.isEmpty { startNettvakt() }
+    }
+
+    // MARK: Kø uten nett (01.12.2026)
+    // Nye, endrede og slettede hendelser uten nett vises med en gang og legges i en kø på telefonen
+    // (`almanakk-ko.json`). Køen sendes til Google når nettet er tilbake, når appen åpnes og ved oppdatering.
+
+    struct KoOp: Codable, Identifiable {
+        var id = UUID()
+        var slett = false
+        var title = "", start = Date(), end = Date(), allDay = false, location = "", notes = ""
+        var existing: CalEvent?
+        var recurrence: RecurrenceRule?
+        var attendees: [Attendee] = []
+        var targetKey = ""
+        var scope = "this"
+        var send = false
+        var tempId: String?
+        var event: CalEvent?
+
+        var draft: EventDraft {
+            var d = EventDraft(title: title, start: start, end: end, allDay: allDay, location: location, notes: notes,
+                               existing: existing, recurrence: recurrence, attendees: attendees)
+            d.sourceItemID = nil
+            return d
+        }
+        var editScope: EditScope { scope == "all" ? .all : scope == "following" ? .following : .this }
+        static func navn(_ s: EditScope) -> String { switch s { case .all: "all"; case .following: "following"; case .this: "this" } }
+    }
+
+    @Published private(set) var ko: [KoOp] = CalendarStore.lesKo()
+    private var sender = false
+    private var nett: NWPathMonitor?
+
+    nonisolated private static var koURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("almanakk-ko.json")
+    }
+    nonisolated private static func lesKo() -> [KoOp] {
+        guard let d = try? Data(contentsOf: koURL) else { return [] }
+        return (try? JSONDecoder().decode([KoOp].self, from: d)) ?? []
+    }
+    private func lagreKo() {
+        if let d = try? JSONEncoder().encode(ko) { try? d.write(to: Self.koURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+    }
+
+    private static func erNettfeil(_ e: Error) -> Bool {
+        if e is URLError { return true }
+        let n = e as NSError
+        return n.domain == NSURLErrorDomain
+    }
+
+    /// Lagrer en hendelse. Uten nett legges den i køen og vises med en gang.
+    func save(_ draft: EventDraft, in target: GCalendar, scope: EditScope, send: Bool) async throws -> String? {
+        await sendKo()
+        do {
+            guard ko.isEmpty else { throw URLError(.notConnectedToInternet) }   // eldre endringer må først
+            return try await saveNett(draft, in: target, scope: scope, send: send)
+        } catch let error where Self.erNettfeil(error) {
+            var op = KoOp(title: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay, location: draft.location,
+                          notes: draft.notes, existing: draft.existing, recurrence: draft.recurrence, attendees: draft.attendees,
+                          targetKey: target.id, scope: KoOp.navn(scope), send: send)
+            // Vis den med en gang
+            let id = draft.existing?.id ?? "lokal-" + op.id.uuidString
+            if draft.existing == nil { op.tempId = id }
+            let vist = CalEvent(id: id, calendarKey: target.id, eventID: draft.existing?.eventID ?? id, title: draft.title,
+                                start: draft.start, end: draft.allDay ? CalendarMath.add(.day, 1, to: CalendarMath.cal.startOfDay(for: draft.end)) : draft.end,
+                                allDay: draft.allDay, location: draft.location.isEmpty ? nil : draft.location,
+                                notes: draft.notes.isEmpty ? nil : draft.notes, recurringEventID: draft.existing?.recurringEventID,
+                                attendees: draft.attendees)
+            allEvents[id] = vist
+            ko.append(op); lagreKo(); rebuild(); startNettvakt()
+            return id
+        }
+    }
+
+    /// Sletter en hendelse. Uten nett forsvinner den med en gang og slettes hos Google når nettet er tilbake.
+    func delete(_ event: CalEvent, scope: EditScope, send: Bool) async throws {
+        await sendKo()
+        if event.id.hasPrefix("lokal-") {
+            // Laget uten nett og aldri sendt: fjern den fra køen
+            ko.removeAll { $0.tempId == event.id }; lagreKo()
+            allEvents[event.id] = nil; rebuild(); return
+        }
+        do {
+            guard ko.isEmpty else { throw URLError(.notConnectedToInternet) }
+            try await deleteNett(event, scope: scope, send: send)
+        } catch let error where Self.erNettfeil(error) {
+            ko.append(KoOp(slett: true, scope: KoOp.navn(scope), send: send, event: event)); lagreKo()
+            allEvents[event.id] = nil; rebuild(); startNettvakt()
+        }
+    }
+
+    /// Sender køen i rekkefølge. Stopper ved nettfeil; andre feil hoppes over (vises som feilmelding).
+    func sendKo() async {
+        guard !sender, !ko.isEmpty else { return }
+        sender = true
+        defer { sender = false }
+        while let op = ko.first {
+            do {
+                if op.slett, let e = op.event {
+                    try await deleteNett(e, scope: op.editScope, send: op.send)
+                } else if let target = calendar(op.targetKey) {
+                    if let t = op.tempId { allEvents[t] = nil }
+                    _ = try await saveNett(op.draft, in: target, scope: op.editScope, send: op.send)
+                }
+                ko.removeAll { $0.id == op.id }; lagreKo()
+            } catch let error where Self.erNettfeil(error) {
+                return
+            } catch {
+                ko.removeAll { $0.id == op.id }; lagreKo()
+                self.error = "En endring i kalenderen kunne ikke lagres: " + ErrorText.describe(error)
+            }
+        }
+        rebuild()
+    }
+
+    private func startNettvakt() {
+        guard nett == nil else { return }
+        let m = NWPathMonitor()
+        m.pathUpdateHandler = { [weak self] p in
+            guard p.status == .satisfied else { return }
+            Task { @MainActor in await self?.sendKo() }
+        }
+        m.start(queue: DispatchQueue(label: "almanakk.nett"))
+        nett = m
     }
 
     // MARK: Hurtigbuffer på disk
@@ -62,6 +190,9 @@ final class CalendarStore: ObservableObject {
         guard let d = try? Data(contentsOf: cacheURL) else { return nil }
         return try? JSONDecoder().decode(Cache.self, from: d)
     }
+
+    /// Hendelser som er endret uten nett og ikke må overskrives når kalenderen hentes på nytt
+    private var ventendeIds: Set<String> { Set(ko.compactMap { $0.slett ? nil : ($0.existing?.id ?? $0.tempId) }) }
 
     private var lagreOppgave: Task<Void, Never>?
     private func lagreCache() {
@@ -209,6 +340,7 @@ final class CalendarStore: ObservableObject {
 
     /// Sørger for at måneden før, denne og to fram er hentet.
     func ensureLoaded(around month: Date) async {
+        if !ko.isEmpty { await sendKo() }
         let start = CalendarMath.startOfMonth(month)
         lastMonth = start
         let months = (-1...2).map { CalendarMath.add(.month, $0, to: start) }
@@ -234,7 +366,7 @@ final class CalendarStore: ObservableObject {
             for await (key, events) in group {
                 if let events {
                     // Erstatt det som lå lagret for denne kalenderen i perioden (fjerner slettede hendelser)
-                    allEvents = allEvents.filter { $0.value.calendarKey != key || $0.value.end <= from || $0.value.start >= to }
+                    allEvents = allEvents.filter { $0.value.calendarKey != key || $0.value.end <= from || $0.value.start >= to || $0.key.hasPrefix("lokal-") || ventendeIds.contains($0.key) }
                     for e in events { allEvents[e.id] = e }
                 } else {
                     failed = true
@@ -283,7 +415,7 @@ final class CalendarStore: ObservableObject {
     // MARK: Lagre
 
     /// Lagrer en ny eller endret hendelse. Returnerer hendelsens id, eller nil når serien er hentet på nytt.
-    func save(_ draft: EventDraft, in target: GCalendar, scope: EditScope, send: Bool) async throws -> String? {
+    private func saveNett(_ draft: EventDraft, in target: GCalendar, scope: EditScope, send: Bool) async throws -> String? {
         let ruleLines = draft.recurrence.map { [$0.rrule(allDay: draft.allDay)] }
         var fields = GoogleCalendarAPI.fields(for: draft, start: draft.start, end: draft.end)
 
@@ -375,7 +507,7 @@ final class CalendarStore: ObservableObject {
 
     // MARK: Slette
 
-    func delete(_ event: CalEvent, scope: EditScope, send: Bool) async throws {
+    private func deleteNett(_ event: CalEvent, scope: EditScope, send: Bool) async throws {
         guard let source = calendar(event.calendarKey) else { throw CalendarAPIError.server("fant ikke kalenderen") }
         guard let rid = event.recurringEventID, scope != .this else {
             try await GoogleCalendarAPI.delete(event.eventID, in: source, send: send)

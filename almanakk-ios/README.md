@@ -25,3 +25,8 @@ Bundle-ID-er: `no.sparhell.almanakk` og `no.sparhell.almanakk.widgets`. Google-i
 - Kalenderne og alle hendelser som er hentet, lagres på telefonen (`almanakk-cache.json`) og vises med en gang appen åpnes, også uten nett.
 - Når nettet er der, erstattes det lagrede for hver kalender og periode som hentes på nytt (slettede hendelser forsvinner). Dra ned for å oppdatere tømmer ikke kalenderen først.
 - Kalendere fra kontoer som er fjernet, ryddes bort.
+
+## Kø uten nett (0.8.4)
+- Nye, endrede og slettede hendelser uten nett vises (eller forsvinner) med en gang og legges i en kø på telefonen (`almanakk-ko.json`).
+- Køen sendes til Google i rekkefølge når nettet er tilbake, når kalenderen hentes og før neste endring. Endringer i serier («denne», «denne og senere», «alle») gjøres når køen sendes.
+- Sletter du en hendelse du laget uten nett, før den er sendt, tas den bare ut av køen.

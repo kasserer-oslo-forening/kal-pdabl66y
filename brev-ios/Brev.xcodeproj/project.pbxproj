@@ -5,6 +5,142 @@
 	};
 	objectVersion = 77;
 	objects = {
+		E36196C530846EAADF076558 = {isa = PBXBuildFile; fileRef = E6E237806CA1B709CA58D344; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E8D74E79EE23BBAF98F0F2AD = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4DC844ABCCFC0D132D087C1C;
+			proxyType = 1;
+			remoteGlobalIDString = B068DFB1EDCECA9238FFF6FA;
+			remoteInfo = BrevWidgets;
+		};
+		20151375C203632CCCDA46D2 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E36196C530846EAADF076558,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E6E237806CA1B709CA58D344 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BrevWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		DBA3C9E3A141A74E18990AF0 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "BrevWidgets-Info.plist"; sourceTree = "<group>"; };
+		6F2FD3F39F1FB63FD437697F = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BrevWidgets.entitlements; sourceTree = "<group>"; };
+		BD6215BA6DDF6AFD04FE35BD = {isa = PBXFileSystemSynchronizedRootGroup; path = BrevWidgets; sourceTree = "<group>"; };
+		789CA03BE337B3B90708AC57 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FA96746B39A762FF4135830E = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5C654ED24FDAEAAF370782C = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B068DFB1EDCECA9238FFF6FA = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 311E47981175AF5BF2549E49;
+			buildPhases = (
+				A5C654ED24FDAEAAF370782C,
+				789CA03BE337B3B90708AC57,
+				FA96746B39A762FF4135830E,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				BD6215BA6DDF6AFD04FE35BD,
+			);
+			name = BrevWidgets;
+			packageProductDependencies = (
+			);
+			productName = BrevWidgets;
+			productReference = E6E237806CA1B709CA58D344;
+			productType = "com.apple.product-type.app-extension";
+		};
+		D0A2A215A0D5349D396ADB64 = {
+			isa = PBXTargetDependency;
+			target = B068DFB1EDCECA9238FFF6FA;
+			targetProxy = E8D74E79EE23BBAF98F0F2AD;
+		};
+		30C3365BD45F51139B4031CD = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BrevWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BrevWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Brev";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.brev.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Debug;
+		};
+		23C95E254C3FDAE73FA21F6B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BrevWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BrevWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Brev";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.brev.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Release;
+		};
+		311E47981175AF5BF2549E49 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				30C3365BD45F51139B4031CD,
+				23C95E254C3FDAE73FA21F6B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		0B8FE8C58B23D2288819C897 = {
 			isa = PBXFileReference;
 			explicitFileType = wrapper.application;
@@ -57,10 +193,12 @@
 				25D902C24283AB8CFBAC54DF,
 				8F51EF3B9040A527832BEBBA,
 				9B207167E5381C47682C6B4F,
+				20151375C203632CCCDA46D2,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D0A2A215A0D5349D396ADB64,
 			);
 			fileSystemSynchronizedGroups = (
 				63AD9D34F3503826E5F649AE,
@@ -80,6 +218,9 @@
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					B068DFB1EDCECA9238FFF6FA = {
+						CreatedOnToolsVersion = 16.0;
+					};
 					42AEFBAE01D2DFD981F7DA7D = {
 						CreatedOnToolsVersion = 16.0;
 					};
@@ -104,6 +245,7 @@
 			projectRoot = "";
 			targets = (
 				42AEFBAE01D2DFD981F7DA7D,
+				B068DFB1EDCECA9238FFF6FA,
 			);
 		};
 		638A1DC68E43C0A57EEF0228 = {
@@ -142,6 +284,7 @@
 		6791BF1F1E8A3A0981023556 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Brev.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -173,6 +316,7 @@
 		86024CAD1E83101D97359D73 = {
 			isa = PBXGroup;
 			children = (
+				E6E237806CA1B709CA58D344,
 				0B8FE8C58B23D2288819C897,
 			);
 			name = Products;
@@ -204,6 +348,7 @@
 		ADF8D10C1FBA999C12F23879 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Brev.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -253,6 +398,9 @@
 		FAD58DE7366495DB4650CFEF = {
 			isa = PBXGroup;
 			children = (
+				BD6215BA6DDF6AFD04FE35BD,
+				DBA3C9E3A141A74E18990AF0,
+				6F2FD3F39F1FB63FD437697F,
 				63AD9D34F3503826E5F649AE,
 				86024CAD1E83101D97359D73,
 			);

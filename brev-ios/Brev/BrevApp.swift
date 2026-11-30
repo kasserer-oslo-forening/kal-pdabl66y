@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct BrevApp: App {
@@ -100,5 +101,42 @@ struct RootView: View {
         await tasks.autoSuggest(items: mail.items, accounts: accounts) { mail.cachedText(for: $0) }
         NotificationManager.shared.updateBadge(unread: mail.items.filter { !$0.isSeen }.count,
                                                enabled: settings.badgeUnread)
+        publiserWidget()
+    }
+
+    /// Uleste i innboksen, og de nyeste fra ekte personer (ikke nyhetsbrev og «noreply»), til widgeten.
+    private func publiserWidget() {
+        let uleste = mail.items.filter { !$0.isSeen && $0.folder == "INBOX" }
+        let maskin = ["noreply", "no-reply", "donotreply", "do-not-reply", "nyhetsbrev", "newsletter", "mailer", "notification",
+                      "varsel", "info@", "post@", "kundeservice", "bounce", "support@"]
+        let personer = uleste.filter { m in
+            let a = m.senderAddress.lowercased()
+            return !a.isEmpty && !maskin.contains { a.contains($0) }
+        }.sorted { $0.date > $1.date }
+        let d = BrevWidgetData(uleste: uleste.count,
+                               fraPersoner: personer.prefix(4).map { BrevWidgetPost(fra: $0.senderName, emne: $0.subject, dato: $0.date) })
+        guard d != BrevWidgetData.les(), let data = try? JSONEncoder().encode(d) else { return }
+        UserDefaults(suiteName: BrevWidgetData.gruppe)?.set(data, forKey: BrevWidgetData.nokkel)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+}
+
+// MARK: - Felles med widgeten (samme definisjon ligger i BrevWidgets/BrevWidgets.swift og Brev/BrevApp.swift – hold dem like)
+
+struct BrevWidgetPost: Codable, Equatable {
+    var fra: String
+    var emne: String
+    var dato: Date
+}
+
+struct BrevWidgetData: Codable, Equatable {
+    var uleste: Int = 0
+    var fraPersoner: [BrevWidgetPost] = []
+    static let gruppe = "group.no.sparhell.brev"
+    static let nokkel = "widget"
+    static func les() -> BrevWidgetData {
+        guard let d = UserDefaults(suiteName: gruppe)?.data(forKey: nokkel),
+              let v = try? JSONDecoder().decode(BrevWidgetData.self, from: d) else { return BrevWidgetData() }
+        return v
     }
 }

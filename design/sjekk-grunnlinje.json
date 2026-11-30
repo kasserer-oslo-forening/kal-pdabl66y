@@ -28,9 +28,9 @@
     "ToolbarSpacer(.fixed)": 0,
     "UIScreen.main": 0,
     "asyncAfter": 0,
-    "egen linje øverst/nederst": 1,
+    "egen linje øverst/nederst": 0,
     "font(.system(size:))": 0,
-    "onTapGesture": 2,
+    "onTapGesture": 1,
     "skjult navigasjonslinje": 0,
     "skjult tilbake-knapp": 0,
     "tabBarMinimizeBehavior(.never)": 0

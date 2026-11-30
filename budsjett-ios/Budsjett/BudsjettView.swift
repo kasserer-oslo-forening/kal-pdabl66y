@@ -18,6 +18,7 @@ struct BudsjettView: View {
     @State var visOmMetoden = false
     @State var visInnboks = false
     @State var fordelt = 0
+    @Environment(\.horizontalSizeClass) private var bredde
     @AppStorage("sammenslatteGrupper") var sammenslattRa = "Kredittkortbetalinger"
 
     private var sammenslatte: Set<String> { Set(sammenslattRa.split(separator: "|").map(String.init)) }
@@ -55,7 +56,11 @@ struct BudsjettView: View {
                 }
                 Section {
                     KlarTilFordeling(belop: store.oversikt?.klar_til_fordeling ?? 0, pengealder: store.oversikt?.pengealder)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 12))
+                        .listRowSeparator(.hidden)
+                    // Kolonnetitlene er første rad i lista, ikke en egen linje som tar plass (Tor 30.11.2026)
+                    Kolonnetitler()
+                        .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                 }
                 ForEach(grupper) { g in
@@ -107,66 +112,61 @@ struct BudsjettView: View {
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 40)
-            .safeAreaInset(edge: .top, spacing: 0) { Kolonnetitler() }
             .navigationTitle(Fmt.manedNavn(store.maned))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: 0) {
-                        Button { store.byttManed(-1) } label: {
-                            Image(systemName: "chevron.left")
-                                .frame(width: 48, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Forrige måned")
-                        Text(Fmt.manedNavn(store.maned)).font(.headline).monospacedDigit()
-                            .contentTransition(.numericText())
-                            .frame(minWidth: 110)
-                            .onTapGesture { store.gaTilDenneManed() }
-                        Button { store.byttManed(1) } label: {
-                            Image(systemName: "chevron.right")
-                                .frame(width: 48, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Neste måned")
-                    }
-                    .sensoryFeedback(.selection, trigger: store.maned)
-                }
+                // Innboksen med systemets merke (badge)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { visInnboks = true } label: {
                         Image(systemName: utlopt ? "exclamationmark.triangle" : "tray")
-                            .overlay(alignment: .topTrailing) {
-                                if tilGjennomgang > 0 {
-                                    Text(tilGjennomgang > 99 ? "99+" : "\(tilGjennomgang)")
-                                        .font(.caption2.weight(.semibold)).foregroundStyle(.white)
-                                        .padding(.horizontal, 4).padding(.vertical, 1)
-                                        .background(.red, in: Capsule())
-                                        .offset(x: 10, y: -8)
-                                }
-                            }
                     }
                     .accessibilityLabel("Til gjennomgang, \(tilGjennomgang)")
                 }
+                .badge(tilGjennomgang)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Section("Fordel automatisk") {
-                            Button { Task { await store.autoFordel("mal"); fordelt += 1 } } label: { Label("Fyll opp alle mål", systemImage: "target") }
-                            Button { Task { await store.autoFordel("forrige"); fordelt += 1 } } label: { Label("Som forrige måned", systemImage: "arrow.uturn.backward") }
-                            Button { Task { await store.autoFordel("brukt_forrige"); fordelt += 1 } } label: { Label("Det som ble brukt forrige måned", systemImage: "cart") }
-                            Button { Task { await store.fordelSnitt12(); fordelt += 1 } } label: { Label("Snitt siste 12 måneder", systemImage: "chart.line.flattrend.xyaxis") }
-                        }
                         Button(role: .destructive) { Task { await store.autoFordel("null") } } label: { Label("Nullstill fordelingen", systemImage: "arrow.counterclockwise") }
                         Divider()
                         Button { visOmMetoden = true } label: { Label("Slik virker budsjettet", systemImage: "questionmark.circle") }
-                    } label: { Image(systemName: "ellipsis.circle") }
+                    } label: { Image(systemName: "ellipsis") }
                         .accessibilityLabel("Mer")
                 }
+                // «Fordel automatisk» uthevet nederst i søylen, der tommelen hviler (Tor 30.11.2026)
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Spacer()
+                    Menu {
+                        Button { Task { await store.autoFordel("mal"); fordelt += 1 } } label: { Label("Fyll opp alle mål", systemImage: "target") }
+                        Button { Task { await store.autoFordel("forrige"); fordelt += 1 } } label: { Label("Som forrige måned", systemImage: "arrow.uturn.backward") }
+                        Button { Task { await store.autoFordel("brukt_forrige"); fordelt += 1 } } label: { Label("Det som ble brukt forrige måned", systemImage: "cart") }
+                        Button { Task { await store.fordelSnitt12(); fordelt += 1 } } label: { Label("Snitt siste 12 måneder", systemImage: "chart.line.flattrend.xyaxis") }
+                    } label: {
+                        Image(systemName: "wand.and.stars")
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.glassProminent)
+                    .accessibilityLabel("Fordel automatisk")
+                }
             }
+            // Måneden er tittelen; trykk på den for å bytte måned (Tor 30.11.2026)
+            .toolbarTitleMenu {
+                Button { store.byttManed(-1) } label: { Label("Forrige måned", systemImage: "chevron.left") }
+                Button { store.byttManed(1) } label: { Label("Neste måned", systemImage: "chevron.right") }
+                Button { store.gaTilDenneManed() } label: { Label("Denne måneden", systemImage: "calendar") }
+            }
+            .sensoryFeedback(.selection, trigger: store.maned)
             .refreshable { await store.synk() }
-            .sheet(item: $valgt) { k in
+            // Ytre skjerm: kategorien i et ark. Indre skjerm (bred): i et panel til høyre, som i Apples apper (Tor 30.11.2026)
+            .sheet(item: Binding(get: { bredde == .regular ? nil : valgt }, set: { valgt = $0 })) { k in
                 KategoriDetalj(kategoriId: k.id)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+            }
+            .inspector(isPresented: Binding(get: { bredde == .regular && valgt != nil }, set: { if !$0 { valgt = nil } })) {
+                if let k = valgt {
+                    KategoriDetalj(kategoriId: k.id)
+                        .id(k.id)
+                        .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+                }
             }
             .sheet(isPresented: $visOmMetoden) { OmMetoden() }
             .sheet(isPresented: $visInnboks, onDismiss: { Task { await store.last() } }) {
@@ -194,7 +194,6 @@ struct Kolonnetitler: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
-        .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
         .accessibilityHidden(true)
     }
@@ -282,29 +281,23 @@ struct RegnearkRad: View {
 struct KlarTilFordeling: View {
     let belop: Double
     let pengealder: Int?
+    // En rolig linje under tittelen, ikke et helfarget felt (Tor 30.11.2026)
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Fmt.belop(belop))
-                    .font(.title2.weight(.bold))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: belop))
-                Text(belop < -0.5 ? "Fordelt for mye – flytt penger tilbake" : "Klar til fordeling")
-                    .font(.footnote.weight(.medium))
-            }
+        let farge: Color = belop < -0.5 ? .red : (belop > 0.5 ? .green : .secondary)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Circle().fill(farge).frame(width: 8, height: 8).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+            Text(belop < -0.5 ? "Fordelt for mye" : "Klar til fordeling")
+                .font(.subheadline.weight(.medium))
+            Text(Fmt.belop(belop))
+                .font(.headline)
+                .monospacedDigit()
+                .foregroundStyle(farge)
+                .contentTransition(.numericText(value: belop))
             Spacer()
             if let a = pengealder {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(a) dager").font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Text("Pengealder").font(.caption)
-                }
+                Text("Pengealder \(a) d").font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
-        .foregroundStyle(belop < -0.5 ? Color.white : (belop > 0.5 ? Color.black : Color.primary))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(belop < -0.5 ? Color.red : (belop > 0.5 ? Color.green.opacity(0.85) : Color.secondary.opacity(0.12)),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

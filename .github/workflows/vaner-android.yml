@@ -16,6 +16,7 @@ on:
       - "vaner-android/**"
       - "!vaner-android/agent/**"
       - "!vaner-android/supabase/**"
+      - "!vaner-android/app/src/test/**"
       - ".github/workflows/vaner-android.yml"
   workflow_dispatch:
 

@@ -94,8 +94,9 @@ struct InboxView: View {
                         .tint(.primary)
                         .accessibilityLabel("Innstillinger")
                 }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
+                // «Ny e-post» / «Ny hendelse» nederst i søylen, der tommelen hviler (Tor 30.11.2026, se brev-ios/DESIGN.md)
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Spacer()
                     Button {
                         if showCalendar {
                             newEvent = EventDraft.at(Date())

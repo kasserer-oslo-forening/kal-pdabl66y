@@ -194,6 +194,20 @@ actor MailService {
         }
     }
 
+    /// Tilbake til innboksen fra arkivet. I Gmails «Alle e-poster» er arkiv bare en manglende
+    /// innboks-etikett, så der kopieres e-posten til INBOX (gir etiketten tilbake); ellers flyttes den.
+    func unarchive(_ uid: UInt32, in mailbox: String) async throws {
+        let lower = mailbox.lowercased()
+        let gmailAll = lower.contains("all mail") || lower.contains("alle e-poster") || lower.contains("all e-post")
+        try await inMailbox(mailbox) { server, _ in
+            if gmailAll {
+                _ = try await server.copy(messages: self.set(uid), to: "INBOX")
+            } else {
+                _ = try await server.move(messages: self.set(uid), to: "INBOX")
+            }
+        }
+    }
+
     func trash(_ uid: UInt32, in mailbox: String = "INBOX") async throws {
         try await inMailbox(mailbox) { server, _ in
             try await server.moveToTrash(messages: self.set(uid))

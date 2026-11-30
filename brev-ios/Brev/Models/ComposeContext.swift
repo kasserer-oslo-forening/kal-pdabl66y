@@ -19,6 +19,8 @@ struct ComposeContext: Identifiable {
     var insertedSignature: String?
     /// «Fra» er allerede valgt (ikke bytt til «send fra»-kontoen igjen)
     var accountResolved = false
+    /// Vedlegg lagt ved i skrivevinduet
+    var attachments: [Attachment] = []
 
     /// Åpner en lagret kladd for videre redigering
     static func fromDraft(_ item: MailItem, _ message: Message?) -> ComposeContext {

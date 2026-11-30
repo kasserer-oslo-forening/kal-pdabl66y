@@ -13,3 +13,9 @@
 - Sveipet (DirectSwipe) beholdes, men skal ha VoiceOver-handlinger og respektere «Reduser bevegelse».
 - Lyd når e-posten faktisk er sendt (følger lydbryteren).
 - Indre skjerm: liste og e-post side om side, som Mail.
+
+## Vedtatt (Tor 30.11.2026, kveld)
+- Skrivevinduet: toppen (Til/Kopi/Fra/Emne) foldes sammen til én linje mens du skriver i teksten.
+- Ved Send (øverst i søylen): «Legg ved» og «Minimer». Minimerte utkast vises som egne knapper øverst i søylen og åpnes med ett trykk.
+- Lesevisningen nederst i søylen: Svar, **Videresend**, Arkiver (eller «Til innboks» for arkivert e-post), «…».
+- Arkiver/slett/flytt: tilbake til lista med en gang, serveren tar jobben etterpå.

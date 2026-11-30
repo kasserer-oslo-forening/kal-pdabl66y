@@ -145,3 +145,11 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Vedlegg:** ligger som egne filer ved siden av e-posten, ikke inne i JSON-en. E-poster der du har åpnet et vedlegg, beholdes på telefonen i ett år etter at du sist åpnet dem (andre: 60 dager). Vedlegg i utboksen ligger også som egne filer.
 - **Kontoene synkes mellom iPhone og Mac** via iCloud-nøkkelringen (kontolista og passord/Google-innlogging). Krever at iCloud-nøkkelring er på. Den nyeste kontolista vinner.
 - **Regler i bakgrunnen:** når iOS sjekker e-post i bakgrunnen, kjøres reglene først, og det en regel arkiverer, sletter, flytter eller merker som lest, gir ikke varsel. (Uten ekte push skjer bakgrunnssjekken bare når iOS tillater det.)
+
+## Skrivevindu og lesevisning (0.25)
+- Mens du skriver i teksten, foldes Til/Kopi/Fra/Emne sammen til én linje. Trykk på den for å se alt igjen.
+- **Legg ved** (binders ved Send): bilder fra Bilder eller filer fra Filer. Vedleggene vises som en rad under emnet og kan fjernes med ⓧ.
+- **Minimer** (ved Send): legger utkastet til side. Det blir en egen knapp øverst i søylen, både i innboksen og når du leser en e-post. Trykk for å åpne det igjen akkurat der du slapp. (Vedlegg i et minimert utkast huskes til appen lukkes.)
+- **Videresend** er egen knapp ved siden av Svar.
+- Arkivert e-post (Arkiv, Gmails «Alle e-poster») har **Til innboks** i stedet for Arkiver. I Gmail kopieres den tilbake til innboksen (gir innboks-etiketten tilbake).
+- Arkiver/slett/flytt går tilbake til lista med en gang; serveren gjør jobben etterpå.

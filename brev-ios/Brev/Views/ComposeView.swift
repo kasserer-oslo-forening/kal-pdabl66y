@@ -1,5 +1,7 @@
 import SwiftUI
 import SwiftMail
+import PhotosUI
+import UniformTypeIdentifiers
 
 struct ComposeView: View {
     @EnvironmentObject var mail: MailStore
@@ -16,6 +18,12 @@ struct ComposeView: View {
 
     private enum Field { case to, cc, subject, body }
     @ObservedObject private var directory = ContactDirectory.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Toppen (Til/Kopi/Fra/Emne) foldes sammen når du skriver i teksten, så du ser mer tekst
+    @State private var headerOpen = false
+    @State private var pickingPhotos = false
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var pickingFiles = false
     @State private var history: [(name: String, address: String)] = []
 
     init(context: ComposeContext) {
@@ -41,54 +49,54 @@ struct ComposeView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                field("Til") {
-                    TextField("", text: $context.to)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focus, equals: .to)
-                    if !showCc {
-                        Button("Kopi") { showCc = true }.font(.caption)
-                    }
-                }
-                if focus == .to, !suggestions(for: context.to).isEmpty {
-                    suggestionList(suggestions(for: context.to)) { context.to = $0 }
+                // Mens du skriver i teksten foldes Til/Kopi/Fra/Emne sammen til én linje (Tor 30.11.2026)
+                let collapsed = focus == .body && !headerOpen
+                if collapsed {
+                    collapsedHeader
                 } else {
-                if showCc {
-                    field("Kopi") {
-                        TextField("", text: $context.cc)
+                    field("Til") {
+                        TextField("", text: $context.to)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .focused($focus, equals: .cc)
+                            .focused($focus, equals: .to)
+                        if !showCc {
+                            Button("Kopi") { showCc = true }.font(.caption)
+                        }
                     }
                 }
-                if focus == .cc, !suggestions(for: context.cc).isEmpty {
+                if !collapsed, focus == .to, !suggestions(for: context.to).isEmpty {
+                    suggestionList(suggestions(for: context.to)) { context.to = $0 }
+                } else if !collapsed, focus == .cc, !suggestions(for: context.cc).isEmpty {
+                    if showCc { ccField }
                     suggestionList(suggestions(for: context.cc)) { context.cc = $0 }
                 } else {
-                if accounts.active.count > 1 {
-                    field("Fra") {
-                        Picker("Fra", selection: Binding(
-                            get: { account?.id ?? UUID() },
-                            set: { context.accountID = $0 })
-                        ) {
-                            ForEach(accounts.active) { acc in
-                                Text(acc.email).tag(acc.id)
+                    if !collapsed {
+                        if showCc { ccField }
+                        if accounts.active.count > 1 {
+                            field("Fra") {
+                                Picker("Fra", selection: Binding(
+                                    get: { account?.id ?? UUID() },
+                                    set: { context.accountID = $0 })
+                                ) {
+                                    ForEach(accounts.active) { acc in
+                                        Text(acc.email).tag(acc.id)
+                                    }
+                                }
+                                .labelsHidden()
+                                Spacer()
                             }
                         }
-                        .labelsHidden()
-                        Spacer()
+                        field("Emne") {
+                            TextField("", text: $context.subject)
+                                .focused($focus, equals: .subject)
+                        }
                     }
-                }
-                field("Emne") {
-                    TextField("", text: $context.subject)
-                        .focused($focus, equals: .subject)
-                }
-                TextEditor(text: $context.body)
-                    .focused($focus, equals: .body)
-                    .padding(.horizontal, 12)
-                    .scrollContentBackground(.hidden)
-                }
+                    if !context.attachments.isEmpty { attachmentStrip }
+                    TextEditor(text: $context.body)
+                        .focused($focus, equals: .body)
+                        .padding(.horizontal, 12)
+                        .scrollContentBackground(.hidden)
                 }
             }
             .background(Theme.background)
@@ -123,6 +131,18 @@ struct ComposeView: View {
                         Button("Fortsett å skrive", role: .cancel) {}
                     }
                 }
+                // Ved Send-knappen: legg ved og minimer (Tor 30.11.2026)
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Menu {
+                        Button { pickingPhotos = true } label: { Label("Bilder", systemImage: "photo.on.rectangle") }
+                        Button { pickingFiles = true } label: { Label("Filer", systemImage: "folder") }
+                    } label: {
+                        Label("Legg ved", systemImage: "paperclip")
+                    }
+                    Button { minimize() } label: {
+                        Label("Minimer", systemImage: "arrow.down.right.and.arrow.up.left")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button { send() } label: {
                         Image(systemName: "arrow.up.circle.fill")
@@ -142,6 +162,16 @@ struct ComposeView: View {
                 focus = context.to.isEmpty ? .to : .body
             }
             .onChange(of: context.accountID) { _, _ in applySignature() }
+            .onChange(of: focus) { _, new in if new != .body { headerOpen = false } }
+            .animation(reduceMotion ? nil : .snappy, value: focus == .body && !headerOpen)
+            .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
+            .onChange(of: photoItems) { _, items in
+                guard !items.isEmpty else { return }
+                Task { await addPhotos(items) }
+            }
+            .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result { addFiles(urls) }
+            }
             // Lagrer kladden på telefonen 1,5 sekunder etter at du sluttet å skrive
             .task(id: "\(context.to)|\(context.cc)|\(context.subject)|\(context.body)|\(context.accountID?.uuidString ?? "")") {
                 try? await Task.sleep(for: .seconds(1.5))
@@ -158,6 +188,106 @@ struct ComposeView: View {
                 Text(error ?? "")
             }
             .interactiveDismissDisabled(!context.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    private var ccField: some View {
+        field("Kopi") {
+            TextField("", text: $context.cc)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($focus, equals: .cc)
+        }
+    }
+
+    /// Legger utkastet til side (vises som knapp i søylen) så du kan lese andre e-poster
+    private func minimize() {
+        LocalDrafts.save(LocalDraft(context))
+        keepLocal = true
+        mail.minimize(context)
+        dismiss()
+    }
+
+    /// Én linje i stedet for Til/Kopi/Fra/Emne mens du skriver; trykk for å se alt igjen
+    private var collapsedHeader: some View {
+        Button {
+            headerOpen = true
+        } label: {
+            HStack(spacing: 6) {
+                Text(Self.addresses(context.to).first.map { "Til: \($0)" } ?? "Til: –")
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if Self.addresses(context.to + "," + context.cc).count > 1 {
+                    Text("+\(Self.addresses(context.to + "," + context.cc).count - 1)").foregroundStyle(.secondary)
+                }
+                if !context.attachments.isEmpty {
+                    Label("\(context.attachments.count)", systemImage: "paperclip")
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down").font(.footnote).foregroundStyle(.tertiary)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Vis mottakere og emne")
+    }
+
+    // MARK: Vedlegg
+
+    private var attachmentStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(context.attachments.enumerated()), id: \.offset) { index, file in
+                    HStack(spacing: 6) {
+                        Image(systemName: file.mimeType.hasPrefix("image/") ? "photo" : "doc")
+                            .foregroundStyle(Theme.accent)
+                        Text(file.filename).font(.subheadline).lineLimit(1)
+                        Text(ByteCountFormatter.string(fromByteCount: Int64(file.data.count), countStyle: .file))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button {
+                            context.attachments.remove(at: index)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Fjern \(file.filename)")
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Color(.tertiarySystemFill), in: Capsule())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+        }
+    }
+
+    private func addPhotos(_ items: [PhotosPickerItem]) async {
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            let type = item.supportedContentTypes.first ?? .jpeg
+            let ext = type.preferredFilenameExtension ?? "jpg"
+            let name = "Bilde \(context.attachments.count + 1).\(ext)"
+            context.attachments.append(Attachment(filename: name, mimeType: type.preferredMIMEType ?? "image/jpeg", data: data))
+        }
+        photoItems = []
+    }
+
+    private func addFiles(_ urls: [URL]) {
+        for url in urls {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else { continue }
+            let type = UTType(filenameExtension: url.pathExtension)
+            context.attachments.append(Attachment(filename: url.lastPathComponent,
+                                                  mimeType: type?.preferredMIMEType ?? "application/octet-stream",
+                                                  data: data))
         }
     }
 
@@ -194,7 +324,8 @@ struct ComposeView: View {
             recipients: Self.addresses(context.to).map { EmailAddress(address: $0) },
             ccRecipients: Self.addresses(context.cc).map { EmailAddress(address: $0) },
             subject: context.subject,
-            textBody: context.body
+            textBody: context.body,
+            attachments: context.attachments.isEmpty ? nil : context.attachments
         )
         var headers: [String: String] = [:]
         if let reply = context.inReplyTo { headers["In-Reply-To"] = reply.description }

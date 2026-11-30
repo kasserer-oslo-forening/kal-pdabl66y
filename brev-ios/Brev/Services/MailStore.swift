@@ -861,6 +861,38 @@ final class MailStore: ObservableObject {
         await remove(item, quiet: quiet, kind: .move, target: folder) { try await $0.move(item.uid, to: folder, in: item.folder) }
     }
 
+    /// Arkivert e-post tilbake til innboksen
+    func moveToInbox(_ item: MailItem) async {
+        await remove(item, quiet: false, kind: .move, target: "INBOX") {
+            try await $0.unarchive(item.uid, in: item.folder)
+        }
+        await refresh()
+    }
+
+    /// Er e-posten i arkivet (ikke innboks, sendt, kladd eller papirkurv)?
+    static func isArchived(_ item: MailItem) -> Bool {
+        let f = item.folder.lowercased()
+        guard f != "inbox" else { return false }
+        return f.contains("archive") || f.contains("arkiv") || f.contains("all mail")
+            || f.contains("alle e-poster") || f.contains("all e-post")
+    }
+
+    // MARK: Minimerte kladder
+
+    /// Skrivevinduer som er lagt til side mens du finner noe i en annen e-post.
+    /// Vises som egne knapper i søylen og åpnes igjen med ett trykk.
+    @Published private(set) var minimizedDrafts: [ComposeContext] = []
+
+    func minimize(_ context: ComposeContext) {
+        minimizedDrafts.removeAll { $0.draftKey == context.draftKey }
+        minimizedDrafts.append(context)
+    }
+
+    func restoreMinimized(_ id: UUID) -> ComposeContext? {
+        guard let index = minimizedDrafts.firstIndex(where: { $0.id == id }) else { return nil }
+        return minimizedDrafts.remove(at: index)
+    }
+
     func folders(for accountID: UUID) async -> [String] {
         if let cached = folderCache[accountID] { return cached }
         guard let svc = service(accountID) else { return [] }

@@ -14,6 +14,7 @@ Nyeste øverst.
 
 | Dato | App | Endring | Hvorfor | Commit | Status |
 |---|---|---|---|---|---|
+| 30.11.2026 | Brev | Skrivevindu: Til/Kopi/Fra/Emne foldes sammen til én linje når du skriver i teksten (trykk for å åpne). Ved Send øverst i søylen: «Legg ved» (bilder/filer) og «Minimer». Minimerte utkast blir egne knapper øverst i søylen i innboks og lesevisning. Lesevisning: «Videresend» som egen knapp ved «Svar» nederst i søylen; arkivert e-post får «Til innboks» i stedet for «Arkiver». Arkiver/slett/flytt går tilbake til lista med en gang. | Tor: se mer tekst når han skriver, bruker videresending mye, arkivering føltes treg, trenger vedlegg, minimere utkast og ta e-post ut av arkivet | se `git log -- brev-ios/` (Brev iOS 0.25) | Aktiv |
 | 30.11.2026 | Jobb | Ny seksjon «Personvern» nederst i Innstillinger med «Slett alt på denne telefonen» (med bekreftelse) | Tor: Jobb skal kunne deles med kolleger og bare lagre sensitivt lokalt | se `git log -- jobb-ios/` | Aktiv |
 | 30.11.2026 | Budsjett | Rad «Uten nett – tallene er fra …» øverst i budsjettet når tallene kommer fra telefonen | Tor: lokal mellomlagring; viktig å se at tallene ikke er ferske | se `git log -- budsjett-ios/` | Aktiv |
 | 30.11.2026 | Referat | Knappen «Transkriber på nytt» (eller «N bit(er) venter») til høyre for overskriften «Transkripsjon» i et lagret opptak | Tor: lyden skal aldri gå tapt, og et opptak skal kunne transkriberes på nytt | se `git log -- motelogg-ios/` | Aktiv |

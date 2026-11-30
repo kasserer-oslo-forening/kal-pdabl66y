@@ -94,6 +94,20 @@ struct InboxView: View {
                         .tint(.primary)
                         .accessibilityLabel("Innstillinger")
                 }
+                // Minimerte utkast: én knapp per utkast i søylen, trykk for å åpne igjen (Tor 30.11.2026)
+                if !mail.minimizedDrafts.isEmpty {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        ForEach(mail.minimizedDrafts) { draft in
+                            Button {
+                                compose = mail.restoreMinimized(draft.id)
+                            } label: {
+                                Label(draft.subject.isEmpty ? "Utkast" : draft.subject, systemImage: "square.and.pencil.circle")
+                            }
+                            .tint(Theme.accent)
+                            .accessibilityLabel("Fortsett utkastet \(draft.subject)")
+                        }
+                    }
+                }
                 // «Ny e-post» / «Ny hendelse» nederst i søylen, der tommelen hviler (Tor 30.11.2026, se brev-ios/DESIGN.md)
                 ToolbarItemGroup(placement: .bottomBar) {
                     Spacer()

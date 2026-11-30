@@ -137,16 +137,16 @@ struct MessageDetailView: View {
     }
 
     /// Arkiver/slett/flytt, og gå så til neste e-post eller tilbake til lista (som valgt i innstillingene)
+    /// Går tilbake (eller til neste) med en gang, og gjør jobben mot serveren etterpå (Tor 30.11.2026).
+    /// E-posten forsvinner fra lista med en gang; uten nett legges handlingen i køen.
     private func act(on item: MailItem, _ action: @escaping () async -> Void) {
         let next = settings.afterAction == .next ? mail.neighbor(after: item) : nil
-        Task {
-            await action()
-            if let next {
-                path = [next]
-            } else {
-                dismiss()
-            }
+        if let next {
+            path = [next]
+        } else {
+            dismiss()
         }
+        Task { await action() }
     }
 
     // MARK: Verktøylinje
@@ -154,6 +154,20 @@ struct MessageDetailView: View {
     /// Tilbake øverst (gir systemet); svar, arkiver og «…» samlet nederst, der tommelen er (som Spark).
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        // Minimerte utkast: trykk for å åpne igjen med en gang (Tor 30.11.2026)
+        if !mail.minimizedDrafts.isEmpty {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                ForEach(mail.minimizedDrafts) { draft in
+                    Button {
+                        compose = mail.restoreMinimized(draft.id)
+                    } label: {
+                        Label(draft.subject.isEmpty ? "Utkast" : draft.subject, systemImage: "square.and.pencil.circle")
+                    }
+                    .tint(Theme.accent)
+                    .accessibilityLabel("Fortsett utkastet \(draft.subject)")
+                }
+            }
+        }
         ToolbarItemGroup(placement: .bottomBar) {
             if let item, let target = latest {
                 Button { compose = .reply(target, message, all: false) } label: {
@@ -161,22 +175,33 @@ struct MessageDetailView: View {
                 }
                 .accessibilityLabel("Svar")
 
-                Button {
-                    // Hele samtalen arkiveres (som Spark), ikke bare e-posten du åpnet
-                    let inInbox = thread.filter { $0.folder == "INBOX" }
-                    act(on: item) {
-                        for t in (inInbox.isEmpty ? [item] : inInbox) { await mail.archive(t) }
+                // Videresend som egen knapp ved siden av Svar (Tor 30.11.2026)
+                Button { compose = .forward(target, message) } label: {
+                    Label("Videresend", systemImage: "arrowshape.turn.up.right")
+                }
+
+                if MailStore.isArchived(item) {
+                    // Arkivert: ta den ut av arkivet og tilbake til innboksen (Tor 30.11.2026)
+                    Button {
+                        act(on: item) { await mail.moveToInbox(item) }
+                    } label: {
+                        Label("Til innboks", systemImage: "tray.and.arrow.up")
                     }
-                } label: { Image(systemName: "archivebox") }
-                .accessibilityLabel("Arkiver")
+                } else {
+                    Button {
+                        // Hele samtalen arkiveres (som Spark), ikke bare e-posten du åpnet
+                        let inInbox = thread.filter { $0.folder == "INBOX" }
+                        act(on: item) {
+                            for t in (inInbox.isEmpty ? [item] : inInbox) { await mail.archive(t) }
+                        }
+                    } label: { Image(systemName: "archivebox") }
+                    .accessibilityLabel("Arkiver")
+                }
 
                 Menu {
                     Section {
                         Button { compose = .reply(target, message, all: true) } label: {
                             Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
-                        }
-                        Button { compose = .forward(target, message) } label: {
-                            Label("Videresend", systemImage: "arrowshape.turn.up.right")
                         }
                     }
                     Section {

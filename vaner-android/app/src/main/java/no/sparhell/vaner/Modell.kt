@@ -40,13 +40,32 @@ data class Vane(
     val antallMaal: Int get() = if (type == Type.TELL) maal.coerceAtLeast(1) else 1
 }
 
+/** Rutine: en samling vaner som gjøres samlet på et fast klokkeslett (f.eks. Morgenrutine kl. 07:00). */
+data class Rutine(
+    val id: String = UUID.randomUUID().toString(),
+    val navn: String,
+    val tid: LocalTime = LocalTime.of(7, 0),
+    val vaner: List<String> = emptyList(),
+    val paminnelse: Boolean = true,
+)
+
 /** Verdier per dag: tall ≥ 0 = antall gjort, HOPPET = hoppet over. */
 const val HOPPET = -1
 
 data class Data(
     val vaner: List<Vane> = emptyList(),
     val logg: Map<String, Map<LocalDate, Int>> = emptyMap(),
+    val rutiner: List<Rutine> = emptyList(),
 ) {
+    /** Rutinene sortert etter klokkeslett. */
+    val rutinerSortert: List<Rutine> get() = rutiner.sortedBy { it.tid }
+
+    /** Rutinen en vane er med i (en vane kan bare være med i én rutine). */
+    fun rutineFor(vaneId: String): Rutine? = rutinerSortert.firstOrNull { vaneId in it.vaner }
+
+    /** Vanene i en rutine, i den rekkefølgen de ble lagt til, uten slettede vaner. */
+    fun vanerI(r: Rutine): List<Vane> = r.vaner.mapNotNull { id -> vaner.firstOrNull { it.id == id } }
+
     fun verdi(id: String, dato: LocalDate): Int = logg[id]?.get(dato) ?: 0
     fun gjort(v: Vane, dato: LocalDate): Boolean = verdi(v.id, dato) >= v.antallMaal
     fun hoppet(v: Vane, dato: LocalDate): Boolean = verdi(v.id, dato) == HOPPET
@@ -207,8 +226,20 @@ object Lager {
     }
 
     fun slettVane(ctx: Context, id: String) = endre(ctx) { d ->
-        d.copy(vaner = d.vaner.filterNot { it.id == id }, logg = d.logg - id)
+        d.copy(
+            vaner = d.vaner.filterNot { it.id == id }, logg = d.logg - id,
+            rutiner = d.rutiner.map { r -> r.copy(vaner = r.vaner - id) },
+        )
     }
+
+    /** Lagrer en rutine. Vaner som legges i den, tas ut av andre rutiner. */
+    fun lagreRutine(ctx: Context, r: Rutine) = endre(ctx) { d ->
+        val andre = d.rutiner.filterNot { it.id == r.id }.map { a -> a.copy(vaner = a.vaner.filterNot { it in r.vaner }) }
+        val finnes = d.rutiner.any { it.id == r.id }
+        d.copy(rutiner = if (finnes) d.rutiner.map { if (it.id == r.id) r else andre.first { a -> a.id == it.id } } else andre + r)
+    }
+
+    fun slettRutine(ctx: Context, id: String) = endre(ctx) { d -> d.copy(rutiner = d.rutiner.filterNot { it.id == id }) }
 
     fun tilJson(d: Data): JSONObject = JSONObject().apply {
         put("versjon", 1)
@@ -223,6 +254,14 @@ object Lager {
                     put("paminnelse", v.paminnelse?.toString() ?: "")
                     put("hvorfor", v.hvorfor); put("opprettet", v.opprettet.toString())
                     put("rekkefolge", v.rekkefolge)
+                })
+            }
+        })
+        put("rutiner", JSONArray().apply {
+            d.rutiner.forEach { r ->
+                put(JSONObject().apply {
+                    put("id", r.id); put("navn", r.navn); put("tid", r.tid.toString())
+                    put("vaner", JSONArray(r.vaner)); put("paminnelse", r.paminnelse)
                 })
             }
         })
@@ -267,6 +306,19 @@ object Lager {
             dagerO.keys().forEach { k -> runCatching { m[LocalDate.parse(k)] = dagerO.getInt(k) } }
             logg[id] = m
         }
-        return Data(vaner.sortedBy { it.rekkefolge }, logg)
+        val rutiner = mutableListOf<Rutine>()
+        val ra = o.optJSONArray("rutiner") ?: JSONArray()
+        for (i in 0 until ra.length()) {
+            val r = ra.getJSONObject(i)
+            val va = r.optJSONArray("vaner") ?: JSONArray()
+            rutiner += Rutine(
+                id = r.getString("id"),
+                navn = r.optString("navn"),
+                tid = runCatching { LocalTime.parse(r.optString("tid")) }.getOrDefault(LocalTime.of(7, 0)),
+                vaner = (0 until va.length()).map { va.getString(it) },
+                paminnelse = r.optBoolean("paminnelse", true),
+            )
+        }
+        return Data(vaner.sortedBy { it.rekkefolge }, logg, rutiner)
     }
 }

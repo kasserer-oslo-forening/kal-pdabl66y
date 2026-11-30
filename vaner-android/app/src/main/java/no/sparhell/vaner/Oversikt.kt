@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,11 +45,61 @@ private fun Overskrift(tekst: String) {
 }
 
 @Composable
-fun VanerSkjerm(d: Data, idag: LocalDate, modifier: Modifier, onApne: (String) -> Unit, onNy: () -> Unit) {
+fun VanerSkjerm(
+    d: Data, idag: LocalDate, modifier: Modifier, onApne: (String) -> Unit, onNy: () -> Unit,
+    onRutine: (String?) -> Unit = {},
+) {
     Box(modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item { Overskrift("Vaner") }
             if (d.vaner.isEmpty()) item { Box(Modifier.padding(horizontal = 16.dp)) { TomtForslag(onNy) } }
+            if (d.vaner.isNotEmpty()) {
+                item(key = "rutiner-tittel") {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Rutiner", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { onRutine(null) }) {
+                            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Ny rutine")
+                        }
+                    }
+                }
+                if (d.rutiner.isEmpty()) item(key = "rutiner-tom") {
+                    Text(
+                        "Samle vaner du gjør på samme tid, f.eks. en morgenrutine, og få én påminnelse for hele rutinen.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+                items(d.rutinerSortert, key = { "rutine-${it.id}" }) { r ->
+                    Surface(
+                        onClick = { onRutine(r.id) }, shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.padding(horizontal = 16.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.Schedule, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(r.navn, style = MaterialTheme.typography.bodyLarge)
+                                val antall = d.vanerI(r).size
+                                Text(
+                                    "kl. ${r.tid.format(DateTimeFormatter.ofPattern("HH:mm"))} · $antall ${if (antall == 1) "vane" else "vaner"}" +
+                                        if (r.paminnelse) "" else " · uten påminnelse",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                item(key = "vaner-tittel") {
+                    Text(
+                        "Alle vaner", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 2.dp),
+                    )
+                }
+            }
             items(d.vaner, key = { it.id }) { v ->
                 Surface(
                     onClick = { onApne(v.id) }, shape = RoundedCornerShape(16.dp),

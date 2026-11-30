@@ -254,8 +254,37 @@ fun IDagSkjerm(d: Data, idag: LocalDate, modifier: Modifier, onApne: (String) ->
                         }
                     }
                 }
+                // Rutiner først, sortert etter klokkeslett, med vanene sine samlet under seg.
+                val iRutine = mutableSetOf<String>()
+                d.rutinerSortert.forEach { r ->
+                    val gruppe = d.vanerI(r).filter { it in liste }
+                    iRutine += r.vaner
+                    if (gruppe.isNotEmpty()) {
+                        item(key = "r-${r.id}") {
+                            val tellende = gruppe.filterNot { d.hoppet(it, valgt) }
+                            val ferdig = tellende.count { d.gjort(it, valgt) }
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${r.navn} · ${r.tid.format(DateTimeFormatter.ofPattern("HH:mm"))}",
+                                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (tellende.isNotEmpty()) Text(
+                                    "$ferdig av ${tellende.size}", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        items(gruppe, key = { "r-${r.id}-${it.id}" }) { v ->
+                            Box(Modifier.animateItem()) { VaneRad(d, v, valgt) { onApne(v.id) } }
+                        }
+                    }
+                }
                 Tid.entries.forEach { tid ->
-                    val gruppe = liste.filter { it.tid == tid }
+                    val gruppe = liste.filter { it.tid == tid && it.id !in iRutine }
                     if (gruppe.isNotEmpty()) {
                         item(key = "h-$tid") {
                             Text(

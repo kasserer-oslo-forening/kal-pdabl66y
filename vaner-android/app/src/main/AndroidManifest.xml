@@ -23,6 +23,7 @@
 
         <receiver android:name=".PaminnelseMottaker" android:exported="false" />
         <receiver android:name=".GjortMottaker" android:exported="false" />
+        <receiver android:name=".RutineMottaker" android:exported="false" />
         <receiver android:name=".OppstartMottaker" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.5"
+        versionName = "0.6"
     }
 
     signingConfigs {
@@ -62,6 +62,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
 
     // Skjermbilder med eksempeldata (se src/test/.../Skjermbilder.kt og workflowen vaner-skjermbilder.yml).
     testImplementation(bom)

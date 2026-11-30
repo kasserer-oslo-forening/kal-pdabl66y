@@ -1,0 +1,47 @@
+[
+  {
+    "versjon": "0.6",
+    "dato": "2026-11-30",
+    "punkter": [
+      "Når en ny versjon av Vaner er klar, får Claude-knappen en rød prikk. Trykk på den for å laste ned.",
+      "Etter en oppdatering ser du hva som er nytt her. Lukk eller sveip bort boblen, eller slå det av helt."
+    ]
+  },
+  {
+    "versjon": "0.5",
+    "dato": "2026-11-30",
+    "punkter": [
+      "Rutiner: samle vaner på et fast klokkeslett, for eksempel «Morgenrutine kl. 07:00».",
+      "Rutinene vises som egne grupper på I dag, med én påminnelse for hele rutinen."
+    ]
+  },
+  {
+    "versjon": "0.4",
+    "dato": "2026-11-30",
+    "punkter": [
+      "Claude svarer i chatten med en gang."
+    ]
+  },
+  {
+    "versjon": "0.3",
+    "dato": "2026-11-30",
+    "punkter": [
+      "Claude-knappen: skriv hva du vil ha endret i appen, så lager Claude en ny versjon.",
+      "Glemt passord kan bestilles via Claude."
+    ]
+  },
+  {
+    "versjon": "0.2",
+    "dato": "2026-11-30",
+    "punkter": [
+      "Din egen konto. Vanene dine er låst til kontoen og lagres trygt i skyen."
+    ]
+  },
+  {
+    "versjon": "0.1",
+    "dato": "2026-11-29",
+    "punkter": [
+      "Første versjon av Vaner: I dag, vaner, statistikk og påminnelser."
+    ]
+  }
+]

@@ -26,7 +26,9 @@ Du kjører i en GitHub Actions-maskin med repoet sjekket ut på `main`. Ingen se
    (Kotlin + Jetpack Compose), og ikke noe annet. Endre ikke etablert design hun ikke har bedt om å få endret.
    Er en melding uten `oppgave` (live-svaret feilet), avgjør selv: trenger den en endring i appen, bygg den. Hvis ikke, svar henne bare.
 4. Sjekk at det kompilerer før du pusher: `cd vaner-android && gradle --no-daemon assembleDebug` (eller `bundleRelease`; uten nøkkel blir den usignert).
-5. Øk `versionName` i `vaner-android/app/build.gradle.kts`. Commit med git-navnet «Claude» og e-post `noreply@anthropic.com`,
+5. Øk `versionName` i `vaner-android/app/build.gradle.kts`, og legg en ny oppføring øverst i
+   `vaner-android/app/src/main/assets/patchnotes.json` for den nye versjonen: 1–3 korte, vennlige punkter til Elisabeth om hva som er nytt
+   (de vises i appen etter oppdateringen). Ikke skriv noe om dataene hennes i patchnotes; repoet er offentlig. Commit med git-navnet «Claude» og e-post `noreply@anthropic.com`,
    melding «Vaner Android: …», og avslutt meldingen med linjen `Co-Authored-By: Claude <noreply@anthropic.com>`.
    Kjør `git pull --rebase origin main` og `git push origin HEAD:main`. Andre chatter pusher til `main` samtidig.
 6. Kjør `vaner-android/agent/bygg.sh`. Feiler bygget: les loggen (`gh api repos/torsparhell/kal-pdabl66y/actions/jobs/<jobb-id>/logs | tail -200`),

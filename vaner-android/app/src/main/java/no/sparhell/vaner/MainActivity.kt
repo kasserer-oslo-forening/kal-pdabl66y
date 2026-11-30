@@ -104,6 +104,8 @@ fun VanerApp() {
 
     // Henter vanene og svarene fra kontoen når appen åpnes og når hun kommer tilbake til den.
     LaunchedEffect(innlogget.id) {
+        Oppdatering.sjekkInstallert(ctx)
+        Oppdatering.sjekkPlay(ctx)
         Lager.last(ctx)
         Paminnelser.planleggAlle(ctx)
         Sky.hent(ctx)
@@ -162,7 +164,14 @@ fun VanerApp() {
                         Fane.STATISTIKK -> StatistikkSkjerm(d, dagen, m)
                         Fane.INNSTILLINGER -> InnstillingerSkjerm(m)
                     }
-                    ClaudeKnapp(fane.tekst, Modifier.align(Alignment.TopEnd).padding(innrykk).padding(top = 16.dp, end = 16.dp))
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.align(Alignment.TopEnd).padding(innrykk).padding(top = 16.dp, end = 16.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        ClaudeKnapp(fane.tekst)
+                        NyttBoble()
+                    }
                 }
             }
             is Side.Detalj -> {

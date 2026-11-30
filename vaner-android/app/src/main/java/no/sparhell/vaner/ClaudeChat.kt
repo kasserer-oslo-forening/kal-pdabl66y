@@ -65,21 +65,70 @@ fun tilBase64(bmp: Bitmap): String {
     return Base64.encodeToString(ut.toByteArray(), Base64.NO_WRAP)
 }
 
-/** Knappen «Claude» øverst på hovedskjermene. Prikk når Claude har svart. */
+/** Knappen «Claude» øverst på hovedskjermene. Rød prikk når Claude har svart eller en ny versjon er klar. */
 @Composable
 fun ClaudeKnapp(skjerm: String, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current.applicationContext
     val apne = LocalClaude.current
     val meldinger by Sky.meldinger.collectAsStateWithLifecycle()
+    val nyVersjon by Oppdatering.nyVersjon.collectAsStateWithLifecycle()
     val ulest = meldinger.any { it.fraClaude && !it.lest }
-    BadgedBox(badge = { if (ulest) Badge() }, modifier = modifier) {
-        FilledTonalButton(
-            onClick = { apne(skjerm) },
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            modifier = Modifier.heightIn(min = 40.dp),
-        ) {
-            Icon(Icons.Filled.AutoAwesome, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Claude")
+    var boble by remember { mutableStateOf(false) }
+    val avstand = with(androidx.compose.ui.platform.LocalDensity.current) { 52.dp.roundToPx() }
+    Box(modifier) {
+        BadgedBox(badge = { if (ulest || nyVersjon != null) Badge() }) {
+            FilledTonalButton(
+                onClick = { if (nyVersjon != null) boble = true else apne(skjerm) },
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = 40.dp),
+            ) {
+                Icon(Icons.Filled.AutoAwesome, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Claude")
+            }
+        }
+        if (boble && nyVersjon != null) {
+            androidx.compose.ui.window.Popup(
+                alignment = Alignment.TopEnd,
+                offset = androidx.compose.ui.unit.IntOffset(0, avstand),
+                onDismissRequest = { boble = false },
+                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+            ) {
+                NyVersjonBoble(
+                    onLastNed = { boble = false; Oppdatering.apnePlay(ctx) },
+                    onLukk = { boble = false; Oppdatering.avvis(ctx) },
+                    onChat = { boble = false; apne(skjerm) },
+                )
+            }
+        }
+    }
+}
+
+/** Boblen som vises når Claude-knappen trykkes og en ny versjon er klar i Play Butikk. */
+@Composable
+fun NyVersjonBoble(onLastNed: () -> Unit, onLukk: () -> Unit, onChat: () -> Unit) {
+    Surface(
+        onClick = onLastNed,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shadowElevation = 6.dp,
+        modifier = Modifier.widthIn(max = 290.dp),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Icons.Filled.AutoAwesome, null, Modifier.padding(top = 14.dp).size(18.dp), tint = MaterialTheme.colorScheme.inversePrimary)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Din nye versjon av Vaner er klar! Trykk her for å laste den ned.",
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(top = 12.dp),
+                )
+                IconButton(onClick = onLukk) { Icon(Icons.Filled.Close, "Lukk", tint = MaterialTheme.colorScheme.inverseOnSurface) }
+            }
+            Row {
+                TextButton(onClick = onLastNed) { Text("Last ned", color = MaterialTheme.colorScheme.inversePrimary) }
+                TextButton(onClick = onChat) { Text("Åpne chatten", color = MaterialTheme.colorScheme.inverseOnSurface) }
+            }
         }
     }
 }

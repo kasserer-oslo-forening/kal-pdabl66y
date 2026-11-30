@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +67,26 @@ class Skjermbilder {
         Lager.nullstill()
         Lager.erstatt(ctx, eksempeldata())
         Sky.meldinger.value = eksempelmeldinger()
+        Oppdatering.nyVersjon.value = null
+        Oppdatering.nytt.value = emptyList()
+        // Vanlige bilder: ingen «ny versjon installert»-boble.
+        ctx.getSharedPreferences("oppdatering", Context.MODE_PRIVATE).edit()
+            .putString("sist_sett", Oppdatering.versjon(ctx)).commit()
+    }
+
+    @Test
+    fun oppdatering() {
+        // Som første åpning etter en oppdatering fra 0.5, og med en enda nyere versjon klar i Play.
+        ctx.getSharedPreferences("oppdatering", Context.MODE_PRIVATE).edit().remove("sist_sett").commit()
+        rule.setContent { VanerTema { VanerApp() } }
+        rule.waitForIdle()
+        Oppdatering.nyVersjon.value = 999
+        bilde("10-ny-versjon-installert")
+        if (trykk("Ny versjon installert")) {
+            rule.waitForIdle(); captureScreenRoboImage("build/skjermbilder/11-hva-er-nytt.png")
+            trykk("Lukk")
+        }
+        if (trykk("Claude")) { rule.waitForIdle(); captureScreenRoboImage("build/skjermbilder/12-ny-versjon-klar.png") }
     }
 
     @Test

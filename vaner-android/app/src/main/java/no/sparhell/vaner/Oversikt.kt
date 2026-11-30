@@ -312,6 +312,28 @@ fun InnstillingerSkjerm(modifier: Modifier) {
                 }
             }
 
+            var visNytt by remember { mutableStateOf(Oppdatering.visHvaErNytt(ctx)) }
+            var visAlleNotater by remember { mutableStateOf(false) }
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Vis hva som er nytt", style = MaterialTheme.typography.bodyLarge)
+                            Text("En liten boble etter hver oppdatering", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = visNytt, onCheckedChange = { visNytt = it; Oppdatering.settVisHvaErNytt(ctx, it) })
+                    }
+                    HorizontalDivider(Modifier.padding(start = 16.dp))
+                    Surface(onClick = { visAlleNotater = true }, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Hva er nytt i Vaner", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Icon(Icons.Filled.ChevronRight, null)
+                        }
+                    }
+                }
+            }
+            if (visAlleNotater) HvaErNyttArk(Oppdatering.alleNotater(ctx), visAldri = false) { visAlleNotater = false }
+
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Om Vaner", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)

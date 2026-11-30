@@ -44,6 +44,14 @@ Skissene ligger i Claude Design: «Vaner – habittracker for Elisabeth (Android
   Ved oppstart hentes kontoens versjon hvis den er nyere. Ulagrede endringer på telefonen vinner.
 - Ved utlogging slettes vanene fra telefonen (de ligger i kontoen). Androids sikkerhetskopi er slått av.
 
+## Ny versjon og hva som er nytt (fra 0.6)
+- Ved oppstart spør appen Google Play (In-App Updates API) om en nyere versjon er klar. Da får Claude-knappen en rød prikk,
+  og et trykk viser boblen «Din nye versjon av Vaner er klar!» med Last ned (åpner Play Butikk), Åpne chatten og Lukk
+  (lukk = ingen prikk for den versjonen).
+- Første åpning etter en oppdatering viser boblen «Ny versjon installert» under Claude-knappen. Den kan lukkes med X eller sveipes bort.
+  Trykk åpner «Hva er nytt» med «Ikke vis dette igjen». I Innstillinger kan boblen slås av og på, og alle endringer vises under «Hva er nytt i Vaner».
+- Teksten ligger i `app/src/main/assets/patchnotes.json`. **Hver ny versjon skal ha en oppføring der** (byggejobben gjør det, se `agent/oppgave.md`).
+
 ## Claude i appen
 - Knappen **«Claude»** øverst på hovedskjermene (og ikonet i verktøylinja på vane- og redigeringsskjermen) tar skjermbilde av
   der hun er og åpner en chat som ligner Claude-appen: hennes meldinger i bobler til høyre, Claudes svar til venstre, skrivefelt nederst

@@ -83,8 +83,8 @@ li.card.leaving{opacity:0;transform:translateX(24px)}
 .th .due.today{color:var(--crit)}.th .due.soon{color:var(--warn)}
 .add.top{margin-bottom:14px}
 .impw{position:relative;flex:none;width:44px;height:44px;margin:-10px -6px -10px 0;display:grid;place-items:center}
-.impw .impn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:.95rem;color:var(--muted);border:1.5px solid color-mix(in srgb,var(--ic) 40%,transparent)}
-.impw.own .impn{color:var(--ic);border-color:var(--ic)}
+.impw .impn{min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:.78rem;color:var(--muted);background:color-mix(in srgb,var(--ic) 8%,transparent)}
+.impw.own .impn{color:var(--ic);background:color-mix(in srgb,var(--ic) 16%,transparent)}
 .impw select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
 .th{align-items:center}
 .score{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
@@ -422,7 +422,8 @@ function choreList(){return SET().tody_samlet?[]:ranked(openList().filter(isChor
 function setImp(t,v){if(impOf(t)===v)return;freeze();const p=put(t.id,{imp:v},true);render();toast("Viktighet "+v+".",()=>restore(t.id,p))}
 function setAdjust(t,key,v){freeze();const j=Object.assign({},st(t.id).juster||{});if(v===1)delete j[key];else j[key]=v;
   const p=put(t.id,{juster:Object.keys(j).length?j:null},true);render();toast((DELER.find(d=>d[0]===key)||[0,key])[1]+": "+(v===1?"full.":v===0?"av.":"halv."),()=>restore(t.id,p))}
-const impColor=v=>({5:"var(--crit)",4:"var(--warn)",3:"var(--accent)",2:"#3b82f6",1:"var(--muted)"})[v];
+/* Myke farger, ingen rødfarge: grønn for de viktige, grått for resten. */
+const impColor=v=>({5:"var(--accent)",4:"color-mix(in srgb,var(--accent) 80%,transparent)",3:"var(--muted)",2:"color-mix(in srgb,var(--muted) 70%,transparent)",1:"color-mix(in srgb,var(--muted) 50%,transparent)"})[v];
 function impPicker(t){
   const v=impOf(t),own=!!st(t.id).imp;
   const w=document.createElement("span");w.className="impw"+(own?" own":"");w.style.setProperty("--ic",impColor(v));

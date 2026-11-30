@@ -18,10 +18,19 @@ const b64 = async (url) => {
 };
 const out = { vognopptak: null, vending: [] };
 if (tog) {
-  const vo = (await files(SITE + '/Delte dokumenter/Vognopptak-uppgift til förare/' + dd))
-    .filter((f) => f.Name.startsWith(String(tog) + ' ') && /\.pdf$/i.test(f.Name))
-    .sort((a, b) => String(b.TimeLastModified).localeCompare(String(a.TimeLastModified)));
-  if (vo.length) out.vognopptak = { navn: vo[0].Name, data: await b64(vo[0].ServerRelativeUrl) };
+  // Filnavnet starter med tognummeret («5804 …», «5804-…», «5804_…»). Ser også i mappen for dagen
+  // før, for tog som startet før midnatt. Nyeste fil vinner (et nytt opptak erstatter det gamle).
+  const re = new RegExp('^' + String(tog) + '(\\D|$)');
+  const dagFør = new Date(Date.UTC(+y, +m - 1, +d) - 864e5);
+  const ddFør = String(dagFør.getUTCDate()).padStart(2, '0') + '.' + String(dagFør.getUTCMonth() + 1).padStart(2, '0') + '.' + dagFør.getUTCFullYear();
+  let vo = [];
+  for (const mappe of [dd, ddFør]) {
+    vo = (await files(SITE + '/Delte dokumenter/Vognopptak-uppgift til förare/' + mappe))
+      .filter((f) => re.test(f.Name) && /\.pdf$/i.test(f.Name))
+      .sort((a, b) => String(b.TimeLastModified).localeCompare(String(a.TimeLastModified)));
+    if (vo.length) break;
+  }
+  if (vo.length) out.vognopptak = { navn: vo[0].Name, endret: vo[0].TimeLastModified, data: await b64(vo[0].ServerRelativeUrl) };
 }
 if (medVending) {
   const order = ['alnabru', 'utestasjoner', 'diesel', 'are'];

@@ -33,6 +33,8 @@ Skriptene ligger i `Jobb/Scripts/` og er de samme som Safari-versjonene. Appen l
 Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 
 ## Dagsverk-siden (landingssiden)
+- **Vognopptak per del:** lenken «Vognopptak» står øverst for del 1 og under overskriften for del 2 i et delt dagsverk, med lengde og vekt for hvert tog når opptaket er funnet. Appen ser etter vognopptak for alle de neste togene dine, ikke bare de samme dag. Fram til avgang ser den etter et nyere opptak hvert 10. minutt (for eksempel når nye vogner settes inn i KRS). Kommer det et nytt, står det «nytt opptak 13:42», og tallene oppdateres. Filen kan hete «5804 …», «5804-…» eller «5804_…», og mappen for dagen før sjekkes også.
+- **Forsinket tog:** et tog regnes som pågående til det faktisk er framme der du går av (sanntid fra TOPAS), ikke bare til planlagt tid. Dagsverket, NÅ-merket, Tog-fanen og «neste tog» for lok, FIDO og vognopptak bytter derfor ikke til neste dagsverk eller tog før du er framme. Oppgaver som kommer etter et forsinket tog i samme økt (for eksempel PASS-I-BIL), flyttes like mye.
 - **Oppmøtetiden står stort øverst**, med stasjon og dato. Bytt dag med ‹ › ved siden av oppdater-knappen. Ser du på en annen dag enn i dag, står det med oransje under overskriften.
 - **Delt dagsverk:** slutter dagsverket et annet sted enn det startet (for eksempel Alnabru → KRS), og neste dags dagsverk starter der innen 22 timer, vises de sammen. Toppen viser begge numrene («Dagsverk 70 → 72»). Hver del får en tydelig overskrift med starttid, dato og startsted, og oppgavene fra del 2 står under del 1.
 - **Tog du kjører** står som hvite kort med › – trykk for å åpne toget i Tog-fanen.
@@ -78,11 +80,5 @@ Kjører toget en annen vei enn planlagt (for eksempel gamle Drammenbanen Sandvik
   - Kontakter du har lagret selv med samme nummer, endres ikke.
   - Ingen kontakter slettes.
 
-## Alarm før jobb
-- Når det er under 24 timer til neste oppmøte, viser Dagsverk et oransje banner, for eksempel «Sett alarmer kl. 21:15 og 21:20». Trykker du, spør appen om du vil ha alarmene **1 t eller 2 t før** oppmøtet. Ved nattevakt (oppmøte 20:00–03:59) er 2 t før foreslått først, ellers 1 t.
-- **Det settes alltid to alarmer** med AlarmKit, begge med systemets vanlige alarmlyd og telefonens alarmvolum. Nr. 2 går 5 minutter etter nr. 1. Å stoppe nr. 1 stopper ikke nr. 2. De ringer som Klokke-alarmen, også i stille modus. (Den dempede lyden fra første versjon er fjernet – den var for svak.)
-- **Delt dagsverk:** banneret vises ikke mens du er på jobb. Oppgaver med under 3 t mellomrom regnes som én arbeidsøkt. Lange oppgaver som ikke er kjøring (hvile, overnatting) teller ikke. Kjører du til Kristiansand og har retur neste dag, kommer alarmbanneret for returen først når du er framme.
-- Står alarmene, vises en grønn boks med begge tidene i stedet for banneret. Setter du nye, fjernes de gamle fra appen først.
-- **Alarmene vises ikke i Klokke-appen.** iOS viser ikke alarmer fra andre apper der. Se dem under *Mer → Alarmer*, eller trykk på den grønne boksen. Lista viser det iOS har registrert for Jobb akkurat nå. Sveip for å slette.
-- **Prøv alarmene** i samme liste: ringer om 1 og 2 min, uten å røre alarmene før jobb.
-- Appen ser bare alarmer den har satt selv. Alarmer i Klokke-appen kan ikke leses av andre apper.
+## Alarm
+Alarmfunksjonen er fjernet (30.11.2026). Appen sletter alarmer den har satt tidligere når den åpnes.

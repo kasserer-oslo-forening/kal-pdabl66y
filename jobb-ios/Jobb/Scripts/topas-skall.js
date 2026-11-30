@@ -619,16 +619,13 @@
     }
     if (!parts.some((x) => x.tasks.length)) return h + `<div class="empty">${S.loading ? 'Henter …' : 'Ingen oppgaver denne dagen.'}</div>`;
     // Snarvei til vognopptakene for dagens tog på SharePoint (åpnes med SharePoint-snarveien)
-    const voTog = [...new Set(parts[0].tasks.filter((t) => t.type === 'DRIVING.TRAIN').map((t) => trainNo(t.display)).filter(Boolean))];
-    if (voTog.length) {
-      const url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + voTog.join(',') + '&dato=' + isoDate(parts[0].p.date);
-      h += `<a class="vo-link" href="${esc(url)}" target="_blank" rel="noopener"><b>Vognopptak</b><span>${esc(voTog.join(', '))}</span><span aria-hidden="true">›</span></a>`;
-    }
+    h += voLink(parts[0]);
     parts.forEach((x, n) => {
       if (delt) {
         const d0 = x.duties[0], a = x.tasks[0];
         const st = n === 0 ? d0.startTime : (a ? a.startTime : d0.startTime);
         h += `<div class="delthdr${n ? ' del2' : ''}"><div class="dh-tid">${hm(st)}</div><div class="grow"><b>Dagsverk ${esc(x.duties.map((d) => d.dutyId).join(', '))}${n === 1 ? ' – retur' : ''}</b><span>${esc(dayLabel(x.p.date))} · start ${esc(shortName((a && (a.startStationName || a.startStation)) || d0.startStationName))}</span></div></div>`;
+        if (n > 0) h += voLink(x);
       }
       h += renderTaskList(x.p, x.tasks);
     });
@@ -712,6 +709,19 @@
     const tlf = felt.filter((f) => f.type === 'tlf').map((f) => `<a class="tk sm" href="${esc(telHref(f.verdi))}">☎ ${esc(f.navn)}</a>`).join('');
     return `<li><div class="stedinfo"><div class="sted-top"><b class="grow">${esc(st.navn)}</b><button class="tk sm" data-act="steder" data-v="${esc(st.navn)}" aria-label="Endre koder og telefonnumre for ${esc(st.navn)}">Endre</button></div>
       ${koder ? `<div class="sted-koder">${koder}</div>` : ''}${tlf ? `<div class="sted-tlf">${tlf}</div>` : ''}</div></li>`;
+  }
+
+  // Lenke til vognopptakene for togene i en del av dagsverket, med det appen har funnet
+  function voLink(part) {
+    const ids = [...new Set(part.tasks.filter((t) => t.type === 'DRIVING.TRAIN').map((t) => trainNo(t.display)).filter(Boolean))];
+    if (!ids.length) return '';
+    const url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + ids.join(',') + '&dato=' + isoDate(part.p.date);
+    const txt = ids.map((id) => {
+      const inf = S.info[id] || {}, v = inf.vogn;
+      if (!v) return APP ? `${id} – ${inf.vognStatus ? 'ikke lagt ut ennå' : 'ser etter …'}` : id;
+      return `${id} · ${v.lengde != null ? v.lengde + ' m' : '–'} · ${v.vekt != null ? v.vekt + ' t' : '–'}${inf.vognNy ? ` · nytt opptak ${inf.vognNy}` : ''}`;
+    }).join(' / ');
+    return `<a class="vo-link" href="${esc(url)}" target="_blank" rel="noopener"><b>Vognopptak</b><span>${esc(txt)}</span><span aria-hidden="true">›</span></a>`;
   }
 
   function renderTaskList(p, tasks) {

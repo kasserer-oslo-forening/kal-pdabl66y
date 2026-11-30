@@ -38,6 +38,7 @@ struct VognInfo: Codable, Equatable {
     var sth: Int?
     var loktype: String?
     var laget: String?
+    var fil: String? = nil      // filnavn + endret-tid, for å kjenne igjen et nytt opptak
 }
 
 struct TrainInfo: Codable, Equatable {
@@ -48,6 +49,7 @@ struct TrainInfo: Codable, Equatable {
     var parkTid: String?    // når parkeringen ble funnet i lokparkering
     var vogn: VognInfo?
     var vognStatus: String?
+    var vognNy: String?     // «13:42» – et nytt opptak erstattet det forrige
 }
 
 struct GTPSVehicle: Decodable {
@@ -81,9 +83,15 @@ extension WebStore {
     /// Kjør henting (hvis ikke en pågår). `force` henter alt på nytt.
     func runBriefing(force: Bool = false) {
         guard !briefingRunning, let first = nextTrains.first else { return }
-        if !force, let last = lastBriefing, Date().timeIntervalSince(last) < 9 * 60 {
-            // vognopptaket dukker opp nær avgang: se etter det oftere til det er funnet
-            if trainInfo[first.id]?.vogn != nil { return }
+        if !force, let last = lastBriefing, Date().timeIntervalSince(last) < 9 * 60, trainInfo[first.id]?.vogn != nil {
+            // Opptaket er funnet. Fram til avgang kan det komme et nytt (f.eks. nye vogner i KRS):
+            // se etter nyere fil for togene foran deg, uten å hente alt det andre på nytt.
+            Task {
+                for t in nextTrains where (Self.iso(t.start) ?? .distantPast) > Date() || t.id == first.id {
+                    await fetchVognopptak(t, withVending: false)
+                }
+            }
+            return
         }
         briefingRunning = true
         lastBriefing = Date()
@@ -92,7 +100,7 @@ extension WebStore {
             openFIDODefault(first)
             await briefing(first)
             // vognopptak for de andre togene i dag
-            for t in nextTrains.dropFirst() where t.date == first.date {
+            for t in nextTrains.dropFirst() {
                 await fetchVognopptak(t, withVending: false)
             }
         }
@@ -299,8 +307,15 @@ extension WebStore {
         }
         if let vo = res["vognopptak"] as? [String: Any], let b64 = vo["data"] as? String, let data = Data(base64Encoded: b64) {
             let navn = vo["navn"] as? String ?? ""
-            let info = Self.parseVognopptak(data: data, fileName: navn)
-            setInfo(t.id) { $0.vogn = info; $0.vognStatus = nil }
+            var info = Self.parseVognopptak(data: data, fileName: navn)
+            info.fil = navn + "|" + (vo["endret"] as? String ?? "")
+            setInfo(t.id) {
+                if let old = $0.vogn?.fil, old != info.fil {
+                    let f = DateFormatter(); f.dateFormat = "HH:mm"
+                    $0.vognNy = f.string(from: Date())
+                }
+                $0.vogn = info; $0.vognStatus = nil
+            }
         } else {
             setInfo(t.id) { if $0.vogn == nil { $0.vognStatus = "Vognopptaket er ikke lagt ut ennå – sjekker igjen" } }
         }

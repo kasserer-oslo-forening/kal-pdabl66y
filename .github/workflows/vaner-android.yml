@@ -64,6 +64,18 @@ jobs:
           name: Vaner-aab
           path: ${{ runner.temp }}/Vaner.aab
 
+      - name: Legg ut som release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete vaner-android --yes --cleanup-tag 2>/dev/null || true
+          gh release create vaner-android "$RUNNER_TEMP/Vaner.aab" \
+            --title "Vaner for Android (bygg ${{ github.run_number }})" \
+            --notes "Vaner.aab lastes opp i Google Play Console → Testing → Intern testing. Versjonskode ${{ github.run_number }}." \
+            --latest=false
+          echo "### Vaner.aab bygg ${{ github.run_number }} er klar" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${{ github.repository }}/releases/download/vaner-android/Vaner.aab" >> "$GITHUB_STEP_SUMMARY"
+
       # Sender bygget rett til Intern testing i Google Play når hemmeligheten PLAY_SERVICE_ACCOUNT_JSON finnes.
       # Krever at appen er laget i Play Console og at første versjon er lastet opp for hånd.
       - name: Sjekk Play-nøkkelen
@@ -82,18 +94,6 @@ jobs:
           releaseFiles: ${{ runner.temp }}/Vaner.aab
           track: internal
           status: completed
-
-      - name: Legg ut som release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete vaner-android --yes --cleanup-tag 2>/dev/null || true
-          gh release create vaner-android "$RUNNER_TEMP/Vaner.aab" \
-            --title "Vaner for Android (bygg ${{ github.run_number }})" \
-            --notes "Vaner.aab lastes opp i Google Play Console → Testing → Intern testing. Versjonskode ${{ github.run_number }}." \
-            --latest=false
-          echo "### Vaner.aab bygg ${{ github.run_number }} er klar" >> "$GITHUB_STEP_SUMMARY"
-          echo "https://github.com/${{ github.repository }}/releases/download/vaner-android/Vaner.aab" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Slett nøkkelen
         if: always()

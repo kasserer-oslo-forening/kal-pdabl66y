@@ -79,7 +79,8 @@ final class WebStore: NSObject, ObservableObject {
         // FIDO: til ruta for toget ditt, ikke startsiden (skiftemodus brukes nesten bare på Alnabru)
         if site == .fido, let url = fidoRouteURL() {
             fidoUserNavigated = false
-            return view(for: site).load(URLRequest(url: url))
+            view(for: site).load(URLRequest(url: url))
+            return
         }
         view(for: site).load(URLRequest(url: site.home))
     }

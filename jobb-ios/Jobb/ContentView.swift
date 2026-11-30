@@ -29,6 +29,8 @@ struct ContentView: View {
                 }
             }
         }
+        // Sidepanel med alle sidene på den indre skjermen til iPhone Duo og på iPad (design-review 30.11.2026)
+        .tabViewStyle(.sidebarAdaptable)
         // Menyen med alle sidene skal alltid stå fremme, aldri krympes til bare gjeldende side
         .tabBarMinimizeBehavior(.never)
         .onAppear { Innstillinger.shared.onChange = { [weak store] in store?.pushFido() } }

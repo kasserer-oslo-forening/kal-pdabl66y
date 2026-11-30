@@ -410,6 +410,16 @@ final class WebStore: NSObject, ObservableObject {
         v.allowsBackForwardNavigationGestures = true
         v.isInspectable = true
         v.scrollView.contentInsetAdjustmentBehavior = .automatic
+        // Dra ned for å laste siden på nytt, som i Safari (design-review 30.11.2026)
+        let rc = UIRefreshControl()
+        rc.addAction(UIAction { [weak self, weak rc] _ in
+            self?.reload(site)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.8))
+                rc?.endRefreshing()
+            }
+        }, for: .valueChanged)
+        v.scrollView.refreshControl = rc
         return v
     }
 
@@ -569,6 +579,7 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
         if let s = site(of: webView) { loading[s] = true }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.scrollView.refreshControl?.endRefreshing()
         guard let s = site(of: webView) else { return }
         loading[s] = false
         if s == .vognopptak {

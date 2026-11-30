@@ -544,8 +544,10 @@ enum JobbWidgetLager {
     static func skriv(_ d: Data) {
         let st = SecItemUpdate(sok as CFDictionary, [kSecValueData as String: d] as CFDictionary)
         if st == errSecItemNotFound {
-            var q = sok; q[kSecValueData as String] = d; q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            var q = sok; q[kSecValueData as String] = d; q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             SecItemAdd(q as CFDictionary, nil)
         }
     }
+    /// Brukes av «Slett alt på denne telefonen».
+    static func slett() { SecItemDelete(sok as CFDictionary) }
 }

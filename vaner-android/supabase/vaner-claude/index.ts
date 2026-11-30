@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": nokkel, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODELL, max_tokens: 1500, system: lagSystem(besk?.verdi || STANDARD_BESKRIVELSE), messages: msgs, tools: [VERKTOY], tool_choice: { type: "tool", name: "svar" } }),
+      body: JSON.stringify({ model: MODELL, max_tokens: 1500, system: lagSystem(besk?.verdi || STANDARD_BESKRIVELSE), messages: msgs, tools: [VERKTOY] }),
     });
     if (!r.ok) { console.error("Anthropic", r.status, await r.text()); await startBygg(); return svar(502, { feil: "Claude svarte ikke" }); }
     const j = await r.json();

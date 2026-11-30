@@ -157,6 +157,8 @@ struct RecordView: View {
     @State private var needsSummary = false
     @State private var summarizing = false
     @State private var summaryError: String?
+    @State private var confirmStop = false
+    @AppStorage("geminiModel") private var model = "gemini-flash-latest"
     @FocusState private var noteFocused: Bool
 
     var body: some View {
@@ -167,24 +169,24 @@ struct RecordView: View {
                         TextField("Tittel (lages automatisk)", text: $rec.session.title)
                             .textFieldStyle(.roundedBorder)
 
+                        // Start er stor her. Stopp ligger øverst i søylen og må bekreftes, så den ikke trykkes ved et uhell
+                        // mens Tor skriver notater (Tor 30.11.2026, se motelogg-ios/DESIGN.md).
                         HStack(spacing: 18) {
-                            Button {
-                                Task {
-                                    if rec.isRecording {
-                                        rec.stop()
-                                        needsSummary = true
-                                        trySummary()
-                                    } else {
-                                        rec.chunkSeconds = chunkSeconds
-                                        store.activeRecordingId = rec.session.id
-                                        await rec.start()
-                                    }
+                            if !rec.isRecording {
+                                Button { Task { await startRecording() } } label: {
+                                    Text("Start")
+                                        .font(.headline).foregroundStyle(.white)
+                                        .frame(width: 82, height: 82)
+                                        .background(Circle().fill(Color.red))
                                 }
-                            } label: {
-                                Text(rec.isRecording ? "Stopp" : "Start")
-                                    .font(.headline).foregroundStyle(.white)
+                                .accessibilityLabel("Start opptak")
+                            } else {
+                                Image(systemName: "waveform")
+                                    .font(.largeTitle)
+                                    .foregroundStyle(.red)
+                                    .symbolEffect(.variableColor.iterative, isActive: rec.isRecording)
                                     .frame(width: 82, height: 82)
-                                    .background(Circle().fill(Color.red))
+                                    .accessibilityHidden(true)
                             }
                             VStack(alignment: .leading) {
                                 Text(stamp(rec.elapsed)).font(.largeTitle.monospacedDigit().bold())
@@ -216,14 +218,40 @@ struct RecordView: View {
         .navigationTitle("Opptak")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(rec.isRecording)
-        .task {
-            if autostart && !rec.isRecording {
-                rec.chunkSeconds = chunkSeconds
-                store.activeRecordingId = rec.session.id
-                await rec.start()
+        .toolbar {
+            // Øverst i søylen: Stopp (med bekreftelse) og rask velger for språkmodell, som på nettappen.
+            if rec.isRecording {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { confirmStop = true } label: { Image(systemName: "stop.fill") }
+                        .tint(.red)
+                        .accessibilityLabel("Stopp opptaket")
+                        .confirmationDialog("Stoppe opptaket?", isPresented: $confirmStop, titleVisibility: .visible) {
+                            Button("Stopp og lag referat", role: .destructive) { stopRecording() }
+                            Button("Fortsett opptaket", role: .cancel) {}
+                        } message: {
+                            Text("Referatet lages når siste bit er transkribert.")
+                        }
+                }
             }
+            ToolbarItem(placement: .topBarTrailing) { ModelMenu(model: $model) }
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: rec.isRecording)
+        .task {
+            if autostart && !rec.isRecording { await startRecording() }
         }
         .onDisappear { if !rec.isRecording { store.activeRecordingId = nil } }
+    }
+
+    private func startRecording() async {
+        rec.chunkSeconds = chunkSeconds
+        store.activeRecordingId = rec.session.id
+        await rec.start()
+    }
+
+    private func stopRecording() {
+        rec.stop()
+        needsSummary = true
+        trySummary()
     }
 
     /// Oppsummer automatisk når opptaket er stoppet og siste bit er transkribert.
@@ -255,6 +283,7 @@ struct SessionDetail: View {
     @State private var noteText = ""
     @State private var summarizing = false
     @State private var summaryError: String?
+    @AppStorage("geminiModel") private var model = "gemini-flash-latest"
     @FocusState private var noteFocused: Bool
 
     private var binding: Binding<RecSession> {
@@ -276,7 +305,10 @@ struct SessionDetail: View {
             }
             NoteComposer(text: $noteText, anchor: $anchor, focused: $noteFocused, isLive: false) { addNote() }
         }
-        .toolbar { ShareLink(item: s.exportText) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { ModelMenu(model: $model) }
+            ToolbarItem(placement: .topBarTrailing) { ShareLink(item: s.exportText) }
+        }
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -468,6 +500,35 @@ struct SummaryView: View {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, x in Text("• " + x) }
             }
         }
+    }
+}
+
+// MARK: - Rask velger for språkmodell (øverst, som på nettappen)
+
+struct ModelMenu: View {
+    @Binding var model: String
+    @Environment(SessionStore.self) private var store
+
+    static let choices: [(id: String, name: String)] = [
+        ("gemini-flash-latest", "Gemini Flash (anbefalt)"),
+        ("gemini-3.5-flash", "Gemini 3.5 Flash"),
+        ("gemini-3-flash-preview", "Gemini 3 Flash (forhåndsvisning)"),
+        ("gemini-flash-lite-latest", "Gemini Flash-Lite (raskest)"),
+    ]
+
+    var body: some View {
+        Menu {
+            Picker("Språkmodell", selection: Binding(get: { model.isEmpty ? "gemini-flash-latest" : model },
+                                                     set: { model = $0; Task { await store.pushSettings() } })) {
+                ForEach(Self.choices, id: \.id) { Text($0.name).tag($0.id) }
+                if !Self.choices.contains(where: { $0.id == model }), !model.isEmpty {
+                    Text(model).tag(model)
+                }
+            }
+        } label: {
+            Image(systemName: "sparkles")
+        }
+        .accessibilityLabel("Språkmodell: \(Self.choices.first { $0.id == model }?.name ?? model)")
     }
 }
 

@@ -11,6 +11,7 @@ Skissene ligger i Claude Design: «Vaner – habittracker for Elisabeth (Android
   (som TestFlight). Den er JSON-nøkkelen til en tjenestekonto i Google Cloud med Google Play Android Developer API slått på,
   invitert i Play Console → Brukere og tillatelser med «Gi ut apper til testspor» for Vaner.
   Første versjon må lastes opp for hånd i Play Console. Uten hemmeligheten lages bare releasen.
+  Hemmeligheten ble lagt inn 30.11.2026.
 - Signering: opplastingsnøkkelen i hemmelighetene `ANDROID_KEYSTORE_B64` og `ANDROID_KEYSTORE_PASSWORD` (samme som Hjem, alias `hjem`).
   Google Play signerer selve appen (Play App Signing).
 - Versjonskoden settes fra `github.run_number`, så hver bygging kan lastes opp som en ny versjon. Endre `versionName` ved en ny versjon.

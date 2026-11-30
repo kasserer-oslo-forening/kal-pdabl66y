@@ -230,7 +230,7 @@ final class Store: ObservableObject {
         guard d != gammel else { return }
         d.oppdatert = .now
         guard let data = try? JSONEncoder().encode(d) else { return }
-        UserDefaults(suiteName: BudsjettWidgetData.gruppe)?.set(data, forKey: BudsjettWidgetData.nokkel)
+        BudsjettWidgetData.skriv(data)
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
@@ -245,8 +245,18 @@ struct BudsjettWidgetData: Codable, Equatable {
     var harData = false
     static let gruppe = "group.no.sparhell.budsjett"
     static let nokkel = "widget"
+    /// Lagres som fil i app-gruppa med filbeskyttelse og utenfor iCloud-sikkerhetskopien, som resten av appens data.
+    static var fil: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: gruppe)?.appendingPathComponent("widget.json")
+    }
+    static func skriv(_ data: Data) {
+        guard var f = fil else { return }
+        try? data.write(to: f, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var v = URLResourceValues(); v.isExcludedFromBackup = true
+        try? f.setResourceValues(v)
+    }
     static func les() -> BudsjettWidgetData {
-        guard let d = UserDefaults(suiteName: gruppe)?.data(forKey: nokkel),
+        guard let f = fil, let d = try? Data(contentsOf: f),
               let v = try? JSONDecoder().decode(BudsjettWidgetData.self, from: d) else { return BudsjettWidgetData() }
         return v
     }

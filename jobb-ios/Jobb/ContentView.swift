@@ -37,6 +37,7 @@ struct ContentView: View {
             if phase == .active {
                 JobbAlarm.removeAll()
                 store.refreshPhonebook()
+                store.refreshTPO()   // henter ferske TPO-data hvis du fortsatt er innlogget
                 store.wakeUp(after: Date().timeIntervalSince(backgroundSince ?? .distantPast))
             } else if phase == .background {
                 backgroundSince = Date()

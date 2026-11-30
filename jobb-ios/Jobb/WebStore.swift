@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UserNotifications
 
 /// Holder ett nettvindu per jobbside i live, så du kan hoppe mellom fanene
 /// uten at sidene lastes på nytt.
@@ -213,6 +214,7 @@ final class WebStore: NSObject, ObservableObject {
                         self.tpo = try TPOStore.save(json: json)
                         self.tpoStatus = "Lagret fra TPO \(TPOFormat.ago(Date()))"
                         self.tpoFetchedAt = Date()
+                        self.varsleTPOEndringer()
                     } catch {
                         self.tpoStatus = "Klarte ikke lese svaret fra TPO"
                     }
@@ -220,6 +222,35 @@ final class WebStore: NSObject, ObservableObject {
                     self.tpoStatus = "TPO: \(error.localizedDescription)"
                     self.tpoPending = true // prøv igjen når du har logget inn
                 }
+            }
+        }
+    }
+
+    /// Nye avvik mellom TPO og jobbkalenderen, og nye svar på henvendelser: varsling på telefonen.
+    func varsleTPOEndringer() {
+        guard let snap = tpo else { return }
+        let avvik = TPOAvvik.finn(snap, PrivateCalendar.load())
+        let svar = (snap.varselListe ?? []).map(TPOVarsel.fra).filter { $0.status != nil }
+        let d = UserDefaults.standard
+        let kjent = Set(d.stringArray(forKey: "tpo.varslet") ?? [])
+        let nyeAvvik = avvik.filter { !kjent.contains($0) }
+        let nyeSvar = svar.filter { !kjent.contains($0.id) }
+        d.set(Array(Array(kjent.union(avvik).union(svar.map(\.id))).suffix(300)), forKey: "tpo.varslet")
+        guard !nyeAvvik.isEmpty || !nyeSvar.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+            guard ok else { return }
+            if !nyeAvvik.isEmpty {
+                let c = UNMutableNotificationContent()
+                c.title = nyeAvvik.count == 1 ? "Endret tjeneste i TPO" : "\(nyeAvvik.count) endrede tjenester i TPO"
+                c.body = nyeAvvik.prefix(4).joined(separator: "\n")
+                center.add(UNNotificationRequest(identifier: "tpo-avvik-\(Date().timeIntervalSince1970)", content: c, trigger: nil))
+            }
+            for v in nyeSvar.prefix(3) {
+                let c = UNMutableNotificationContent()
+                c.title = "Henvendelse \(v.status?.lowercased() ?? "")"
+                c.body = v.tekst
+                center.add(UNNotificationRequest(identifier: "tpo-svar-\(v.id.hashValue)", content: c, trigger: nil))
             }
         }
     }

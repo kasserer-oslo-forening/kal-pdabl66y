@@ -11,6 +11,7 @@ struct TPOSnapshot: Codable {
     var dagsliste: [String: [TPORad]]
     var ledige: [TPODagsverk]
     var varsler: Int
+    var varselListe: [[String: String]]?
 
     var hentetDato: Date? { ISO8601DateFormatter.withFraction.date(from: hentet) ?? ISO8601DateFormatter().date(from: hentet) }
 }
@@ -121,15 +122,21 @@ struct TPOPage: View {
             List {
                 if let s = store.tpo {
                     Section {
-                        HStack {
-                            Image(systemName: "clock.arrow.circlepath")
-                            Text("Hentet \(TPOFormat.ago(s.hentetDato))")
-                            Spacer()
-                            if s.varsler > 0 { Text("\(s.varsler) varsler").foregroundStyle(.orange) }
+                        // Trykk for å logge inn på nytt og hente ferske data
+                        Button { showLogin = true } label: {
+                            HStack {
+                                Image(systemName: "clock.arrow.circlepath")
+                                Text("Hentet \(TPOFormat.ago(s.hentetDato))")
+                                Spacer()
+                                Text(isOld(s) ? "Hent nå" : "Oppdater").bold()
+                                Image(systemName: "chevron.right").font(.caption)
+                            }
+                            .font(.footnote)
+                            .foregroundStyle(isOld(s) ? Color.orange : Color.secondary)
                         }
-                        .font(.footnote)
-                        .foregroundStyle(isOld(s) ? Color.orange : Color.secondary)
                     }
+                    avvikSection(s)
+                    varselSection(s)
                     mineSection(s)
                     dagslisteSection(s)
                     ledigeSection(s)
@@ -178,6 +185,40 @@ struct TPOPage: View {
     private func isOld(_ s: TPOSnapshot) -> Bool {
         guard let d = s.hentetDato else { return true }
         return Date().timeIntervalSince(d) > 12 * 3600
+    }
+
+    @ViewBuilder private func avvikSection(_ s: TPOSnapshot) -> some View {
+        let avvik = TPOAvvik.finn(s, PrivateCalendar.load())
+        if !avvik.isEmpty {
+            Section {
+                ForEach(avvik, id: \.self) { a in
+                    Label(a, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.subheadline)
+                }
+            } header: {
+                Text("Endret i TPO – stemmer ikke med jobbkalenderen")
+            }
+        }
+    }
+
+    @ViewBuilder private func varselSection(_ s: TPOSnapshot) -> some View {
+        let liste = (s.varselListe ?? []).map(TPOVarsel.fra)
+        if !liste.isEmpty {
+            Section("Varsler og henvendelser") {
+                ForEach(liste.prefix(15)) { v in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            if let st = v.status {
+                                Text(st).font(.caption.bold()).padding(.horizontal, 6).padding(.vertical, 1)
+                                    .background((st == "Innvilget" ? Color.green : Color.red).opacity(0.25), in: Capsule())
+                            }
+                            Spacer()
+                            Text(v.dato).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text(v.tekst).font(.subheadline)
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder private func mineSection(_ s: TPOSnapshot) -> some View {
@@ -254,7 +295,20 @@ struct TPOPage: View {
     }
 
     @ViewBuilder private func ledigeSection(_ s: TPOSnapshot) -> some View {
+        let privat = PrivateCalendar.load()
+        let kommende = s.ledige.filter { $0.start >= TPOFormat.today() }.sorted { $0.start < $1.start }
         Section {
+            ForEach(kommende.prefix(8)) { v in
+                let r = LedigeKalender.vurder(v, snap: s, privat: privat)
+                HStack {
+                    Image(systemName: r.nivaa == .passer ? "checkmark.circle.fill" : r.nivaa == .krasj ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(r.nivaa == .passer ? Color.green : r.nivaa == .krasj ? Color.red : Color.orange)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(TPOFormat.dayLabel(String(v.start.prefix(10)))) · dv \(v.id)").font(.subheadline.bold())
+                        Text("\(v.fra) \(TPOFormat.hm(v.start))–\(v.til) \(TPOFormat.hm(v.slutt)) · \(r.tekst)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
             NavigationLink {
                 LedigeKalender(snap: s)
             } label: {
@@ -321,15 +375,15 @@ struct LedigeKalender: View {
     let snap: TPOSnapshot
     @State private var privat = PrivateCalendar.load()
     @State private var valgt = TPOFormat.today()
+    @State private var visDag = false
 
-    private var mineDV: [(id: String, s: Date, e: Date)] {
-        snap.mine.flatMap { d in d.dagsverk.compactMap { v in
+    func vurder(_ v: TPODagsverk) -> LedigVurdering { Self.vurder(v, snap: snap, privat: privat) }
+
+    static func vurder(_ v: TPODagsverk, snap: TPOSnapshot, privat: PrivateCalendar?) -> LedigVurdering {
+        let mineDV: [(id: String, s: Date, e: Date)] = snap.mine.flatMap { d in d.dagsverk.compactMap { v in
             guard let s = TPOTime.date(v.start), let e = TPOTime.date(v.slutt) else { return nil }
             return (v.id, s, e)
         } }
-    }
-
-    func vurder(_ v: TPODagsverk) -> LedigVurdering {
         guard let s = TPOTime.date(v.start), let e = TPOTime.date(v.slutt) else { return .init(nivaa: .advarsel, tekst: "Ukjent tid") }
         for m in mineDV {
             if s < m.e && e > m.s { return .init(nivaa: .krasj, tekst: "Krasjer med dagsverk \(m.id)") }
@@ -350,81 +404,54 @@ struct LedigeKalender: View {
         return .init(nivaa: .passer, tekst: "Passer")
     }
 
-    private var dager: [Date] {
-        let cal = TPOTime.cal
-        let today = cal.startOfDay(for: Date())
-        let start = cal.date(from: cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: today))!
-        let end = cal.date(byAdding: .day, value: 32, to: today)!
-        var d = start, out: [Date] = []
-        while d < end || cal.component(.weekday, from: d) != 2 { out.append(d); d = cal.date(byAdding: .day, value: 1, to: d)! }
-        return out
+    /// Det som står på en dag i kalenderen
+    private func items(_ day: Date) -> [JKItem] {
+        let key = TPOTime.ymd(day)
+        let cal = JK.cal
+        let dayStart = cal.startOfDay(for: day), dayEnd = JK.add(.day, 1, dayStart)
+        var out: [JKItem] = []
+        for e in privat?.visibleEvents ?? [] where e.start < dayEnd && e.end > dayStart {
+            if !e.allDay && e.end.timeIntervalSince(e.start) < 20 * 3600 && TPOTime.ymd(e.start) != key { continue }
+            out.append(JKItem(id: "p-" + e.id, title: e.title, start: e.start, end: e.end, allDay: e.allDay,
+                              color: privat?.color(e.calendarKey) ?? .gray, kind: .privat))
+        }
+        if let m = snap.mine.first(where: { $0.dato == key }) {
+            for v in m.dagsverk {
+                guard let s = TPOTime.date(v.start), let e = TPOTime.date(v.slutt) else { continue }
+                out.append(JKItem(id: "dv-\(v.id)-\(v.start)", title: "Dv \(v.id) \(TPOTime.hm(s))", start: s, end: e, allDay: false,
+                                  color: Color(red: 0.0, green: 0.55, blue: 0.75), kind: .dagsverk))
+            }
+        }
+        let ledige = snap.ledige.filter { $0.start.hasPrefix(key) }
+        if !ledige.isEmpty {
+            let ok = ledige.contains { vurder($0).nivaa == .passer }
+            out.append(JKItem(id: "l-" + key, title: "\(ledige.count) ledig", start: dayStart.addingTimeInterval(12 * 3600), end: dayStart.addingTimeInterval(13 * 3600),
+                              allDay: false, color: ok ? .green : .gray, kind: .ledig))
+        }
+        return out.sorted { ($0.kind == .dagsverk ? 0 : $0.kind == .ledig ? 1 : 2, $0.start) < ($1.kind == .dagsverk ? 0 : $1.kind == .ledig ? 1 : 2, $1.start) }
     }
 
     var body: some View {
-        let cal = TPOTime.cal
-        let weeks = stride(from: 0, to: dager.count, by: 7).map { Array(dager[$0..<min($0 + 7, dager.count)]) }
-        ScrollView {
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    Text("Uke").frame(width: 30)
-                    ForEach(["ma", "ti", "on", "to", "fr", "lø", "sø"], id: \.self) { Text($0).frame(maxWidth: .infinity) }
-                }
-                .font(.caption2.bold()).foregroundStyle(.secondary).padding(.vertical, 4)
-                ForEach(weeks, id: \.first) { w in
-                    HStack(spacing: 0) {
-                        Text("\(cal.component(.weekOfYear, from: w[0]))").font(.caption2).foregroundStyle(.secondary).frame(width: 30)
-                        ForEach(w, id: \.self) { d in dagCelle(d) }
+        JKMonthView(items: items) { d in valgt = TPOTime.ymd(d); visDag = true }
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear { privat = PrivateCalendar.load() }
+            .sheet(isPresented: $visDag) {
+                NavigationStack {
+                    ScrollView {
+                        dagDetalj.padding(.horizontal, 16).padding(.top, 8)
+                        if privat == nil {
+                            Text("Fant ingen private avtaler. Åpne Almanakk én gang, så kan Jobb se kalenderen din.")
+                                .font(.footnote).foregroundStyle(.secondary).padding()
+                        } else if let p = privat {
+                            Text("Private avtaler fra Almanakk, hentet \(TPOFormat.ago(p.updated)).")
+                                .font(.footnote).foregroundStyle(.secondary).padding()
+                        }
                     }
-                    Divider()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { visDag = false } } }
                 }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
-            .padding(.horizontal, 6)
-            dagDetalj.padding(.horizontal, 12).padding(.top, 10)
-            if privat == nil {
-                Text("Fant ingen private avtaler. Åpne Almanakk én gang, så kan Jobb se kalenderen din.")
-                    .font(.footnote).foregroundStyle(.secondary).padding()
-            } else if let p = privat {
-                Text("Private avtaler fra Almanakk, hentet \(TPOFormat.ago(p.updated)).")
-                    .font(.footnote).foregroundStyle(.secondary).padding()
-            }
-        }
-        .navigationTitle("Ledige tjenester")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { privat = PrivateCalendar.load() }
-    }
-
-    @ViewBuilder private func dagCelle(_ d: Date) -> some View {
-        let key = TPOTime.ymd(d)
-        let mine = snap.mine.first { $0.dato == key }
-        let ledige = snap.ledige.filter { $0.start.hasPrefix(key) }
-        let priv = (privat?.visibleEvents ?? []).filter { TPOTime.ymd($0.start) == key }
-        let past = key < TPOFormat.today()
-        Button { valgt = key } label: {
-            VStack(spacing: 2) {
-                Text("\(TPOTime.cal.component(.day, from: d))")
-                    .font(.subheadline.weight(key == TPOFormat.today() ? .heavy : .regular))
-                    .foregroundStyle(key == TPOFormat.today() ? Color.orange : Color.primary)
-                if let v = mine?.dagsverk.first {
-                    Text(v.id).font(.system(size: 9, weight: .bold)).lineLimit(1)
-                        .padding(.horizontal, 3).background(Color.blue.opacity(0.25), in: RoundedRectangle(cornerRadius: 3))
-                } else if mine?.fri == true {
-                    Text("fri").font(.system(size: 9)).foregroundStyle(.secondary)
-                } else { Text(" ").font(.system(size: 9)) }
-                if !ledige.isEmpty {
-                    let ok = ledige.contains { vurder($0).nivaa == .passer }
-                    Text("\(ledige.count) ledig").font(.system(size: 9, weight: .bold)).lineLimit(1)
-                        .padding(.horizontal, 3)
-                        .background((ok ? Color.green : Color.gray).opacity(0.35), in: RoundedRectangle(cornerRadius: 3))
-                } else { Text(" ").font(.system(size: 9)) }
-                HStack(spacing: 2) {
-                    ForEach(priv.prefix(3)) { e in Circle().fill(privat?.color(e.calendarKey) ?? .gray).frame(width: 5, height: 5) }
-                }.frame(height: 5)
-            }
-            .frame(maxWidth: .infinity, minHeight: 62)
-            .background(valgt == key ? Color.orange.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-            .opacity(past ? 0.4 : 1)
-        }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder private var dagDetalj: some View {
@@ -469,5 +496,68 @@ struct LedigeKalender: View {
             Text("Søk på ledige tjenester gjør du i TPO.").font(.footnote).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+
+// MARK: - Varsler fra TPO (henvendelser o.l.)
+
+struct TPOVarsel: Identifiable {
+    var id: String
+    var tekst: String
+    var dato: String
+    var status: String?   // «Innvilget» / «Avslått»
+
+    static func fra(_ felt: [String: String]) -> TPOVarsel {
+        func finn(_ re: String) -> String? { felt.first { $0.key.range(of: re, options: [.regularExpression, .caseInsensitive]) != nil }?.value }
+        let tekst = finn("title|subject|message|text|descr|content|body") ?? felt.values.max(by: { $0.count < $1.count }) ?? ""
+        let dato = finn("date|time|created") ?? ""
+        let alt = felt.values.joined(separator: " ")
+        let status = alt.range(of: "avsl[aå]tt|avvist|rejected|denied", options: [.regularExpression, .caseInsensitive]) != nil ? "Avslått"
+            : alt.range(of: "innvilget|godkjent|approved|granted|accepted", options: [.regularExpression, .caseInsensitive]) != nil ? "Innvilget" : nil
+        return TPOVarsel(id: felt.sorted { $0.key < $1.key }.map { $0.value }.joined(separator: "|"), tekst: tekst, dato: dato, status: status)
+    }
+}
+
+// MARK: - Avvik mellom TPO og jobbkalenderen
+
+enum TPOAvvik {
+    /// Sammenligner dagsverkene i TPO med jobbkalenderen (kalenderen fra Almanakk med «jobb» i navnet)
+    /// for dagene Almanakk har hentet. Gir én linje per dag som ikke stemmer.
+    static func finn(_ snap: TPOSnapshot, _ privat: PrivateCalendar?) -> [String] {
+        guard let p = privat else { return [] }
+        let jobbKeys = Set(p.calendars.filter { $0.name.range(of: "jobb", options: .caseInsensitive) != nil }.map(\.key))
+        guard !jobbKeys.isEmpty else { return [] }
+        let jobb = p.events.filter { jobbKeys.contains($0.calendarKey) && !$0.allDay }
+        guard let sisteDag = p.events.map(\.start).max() else { return [] }
+        let fra = TPOFormat.today(), til = TPOTime.ymd(sisteDag)
+        var ut: [String] = []
+        for d in snap.mine where d.dato >= fra && d.dato <= til {
+            let kal = jobb.filter { TPOTime.ymd($0.start) == d.dato }.sorted { $0.start < $1.start }
+            let dv = d.dagsverk.compactMap { v -> (TPODagsverk, Date, Date)? in
+                guard let s = TPOTime.date(v.start), let e = TPOTime.date(v.slutt) else { return nil }
+                return (v, s, e)
+            }
+            let dag = TPOFormat.dayLabel(d.dato)
+            let kalTxt = kal.map { "\($0.title) \(TPOTime.hm($0.start))–\(TPOTime.hm($0.end))" }.joined(separator: ", ")
+            if dv.isEmpty {
+                if !kal.isEmpty {
+                    let tpo = d.fri ? "fri" + (d.kode.isEmpty ? "" : " (\(d.kode))") : (d.kode.isEmpty ? d.type : d.kode)
+                    ut.append("\(dag): TPO sier \(tpo), kalenderen har \(kalTxt)")
+                }
+                continue
+            }
+            if kal.isEmpty {
+                ut.append("\(dag): ny tjeneste i TPO – " + dv.map { "dagsverk \($0.0.id) \(TPOTime.hm($0.1))–\(TPOTime.hm($0.2))" }.joined(separator: ", ") + " (ikke i kalenderen)")
+                continue
+            }
+            for (v, s, e) in dv {
+                let stemmer = kal.contains { abs($0.start.timeIntervalSince(s)) < 90 && abs($0.end.timeIntervalSince(e)) < 90 }
+                if !stemmer {
+                    ut.append("\(dag): dagsverk \(v.id) er \(TPOTime.hm(s))–\(TPOTime.hm(e)) i TPO, kalenderen har \(kalTxt)")
+                }
+            }
+        }
+        return ut
     }
 }

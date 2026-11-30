@@ -80,8 +80,18 @@ return (async () => {
     ledige = [...pubDoc.getElementsByTagName('duty')].map(duty);
   } catch (e) { /* ikke kritisk */ }
 
-  let varsler = 0;
-  try { varsler = (await svc('get-user-web-notifications', { start_idx: '1', end_idx: '50' })).getElementsByTagName('notification').length; } catch (e) { }
+  // Varsler (bl.a. svar på henvendelser: innvilget/avslått). Leser alle feltene i hvert varsel.
+  let varsler = 0, varselListe = [];
+  try {
+    const nd = await svc('get-user-web-notifications', { start_idx: '1', end_idx: '50' });
+    const ns = [...nd.getElementsByTagName('notification')];
+    varsler = ns.length;
+    varselListe = ns.map((n) => {
+      const o = {};
+      for (const c of n.getElementsByTagName('*')) if (!c.children.length && c.textContent.trim()) o[c.tagName] = c.textContent.trim();
+      return o;
+    });
+  } catch (e) { }
 
-  return JSON.stringify({ hentet: new Date().toISOString(), bruker: user, base, mine, dagsliste, ledige, varsler });
+  return JSON.stringify({ hentet: new Date().toISOString(), bruker: user, base, mine, dagsliste, ledige, varsler, varselListe });
 })();

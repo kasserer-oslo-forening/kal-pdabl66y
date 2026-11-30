@@ -345,7 +345,9 @@ private struct MessageCard: View {
         if let message {
             VStack(alignment: .leading, spacing: 10) {
                 if let invitation {
-                    InvitationCard(invitation: invitation) {
+                    InvitationCard(invitation: invitation, onRespond: { response in
+                        try await InvitationReply.send(invitation, response: response, item: item, accounts: accounts)
+                    }) {
                         addingEvent = EventDraft(title: invitation.title, start: invitation.start,
                                                  end: invitation.allDay ? max(invitation.start, invitation.end.addingTimeInterval(-86400)) : invitation.end,
                                                  allDay: invitation.allDay, location: invitation.location ?? "",
@@ -487,7 +489,12 @@ private extension String {
 
 private struct InvitationCard: View {
     let invitation: Invitation
+    let onRespond: (Invitation.Response) async throws -> Void
     let onAdd: () -> Void
+
+    @State private var response: Invitation.Response?
+    @State private var sending: Invitation.Response?
+    @State private var error: String?
 
     private static let day: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "EEEE d. MMMM"; return f
@@ -500,6 +507,29 @@ private struct InvitationCard: View {
         let day = Self.day.string(from: invitation.start).capitalizedFirst
         if invitation.allDay { return day + " (hele dagen)" }
         return "\(day), \(Self.time.string(from: invitation.start))–\(Self.time.string(from: invitation.end))"
+    }
+
+    private func color(_ choice: Invitation.Response) -> Color {
+        switch choice {
+        case .accepted: return .green
+        case .tentative: return .orange
+        case .declined: return .red
+        }
+    }
+
+    private func respond(_ choice: Invitation.Response) {
+        guard choice != response else { return }
+        sending = choice
+        error = nil
+        Task {
+            do {
+                try await onRespond(choice)
+                withAnimation(.snappy) { response = choice }
+            } catch {
+                self.error = "Svaret ble ikke sendt: " + MailStore.describe(error)
+            }
+            sending = nil
+        }
     }
 
     var body: some View {
@@ -526,6 +556,45 @@ private struct InvitationCard: View {
                     }
                 }
             }
+            if invitation.canReply {
+                // Svar arrangøren (som Mail/Spark): Ja / Kanskje / Nei
+                HStack(spacing: 8) {
+                    ForEach(Invitation.Response.allCases, id: \.self) { choice in
+                        Button {
+                            respond(choice)
+                        } label: {
+                            ZStack {
+                                Text(choice.title).opacity(sending == choice ? 0 : 1)
+                                if sending == choice { ProgressView() }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .tint(response == choice ? color(choice) : .secondary)
+                        .overlay {
+                            if response == choice {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(color(choice), lineWidth: 2)
+                            }
+                        }
+                        .disabled(sending != nil)
+                        .accessibilityLabel("Svar \(choice.title)")
+                        .accessibilityAddTraits(response == choice ? .isSelected : [])
+                    }
+                }
+                if let response {
+                    Label("Du har svart \(response.title.lowercased()). Arrangøren har fått beskjed.",
+                          systemImage: "checkmark.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if let error {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
             if !invitation.isCancelled {
                 Button(action: onAdd) {
                     Label("Legg i kalender", systemImage: "calendar.badge.plus")
@@ -535,6 +604,8 @@ private struct InvitationCard: View {
                 .controlSize(.large)
             }
         }
+        .onAppear { response = invitation.savedResponse }
+        .sensoryFeedback(.success, trigger: response)
         .padding(12)
         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }

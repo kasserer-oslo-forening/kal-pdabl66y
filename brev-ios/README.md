@@ -105,3 +105,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Møteinvitasjoner** (.ics) vises som et kort med tittel, tid, sted og arrangør, og knappen «Legg i kalender».
 - **Vedlegg** vises som store rader med ikon etter filtype, navn og størrelse.
 - Bilder som ligger inne i e-posten (cid:), vises nå.
+
+## Svare på invitasjoner (0.18)
+- Invitasjonskortet har knappene **Ja**, **Kanskje** og **Nei**. Trykk, så sender Brev et kalendersvar (iMIP, METHOD:REPLY) til arrangøren, slik Mail, Outlook og Google Kalender gjør. Arrangørens kalender oppdaterer svaret ditt automatisk.
+- Svaret sendes som adressen invitasjonen gikk til (for eksempel tor@sparhell.no), fra «Svar og send fra»-kontoen.
+- Valget ditt huskes på telefonen og vises i kortet. Du kan ombestemme deg og trykke et annet svar.
+- «Legg i kalender» legger møtet i din egen kalender. Det skjer ikke av seg selv når du svarer Ja.

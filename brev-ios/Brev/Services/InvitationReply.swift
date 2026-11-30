@@ -1,0 +1,37 @@
+import Foundation
+import SwiftMail
+
+/// Svarer på en møteinvitasjon: sender en kalender-e-post (METHOD:REPLY) til arrangøren, slik
+/// Mail, Outlook og Google Kalender gjør. Arrangørens kalender oppdaterer svaret ditt automatisk.
+@MainActor
+enum InvitationReply {
+    static func send(_ invitation: Invitation, response: Invitation.Response,
+                     item: MailItem, accounts: AccountStore) async throws {
+        guard let organizer = invitation.organizerEmail, invitation.canReply,
+              let account = accounts.account(item.accountID) else { return }
+        let sending = accounts.sendingAccount(for: account.id) ?? account
+
+        // Svar som den adressen invitasjonen faktisk ble sendt til (f.eks. tor@sparhell.no)
+        let own = Set(accounts.accounts.map { $0.email.lowercased() } + [sending.email.lowercased()])
+        let received = MailItem.all(item.info.toAddresses + item.info.ccAddresses).map { $0.address.lowercased() }
+        let attendee = invitation.attendees.first { own.contains($0) }
+            ?? invitation.attendees.first { received.contains($0) }
+            ?? sending.email.lowercased()
+
+        let name = sending.displayName.isEmpty ? attendee : sending.displayName
+        let ics = invitation.replyICS(response: response, attendee: attendee, name: name)
+        let email = Email(
+            sender: EmailAddress(name: sending.displayName.isEmpty ? nil : sending.displayName, address: sending.email),
+            recipients: [EmailAddress(address: organizer)],
+            subject: "\(response.subjectPrefix): \(invitation.title)",
+            textBody: "\(name) har \(response.verb) invitasjonen «\(invitation.title)».",
+            attachments: [Attachment(filename: "invite.ics",
+                                     mimeType: "text/calendar; method=REPLY; charset=UTF-8",
+                                     data: Data(ics.utf8))]
+        )
+        let service = MailService(account: sending)
+        try await service.send(email)
+        await service.disconnect()
+        invitation.saveResponse(response)
+    }
+}

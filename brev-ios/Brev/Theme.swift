@@ -29,6 +29,50 @@ enum Theme {
         Color(red: 0.55, green: 0.60, blue: 0.68)
     ]
 
+    // MARK: Skrift
+
+    /// Skrifttype i appen (Innstillinger → Utseende → Skrift). Standard er som Spark: systemskriften
+    /// med roligere tykkelse – halvfet avsender, vanlig emne og forhåndsvisning.
+    enum FontStyle: String, CaseIterable, Identifiable {
+        case spark, apple, rounded, serif, light
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .spark: return "Som Spark"
+            case .apple: return "Som Apple Mail"
+            case .rounded: return "Avrundet"
+            case .serif: return "Serif (New York)"
+            case .light: return "Lett"
+            }
+        }
+        var design: Font.Design {
+            switch self {
+            case .rounded: return .rounded
+            case .serif: return .serif
+            default: return .default
+            }
+        }
+        /// Avsender i ulest e-post
+        var nameWeight: Font.Weight {
+            switch self {
+            case .light: return .medium
+            default: return .semibold
+            }
+        }
+        /// Emne i ulest e-post
+        var subjectWeight: Font.Weight {
+            switch self {
+            case .apple: return .medium
+            case .light: return .light
+            default: return .regular
+            }
+        }
+        /// Lest e-post
+        var readWeight: Font.Weight { self == .light ? .light : .regular }
+    }
+
+    static let fontStyleKey = "brev.fontStyle"
+
     // MARK: Mørk modus
 
     /// Hvilken mørk bakgrunn Brev bruker (Innstillinger → Utseende). Standard er grå som i Spark.

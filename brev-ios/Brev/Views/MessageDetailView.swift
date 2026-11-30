@@ -350,7 +350,9 @@ private struct MessageCard: View {
                         try await InvitationReply.send(invitation, response: response, item: item, accounts: accounts)
                         // Ja/Kanskje legger møtet i kalenderen med en gang, Nei tar det bort igjen
                         do {
-                            switch try await calendar.applyInvitation(invitation, response: response, sourceItemID: item.id) {
+                            switch try await calendar.applyInvitation(invitation, response: response, sourceItemID: item.id,
+                                                                  accountID: item.accountID,
+                                                                  attendee: InvitationReply.attendee(for: invitation, item: item, accounts: accounts)) {
                             case .added(let name): return "Lagt i kalenderen «\(name)»."
                             case .alreadyThere(let name): return "Står allerede i kalenderen «\(name)»."
                             case .removed(let name): return "Tatt ut av kalenderen «\(name)»."

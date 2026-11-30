@@ -10,6 +10,7 @@ struct BrevApp: App {
     @StateObject private var weather: WeatherStore
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Theme.darkStyleKey) private var darkStyle = Theme.DarkStyle.spark.rawValue
+    @AppStorage(Theme.fontStyleKey) private var fontStyle = Theme.FontStyle.spark.rawValue
 
     init() {
         let store = AccountStore()
@@ -37,6 +38,7 @@ struct BrevApp: App {
                 .tint(Theme.accent)
                 .preferredColorScheme(colorScheme)
                 .background(Theme.background.ignoresSafeArea())
+                .fontDesign((Theme.FontStyle(rawValue: fontStyle) ?? .spark).design)
                 .id(darkStyle)   // tegner på nytt med den valgte mørke bakgrunnen
         }
         .onChange(of: scenePhase) { _, phase in

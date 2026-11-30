@@ -117,3 +117,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Innboksen har ikke lenger avatarer, kontoprikker eller streker mellom e-postene. Ulest vises med blå prikk.
 - Sidemenyen har hvite symboler på grått glass og blå «Skriv ny», som Spark.
 - Søk: hvor det søkes og antall treff står på én kompakt linje, uten månedsskiller i treffene. **X** øverst i sidemenyen avslutter søket og går tilbake til innboksen.
+
+## Kalender for invitasjoner, luft og skrift (0.20)
+- Møtet legges i kalenderen invitasjonen kom til: kalenderen med samme id som den inviterte adressen (Googles hovedkalender heter det samme som e-postadressen), ellers hovedkalenderen til kontoen e-posten kom til. Standardkalenderen brukes bare hvis ingen av dem finnes.
+- Mer luft til venstre i innboksen: blå prikk i margen og teksten litt inn, som Spark.
+- Innstillinger → Utseende → **Skrift**: Som Spark (standard), Som Apple Mail, Avrundet, Serif (New York) og Lett. Spark bruker systemskriften med roligere tykkelse (halvfet avsender, vanlig emne).

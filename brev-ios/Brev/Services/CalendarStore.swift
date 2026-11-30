@@ -333,7 +333,8 @@ final class CalendarStore: ObservableObject {
     }
 
     /// Ja/Kanskje: legg møtet i standardkalenderen (én gang). Nei: ta bort det Brev la inn.
-    func applyInvitation(_ inv: Invitation, response: Invitation.Response, sourceItemID: String) async throws -> InvitationResult {
+    func applyInvitation(_ inv: Invitation, response: Invitation.Response, sourceItemID: String,
+                         accountID: UUID, attendee: String) async throws -> InvitationResult {
         let key = "brev.rsvp.event." + (inv.uid ?? inv.title + "\(inv.start.timeIntervalSince1970)")
         let stored = UserDefaults.standard.string(forKey: key)
 
@@ -358,7 +359,15 @@ final class CalendarStore: ObservableObject {
         }) {
             return .alreadyThere(calendar(existing.calendarKey)?.name ?? "kalenderen")
         }
-        guard let target = defaultCalendar else { throw CalendarAPIError.server("ingen kalender å legge møtet i") }
+        // Samme kalender som invitasjonen kom til (Tor 30.11): kalenderen med invitert adresse som id
+        // (Googles hovedkalender heter det samme som e-postadressen), ellers hovedkalenderen til
+        // kontoen e-posten kom til, og først til sist standardkalenderen.
+        let address = attendee.lowercased()
+        let target = writableCalendars.first { $0.calendarID.lowercased() == address }
+            ?? writableCalendars.first { $0.accountID == accountID && $0.primary }
+            ?? writableCalendars.first { $0.accountID == accountID }
+            ?? defaultCalendar
+        guard let target else { throw CalendarAPIError.server("ingen kalender å legge møtet i") }
         let end = inv.allDay ? max(inv.start, inv.end.addingTimeInterval(-86400)) : inv.end
         let draft = EventDraft(title: inv.title, start: inv.start, end: end, allDay: inv.allDay,
                                location: inv.location ?? "", notes: inv.notes ?? "", sourceItemID: sourceItemID)

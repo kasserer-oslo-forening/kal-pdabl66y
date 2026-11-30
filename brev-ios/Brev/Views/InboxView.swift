@@ -283,6 +283,8 @@ struct InboxView: View {
         .modifier(DirectSwipe(enabled: settings.directSwipe,
                               left: settings.swipeLeftFirst,
                               right: settings.swipeRightFirst,
+                              // Luft til venstre for blå prikk og tekst, som Spark (Tor 30.11)
+                              insets: EdgeInsets(top: 10, leading: 32, bottom: 10, trailing: 14),
                               perform: { perform($0, on: item) }))
         .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeLeftFirst != .none) {
             if !settings.directSwipe {
@@ -790,6 +792,8 @@ struct MessageRow: View {
     var task: GjorelisteAPI.LinkedTask?
 
     private var personName: String { showRecipient ? item.recipientName : item.senderName }
+    @AppStorage(Theme.fontStyleKey) private var fontStyle = Theme.FontStyle.spark.rawValue
+    private var style: Theme.FontStyle { Theme.FontStyle(rawValue: fontStyle) ?? .spark }
 
     var body: some View {
         // Uten avatar og kontoprikk, som Spark (Tor 30.11): bare blå prikk for ulest
@@ -797,7 +801,7 @@ struct MessageRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(personName)
-                        .font(.body.weight(item.isSeen ? .regular : .semibold))
+                        .font(.body.weight(item.isSeen ? style.readWeight : style.nameWeight))
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     if let task {
@@ -822,7 +826,7 @@ struct MessageRow: View {
                     }
                 }
                 Text(item.subject)
-                    .font(.subheadline.weight(item.isSeen ? .regular : .medium))
+                    .font(.subheadline.weight(item.isSeen ? style.readWeight : style.subjectWeight))
                     .foregroundStyle(item.isSeen ? Color.secondary : Color.primary)
                     .lineLimit(1)
                 Text(item.preview ?? " ")
@@ -834,7 +838,7 @@ struct MessageRow: View {
         }
         .overlay(alignment: .leading) {
             if !item.isSeen {
-                Circle().fill(Theme.unreadDot).frame(width: 8, height: 8).offset(x: -11)
+                Circle().fill(Theme.unreadDot).frame(width: 9, height: 9).offset(x: -19)
             }
         }
         .contentShape(Rectangle())

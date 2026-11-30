@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var settings: SettingsStore
     @AppStorage(Theme.darkStyleKey) private var darkStyle = Theme.DarkStyle.spark.rawValue
+    @AppStorage(Theme.fontStyleKey) private var fontStyle = Theme.FontStyle.spark.rawValue
     @EnvironmentObject var calendar: CalendarStore
     @Environment(\.dismiss) private var dismiss
     @State private var adding: Account?
@@ -141,6 +142,15 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    Picker("Skrift", selection: $fontStyle) {
+                        ForEach(Theme.FontStyle.allCases) { style in
+                            Text(style.title)
+                                .fontDesign(style.design)
+                                .fontWeight(style.subjectWeight)
+                                .tag(style.rawValue)
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
                 } header: {
                     Text("Utseende")
                 }

@@ -19,6 +19,8 @@ Hjem har også en Android-app i `hjem-android/` (workflow `hjem-android.yml`, AP
 
 Vaner (habittracker for Elisabeth) er bare Android: `vaner-android/`, pakkenavn `no.sparhell.vaner`, workflow `vaner-android.yml` (AAB som GitHub-release `vaner-android`, lastes opp i Google Play Console → Intern testing).
 
+**Elisabeths data er hellige (Tor 30.11.2026):** Vis aldri Tor (eller andre) noe av Elisabeths data i Vaner: vaner, avkryssinger, chatmeldinger, skjermbilder eller e-post. Les ikke `vaner_data` eller tekst/bilde i `vaner_meldinger` for å vise det til Tor. Vil Tor se hvordan appen ser ut, bruk skjermbildene med oppdiktede data fra workflowen `vaner-skjermbilder.yml` (release `vaner-skjermbilder`, testen `vaner-android/app/src/test/.../Skjermbilder.kt`).
+
 `novrlf4snrcbjik7bnan/` er turnusfiler (.ics) med en hemmelig mappesti. Ikke endre navnet og ikke lenk til den.
 
 **Gjøreliste: iPhone-appen og nettsiden skal alltid være like** i funksjoner og design (Tor 29.11.2026). Endrer du den ene, endrer du den andre i samme omgang.

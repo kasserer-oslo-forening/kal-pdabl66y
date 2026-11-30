@@ -10,7 +10,7 @@ Skriptet feiler aldri bygget: går noe galt, skrives en advarsel og bygget forts
 import datetime as dt, json, os, sys, time, urllib.request
 
 TERSKEL = 3
-FERSKE_TIMER = 2
+FERSKE_TIMER = 1  # Tor 1.12.2026: 1 time (var 2)
 TYPER = {"DEVELOPMENT", "IOS_DEVELOPMENT", "MAC_APP_DEVELOPMENT"}
 API = "https:" + "//api.appstoreconnect.apple.com/v1"
 

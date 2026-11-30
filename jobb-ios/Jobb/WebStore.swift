@@ -5,7 +5,10 @@ import WebKit
 /// uten at sidene lastes på nytt.
 @MainActor
 final class WebStore: NSObject, ObservableObject {
-    @Published var selected: Site = .dagsverk
+    @Published var selected: Site = .dagsverk {
+        // GTPS: vis hvor loket er nå hver gang fanen åpnes, ikke der det var sist
+        didSet { if selected == .gtps, oldValue != .gtps { views[.gtps]?.evaluateJavaScript("window.__jobbVisLok && window.__jobbVisLok()", in: nil, in: .page, completionHandler: nil) } }
+    }
     @Published var loading: [Site: Bool] = [:]
     @Published var phonebookCount: Int = Phonebook.load().count
 
@@ -70,6 +73,11 @@ final class WebStore: NSObject, ObservableObject {
 
     func goHome(_ site: Site) {
         if site.topasView != nil { return refreshTopas(site, fallback: site.home) }
+        // FIDO: til ruta for toget ditt, ikke startsiden (skiftemodus brukes nesten bare på Alnabru)
+        if site == .fido, let url = fidoRouteURL() {
+            fidoUserNavigated = false
+            return view(for: site).load(URLRequest(url: url))
+        }
         view(for: site).load(URLRequest(url: site.home))
     }
     func reload(_ site: Site) {
@@ -88,6 +96,22 @@ final class WebStore: NSObject, ObservableObject {
             }
         }
     }
+    /// Ruta i FIDO for toget du kjører nå eller skal kjøre.
+    func fidoRouteURL() -> URL? {
+        guard let t = nextTrains.first else { return nil }
+        let p = t.date.split(separator: "-")
+        guard p.count == 3 else { return nil }
+        return URL(string: "https://fido.banenor.no/Rolle/Rute/\(p[2]).\(p[1]).\(p[0])/\(t.id)")
+    }
+
+    /// Fortell FIDO-drakten hvilket tog som er ditt, så togfeltet i søket ikke står med et gammelt nummer.
+    func fillFIDOTrain() {
+        guard let t = nextTrains.first, let v = views[.fido],
+              let d = try? JSONSerialization.data(withJSONObject: ["tog": t.id, "dato": t.date]),
+              let json = String(data: d, encoding: .utf8) else { return }
+        v.evaluateJavaScript("window.__jobbTog = \(json); window.__jobbFyllTog && window.__jobbFyllTog();", in: nil, in: .page, completionHandler: nil)
+    }
+
     func back(_ site: Site) { if view(for: site).canGoBack { view(for: site).goBack() } }
 
     /// Hent telefonlisten fra SharePoint (i SharePoint-fanen, der innloggingen er).
@@ -444,6 +468,7 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
                 }
             }
         }
+        if s == .fido { fillFIDOTrain() }
         if s == .tpo, isTPOLoggedIn(webView.url) {
             if tpoPending || (tpo?.hentetDato).map({ Date().timeIntervalSince($0) > 15 * 60 }) ?? true {
                 tpoPending = true

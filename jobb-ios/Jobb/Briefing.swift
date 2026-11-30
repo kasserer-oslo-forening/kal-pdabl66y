@@ -77,6 +77,7 @@ extension WebStore {
         guard !list.isEmpty else { return }
         let changed = list != nextTrains
         nextTrains = list
+        if changed { fillFIDOTrain() }
         if changed { runBriefing(force: true) }
     }
 

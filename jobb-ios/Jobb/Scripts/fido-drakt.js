@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FIDO-drakt
 // @description  Mobilvennlig utseende på FIDO (Bane NOR). Endrer bare utseendet – all henting og lagring skjer i FIDO selv.
-// @version      0.7.3
+// @version      0.8.0
 // @match        https://fido.banenor.no/*
 // @run-at       document-start
 // @noframes
@@ -303,6 +303,33 @@
     document.body.appendChild(b);
   }
 
+  // Togfeltet i «Hent rute»: fyll inn toget du kjører nå (appen setter window.__jobbTog),
+  // med riktig dag, så det ikke står igjen et gammelt nummer. Rører ikke feltet hvis du selv har
+  // skrevet i det, eller står i det.
+  let togSatt = '';
+  window.__jobbFyllTog = () => {
+    const w = window.__jobbTog;
+    const inp = document.querySelector('#tognr') || document.querySelector('.rutesoek.block input[type=number]');
+    if (!w || !w.tog || !inp || inp.dataset.jobbEgen === '1' || document.activeElement === inp) return;
+    const key = w.tog + '|' + w.dato;
+    if (inp.value === String(w.tog) && togSatt === key) return;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(inp, String(w.tog));
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    // Dagen: trykk «I dag» eller «I morgen» (de setter bare datoen)
+    const today = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+    const tomorrow = new Date(today.getTime() + 864e5);
+    const box = inp.closest('.rutesoek') || document;
+    const btn = [...box.querySelectorAll('input[type=button], button')].find((b) => {
+      const t = (b.value || b.textContent || '').trim().toLowerCase();
+      return (w.dato === iso(today) && t === 'i dag') || (w.dato === iso(tomorrow) && t === 'i morgen');
+    });
+    if (btn) btn.click();
+    togSatt = key;
+  };
+  document.addEventListener('input', (e) => { if (e.isTrusted && e.target && (e.target.id === 'tognr' || e.target.type === 'number')) e.target.dataset.jobbEgen = '1'; }, true);
+
   applyStyle();
   const init = () => {
     applyStyle();
@@ -312,7 +339,7 @@
     tagAnnouncements();
     // FIDO bygger om siden selv (Rediger, Ny rad, nytt tog): følg med og sett talltastatur på nye felt
     let queued = false;
-    new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; tuneInputs(); markEmpty(); tagAnnouncements(); }); }).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; tuneInputs(); markEmpty(); tagAnnouncements(); window.__jobbFyllTog(); }); }).observe(document.body, { childList: true, subtree: true });
   };
   document.addEventListener('change', () => setTimeout(tagAnnouncements, 50), true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

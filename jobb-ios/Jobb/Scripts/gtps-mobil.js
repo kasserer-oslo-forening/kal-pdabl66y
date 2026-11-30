@@ -24,6 +24,8 @@
     const wrapped = function () {
       const r = orig.apply(this, arguments);
       window.userInteracting = true;
+      // Første oppdatering på ett lok: sentrer på loket med regionzoom (sidens egen er for nær)
+      if (!wrapped.vist && !isAll()) { wrapped.vist = true; setTimeout(showLok, 50); }
       return r;
     };
     wrapped.__gm = true;
@@ -50,8 +52,26 @@
         return;
       }
     }
+    if (!isAll()) return showLok();
     if (window.bounds) m.fitBounds(window.bounds);
   }
+
+  // Vis loket midt i kartet med zoom som viser hele regionen (som Egersund–Flekkefjord),
+  // så du ser omtrent hvor det er. Kalles også av appen hver gang du åpner GTPS-fanen,
+  // slik at kartet viser hvor loket er nå – ikke der det var sist fanen var åpen.
+  const REGION_ZOOM = 9;
+  async function showLok() {
+    const m = window.map;
+    if (!m || !window.google || isAll() || !curId) return;
+    await loadVehicles();
+    const v = (vehicles || []).find((x) => x.id === curId);
+    if (!v || !v.lat || !v.lng) return;
+    window.userInteracting = true;
+    m.setCenter(new google.maps.LatLng(v.lat, v.lng));
+    m.setZoom(REGION_ZOOM);
+    if (typeof renderList === 'function') renderList();
+  }
+  window.__jobbVisLok = showLok;
 
   function setupMap() {
     const m = window.map;
@@ -245,6 +265,7 @@
         clearInterval(iv);
         stopAutoZoom();
         if (isAll()) setTimeout(fitAll, 1500);
+        else setTimeout(showLok, 2500);
       }
       else if (tries > 60) clearInterval(iv);
     }, 250);

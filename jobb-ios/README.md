@@ -82,3 +82,7 @@ Kjører toget en annen vei enn planlagt (for eksempel gamle Drammenbanen Sandvik
 
 ## Alarm
 Alarmfunksjonen er fjernet (30.11.2026). Appen sletter alarmer den har satt tidligere når den åpnes.
+
+## FIDO og GTPS
+- **FIDO:** trykker du på FIDO-fanen mens du står i den, åpnes ruta for toget ditt (ikke startsiden med skiftemodus). Togfeltet i «Hent rute» fylles med toget ditt, og «I dag»/«I morgen» velges etter dagen toget går. Skriver du selv i feltet, lar appen det være.
+- **GTPS:** hver gang du åpner GTPS-fanen, sentreres kartet på hvor loket er nå, med zoom som viser hele regionen (omtrent som Egersund–Flekkefjord). Knappen for å tilpasse kartet gjør det samme.

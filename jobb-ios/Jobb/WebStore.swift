@@ -24,6 +24,9 @@ final class WebStore: NSObject, ObservableObject {
     /// Koder og telefonnumre per sted (nøkkelringen). `stederFokus` != nil: arket er åpent.
     @Published var steder: [Sted] = StedLager.load()
     @Published var stederFokus: String?
+    /// FIDO-merker per stasjon for neste tog (K+, ubetjent, kunngjøringer) og status til Innstillinger
+    @Published var fidoStatus = ""
+    var fidoStasjoner: [String: Any] = [:]
     /// SharePoint-fanen viser en PDF (vognopptak): ATC-tabellen vises i et ark under
     @Published var spPdf: URL?
     @Published var atcHidden = false
@@ -110,6 +113,35 @@ final class WebStore: NSObject, ObservableObject {
               let d = try? JSONSerialization.data(withJSONObject: ["tog": t.id, "dato": t.date]),
               let json = String(data: d, encoding: .utf8) else { return }
         v.evaluateJavaScript("window.__jobbTog = \(json); window.__jobbFyllTog && window.__jobbFyllTog();", in: nil, in: .page, completionHandler: nil)
+    }
+
+    /// Les K+, ubetjent og kunngjøringer per stasjon fra ruta i FIDO-fanen, og gi det til Tog-fanen.
+    func fetchFIDOStations(_ t: NextTrain) async {
+        let p = t.date.split(separator: "-")
+        guard p.count == 3 else { return }
+        let sti = "/Rolle/Rute/\(p[2]).\(p[1]).\(p[0])/\(t.id)"
+        guard let res = try? await runJS(.fido, file: "fido-stasjoner", world: .page, ready: { $0.path.hasPrefix(sti) }) as? [String: Any],
+              let st = res["stasjoner"] as? [[String: Any]], !st.isEmpty else {
+            fidoStatus = "Fikk ikke lest ruta for \(t.id) i FIDO (innlogget? står FIDO-fanen på ruta?)"
+            return
+        }
+        let k = st.filter { $0["kpluss"] as? Bool == true }.count
+        let u = st.filter { $0["ubetjent"] as? Bool == true }.count
+        let kg = st.reduce(0) { $0 + ($1["kunngj"] as? Int ?? 0) }
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        fidoStatus = "Sist lest \(f.string(from: Date())) for \(t.id): \(st.count) stasjoner, K+ på \(k), ubetjent på \(u), \(kg) kunngjøringer"
+        fidoStasjoner = ["tog": t.id, "dato": t.date, "stasjoner": st]
+        pushFido()
+    }
+
+    func pushFido() {
+        let i = Innstillinger.shared
+        var o = fidoStasjoner
+        o["vis"] = ["k": i.fidoKpluss, "u": i.fidoUbetjent, "kg": i.fidoKunngjoringer]
+        guard let d = try? JSONSerialization.data(withJSONObject: o), let json = String(data: d, encoding: .utf8) else { return }
+        for site in [Site.tog, .dagsverk] {
+            views[site]?.evaluateJavaScript("window.__jobbSetFido && window.__jobbSetFido(\(json))", in: nil, in: .page, completionHandler: nil)
+        }
     }
 
     func back(_ site: Site) { if view(for: site).canGoBack { view(for: site).goBack() } }
@@ -465,10 +497,14 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
                     try? await Task.sleep(for: .seconds(delay))
                     if !self.trainInfo.isEmpty { self.pushInfoToTopas() }
                     self.pushSteder()
+                    self.pushFido()
                 }
             }
         }
-        if s == .fido { fillFIDOTrain() }
+        if s == .fido {
+            fillFIDOTrain()
+            if let t = nextTrains.first { Task { try? await Task.sleep(for: .seconds(2)); await self.fetchFIDOStations(t) } }
+        }
         if s == .tpo, isTPOLoggedIn(webView.url) {
             if tpoPending || (tpo?.hentetDato).map({ Date().timeIntervalSince($0) > 15 * 60 }) ?? true {
                 tpoPending = true

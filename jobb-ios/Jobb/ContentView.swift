@@ -6,6 +6,7 @@ import WebKit
 /// på vanlige iPhoner. En hjemmelaget fanelinje ville blitt liggende i bunnen.
 struct ContentView: View {
     @StateObject private var store = WebStore()
+    @ObservedObject private var innst = Innstillinger.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var backgroundSince: Date?
 
@@ -20,14 +21,17 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: selection) {
-            ForEach(Site.allCases) { site in
+            ForEach(innst.synlige) { site in
                 Tab(site.title, systemImage: site.symbol, value: site) {
-                    if site == .tpo { TPOPage(store: store) } else { SitePage(site: site, store: store) }
+                    if site == .tpo { TPOPage(store: store) }
+                    else if site == .innstillinger { InnstillingerPage(store: store) }
+                    else { SitePage(site: site, store: store) }
                 }
             }
         }
         // Menyen med alle sidene skal alltid stå fremme, aldri krympes til bare gjeldende side
         .tabBarMinimizeBehavior(.never)
+        .onAppear { Innstillinger.shared.onChange = { [weak store] in store?.pushFido() } }
         // Telefonlisten hentes fra SharePoint av seg selv (én gang i døgnet)
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {

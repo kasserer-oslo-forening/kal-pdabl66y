@@ -3,7 +3,7 @@ import Foundation
 /// Jobbsidene appen samler. Hver side har sin egen fane og sitt eget nettvindu,
 /// men alle deler innlogging (samme lagring for informasjonskapsler).
 enum Site: String, CaseIterable, Identifiable {
-    case dagsverk, tog, fido, tpo, vognopptak, sirkulaerer, gtps, lok
+    case dagsverk, tog, fido, tpo, vognopptak, sirkulaerer, gtps, lok, innstillinger
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum Site: String, CaseIterable, Identifiable {
         case .vognopptak: "SharePoint"
         case .gtps: "GTPS"
         case .lok: "Lok"
+        case .innstillinger: "Innstillinger"
         }
     }
 
@@ -30,6 +31,7 @@ enum Site: String, CaseIterable, Identifiable {
         case .vognopptak: "folder"
         case .gtps: "map"
         case .lok: "parkingsign.circle"
+        case .innstillinger: "gearshape"
         }
     }
 
@@ -55,6 +57,7 @@ enum Site: String, CaseIterable, Identifiable {
         case .vognopptak: URL(string: "https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN")!
         case .gtps: URL(string: "https://gtps2.cargonet.no/main.page")!
         case .lok: URL(string: "https://alnabru.cnlok.org/")!
+        case .innstillinger: URL(string: "about:blank")!
         }
     }
 

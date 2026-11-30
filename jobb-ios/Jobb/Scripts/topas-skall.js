@@ -125,7 +125,7 @@
     circs: null, circQ: '', circFilter: 'naa',
     events: null, eventsAt: 0,
     err: '', loading: false,
-    steder: [], prognose: (() => { try { return localStorage.getItem('jobb-prognose') || 'gronn'; } catch (e) { return 'gronn'; } })(), editTel: null, togMeny: false, togFane: 'sanntid', traffic: {}, // ansattnummer som får nytt telefonnummer nå
+    steder: [], fido: null, prognose: (() => { try { return localStorage.getItem('jobb-prognose') || 'gronn'; } catch (e) { return 'gronn'; } })(), editTel: null, togMeny: false, togFane: 'sanntid', traffic: {}, // ansattnummer som får nytt telefonnummer nå
   };
 
   // Telefonnumre du selv legger inn. Lagres bare i Safari på denne telefonen.
@@ -253,6 +253,12 @@
   .dot { width: 8px; height: 8px; border-radius: 4px; flex-shrink: 0; }
   .c-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
   .c-sp { width: 22px; text-align: right; font-size: 13px; color: var(--mut); }
+  .stop.dwell { height: auto; min-height: 28px; padding-top: 4px; padding-bottom: 4px; }
+  .fm { display: inline-block; margin-left: 5px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 15px; vertical-align: 1px; background: rgba(127,127,127,.25); color: var(--tx); }
+  .fm-k { background: rgba(242,166,90,.3); }
+  .c-sub { display: block; font-size: 11px; font-weight: 400; color: var(--mut); }
+  .c-arr { display: block; font-size: 11px; font-weight: 400; color: var(--mut); line-height: 1.2; }
+  .stop.dwell .c-pl, .stop.dwell .c-ac { line-height: 1.2; }
   .c-pl { width: 42px; text-align: right; font-size: 13px; color: var(--mut); }
   .c-ac { width: 42px; text-align: right; font-size: 14px; font-weight: 600; }
   .stedinfo { margin: 2px 0 6px 60px; padding: 8px 10px; border-radius: 12px; background: var(--surf2); }
@@ -724,6 +730,22 @@
     return `<a class="vo-link" href="${esc(url)}" target="_blank" rel="noopener"><b>Vognopptak</b><span>${esc(txt)}</span><span aria-hidden="true">›</span></a>`;
   }
 
+  // Merker fra FIDO per stasjon (K+, ubetjent, kunngjøringer), slått på i Innstillinger
+  window.__jobbSetFido = (o) => { S.fido = o || null; if (host) render(); };
+  function fidoMarks(trainId, date, stopName) {
+    const f = S.fido;
+    if (!f || !f.stasjoner || String(f.tog) !== String(trainNo(trainId)) || (f.dato && date && f.dato !== date)) return '';
+    const n = stedNorm(stopName);
+    const st = f.stasjoner.find((x) => { const m = stedNorm(x.navn); return m && n && (m === n || m.startsWith(n) || n.startsWith(m)); });
+    if (!st) return '';
+    const v = f.vis || {};
+    let h = '';
+    if (v.k && st.kpluss) h += '<span class="fm">K+</span>';
+    if (v.u && st.ubetjent) h += '<span class="fm" aria-label="Ubetjent">△</span>';
+    if (v.kg && st.kunngj) h += `<span class="fm fm-k" aria-label="${st.kunngj} kunngjøringer">⚠︎${st.kunngj}</span>`;
+    return h;
+  }
+
   function renderTaskList(p, tasks) {
     if (!tasks.length) return '<div class="empty">Ingen oppgaver.</div>';
     let h = '';
@@ -1040,20 +1062,25 @@
       const act = actIso ? hm(actIso) : gv ? hm(new Date(gv.stop ? gv.dep : gv.arr).toISOString()) : estIso ? hm(estIso) : '';
       const dv = s.departureDelay ?? s.arrivalDelay;
       const trackChanged = s.actualTrack && s.scheduledTrack && s.actualTrack !== s.scheduledTrack;
-      const cls = ['stop', passed ? 'pass' : '', cur ? 'cur' : '', you && !cur ? 'you' : ''].join(' ');
+      // Ankomst og opphold (kryssing o.l.): vises når toget står minst 1 min
+      const sArrIso = s.scheduledArrivalTime, sDepIso = s.scheduledDepartureTime;
+      const dwell = sArrIso && sDepIso ? Math.round((new Date(sDepIso) - new Date(sArrIso)) / 60e3) : 0;
+      const hasDwell = dwell >= 1 && !s.justPassingThrough;
+      const arrAct = s.actualArrivalTime ? hm(s.actualArrivalTime) : gv ? hm(new Date(gv.arr).toISOString()) : s.estimatedArrivalTime ? hm(s.estimatedArrivalTime) : '';
+      const cls = ['stop', passed ? 'pass' : '', cur ? 'cur' : '', you && !cur ? 'you' : '', hasDwell ? 'dwell' : ''].join(' ');
       const dot = cur ? 'var(--acc)' : you ? 'var(--youtx)' : passed ? 'var(--line)' : 'transparent';
       const stopping = !s.justPassingThrough;
       let name = shortName(s.stopName);
       if (leg && s.stopId === leg.startStation) name += ' · du tar over';
       else if (leg && s.stopId === leg.endStation) name += ' · du går av';
       h += `<li class="${cls}" ${cur ? 'data-cur="1"' : ''}><span class="dot" style="background:${dot}"></span>
-        <span class="c-name" style="font-weight:${stopping ? 700 : 400}${s.cancelled === 'Y' ? ';text-decoration:line-through' : ''}">${esc(name)}</span>
+        <span class="c-name" style="font-weight:${stopping ? 700 : 400}${s.cancelled === 'Y' ? ';text-decoration:line-through' : ''}">${esc(name)}${fidoMarks(d.trainId, S.train.date, s.stopName)}${hasDwell ? `<small class="c-sub">${dwell} min opphold · ank. ${hm(sArrIso)}</small>` : ''}</span>
         <span class="c-sp" style="${trackChanged ? 'color:var(--late);font-weight:700' : ''}">${esc(s.actualTrack || s.plannedTrack || '')}</span>
-        <span class="c-pl">${hm(plan)}</span>
-        <span class="c-ac" style="${actIso ? '' : 'font-style:italic;font-weight:400'}">${act}</span>
+        <span class="c-pl">${hasDwell ? `<small class="c-arr">${hm(sArrIso)}</small>` : ''}${hm(plan)}</span>
+        <span class="c-ac" style="${actIso ? '' : 'font-style:italic;font-weight:400'}">${hasDwell ? `<small class="c-arr" style="${s.actualArrivalTime ? 'font-style:normal' : 'font-style:italic'}">${arrAct}</small>` : ''}${act}</span>
         <span class="c-dv ${(gv ? gv.dv : dv) > 0 ? 'late' : 'early'}" style="${gv ? 'font-style:italic;opacity:.8' : ''}">${actIso ? fmtDelay(dv) : gv ? fmtDelay(gv.dv) : ''}</span></li>`;
     });
-    h += `</ol><div class="xs dim" style="padding:8px 6px">Fet = stopp · kursiv = beregnet (${S.prognose === 'topas' ? 'TOPAS' : 'grønn bølge: kryssinger bortfaller, aldri før rutetid fra stopp'}) · rødt spor = sporendring · oppdatert ${hm(new Date(c.at).toISOString())}</div>`;
+    h += `</ol><div class="xs dim" style="padding:8px 6px">Fet = stopp · liten tid over = ankomst der toget står · kursiv = beregnet (${S.prognose === 'topas' ? 'TOPAS' : 'grønn bølge: kryssinger bortfaller, aldri før rutetid fra stopp'}) · rødt spor = sporendring · oppdatert ${hm(new Date(c.at).toISOString())}</div>`;
     h += restOfDuty(leg);
     return h;
   }

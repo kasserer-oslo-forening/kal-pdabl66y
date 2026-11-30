@@ -86,3 +86,11 @@ Alarmfunksjonen er fjernet (30.11.2026). Appen sletter alarmer den har satt tidl
 ## FIDO og GTPS
 - **FIDO:** trykker du på FIDO-fanen mens du står i den, åpnes ruta for toget ditt (ikke startsiden med skiftemodus). Togfeltet i «Hent rute» fylles med toget ditt, og «I dag»/«I morgen» velges etter dagen toget går. Skriver du selv i feltet, lar appen det være.
 - **GTPS:** hver gang du åpner GTPS-fanen, sentreres kartet på hvor loket er nå, med zoom som viser hele regionen (omtrent som Egersund–Flekkefjord). Knappen for å tilpasse kartet gjør det samme.
+
+## Innstillinger (egen side nederst i menyen)
+- **Sider i menyen:** dra for å endre rekkefølgen, og slå av for å skjule. Sirkulærer er skjult som standard, så menyen har like mange sider som før.
+- **Tog: vis fra FIDO ved stasjonene:** K+ (på som standard), ubetjent stasjon (△) og antall kunngjøringer (av som standard). Leses fra ruta i FIDO-fanen for toget ditt. Under bryterne står når FIDO sist ble lest og hva som ble funnet.
+- **Koder og telefonnumre:** samme ark som fra Dagsverk.
+
+## Tog: ankomst og opphold
+Der toget står minst 1 minutt (kryssing, mannskapsbytte o.l.), står ankomsttiden med liten skrift over avgangstiden i Plan- og Fakt.-kolonnen, og under stasjonsnavnet står for eksempel «20 min opphold · ank. 14:04».

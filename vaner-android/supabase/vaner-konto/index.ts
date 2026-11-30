@@ -3,6 +3,7 @@
 //
 // Vaner: lager en konto med e-post og passord (e-posten bekreftes automatisk, Supabase sender ingen e-post).
 // Glemt passord: Elisabeth ber Tor/Claude, som setter et midlertidig passord med user_metadata.bytt_passord = true.
+// Ny konto krever invitasjonskoden fra Tor (sha256 i vaner_oppsett.invitasjonskode_sha256, Tor 01.12.2026).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -27,6 +28,10 @@ Deno.serve(async (req) => {
     const passord = inn.passord ?? "";
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(epost)) return svar(400, { feil: "Skriv inn en gyldig e-postadresse." });
     if (passord.length < 8) return svar(400, { feil: "Passordet må ha minst 8 tegn." });
+    const kode = (inn.kode ?? "").trim().toUpperCase();
+    const { data: kr } = await admin.from("vaner_oppsett").select("verdi").eq("nokkel", "invitasjonskode_sha256").maybeSingle();
+    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(kode)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (!kr?.verdi || !kode || hash !== kr.verdi) return svar(403, { feil: "Feil invitasjonskode. Spør Tor om koden." });
     const { count } = await admin.from("vaner_kontoer").select("user_id", { count: "exact", head: true });
     if ((count ?? 0) >= MAKS_KONTOER) return svar(403, { feil: "Det kan ikke lages flere kontoer i Vaner." });
     const { data, error } = await admin.auth.admin.createUser({ email: epost, password: passord, email_confirm: true, app_metadata: { vaner: true } });

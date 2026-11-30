@@ -56,6 +56,9 @@ data class Data(
     val vaner: List<Vane> = emptyList(),
     val logg: Map<String, Map<LocalDate, Int>> = emptyMap(),
     val rutiner: List<Rutine> = emptyList(),
+    /** Når hver vane («v:<id>»), rutine («r:<id>») og dag («l:<id>:<dato>») sist ble endret på en av telefonene.
+     *  Brukes når to telefoner har endret det samme: den nyeste endringen vinner. */
+    val tider: Map<String, String> = emptyMap(),
 ) {
     /** Rutinene sortert etter klokkeslett. */
     val rutinerSortert: List<Rutine> get() = rutiner.sortedBy { it.tid }
@@ -205,8 +208,23 @@ object Lager {
     }
 
     fun endre(ctx: Context, endring: (Data) -> Data) {
-        synchronized(this) { skriv(ctx, endring(last(ctx))) }
+        synchronized(this) { val gammel = last(ctx); skriv(ctx, stemple(gammel, endring(gammel))) }
         Sky.planleggPush(ctx)
+    }
+
+    /** Setter tidspunkt på det som er endret (også slettet), så sammenslåing mellom telefoner vet hva som er nyest. */
+    fun stemple(gammel: Data, ny: Data): Data {
+        val naa = java.time.Instant.now().toString()
+        val t = ny.tider.toMutableMap()
+        val gv = gammel.vaner.associateBy { it.id }; val nv = ny.vaner.associateBy { it.id }
+        (gv.keys + nv.keys).forEach { if (gv[it] != nv[it]) t["v:$it"] = naa }
+        val gr = gammel.rutiner.associateBy { it.id }; val nr = ny.rutiner.associateBy { it.id }
+        (gr.keys + nr.keys).forEach { if (gr[it] != nr[it]) t["r:$it"] = naa }
+        (gammel.logg.keys + ny.logg.keys).forEach { id ->
+            val a = gammel.logg[id] ?: emptyMap(); val b = ny.logg[id] ?: emptyMap()
+            (a.keys + b.keys).forEach { d -> if (a[d] != b[d]) t["l:$id:$d"] = naa }
+        }
+        return ny.copy(tider = t)
     }
 
     /** Erstatter alt med det som ligger i kontoen (uten å sende det tilbake). */
@@ -270,6 +288,7 @@ object Lager {
                 put(id, JSONObject().apply { dager.forEach { (dato, n) -> put(dato.toString(), n) } })
             }
         })
+        put("tider", JSONObject().apply { d.tider.forEach { (k, v) -> put(k, v) } })
     }
 
     fun fraJson(o: JSONObject): Data {
@@ -319,6 +338,8 @@ object Lager {
                 paminnelse = r.optBoolean("paminnelse", true),
             )
         }
-        return Data(vaner.sortedBy { it.rekkefolge }, logg, rutiner)
+        val tider = mutableMapOf<String, String>()
+        o.optJSONObject("tider")?.let { to -> to.keys().forEach { k -> tider[k] = to.optString(k) } }
+        return Data(vaner.sortedBy { it.rekkefolge }, logg, rutiner, tider)
     }
 }

@@ -93,8 +93,8 @@ object Konto {
         return null
     }
 
-    suspend fun opprett(ctx: Context, epost: String, passord: String): String? {
-        val s = http("POST", "/functions/v1/vaner-konto", JSONObject().put("handling", "opprett").put("epost", epost.trim()).put("passord", passord).toString())
+    suspend fun opprett(ctx: Context, epost: String, passord: String, kode: String): String? {
+        val s = http("POST", "/functions/v1/vaner-konto", JSONObject().put("handling", "opprett").put("epost", epost.trim()).put("passord", passord).put("kode", kode.trim()).toString())
         if (s.kode == -1) return INGEN_NETT
         if (!s.ok) return s.json().optString("feil", "Noe gikk galt. Prøv igjen.")
         return loggInn(ctx, epost, passord)
@@ -305,32 +305,42 @@ object Sky {
 
 /** Slår sammen to versjoner av vanene (denne telefonen og kontoen) mot sist felles versjon. */
 object Flett {
-    private fun <T> velg(grunn: T?, lokal: T?, fjern: T?): T? = when {
+    private fun nyere(a: String?, b: String?): Boolean {
+        if (a == null) return false
+        if (b == null) return true
+        return runCatching { Instant.parse(a).isAfter(Instant.parse(b)) }.getOrDefault(a > b)
+    }
+
+    /** Begge har endret: den nyeste endringen vinner (lik tid eller ukjent: denne telefonen). */
+    private fun <T> velg(grunn: T?, lokal: T?, fjern: T?, tl: String?, tf: String?): T? = when {
         lokal == fjern -> lokal
         lokal == grunn -> fjern          // bare kontoen (den andre telefonen) har endret
         fjern == grunn -> lokal          // bare denne telefonen har endret
-        else -> lokal                    // begge har endret det samme: denne telefonen vinner
+        nyere(tf, tl) -> fjern
+        else -> lokal
     }
 
-    private fun <T> perId(grunn: List<T>, lokal: List<T>, fjern: List<T>, id: (T) -> String): List<T> {
+    private fun <T> perId(grunn: List<T>, lokal: List<T>, fjern: List<T>, pre: String, tl: Map<String, String>, tf: Map<String, String>, id: (T) -> String): List<T> {
         val g = grunn.associateBy(id); val l = lokal.associateBy(id); val f = fjern.associateBy(id)
-        val rekkefolge = (lokal.map(id) + fjern.map(id)).distinct()
-        return rekkefolge.mapNotNull { k -> velg(g[k], l[k], f[k]) }
+        val rekkefolge = (lokal.map(id) + fjern.map(id) + grunn.map(id)).distinct()
+        return rekkefolge.mapNotNull { k -> velg(g[k], l[k], f[k], tl["$pre:$k"], tf["$pre:$k"]) }
     }
 
     fun flett(grunn: Data, lokal: Data, fjern: Data): Data {
-        val vaner = perId(grunn.vaner, lokal.vaner, fjern.vaner) { it.id }
+        val tl = lokal.tider; val tf = fjern.tider
+        val vaner = perId(grunn.vaner, lokal.vaner, fjern.vaner, "v", tl, tf) { it.id }
         val ider = vaner.map { it.id }.toSet()
-        val rutiner = perId(grunn.rutiner, lokal.rutiner, fjern.rutiner) { it.id }
+        val rutiner = perId(grunn.rutiner, lokal.rutiner, fjern.rutiner, "r", tl, tf) { it.id }
             .map { r -> r.copy(vaner = r.vaner.filter { it in ider }) }
         val logg = mutableMapOf<String, Map<java.time.LocalDate, Int>>()
         for (vid in ider) {
             val g = grunn.logg[vid] ?: emptyMap(); val l = lokal.logg[vid] ?: emptyMap(); val f = fjern.logg[vid] ?: emptyMap()
             val dager = mutableMapOf<java.time.LocalDate, Int>()
-            for (dato in (l.keys + f.keys + g.keys)) velg(g[dato], l[dato], f[dato])?.let { dager[dato] = it }
+            for (dato in (l.keys + f.keys + g.keys)) velg(g[dato], l[dato], f[dato], tl["l:$vid:$dato"], tf["l:$vid:$dato"])?.let { dager[dato] = it }
             if (dager.isNotEmpty()) logg[vid] = dager
         }
-        return Data(vaner = vaner, logg = logg, rutiner = rutiner)
+        val tider = (tl.keys + tf.keys).associateWith { k -> listOfNotNull(tl[k], tf[k]).maxWithOrNull { x, y -> if (nyere(x, y)) 1 else if (nyere(y, x)) -1 else 0 }!! }
+        return Data(vaner = vaner, logg = logg, rutiner = rutiner, tider = tider)
     }
 }
 

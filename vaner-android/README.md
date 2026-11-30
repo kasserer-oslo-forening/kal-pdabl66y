@@ -85,3 +85,8 @@ Skissene ligger i Claude Design: «Vaner – habittracker for Elisabeth (Android
 - **Lagring uten nett:** Endringer lagres alltid på telefonen først. WorkManager (`SkySynk`) sender dem til kontoen så snart det er nett, også når appen er lukket.
 - **To telefoner:** Har den andre telefonen lagret noe siden sist, slås endringene sammen per vane, per rutine og per dag mot sist felles versjon
   (`vaner-<id>.grunnlag.json`). Endrer begge telefonene det samme, vinner telefonen som lagrer sist. Ingenting vises for Elisabeth.
+
+## Invitasjonskode, tidsstempler og sikker byggejobb (0.6.2, 01.12.2026)
+- **Ny konto krever invitasjonskoden fra Tor.** Hashen ligger i `vaner_oppsett.invitasjonskode_sha256`. Ny kode: Claude lager en og legger inn hashen. Testkontoene er slettet.
+- **To telefoner:** hver vane, rutine og dag har et tidsstempel (`tider` i JSON-en). Har begge telefonene endret det samme, vinner den nyeste endringen.
+- **Byggejobben («Vaner → Claude») er delt i to:** Claude jobber uten skrivetilgang og leverer en patch. Neste jobb (uten Claude) pusher bare hvis patchen holder seg innenfor `vaner-android/` (ikke `agent/` eller `supabase/`), bygger og sender svaret til Elisabeth når bygget er grønt. Elisabeth kan fortsatt be om hva som helst i Vaner.

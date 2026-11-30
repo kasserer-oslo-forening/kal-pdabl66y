@@ -1,13 +1,18 @@
-# Bygger endringer Elisabeth har bedt om i Claude-chatten i Vaner (erstatter den timevise planlagte Claude-oppgaven).
+# Bygger endringer Elisabeth har bedt om i Claude-chatten i Vaner.
 #
 # Startes av Edge-funksjonen vaner-claude (hemmeligheten GITHUB_DISPATCH_TOKEN i Supabase) når live-svaret har sagt
 # at noe skal bygges, eller når live-svaret feilet. Kan også kjøres manuelt (Actions → «Vaner → Claude» → Run workflow).
-# Er det ingenting som venter, stopper jobben etter noen sekunder uten å starte Claude.
 #
-# Claude kjører på Tors abonnement (hemmeligheten CLAUDE_CODE_OAUTH_TOKEN, laget med `claude setup-token`, varer ett år).
-# Jobben har ingen Supabase-nøkkel. Den logger inn i Edge-funksjonen vaner-agent med GitHubs OIDC-token og får en
-# engangsnøkkel som bare gir tilgang til Vaner-chatten, Vaner-data, ctx p-vaner og godkjenningsoppgaver i gjørelista.
-# Oppgaveteksten til Claude ligger i vaner-android/agent/oppgave.md.
+# To jobber (Tor 01.12.2026):
+#   1. «claude»: Claude gjør endringen i en kopi av repoet. Jobben har bare LESETILGANG til repoet og kan ikke pushe.
+#      Resultatet er en patch (endring.patch) og svaret til Elisabeth (svar.json).
+#   2. «publiser»: uten Claude. Sjekker at patchen bare endrer vaner-android/ (ikke agent/ eller supabase/),
+#      pusher den, bygger Vaner og sender svaret til Elisabeth når bygget er grønt.
+#      Endrer patchen noe annet, pushes ingenting, og Tor får en godkjenningsoppgave i gjørelista.
+# Elisabeth kan fortsatt be om hva som helst i Vaner, når som helst. Bare hennes konto kan sende ønsker (vaner_oppsett.onske_brukere).
+#
+# Claude kjører på Tors abonnement (CLAUDE_CODE_OAUTH_TOKEN). Ingen av jobbene har Supabase-nøkkel: de logger inn i
+# vaner-agent med GitHubs OIDC-token og får en engangsnøkkel som bare gir tilgang til Vaner.
 
 name: Vaner → Claude
 
@@ -18,15 +23,15 @@ concurrency:
   group: vaner-claude
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  actions: write
-  id-token: write
-
 jobs:
   claude:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      antall: ${{ steps.start.outputs.antall }}
     env:
       AGENT_URL: https://oqdjxiokzjepznvhbvkn.supabase.co/functions/v1/vaner-agent
     steps:
@@ -46,6 +51,7 @@ jobs:
         if: steps.start.outputs.antall != '0'
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         if: steps.start.outputs.antall != '0'
@@ -60,42 +66,125 @@ jobs:
 
       - name: Husk startpunktet
         if: steps.start.outputs.antall != '0'
-        run: echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+        run: |
+          echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ut"
+          echo "UT=$RUNNER_TEMP/ut" >> "$GITHUB_ENV"
 
       - uses: anthropics/claude-code-action@v1
         if: steps.start.outputs.antall != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: |
             Les vaner-android/agent/oppgave.md og gjør det som står der, fra punkt 1 til 10.
+            Mappa for patch og svar er: ${{ runner.temp }}/ut
           claude_args: |
             --max-turns 200
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep"
 
-      # Varsler Tor (gjørelista) hvis Claude har endret noe utenfor Vaner.
-      - name: Sjekk at bare Vaner er endret
+      - name: Lag patch av det Claude har committet
         if: always() && steps.start.outputs.antall != '0'
         run: |
-          git fetch -q origin main
-          UTENFOR=$(git log --author="noreply@anthropic.com" --since="3 hours ago" --name-only --format= "$START_SHA..origin/main" \
-            | sort -u | grep -v '^$' | grep -v '^vaner-android/' || true)
-          if [ -n "$UTENFOR" ]; then
-            echo "::warning::Endret utenfor vaner-android/: $UTENFOR"
-            HVA=$(jq -n --arg f "$UTENFOR" --arg u "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-              '{kort:"utenfor-vaner", tittel:"byggejobben endret filer utenfor Vaner", hva:("Se over og rull tilbake hvis det er feil: " + $f + " – " + $u)}')
-            vaner-android/agent/vaner.sh godkjenning "$HVA" || true
+          git -c core.quotepath=false log --format='%H %s' "$START_SHA..HEAD" || true
+          git format-patch --stdout "$START_SHA..HEAD" > "$UT/endring.patch" || true
+          ls -la "$UT"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.start.outputs.antall != '0'
+        with:
+          name: vaner-endring
+          path: ${{ runner.temp }}/ut
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Ugyldiggjør engangsnøkkelen
+        if: always()
+        run: |
+          [ -n "${VANER_AGENT_NOKKEL:-}" ] && curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" \
+            -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" -d '{"handling":"slutt"}' || true
+
+  publiser:
+    needs: claude
+    if: always() && needs.claude.outputs.antall != '0' && needs.claude.outputs.antall != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+    env:
+      AGENT_URL: https://oqdjxiokzjepznvhbvkn.supabase.co/functions/v1/vaner-agent
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: vaner-endring
+          path: ut
+        continue-on-error: true
+
+      - name: Logg inn i vaner-agent
+        run: |
+          JWT=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=vaner-agent" | jq -r .value)
+          K=$(curl -sSf -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-github-oidc: $JWT" -d '{"handling":"start"}' | jq -r .nokkel)
+          echo "::add-mask::$K"
+          echo "VANER_AGENT_NOKKEL=$K" >> "$GITHUB_ENV"
+
+      - name: Sjekk at patchen bare endrer Vaner-appen
+        id: sjekk
+        run: |
+          if [ ! -s ut/endring.patch ]; then echo "tom=1" >> "$GITHUB_OUTPUT"; echo "Ingen endringer å publisere."; exit 0; fi
+          git apply --numstat ut/endring.patch | awk '{print $3}' | sort -u > filer.txt
+          cat filer.txt
+          UTENFOR=$(grep -vE '^vaner-android/' filer.txt | grep -v '^$' || true)
+          SPERRET=$(grep -E '^vaner-android/(agent|supabase)/' filer.txt || true)
+          if [ -n "$UTENFOR$SPERRET" ]; then
+            echo "::error::Patchen endrer filer utenfor Vaner-appen: $UTENFOR $SPERRET"
+            HVA=$(jq -n --arg f "$UTENFOR $SPERRET" --arg u "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+              '{handling:"godkjenning", kort:"utenfor-vaner", tittel:"byggejobben ville endre filer utenfor Vaner", hva:("Ingenting er pushet. Filer: " + $f + " – se patchen i artefakten vaner-endring: " + $u)}')
+            curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" -d "$HVA" || true
+            echo "stopp=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+      - name: Push endringen
+        if: steps.sjekk.outputs.tom != '1' && steps.sjekk.outputs.stopp != '1'
+        run: |
+          git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+          git am --3way ut/endring.patch
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
+
+      - name: Bygg Vaner og vent
+        id: bygg
+        if: steps.sjekk.outputs.tom != '1' && steps.sjekk.outputs.stopp != '1'
+        run: vaner-android/agent/bygg.sh
+
+      - name: Send svaret til Elisabeth
+        if: always() && steps.sjekk.outputs.stopp != '1' && hashFiles('ut/svar.json') != ''
+        run: |
+          if [ "${{ steps.bygg.outcome }}" = "failure" ]; then
+            UID_=$(jq -r .user_id ut/svar.json)
+            BODY=$(jq -n --arg u "$UID_" '{handling:"svar", user_id:$u, tekst:"Jeg fikk ikke bygget endringen helt ennå. Tor ser på det, og du får beskjed her når den er klar."}')
+            curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" -d "$BODY"
+            HVA=$(jq -n --arg u "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+              '{handling:"godkjenning", kort:"bygg-feilet", tittel:"Vaner-bygget feilet etter Elisabeths ønske", hva:("Se loggen: " + $u)}')
+            curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" -d "$HVA" || true
+          else
+            curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" \
+              -d "$(jq -c '. + {handling:"svar"}' ut/svar.json)"
           fi
 
       - name: Varsle Tor hvis jobben feilet
         if: failure()
         run: |
           HVA=$(jq -n --arg u "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            '{kort:"jobb-feilet", tittel:"byggejobben «Vaner → Claude» feilet", hva:("Elisabeths ønske ble ikke bygget. Se loggen: " + $u + ". Utløpt CLAUDE_CODE_OAUTH_TOKEN? Lag ny med claude setup-token.")}')
-          curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" \
-            -d "$(jq -c '. + {handling:"godkjenning"}' <<<"$HVA")" || true
+            '{handling:"godkjenning", kort:"jobb-feilet", tittel:"byggejobben «Vaner → Claude» feilet", hva:("Elisabeths ønske ble ikke bygget. Se loggen: " + $u + ". Utløpt CLAUDE_CODE_OAUTH_TOKEN? Lag ny med claude setup-token.")}')
+          curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" -d "$HVA" || true
 
       - name: Ugyldiggjør engangsnøkkelen
         if: always()

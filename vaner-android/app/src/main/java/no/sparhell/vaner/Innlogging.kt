@@ -59,6 +59,7 @@ fun InnloggingSkjerm() {
     var visGlemt by remember { mutableStateOf(false) }
     var feil by remember { mutableStateOf<String?>(null) }
     var jobber by remember { mutableStateOf(false) }
+    var kode by remember { mutableStateOf("") }
 
     fun kjor(blokk: suspend () -> String?) {
         feil = null; jobber = true
@@ -68,7 +69,7 @@ fun InnloggingSkjerm() {
     val passordOk = passord.length >= 8
     val kanSende = !jobber && epostOk && when (modus) {
         Modus.LOGG_INN -> passord.isNotEmpty()
-        Modus.NY_KONTO -> passordOk && passord == passord2
+        Modus.NY_KONTO -> passordOk && passord == passord2 && kode.isNotBlank()
     }
 
     Scaffold { innrykk ->
@@ -101,6 +102,10 @@ fun InnloggingSkjerm() {
             PassordFelt(passord, { passord = it }, if (modus == Modus.LOGG_INN) "Passord" else "Velg et passord")
             if (modus != Modus.LOGG_INN) {
                 PassordFelt(passord2, { passord2 = it }, "Skriv passordet en gang til")
+                OutlinedTextField(
+                    value = kode, onValueChange = { kode = it.uppercase() }, label = { Text("Invitasjonskode fra Tor") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 val hint = when {
                     passord.isNotEmpty() && !passordOk -> "Passordet må ha minst 8 tegn."
                     passord2.isNotEmpty() && passord != passord2 -> "Passordene er ikke like."
@@ -115,7 +120,7 @@ fun InnloggingSkjerm() {
                 onClick = {
                     when (modus) {
                         Modus.LOGG_INN -> kjor { Konto.loggInn(ctx, epost, passord) }
-                        Modus.NY_KONTO -> kjor { Konto.opprett(ctx, epost, passord) }
+                        Modus.NY_KONTO -> kjor { Konto.opprett(ctx, epost, passord, kode) }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),

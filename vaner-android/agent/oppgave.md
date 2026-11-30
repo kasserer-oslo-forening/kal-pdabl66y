@@ -10,9 +10,8 @@ Du kjører i en GitHub Actions-maskin med repoet sjekket ut på `main`. Ingen se
 ## Verktøy
 - `vaner-android/agent/vaner.sh <handling> '<json>'` er den eneste veien til databasen (se toppen av skriptet for handlingene).
   Du har ingen annen tilgang til Supabase, og skal ikke prøve å skaffe deg det.
-- `vaner-android/agent/bygg.sh` starter «Vaner Android → AAB» på `main` og venter til den er ferdig.
-  Grønt bygg betyr at versjonen er sendt til intern testing i Google Play.
-- `gh api` virker for dette repoet (GH_TOKEN er satt). Java 17, Gradle 8.14.3 og Android SDK er installert.
+- Du har bare lesetilgang til repoet og kan ikke pushe eller starte bygg. Neste jobb gjør det (se punkt 6).
+- Java 17, Gradle 8.14.3 og Android SDK er installert.
 
 ## Slik gjør du det
 1. `vaner-android/agent/vaner.sh ventende`. Du får meldingene med status `ny`, de siste 30 meldingene i hver tråd
@@ -25,22 +24,21 @@ Du kjører i en GitHub Actions-maskin med repoet sjekket ut på `main`. Ingen se
 3. Les `CLAUDE.md` og `vaner-android/README.md`. Gjør det hun ba om (se `tekst` og `oppgave`) i `vaner-android/`
    (Kotlin + Jetpack Compose), og ikke noe annet. Endre ikke etablert design hun ikke har bedt om å få endret.
    Er en melding uten `oppgave` (live-svaret feilet), avgjør selv: trenger den en endring i appen, bygg den. Hvis ikke, svar henne bare.
-4. Sjekk at det kompilerer før du pusher: `cd vaner-android && gradle --no-daemon assembleDebug` (eller `bundleRelease`; uten nøkkel blir den usignert).
+4. Sjekk at det kompilerer: `cd vaner-android && gradle --no-daemon assembleDebug`. Retter du feil, kompiler igjen (gi opp etter tre forsøk, og gå til punkt 9).
 5. Øk `versionName` i `vaner-android/app/build.gradle.kts`, og legg en ny oppføring øverst i
    `vaner-android/app/src/main/assets/patchnotes.json` for den nye versjonen: 1–3 korte, vennlige punkter til Elisabeth om hva som er nytt
-   (de vises i appen etter oppdateringen). Ikke skriv noe om dataene hennes i patchnotes; repoet er offentlig. Commit med git-navnet «Claude» og e-post `noreply@anthropic.com`,
-   melding «Vaner Android: …», og avslutt meldingen med linjen `Co-Authored-By: Claude <noreply@anthropic.com>`.
-   Kjør `git pull --rebase origin main` og `git push origin HEAD:main`. Andre chatter pusher til `main` samtidig.
-6. Kjør `vaner-android/agent/bygg.sh`. Feiler bygget: les loggen (`gh api repos/torsparhell/kal-pdabl66y/actions/jobs/<jobb-id>/logs | tail -200`),
-   rett, commit, pull, push og kjør `bygg.sh` igjen. Gi opp etter tre forsøk, og gå til punkt 9.
+   (de vises i appen etter oppdateringen). Ikke skriv noe om dataene hennes i patchnotes; repoet er offentlig.
+6. Commit lokalt med git-navnet «Claude» og e-post `noreply@anthropic.com`, melding «Vaner Android: …», og avslutt meldingen med linjen
+   `Co-Authored-By: Claude <noreply@anthropic.com>`. **Ikke push** – du har bare lesetilgang. Neste jobb (uten Claude) sjekker at bare
+   `vaner-android/` er endret (ikke `agent/` eller `supabase/`), pusher, bygger og sender svaret ditt når bygget er grønt.
 7. Har appen fått nye funksjoner eller endret oppførsel: oppdater beskrivelsen live-svaret bruker med
    `vaner.sh beskrivelse '{"tekst":"…"}'` (hele den nye teksten, i samme stil som `det_appen_har`). Oppdater også README-ens funksjonsliste.
    Ber hun om å rette data i sin egen konto: `data_hent` og `data_lagre` med hennes `user_id`. Rør aldri andre kontoer.
-8. Når bygget er grønt, skriv til henne og marker meldingene som behandlet i én operasjon:
-   `vaner.sh svar '{"user_id":"…","tekst":"…","ids":["…"]}'`
+8. Skriv svaret til henne i fila `svar.json` i mappa prompten oppgir (ikke send det selv når noe skal bygges):
+   `jq -n --arg t "$TEKST" '{user_id:"…",tekst:$t,ids:["…"]}' > "<mappa>/svar.json"`.
    Svaret er kort og varmt, i du-form: hva som er endret, og at oppdateringen kommer i Play Butikk om litt
    (hun kan trykke Oppdater på Vaner i Play Butikk hvis den ikke kommer av seg selv). Gjenta ikke det live-svaret allerede har sagt.
-   Bygg ikke JSON for hånd hvis teksten har anførselstegn; bruk `jq -n --arg t "$TEKST" '{user_id:"…",tekst:$t,ids:[…]}'`.
+   Trenger en melding ikke noen endring i appen, svar henne med en gang med `vaner.sh svar '{"user_id":"…","tekst":"…","ids":["…"]}'`.
 9. Stoppes noe av sikkerhetsreglene, krever det godkjenning du ikke kan gi selv, eller får du det ikke til:
    gjør det du kan, og skriv til Elisabeth (med `svar`) at Tor må se på en del først. Legg også en oppgave til Tor:
    `vaner.sh godkjenning '{"kort":"<kort-id>","tittel":"<kort>","hva":"<nøyaktig hva som må godkjennes eller rettes, og hvorfor>"}'`.

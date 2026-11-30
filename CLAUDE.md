@@ -70,6 +70,8 @@ Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det g
 - Radtilgang (RLS) er på for alle tabeller. Nye tabeller skal ha RLS med policyen `owner_all` (`is_owner()`), som de andre.
 - `endringslogg` fylles av triggere og skiller Tor (`aktor = 'tor'`, fra appene) fra Claude (`'claude'`, SQL direkte). Legg nye tabeller som Tor endrer fra appene inn i den, med trigger på `logg_endring()`.
 - **Angre og backup** (schema `backup`, ikke synlig i API-et): Alle tabeller i `public` får automatisk logg-trigger, også nye. Slettede rader hentes tilbake med `select backup.angre_sletting('tabell', '<tidspunkt>')`. Hver 3. time tas et øyeblikksbilde av alle tabeller, og det tas også et bilde før hver TRUNCATE, DROP TABLE og ALTER TABLE. Bildene beholdes i 14 dager. En hel tabell settes tilbake med `select backup.gjenopprett_tabell('tabell', '<tidspunkt>')`. Kjør aldri DROP på `backup`-schemaet eller på `endringslogg`.
+- **Kobling:** Bruk Supabase-koblingen **«Supabase uten masing»**. Den spør ikke om bekreftelse før sletting, fordi angringen over er sikkerhetsnettet. Ikke spør Tor før du endrer databasen.
+- **Nye Supabase-prosjekter:** Kjør `supabase/backup-oppsett.sql` (med `apply_migration`) med en gang prosjektet er laget, før noe annet.
 - Appene bruker bare den offentlige *publishable*-nøkkelen og Tors innlogging. Service-nøkler skal aldri inn i koden.
 
 ## Sikkerhet – repoet er offentlig

@@ -82,6 +82,17 @@ li.card.leaving{opacity:0;transform:translateX(24px)}
 .th .due{font-family:var(--mono);font-weight:500;font-size:.82rem;color:var(--muted);white-space:nowrap}
 .th .due.today{color:var(--crit)}.th .due.soon{color:var(--warn)}
 .add.top{margin-bottom:14px}
+.impw{position:relative;flex:none;width:44px;height:44px;margin:-10px -6px -10px 0;display:grid;place-items:center}
+.impw .impn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:.95rem;color:var(--muted);border:1.5px solid color-mix(in srgb,var(--ic) 40%,transparent)}
+.impw.own .impn{color:var(--ic);border-color:var(--ic)}
+.impw select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
+.th{align-items:center}
+.score{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.score .seg{display:flex;gap:4px;margin:6px 0}.score .seg .btn{flex:1;min-height:36px;padding:4px}.score .seg .btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.sp{padding:6px 0;border-top:1px solid var(--line)}.spt{display:flex;justify-content:space-between;gap:8px}.spt b{font-variant-numeric:tabular-nums}
+.spt.tot{border-top:1px solid var(--line);padding-top:8px;font-weight:700}.spd{font-size:.82rem;color:var(--muted)}
+.sett label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.sett select{font:inherit;padding:4px 6px}.sett .lbl{margin-top:12px;font-weight:600}
 li.card.swiping{transition:none;user-select:none;-webkit-user-select:none}
 ul.list{overflow-x:clip}
 li.card.sw-l{background:color-mix(in srgb,var(--crit) 16%,var(--surface))}li.card.sw-r{background:color-mix(in srgb,var(--warn) 18%,var(--surface))}
@@ -368,6 +379,89 @@ function sorter(a,b){
 
 function openList(){return allTasks().filter(isOpen).concat(purrTasks()).sort(sorter)}
 
+/* ---------- viktighet og score (samme regler som iPhone-appen) ---------- */
+const KILDER=[["egen","Egne (app, nettside, Påminnelser)"],["epost","E-post"],["signal","Signal"],["whatsapp","WhatsApp"],["claude","Chat med Claude"],["dokument","Dokumenter"],["tody","Husarbeid (Tody)"],["annet","Annet"]];
+const DELER=[["frist","Frist"],["hast","Claudes vurdering av hast"],["venting","Hvor lenge den har ventet"]];
+const IMPNAVN={5:"Haster mest",4:"Viktig",3:"Vanlig",2:"Kan vente litt",1:"Kan vente"};
+function SET(){let o={};try{o=JSON.parse((CONFIG["gjoreliste-innstillinger"]||{}).tekst||"{}")}catch(e){}return Object.assign({antall:5,tody_samlet:false},o,{standard:Object.assign({},o.standard),vekt:Object.assign({},o.vekt)})}
+function saveSet(o){const tekst=JSON.stringify(o);CONFIG["gjoreliste-innstillinger"]=Object.assign({},CONFIG["gjoreliste-innstillinger"],{id:"gjoreliste-innstillinger",tekst});render();
+  sb.from("config").update({tekst,oppdatert:new Date().toISOString()}).eq("id","gjoreliste-innstillinger").then(({error})=>setSync(!error))}
+const isChore=t=>/^(tody|kjede)-/.test(t.id);
+function kilde(t){if(isChore(t))return "tody";const r=ROWS.tasks[t.id]||{};if(["ios","web","paaminnelser"].includes(r.origin))return "egen";
+  const l=(((t.src||[])[0]||{}).k||"").toLowerCase();
+  if(l.includes("e-post")||l.includes("epost"))return "epost";if(l.includes("signal"))return "signal";if(l.includes("whatsapp"))return "whatsapp";
+  if(l.includes("chat")||l.includes("claude"))return "claude";if(l.includes("dokument"))return "dokument";if(l.includes("egen"))return "egen";return "annet"}
+const kildeNavn=k=>(KILDER.find(x=>x[0]===k)||[k,k])[1];
+function impOf(t){const s=st(t.id);return s.imp||SET().standard[kilde(t)]||3}
+function scoreParts(t){
+  const o=SET(),s=st(t.id),adj=s.juster||{},r=ROWS.tasks[t.id]||{},w=k=>o.vekt[k]==null?1:o.vekt[k],a=k=>adj[k]==null?1:adj[k];
+  const i=impOf(t),P=[{key:"viktighet",title:"Viktighet "+i,detail:s.imp?"Satt av deg.":"Standard for "+kildeNavn(kilde(t)).toLowerCase()+".",raw:i*20,weight:1,adjust:1}];
+  const f=isChore(t)?dueOf(t):(t.purr||t.purrDeleg)?t.d:r.frist;
+  if(f){const k=diff(f,TODAY);P.push({key:"frist",title:"Frist",detail:k<0?"Fristen har gått ut.":k===0?"Frist i dag.":"Frist "+(k===1?"i morgen":fmt(f))+".",raw:k<=0?25:k<=2?15:k<=7?8:0,weight:w("frist"),adjust:a("frist")})}
+  if(!isChore(t)){
+    P.push({key:"hast",title:"Claudes vurdering av hast",detail:r.i===2?"Jeg mener den haster.":r.i===1?"Jeg mener den haster litt.":"Jeg mener den ikke haster.",raw:r.i===2?15:r.i===1?5:0,weight:w("hast"),adjust:a("hast")});
+    const days=Math.max(0,diff(TODAY,String(r.created_at||TODAY).slice(0,10)));
+    P.push({key:"venting",title:"Har ventet",detail:days===1?"1 dag.":days+" dager.",raw:Math.min(20,days/3),weight:w("venting"),adjust:a("venting")});
+  }
+  P.forEach(x=>x.points=Math.round(x.raw*x.weight*x.adjust));
+  return P;
+}
+const score=t=>scoreParts(t).reduce((n,x)=>n+x.points,0);
+let FROZEN=null,frozenT=null,showMoreChores=0;
+/* Rett etter at du har endret viktighet holdes rekkefølgen litt, så stokkes lista om. */
+function freeze(){if(!FROZEN)FROZEN=todoList().concat(choreList()).map(t=>t.id);clearTimeout(frozenT);frozenT=setTimeout(()=>{FROZEN=null;render()},1200)}
+function ranked(list){
+  const sc=new Map(list.map(t=>[t.id,score(t)]));
+  let l=list.slice().sort((a,b)=>(sc.get(b.id)-sc.get(a.id))||(((ROWS.tasks[a.id]||{}).created_at||"")<((ROWS.tasks[b.id]||{}).created_at||"")?-1:1));
+  if(FROZEN){const pos=new Map(FROZEN.map((id,i)=>[id,i]));l=l.map((t,i)=>[t,pos.has(t.id)?pos.get(t.id):1e4+i]).sort((x,y)=>x[1]-y[1]).map(x=>x[0])}
+  return l;
+}
+function todoList(){const o=openList();return ranked(SET().tody_samlet?o:o.filter(t=>!isChore(t)))}
+function choreList(){return SET().tody_samlet?[]:ranked(openList().filter(isChore))}
+function setImp(t,v){if(impOf(t)===v)return;freeze();const p=put(t.id,{imp:v},true);render();toast("Viktighet "+v+".",()=>restore(t.id,p))}
+function setAdjust(t,key,v){freeze();const j=Object.assign({},st(t.id).juster||{});if(v===1)delete j[key];else j[key]=v;
+  const p=put(t.id,{juster:Object.keys(j).length?j:null},true);render();toast((DELER.find(d=>d[0]===key)||[0,key])[1]+": "+(v===1?"full.":v===0?"av.":"halv."),()=>restore(t.id,p))}
+const impColor=v=>({5:"var(--crit)",4:"var(--warn)",3:"var(--accent)",2:"#3b82f6",1:"var(--muted)"})[v];
+function impPicker(t){
+  const v=impOf(t),own=!!st(t.id).imp;
+  const w=document.createElement("span");w.className="impw"+(own?" own":"");w.style.setProperty("--ic",impColor(v));
+  w.innerHTML='<span class="impn">'+v+'</span>';
+  const sel=document.createElement("select");sel.setAttribute("aria-label","Viktighet "+v+" av 5. Velg for å endre");
+  [5,4,3,2,1].forEach(n=>{const op=document.createElement("option");op.value=n;op.textContent=n+" – "+IMPNAVN[n];if(n===v)op.selected=true;sel.appendChild(op)});
+  sel.onclick=e=>e.stopPropagation();sel.onchange=()=>setImp(t,+sel.value);
+  w.onclick=e=>e.stopPropagation();w.appendChild(sel);
+  return w;
+}
+function scoreBox(t){
+  const d=document.createElement("div");d.className="score";d.onclick=e=>e.stopPropagation();
+  d.innerHTML='<div class="srch">Viktighet og score</div>';
+  const seg=document.createElement("div");seg.className="seg";
+  [1,2,3,4,5].forEach(n=>{const b=document.createElement("button");b.className="btn"+(impOf(t)===n?" on":"");b.textContent=n;b.onclick=()=>setImp(t,n);seg.appendChild(b)});
+  d.appendChild(seg);
+  scoreParts(t).forEach(x=>{
+    const row=document.createElement("div");row.className="sp";
+    row.innerHTML='<div class="spt"><span>'+esc(x.title)+'</span><b>'+(x.points>0?"+":"")+x.points+'</b></div><div class="spd">'+esc(x.detail)+(x.weight!==1&&x.raw>0?" Teller ×"+String(x.weight).replace(".",",")+" i innstillingene.":"")+'</div>';
+    if(x.key!=="viktighet"&&x.raw>0){const sg=document.createElement("div");sg.className="seg";
+      [["Full",1],["Halv",.5],["Av",0]].forEach(([l,v])=>{const b=document.createElement("button");b.className="btn"+(x.adjust===v?" on":"");b.textContent=l;b.onclick=()=>setAdjust(t,x.key,v);sg.appendChild(b)});row.appendChild(sg)}
+    d.appendChild(row)});
+  d.insertAdjacentHTML("beforeend",'<div class="spt tot"><span>Score</span><b>'+score(t)+'</b></div><div class="spd">Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.</div>');
+  return d;
+}
+function settingsBox(root){
+  const o=SET(),d=document.createElement("details");d.className="help";d.innerHTML="<summary>Innstillinger for lista</summary>";
+  const f=document.createElement("div");f.className="sett";
+  const row=(label,el)=>{const l=document.createElement("label");l.innerHTML="<span>"+esc(label)+"</span>";l.appendChild(el);f.appendChild(l)};
+  const sel=(opts,val,on)=>{const s=document.createElement("select");opts.forEach(([v,t])=>{const op=document.createElement("option");op.value=v;op.textContent=t;if(String(v)===String(val))op.selected=true;s.appendChild(op)});s.onchange=()=>on(s.value);return s};
+  const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!o.tody_samlet;cb.onchange=()=>{o.tody_samlet=cb.checked;saveSet(o)};row("Husarbeid i samme liste",cb);
+  row("Vis om gangen",sel([3,4,5,6,7,8,10,12,15].map(n=>[n,n]),o.antall,v=>{o.antall=+v;saveSet(o)}));
+  f.insertAdjacentHTML("beforeend",'<div class="lbl">Standard viktighet – hvor nye oppgaver starter</div>');
+  KILDER.forEach(([k,n])=>row(n,sel([5,4,3,2,1].map(x=>[x,x]),o.standard[k]||3,v=>{o.standard[k]=+v;saveSet(o)})));
+  f.insertAdjacentHTML("beforeend",'<div class="lbl">Hvor mye teller</div>');
+  DELER.forEach(([k,n])=>row(n,sel([[0,"Teller ikke"],[0.5,"Halvt"],[1,"Vanlig"],[1.5,"Mye"],[2,"Dobbelt"]],o.vekt[k]==null?1:o.vekt[k],v=>{o.vekt[k]=+v;saveSet(o)})));
+  f.insertAdjacentHTML("beforeend",'<p class="spd">Scoren er viktighet × 20, pluss frist (opptil 25), Claudes vurdering av hast (opptil 15) og hvor lenge oppgaven har ventet (opptil 20). Oppgaver der du har valgt viktighet selv, endres ikke av standardene.</p>');
+  d.appendChild(f);root.appendChild(d);
+}
+
 /* ---------- belønning ---------- */
 function doneDates(){
   const m={};
@@ -454,12 +548,13 @@ function card(t,lead){
   const main=document.createElement("div");main.className="main";main.tabIndex=0;main.setAttribute("role","button");main.setAttribute("aria-expanded",openId===t.id);
   let dueTxt="",dueCls="";
   if(d){const k=diff(d,TODAY);dueTxt=k<=0?"i dag":k===1?"i morgen":fmt(d);dueCls=k<=0?"today":k<=2?"soon":""}
-  main.innerHTML=(lead?'<span class="badge">Start her</span>':"")+'<div class="th"><div class="tt">'+esc(t.t)+'</div>'+
-    (d?'<span class="due '+dueCls+'">'+dueTxt+(s.kl?" fra kl. "+esc(s.kl):"")+"</span>":"")+"</div>"+
+  main.innerHTML=(lead?'<span class="badge">Start her</span>':"")+'<div class="th"><div class="tt">'+esc(t.t)+'</div></div>'+
     (s.star===1?'<div class="meta"><span class="star">★ viktig</span></div>':"");
+  main.querySelector(".th").appendChild(impPicker(t));
   if(openId===t.id){
     const more=document.createElement("div");more.className="more";
     if(t.w)more.insertAdjacentHTML("beforeend","<p>"+esc(t.w)+"</p>");
+    more.appendChild(scoreBox(t));
     {const wb=weekBox(t);if(wb)more.appendChild(wb)}
     {const sb=srcBox(t);if(sb)more.appendChild(sb)}
     {const cb=ctxBox(t.id);if(cb)more.appendChild(cb)}
@@ -626,29 +721,25 @@ function vNaa(root){
   inp.onfocus=()=>{ax.hidden=false};inp.onblur=()=>{setTimeout(()=>{if(document.activeElement!==inp)ax.hidden=true},200)};
   root.appendChild(a);root.appendChild(ax);
   (DATA.meetings||[]).filter(m=>diff(m.d,TODAY)>=0&&diff(m.d,TODAY)<=(m.brief?7:1)&&!meetOver(m)&&DATA.tasks.some(t=>t.mt===m.id&&!st(t.id).done&&!st(t.id).drop)).forEach(m=>meetBlock(root,m));
-  const all=openList(), list=all;
-  const urgent=list.filter(t=>bucket(t)===0).length;
-  const N=Math.max(5,Math.min(urgent,7));
-  if(!list.length){root.insertAdjacentHTML("beforeend",'<div class="empty"><b>Ingenting her akkurat nå</b>'+"Alt er gjort. Ta fri."+"</div>")}
-  else{
-    const h=document.createElement("h2");h.textContent=urgent?"Gjør disse først":"Neste";root.appendChild(h);
-    const ul=document.createElement("ul");ul.className="list";
-    list.slice(0,N).forEach((t,i)=>ul.appendChild(card(t,i===0)));
-    root.appendChild(ul);
-    const rest=list.slice(N);
-    if(urgent===0&&list.length&&bucket(list[0])>0){root.insertAdjacentHTML("beforeend",'<div class="empty"><b>Alt som må gjøres i dag er gjort.</b>Resten er frivillig – ta én til hvis du har overskudd.</div>')}
-    if(rest.length){
-      const shown=rest.slice(0,showMore), left=rest.length-shown.length;
-      if(shown.length){const u=document.createElement("ul");u.className="list";shown.forEach(t=>u.appendChild(card(t)));root.appendChild(u)}
-      if(left>0){const b=document.createElement("button");b.className="btn more-btn";b.textContent="Vis "+Math.min(5,left)+" til";b.title=left+" til i lista";b.onclick=()=>{showMore=shown.length+5;render()};root.appendChild(b)}
-    }
-  }
+  // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se innstillingene nederst).
+  const o=SET(),N=Math.max(1,o.antall||5);
+  const section=(title,list,more,setMore,empty)=>{
+    const h=document.createElement("h2");h.textContent=title;root.appendChild(h);
+    if(!list.length){root.insertAdjacentHTML("beforeend",'<div class="empty">'+empty+'</div>');return}
+    const shown=Math.min(more,list.length-N),left=list.length-N-Math.max(0,shown);
+    const ul=document.createElement("ul");ul.className="list";list.slice(0,N+Math.max(0,shown)).forEach(t=>ul.appendChild(card(t)));root.appendChild(ul);
+    if(left>0){const b=document.createElement("button");b.className="btn more-btn";b.textContent="Vis "+Math.min(5,left)+" til";b.title=left+" til i lista";b.onclick=()=>{setMore(Math.max(0,shown)+5);render()};root.appendChild(b)}
+    else if(shown>0){const b=document.createElement("button");b.className="btn more-btn";b.textContent="Vis færre";b.onclick=()=>{setMore(0);render()};root.appendChild(b)}
+  };
+  section(o.tody_samlet?"Gjøremål og husarbeid":"Gjøremål",todoList(),showMore,v=>showMore=v,"Alt er gjort. Ta fri.");
+  if(!o.tody_samlet)section("Husarbeid",choreList(),showMoreChores,v=>showMoreChores=v,"Ikke noe husarbeid nå.");
   {const later=allTasks().filter(t=>isOpenRaw(t)&&notYet(t)).sort((a,b)=>st(a.id).kl<st(b.id).kl?-1:1);
    if(later.length){root.insertAdjacentHTML("beforeend",'<div class="grp">Senere i dag</div>');const u=document.createElement("ul");u.className="list";u.style.opacity=".6";later.forEach(t=>u.appendChild(card(t)));root.appendChild(u)}}
   // utsatt
   const sn=allTasks().filter(t=>{const s=st(t.id);return !s.done&&!s.drop&&!s.deleg&&!t.e&&s.snooze&&s.snooze>TODAY});
   if(sn.length){const d=document.createElement("details");d.className="help";d.innerHTML="<summary>Utsatt ("+sn.length+")</summary>";const u=document.createElement("ul");sn.forEach(t=>{const li=document.createElement("li");li.innerHTML=esc(t.t)+" – kommer tilbake "+fmt(st(t.id).snooze)+" ";const b=document.createElement("button");b.className="btn";b.textContent="Hent tilbake nå";b.onclick=()=>put(t.id,{snooze:null});li.appendChild(b);u.appendChild(li)});d.appendChild(u);root.appendChild(d)}
-  root.insertAdjacentHTML("beforeend",'<details class="help"><summary>Slik bruker du lista</summary><ul><li>Gjør oppgavene ovenfra. Den med grønn ramme er den viktigste akkurat nå.</li><li>Trykk på sirkelen når noe er gjort. Oppgaven forsvinner, og du kan angre i noen sekunder.</li><li>Trykk på teksten for detaljer, og for å markere den som viktig, utsette den, gi den til noen eller stryke den.</li><li>Det du venter på fra andre, ligger under Venter. Det dukker opp her bare når du må purre.</li></ul></details>');
+  settingsBox(root);
+  root.insertAdjacentHTML("beforeend",'<details class="help"><summary>Slik bruker du lista</summary><ul><li>Gjør oppgavene ovenfra. De er sortert etter score. Tallet til høyre er viktigheten (1–5, 5 viktigst); trykk på det for å endre.</li><li>Trykk på sirkelen når noe er gjort. Oppgaven forsvinner, og du kan angre i noen sekunder.</li><li>Trykk på teksten for detaljer, og for å markere den som viktig, utsette den, gi den til noen eller stryke den.</li><li>Det du venter på fra andre, ligger under Venter. Det dukker opp her bare når du må purre.</li></ul></details>');
 }
 function vProj(root){
   const tasks=allTasks();
@@ -741,7 +832,7 @@ function vBak(root){const c=CONFIG.bakgrunn;if(!c||!c.tekst){root.insertAdjacent
 const SB_URL="https://oqdjxiokzjepznvhbvkn.supabase.co", SB_KEY="sb_publishable_PxQBW9-6M1Xm3YKiSWI6ow_1XNsT0YH";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let CONFIG={};
-const TMAP={done:"done",doneAt:"done_at",drop:"dropped",snooze:"snooze",star:"star",deleg:"deleg",delegAt:"deleg_at",delegPurr:"deleg_purr",log:"log",next:"next",note:"note",kl:"kl"};
+const TMAP={done:"done",doneAt:"done_at",drop:"dropped",snooze:"snooze",star:"star",deleg:"deleg",delegAt:"deleg_at",delegPurr:"deleg_purr",log:"log",next:"next",note:"note",kl:"kl",imp:"imp",juster:"score_juster"};
 const WMAP={answered:"answered",answeredAt:"answered_at",drop:"dropped",snooze:"snooze",purred:"purred",log:"log"};
 const STATE_KEYS=[...new Set(Object.keys(TMAP).concat(Object.keys(WMAP)))];
 const BOOL=new Set(["done","dropped","answered"]);

@@ -44,6 +44,10 @@ struct TaskRow: Codable, Identifiable, Hashable {
     var created_at: String?
     var weeks: [WeekProp]?
     var kl: String?          // "HH:MM": vises ikke før dette klokkeslettet den dagen den skal gjøres
+    var origin: String?
+    var imp: Int?            // Tors viktighet 1–5 (5 viktigst). nil = standard for kilden
+    var frist: String?       // ekte frist (ikke planlagt dag)
+    var score_juster: [String: Double]?   // Tors justering av scoredelene: 1, 0.5 eller 0
 }
 struct WaitRow: Codable, Identifiable { var id: String; var log: [String]? }
 struct Win: Codable, Identifiable { var id: String; var d: String; var pts: Int? }
@@ -159,6 +163,14 @@ final class Store: ObservableObject {
     @Published var chores: [ChoreEntry] = []
     /// true mens appen henter nytt fra databasen i bakgrunnen.
     @Published var syncing = false
+    /// Innstillingene for lista, felles med nettsiden.
+    @Published var settings: ListSettings = {
+        if let d = UserDefaults.standard.data(forKey: "listSettings"), let s = try? JSONDecoder().decode(ListSettings.self, from: d) { return s }
+        return ListSettings()
+    }()
+    /// Rekkefølgen holdes litt etter at du har endret viktighet, før lista stokkes om.
+    @Published var frozenOrder: [String]?
+    private var unfreezeTask: Task<Void, Never>?
     /// Oppgaver som er endret her, men ikke lagret i databasen ennå (for eksempel uten nett).
     private var pending: Set<String> = []
 
@@ -223,6 +235,7 @@ final class Store: ObservableObject {
             async let ch: [ChoreEntry] = API.shared.select("chore_log", [URLQueryItem(name: "order", value: "at.desc"),
                                                                         URLQueryItem(name: "limit", value: "500")])
             let (tt, ww, wiwi, mm, pp, chch) = try await (t, w, wi, m, p, ch)
+            await loadSettings()
             // Behold koblinger til påminnelser som ennå ikke har nådd databasen
             let localLinks = Dictionary(tasks.compactMap { t in t.reminder_id.map { (t.id, $0) } }, uniquingKeysWith: { a, _ in a })
             let unsaved = Dictionary(tasks.filter { pending.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -253,6 +266,53 @@ final class Store: ObservableObject {
     }
 
     @Published var account: String? = API.shared.email
+
+    private struct ConfigRow: Decodable { var id: String; var tekst: String? }
+    func loadSettings() async {
+        guard let rows: [ConfigRow] = try? await API.shared.select("config", [URLQueryItem(name: "id", value: "eq.gjoreliste-innstillinger")]),
+              let txt = rows.first?.tekst, let data = txt.data(using: .utf8),
+              let s = try? JSONDecoder().decode(ListSettings.self, from: data) else { return }
+        if s != settings { settings = s }
+        UserDefaults.standard.set(data, forKey: "listSettings")
+    }
+    func saveSettings(_ s: ListSettings) {
+        settings = s
+        guard let data = try? JSONEncoder().encode(s), let txt = String(data: data, encoding: .utf8) else { return }
+        UserDefaults.standard.set(data, forKey: "listSettings")
+        publishWidget()
+        Task { try? await API.shared.update("config", id: "gjoreliste-innstillinger", ["tekst": txt, "oppdatert": Day.nowISO()], stamp: false) }
+    }
+
+    /// Holder rekkefølgen i 1,2 sekunder, så stokkes lista om med en animasjon.
+    private func freezeOrder() {
+        if frozenOrder == nil {
+            frozenOrder = todoList().map(\.id) + choreList().map(\.id)
+        }
+        unfreezeTask?.cancel()
+        unfreezeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            if Task.isCancelled { return }
+            self?.frozenOrder = nil
+        }
+    }
+    func setImp(_ t: TaskRow, _ v: Int) async {
+        guard let cur = tasks.first(where: { $0.id == t.id }), imp(cur) != v else { return }
+        freezeOrder()
+        var n = cur; n.imp = v
+        UISelectionFeedbackGenerator().selectionChanged()
+        await apply(n, undoText: "Viktighet \(v).", prev: cur)
+    }
+    /// Full (1), halv (0.5) eller av (0) for en del av scoren på denne oppgaven.
+    func setAdjust(_ t: TaskRow, _ key: String, _ v: Double) async {
+        guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
+        freezeOrder()
+        var n = cur
+        var a = cur.score_juster ?? [:]
+        if v == 1 { a.removeValue(forKey: key) } else { a[key] = v }
+        n.score_juster = a.isEmpty ? nil : a
+        let name = ListSettings.deler.first { $0.key == key }?.name ?? key
+        await apply(n, undoText: "\(name): " + (v == 1 ? "full." : v == 0 ? "av." : "halv."), prev: cur)
+    }
 
     /// Bytter konto: tømmer den lagrede lista og henter på nytt for den nye kontoen.
     func switchAccount(_ email: String) async {
@@ -293,7 +353,9 @@ final class Store: ObservableObject {
     func publishWidget() {
         saveCache()
         // Med oppgaver som venter på klokkeslettet sitt, så widgeten kan vise dem når tiden er inne.
-        let items = openList(ignoringTime: true).prefix(12).map { t in
+        let all = openList(ignoringTime: true)
+        let order = settings.tody_samlet ? ranked(all) : ranked(all.filter { !isChore($0) }) + ranked(all.filter(isChore))
+        let items = order.prefix(12).map { t in
             WidgetItem(id: t.id, t: t.t, dueDate: dueOf(t), star: t.star == 1,
                        minutes: t.m ?? 0, context: t.c ?? "", pts: pts(t), kl: t.kl)
         }
@@ -411,7 +473,8 @@ final class Store: ObservableObject {
 
     private func stateFields(_ t: TaskRow) -> [String: Any] {
         ["done": t.done ?? false, "done_at": nn(t.done_at), "dropped": t.dropped ?? false,
-         "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next), "kl": nn(t.kl)]
+         "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next), "kl": nn(t.kl),
+         "imp": nn(t.imp), "score_juster": nn(t.score_juster)]
     }
     private func apply(_ n: TaskRow, undoText: String?, prev: TaskRow) async {
         guard let idx = tasks.firstIndex(where: { $0.id == n.id }) else { return }

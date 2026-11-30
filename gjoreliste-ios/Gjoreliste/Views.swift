@@ -61,6 +61,7 @@ struct MainView: View {
     @FocusState private var writing: Bool
     @State private var selected: TaskRow?
     @State private var extra = 0   // hvor mange flere enn toppen som vises («Vis fem til»)
+    @State private var extraChores = 0
     @State private var showSettings = false
 
     /// Hurtigknapp i knapperaden på siden, med dagens antall tegnet inn i ikonet.
@@ -93,33 +94,12 @@ struct MainView: View {
                     }
                 }
                 Section { HeroView() }
-                let open = store.openList()
-                let n = store.topCount(open)
-                Section(store.urgentCount(open) > 0 ? "Gjør disse først" : "Neste") {
-                    if open.isEmpty {
-                        Text("Alt er gjort. Ta fri.").foregroundStyle(.secondary)
-                    }
-                    ForEach(Array(open.prefix(n))) { t in
-                        TaskRowView(task: t, lead: t.id == open.first?.id) { selected = t }
-                    }
-                }
-                if open.count > n {
-                    let shown = min(extra, open.count - n)
-                    let left = open.count - n - shown
-                    Section {
-                        ForEach(Array(open.dropFirst(n).prefix(shown))) { t in
-                            TaskRowView(task: t, lead: false) { selected = t }
-                        }
-                        if left > 0 {
-                            Button {
-                                withAnimation { extra = shown + 5 }
-                            } label: {
-                                Label("Vis \(min(5, left)) til", systemImage: "chevron.down")
-                            }
-                        }
-                    } footer: {
-                        if left > 0 { Text("\(left) til i lista.") }
-                    }
+                // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se Innstillinger).
+                let todo = store.todoList()
+                listSection(store.settings.tody_samlet ? "Gjøremål og husarbeid" : "Gjøremål", todo, extra: $extra,
+                            empty: "Alt er gjort. Ta fri.")
+                if !store.settings.tody_samlet {
+                    listSection("Husarbeid", store.choreList(), extra: $extraChores, empty: "Ikke noe husarbeid nå.")
                 }
                 let later = store.laterToday()
                 if !later.isEmpty {
@@ -189,6 +169,38 @@ struct MainView: View {
             .animation(.spring(duration: 0.3), value: store.undoItem?.id)
         }
         .tint(accent)
+    }
+
+    /// Viser de øverste (antall i innstillingene) og «Vis 5 til» for resten.
+    @ViewBuilder
+    private func listSection(_ title: String, _ list: [TaskRow], extra: Binding<Int>, empty: String) -> some View {
+        let n = min(list.count, max(1, store.settings.antall))
+        let shown = min(extra.wrappedValue, list.count - n)
+        let left = list.count - n - shown
+        Section {
+            if list.isEmpty { Text(empty).foregroundStyle(.secondary) }
+            ForEach(Array(list.prefix(n + shown))) { t in
+                TaskRowView(task: t, lead: false) { selected = t }
+            }
+            if left > 0 {
+                Button {
+                    withAnimation { extra.wrappedValue = shown + 5 }
+                } label: {
+                    Label("Vis \(min(5, left)) til", systemImage: "chevron.down")
+                }
+            } else if shown > 0 {
+                Button {
+                    withAnimation { extra.wrappedValue = 0 }
+                } label: {
+                    Label("Vis færre", systemImage: "chevron.up")
+                }
+            }
+        } header: {
+            Text(title)
+        } footer: {
+            if left > 0 { Text("\(left) til i lista.") }
+        }
+        .animation(.spring(duration: 0.45), value: list.map(\.id))
     }
 
     /// Åpner oppgaven en widget pekte på, når lista er lastet.
@@ -271,7 +283,6 @@ struct TaskRowView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(task.t).font(lead ? .headline : .body)
                     Spacer(minLength: 0)
-                    dueLabel
                 }
                 if task.star == 1 {
                     Text("★ viktig").font(.caption).foregroundStyle(.orange)
@@ -280,6 +291,7 @@ struct TaskRowView: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: open)
             Spacer(minLength: 0)
+            ImportanceMenu(task: task)
         }
         // Sveip til venstre: stryk. Sveip til høyre: utsett til i morgen.
         // Én handling per side, så et langt sveip utfører den med en gang uten trykk (som i Mail).
@@ -296,16 +308,37 @@ struct TaskRowView: View {
         }
     }
 
-    /// «I dag», «I morgen» osv. øverst til høyre i raden.
-    private var dueLabel: some View {
-        let due = store.dueOf(task)
-        let k = Day.diff(due, store.today)
-        let dueColor: Color = k <= 0 ? .red : (k <= 2 ? .orange : .secondary)
-        return Text(Day.label(due, today: store.today))
-            .font(.caption)
-            .foregroundStyle(dueColor)
-            .lineLimit(1)
-            .fixedSize()
+}
+
+/// Viktighet 1–5 til høyre i raden. Trykk for å velge en annen.
+struct ImportanceMenu: View {
+    @EnvironmentObject var store: Store
+    let task: TaskRow
+    static let names = [5: "Haster mest", 4: "Viktig", 3: "Vanlig", 2: "Kan vente litt", 1: "Kan vente"]
+
+    var body: some View {
+        let v = store.imp(task)
+        Menu {
+            Picker("Viktighet", selection: Binding(get: { store.imp(task) },
+                                                  set: { n in Task { await store.setImp(task, n) } })) {
+                ForEach([5, 4, 3, 2, 1], id: \.self) { n in
+                    Text("\(n) – \(Self.names[n] ?? "")").tag(n)
+                }
+            }
+        } label: {
+            Text("\(v)")
+                .font(.callout.bold().monospacedDigit())
+                .foregroundStyle(task.imp == nil ? Color.secondary : Self.color(v))
+                .frame(width: 32, height: 32)
+                .background(Circle().strokeBorder(Self.color(v).opacity(task.imp == nil ? 0.35 : 0.9), lineWidth: 1.5))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Viktighet \(v) av 5")
+        .accessibilityHint("Trykk for å endre")
+    }
+    static func color(_ v: Int) -> Color {
+        switch v { case 5: return .red; case 4: return .orange; case 3: return accent; case 2: return .blue; default: return .gray }
     }
 }
 
@@ -347,6 +380,44 @@ struct DetailView: View {
                 if let w = t.w, !w.isEmpty {
                     Text(w).font(.callout).foregroundStyle(.secondary)
                 }
+            }
+            Section {
+                Picker("Viktighet", selection: Binding(get: { store.imp(t) },
+                                                      set: { n in Task { await store.setImp(t, n) } })) {
+                    ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
+                }
+                .pickerStyle(.segmented)
+                ForEach(store.scoreParts(t)) { part in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(part.title)
+                            Spacer()
+                            Text(part.points > 0 ? "+\(part.points)" : "\(part.points)")
+                                .monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        Text(part.detail + (part.weight != 1 && part.raw > 0 ? " Teller ×\(Self.num(part.weight)) i innstillingene." : ""))
+                            .font(.footnote).foregroundStyle(.secondary)
+                        if part.adjustable && part.raw > 0 {
+                            Picker(part.title, selection: Binding(get: { part.adjust },
+                                                                  set: { v in Task { await store.setAdjust(t, part.key, v) } })) {
+                                Text("Full").tag(1.0)
+                                Text("Halv").tag(0.5)
+                                Text("Av").tag(0.0)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                HStack {
+                    Text("Score").bold()
+                    Spacer()
+                    Text("\(store.score(t))").bold().monospacedDigit()
+                }
+            } header: {
+                Text("Viktighet og score")
+            } footer: {
+                Text("Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.")
             }
             ForEach(Array((t.weeks ?? []).enumerated()), id: \.offset) { _, wk in
                 Section(wk.title ?? "Uka") {
@@ -412,6 +483,8 @@ struct DetailView: View {
             }
         }
     }
+
+    static func num(_ d: Double) -> String { d == d.rounded() ? String(Int(d)) : String(d).replacingOccurrences(of: ".", with: ",") }
 
     private static func time(_ kl: String?) -> Date {
         let hm = (kl ?? "18:00").split(separator: ":").compactMap { Int($0) }
@@ -546,6 +619,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Sveip mot venstre for å fjerne et feiltrykk.")
                 }
+                ListSettingsSections()
                 Section {
                     Toggle("Synk med Påminnelser", isOn: $store.syncReminders)
                 }
@@ -596,6 +670,58 @@ struct SettingsView: View {
     }
 }
 
+
+/// Innstillinger for hvordan lista settes opp. Lagres i Supabase, så nettsiden bruker de samme.
+struct ListSettingsSections: View {
+    @EnvironmentObject var store: Store
+
+    private func bind<T>(_ kp: WritableKeyPath<ListSettings, T>) -> Binding<T> {
+        Binding(get: { store.settings[keyPath: kp] }, set: { v in var s = store.settings; s[keyPath: kp] = v; store.saveSettings(s) })
+    }
+    private func stdBind(_ k: String) -> Binding<Int> {
+        Binding(get: { store.settings.std(k) }, set: { v in var s = store.settings; s.standard[k] = v; store.saveSettings(s) })
+    }
+    private func vektBind(_ k: String) -> Binding<Double> {
+        Binding(get: { store.settings.w(k) }, set: { v in var s = store.settings; s.vekt[k] = v; store.saveSettings(s) })
+    }
+
+    var body: some View {
+        Section {
+            Toggle("Husarbeid i samme liste", isOn: bind(\.tody_samlet))
+            Stepper("Vis \(store.settings.antall) om gangen", value: bind(\.antall), in: 3...15)
+        } header: {
+            Text("Lista")
+        } footer: {
+            Text("Av: gjøremål og husarbeid (Tody) vises i hver sin liste.")
+        }
+        Section {
+            ForEach(ListSettings.kilder, id: \.key) { k in
+                Picker(k.name, selection: stdBind(k.key)) {
+                    ForEach([5, 4, 3, 2, 1], id: \.self) { Text("\($0)").tag($0) }
+                }
+            }
+        } header: {
+            Text("Standard viktighet")
+        } footer: {
+            Text("Hvor nye oppgaver starter, etter hvor de kommer fra. Oppgaver der du har valgt viktighet selv, endres ikke.")
+        }
+        Section {
+            ForEach(ListSettings.deler, id: \.key) { d in
+                Picker(d.name, selection: vektBind(d.key)) {
+                    Text("Teller ikke").tag(0.0)
+                    Text("Halvt").tag(0.5)
+                    Text("Vanlig").tag(1.0)
+                    Text("Mye").tag(1.5)
+                    Text("Dobbelt").tag(2.0)
+                }
+            }
+        } header: {
+            Text("Hvor mye teller")
+        } footer: {
+            Text("Scoren er viktighet × 20, pluss frist (opptil 25), Claudes vurdering av hast (opptil 15) og hvor lenge oppgaven har ventet (opptil 20).")
+        }
+    }
+}
 
 /// Tegner hurtigknappens ikon med dagens antall som stort tall over symbolet.
 func choreIcon(_ symbol: String, count: Int) -> UIImage {

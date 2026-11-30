@@ -159,9 +159,9 @@ final class API {
         return try JSONDecoder().decode([T].self, from: data)
     }
 
-    func update(_ table: String, id: String, _ fields: [String: Any]) async throws {
+    func update(_ table: String, id: String, _ fields: [String: Any], stamp: Bool = true) async throws {
         var f = fields
-        f["updated_at"] = ISO8601DateFormatter().string(from: Date())
+        if stamp { f["updated_at"] = ISO8601DateFormatter().string(from: Date()) }
         _ = try await rest("PATCH", table, query: [URLQueryItem(name: "id", value: "eq.\(id)")],
                            body: try JSONSerialization.data(withJSONObject: f), prefer: "return=minimal")
     }

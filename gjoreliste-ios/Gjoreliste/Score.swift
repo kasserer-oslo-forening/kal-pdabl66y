@@ -1,0 +1,105 @@
+import Foundation
+
+// MARK: - Innstillinger for lista (lagres i config-raden «gjoreliste-innstillinger», felles med nettsiden)
+
+struct ListSettings: Codable, Equatable {
+    var antall: Int = 5
+    var tody_samlet: Bool = false
+    var standard: [String: Int] = [:]
+    var vekt: [String: Double] = [:]
+
+    static let kilder: [(key: String, name: String)] = [
+        ("egen", "Egne (app, nettside, Påminnelser)"), ("epost", "E-post"), ("signal", "Signal"),
+        ("whatsapp", "WhatsApp"), ("claude", "Chat med Claude"), ("dokument", "Dokumenter"),
+        ("tody", "Husarbeid (Tody)"), ("annet", "Annet"),
+    ]
+    static let deler: [(key: String, name: String)] = [
+        ("frist", "Frist"), ("hast", "Claudes vurdering av hast"), ("venting", "Hvor lenge den har ventet"),
+    ]
+    func std(_ kilde: String) -> Int { standard[kilde] ?? 3 }
+    func w(_ del: String) -> Double { vekt[del] ?? 1 }
+}
+
+// MARK: - Score
+
+/// Én del av den indre scoren, med forklaring.
+struct ScorePart: Identifiable {
+    let key: String          // viktighet, frist, hast, venting
+    let title: String
+    let detail: String
+    let raw: Double          // poeng før vekt og justering
+    let weight: Double       // fra innstillingene
+    let adjust: Double       // Tors justering på denne oppgaven: 1, 0.5 eller 0
+    var id: String { key }
+    var points: Int { Int((raw * weight * adjust).rounded()) }
+    var adjustable: Bool { key != "viktighet" }
+}
+
+extension Store {
+    /// Husarbeid: Tody-oppgaver og stegene i kjedene (oppvask, klesvask, søppel).
+    func isChore(_ t: TaskRow) -> Bool { t.id.hasPrefix("tody-") || t.id.hasPrefix("kjede-") }
+
+    /// Hvor oppgaven kommer fra, brukt til standard viktighet.
+    func kilde(_ t: TaskRow) -> String {
+        if isChore(t) { return "tody" }
+        if ["ios", "web", "paaminnelser"].contains(t.origin ?? "") { return "egen" }
+        let k = (t.src?.first?.k ?? "").lowercased()
+        if k.contains("e-post") || k.contains("epost") { return "epost" }
+        if k.contains("signal") { return "signal" }
+        if k.contains("whatsapp") { return "whatsapp" }
+        if k.contains("chat") || k.contains("claude") { return "claude" }
+        if k.contains("dokument") { return "dokument" }
+        if k.contains("egen") { return "egen" }
+        return "annet"
+    }
+    func kildeNavn(_ k: String) -> String { ListSettings.kilder.first { $0.key == k }?.name ?? k }
+
+    /// Viktighet 1–5 (5 viktigst). Uten eget valg brukes standarden for kilden.
+    func imp(_ t: TaskRow) -> Int { t.imp ?? settings.std(kilde(t)) }
+
+    func scoreParts(_ t: TaskRow) -> [ScorePart] {
+        let adj = t.score_juster ?? [:]
+        var parts: [ScorePart] = []
+        let i = imp(t)
+        parts.append(ScorePart(key: "viktighet", title: "Viktighet \(i)",
+                               detail: t.imp != nil ? "Satt av deg." : "Standard for \(kildeNavn(kilde(t)).lowercased()).",
+                               raw: Double(i * 20), weight: 1, adjust: 1))
+        // Frist: ekte frist, eller forfallsdagen for husarbeid.
+        if let f = isChore(t) ? dueOf(t) : t.frist {
+            let k = Day.diff(f, today)
+            let raw: Double = k <= 0 ? 25 : (k <= 2 ? 15 : (k <= 7 ? 8 : 0))
+            let txt = k < 0 ? "Fristen har gått ut." : (k == 0 ? "Frist i dag." : "Frist \(Day.label(f, today: today).lowercased()).")
+            parts.append(ScorePart(key: "frist", title: "Frist", detail: txt, raw: raw,
+                                   weight: settings.w("frist"), adjust: adj["frist"] ?? 1))
+        }
+        if !isChore(t) {
+            let raw: Double = t.i == 2 ? 15 : (t.i == 1 ? 5 : 0)
+            let txt = t.i == 2 ? "Jeg mener den haster." : (t.i == 1 ? "Jeg mener den haster litt." : "Jeg mener den ikke haster.")
+            parts.append(ScorePart(key: "hast", title: "Claudes vurdering av hast", detail: txt, raw: raw,
+                                   weight: settings.w("hast"), adjust: adj["hast"] ?? 1))
+            let start = String((t.created_at ?? today).prefix(10))
+            let days = max(0, Day.diff(today, start))
+            parts.append(ScorePart(key: "venting", title: "Har ventet", detail: days == 1 ? "1 dag." : "\(days) dager.",
+                                   raw: min(20, Double(days) / 3), weight: settings.w("venting"), adjust: adj["venting"] ?? 1))
+        }
+        return parts
+    }
+    func score(_ t: TaskRow) -> Int { scoreParts(t).reduce(0) { $0 + $1.points } }
+
+    /// Sorterer etter score. Rett etter at du har endret viktighet holdes rekkefølgen litt, så lista ikke hopper under fingeren.
+    func ranked(_ list: [TaskRow]) -> [TaskRow] {
+        let s = list.sorted { a, b in
+            let x = score(a), y = score(b)
+            if x != y { return x > y }
+            return (a.created_at ?? "") < (b.created_at ?? "")
+        }
+        guard let frozen = frozenOrder else { return s }
+        let pos = Dictionary(frozen.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return s.enumerated().sorted { (pos[$0.element.id] ?? 10_000 + $0.offset) < (pos[$1.element.id] ?? 10_000 + $1.offset) }.map(\.element)
+    }
+    func todoList() -> [TaskRow] {
+        let open = openList()
+        return ranked(settings.tody_samlet ? open : open.filter { !isChore($0) })
+    }
+    func choreList() -> [TaskRow] { settings.tody_samlet ? [] : ranked(openList().filter(isChore)) }
+}

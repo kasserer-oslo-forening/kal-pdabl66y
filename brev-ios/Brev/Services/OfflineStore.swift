@@ -4,6 +4,10 @@ import SwiftMail
 
 /// Hele e-poster lagret på telefonen, så de kan leses og besvares uten nett.
 /// Ligger i Application Support (slettes ikke av iOS), utenfor iCloud-sikkerhetskopi.
+/// Vedleggene ligger som egne filer ved siden av e-posten (`<hash>-<n>.bin`), ikke inne i JSON-en,
+/// så store PDF-er ikke må leses inn på nytt hver gang lista lagres (fra 0.24).
+/// E-poster som ikke er åpnet på 60 dager slettes fra telefonen. E-poster der du har åpnet et vedlegg,
+/// beholdes i ett år etter at du sist åpnet dem (merket med `<hash>.behold`).
 enum BodyDisk {
     private static let folder: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -15,36 +19,71 @@ enum BodyDisk {
         return dir
     }()
 
-    private static func url(_ id: String) -> URL {
-        let hash = SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
-        return folder.appendingPathComponent(hash + ".json")
+    private static func hash(_ id: String) -> String {
+        SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
     }
+    private static func url(_ id: String) -> URL { folder.appendingPathComponent(hash(id) + ".json") }
+    private static func partURL(_ id: String, _ n: Int) -> URL { folder.appendingPathComponent(hash(id) + "-\(n).bin") }
+    private static func keepURL(_ id: String) -> URL { folder.appendingPathComponent(hash(id) + ".behold") }
 
     static func has(_ id: String) -> Bool { FileManager.default.fileExists(atPath: url(id).path) }
 
     static func load(_ id: String) -> Message? {
-        guard let data = try? Data(contentsOf: url(id)) else { return nil }
-        return try? JSONDecoder().decode(Message.self, from: data)
+        guard let data = try? Data(contentsOf: url(id)),
+              let stored = try? JSONDecoder().decode(Message.self, from: data) else { return nil }
+        // «Sist åpnet» = endringsdatoen, så det du leser ikke ryddes bort
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url(id).path)
+        var parts = stored.parts
+        for i in parts.indices where parts[i].data == nil {
+            if let bin = try? Data(contentsOf: partURL(id, i), options: .mappedIfSafe) { parts[i].data = bin }
+        }
+        return Message(header: stored.header, parts: parts)
     }
 
     static func save(_ message: Message, id: String) {
         let target = url(id)
         Task.detached(priority: .utility) {
-            if let data = try? JSONEncoder().encode(message) {
+            var parts = message.parts
+            for i in parts.indices {
+                guard let d = parts[i].data, d.count > 32_000 else { continue }
+                if (try? d.write(to: partURL(id, i), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil {
+                    parts[i].data = nil
+                }
+            }
+            if let data = try? JSONEncoder().encode(Message(header: message.header, parts: parts)) {
                 try? data.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             }
         }
     }
 
-    /// Sletter e-poster som ikke er åpnet eller hentet på 60 dager
+    /// Du har åpnet et vedlegg: behold e-posten (og vedleggene) på telefonen i ett år.
+    static func keep(_ id: String) {
+        FileManager.default.createFile(atPath: keepURL(id).path, contents: Data(),
+                                       attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: keepURL(id).path)
+    }
+
+    /// Plass e-postene og vedleggene tar på telefonen (vises i Innstillinger)
+    static func usedBytes() -> Int64 {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+    }
+
+    /// Sletter e-poster som ikke er åpnet eller hentet på 60 dager (ett år hvis du har åpnet et vedlegg i dem)
     static func prune() {
         Task.detached(priority: .background) {
-            let cutoff = Date().addingTimeInterval(-60 * 86400)
-            let files = (try? FileManager.default.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-            for file in files {
-                let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-                if let date, date < cutoff { try? FileManager.default.removeItem(at: file) }
+            let fm = FileManager.default
+            let now = Date()
+            let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            func modified(_ u: URL) -> Date? { (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
+            for json in files where json.pathExtension == "json" {
+                let base = json.deletingPathExtension().lastPathComponent
+                let keep = folder.appendingPathComponent(base + ".behold")
+                let kept = fm.fileExists(atPath: keep.path)
+                let last = max(modified(json) ?? .distantPast, kept ? (modified(keep) ?? .distantPast) : .distantPast)
+                let limit: TimeInterval = (kept ? 365 : 60) * 86400
+                guard now.timeIntervalSince(last) > limit else { continue }
+                for f in files where f.lastPathComponent.hasPrefix(base) { try? fm.removeItem(at: f) }
             }
         }
     }
@@ -61,8 +100,16 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
     var subject: String
     var textBody: String
     var htmlBody: String?
+    /// Vedleggene ligger som egne filer (`brev-utboks-vedlegg/`), ikke inne i utboks-fila (fra 0.24)
+    var attachmentFiles: [StoredAttachment]?
+    /// Eldre utbokser hadde vedleggene her
     var attachments: [Attachment]?
     var headers: [String: String]?
+    /// Fast Message-ID, satt når e-posten legges i utboksen. Brukes til å se om den allerede er sendt
+    /// før et nytt forsøk, så den ikke sendes to ganger (fra 0.24).
+    var messageID: String?
+    /// SMTP-serveren har tatt imot e-posten. Det som eventuelt gjenstår, er kopien i Sendt.
+    var delivered: Bool?
     /// Kladden som skal slettes når e-posten er sendt
     var draftUID: UInt32?
     var draftFolder: String?
@@ -83,17 +130,34 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
         subject = email.subject
         textBody = email.textBody
         htmlBody = email.htmlBody
-        attachments = email.attachments
-        headers = email.additionalHeaders
+        var h = email.additionalHeaders ?? [:]
+        let existing = h.first { $0.key.caseInsensitiveCompare("Message-ID") == .orderedSame }?.value
+        let domain = email.sender.address.split(separator: "@").last.map(String.init) ?? "brev.local"
+        let mid = existing ?? "<\(UUID().uuidString.lowercased())@\(domain)>"
+        if existing == nil { h["Message-ID"] = mid }
+        headers = h
+        messageID = mid
         draftUID = draft?.uid
         draftFolder = draft?.folder
+        let stored = email.attachments?.enumerated().map { n, a in StoredAttachment(a, entry: id, index: n) }
+        if let stored, stored.allSatisfy({ FileManager.default.fileExists(atPath: $0.url.path) }) {
+            attachmentFiles = stored
+        } else {
+            attachments = email.attachments   // kunne ikke skrive filene: behold vedleggene i utboks-fila
+        }
     }
 
     var email: Email {
+        let files = attachmentFiles?.compactMap(\.attachment)
         var e = Email(sender: sender, recipients: recipients, ccRecipients: cc, bccRecipients: bcc,
-                      subject: subject, textBody: textBody, htmlBody: htmlBody, attachments: attachments)
+                      subject: subject, textBody: textBody, htmlBody: htmlBody, attachments: files ?? attachments)
         e.additionalHeaders = headers
         return e
+    }
+
+    /// Sletter vedleggsfilene (når e-posten er sendt eller slettet fra utboksen)
+    func removeFiles() {
+        attachmentFiles?.forEach { try? FileManager.default.removeItem(at: $0.url) }
     }
 
     private static var fileURL: URL {
@@ -144,5 +208,36 @@ struct PendingAction: Codable, Identifiable, Sendable {
         if let data = try? JSONEncoder().encode(list) {
             try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
+    }
+}
+
+
+/// Et vedlegg i utboksen, lagret som egen fil.
+struct StoredAttachment: Codable, Sendable {
+    var filename: String
+    var mimeType: String
+    var contentID: String?
+    var isInline: Bool
+    var file: String
+
+    static let folder: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent("brev-utboks-vedlegg", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }()
+
+    var url: URL { Self.folder.appendingPathComponent(file) }
+
+    init(_ a: Attachment, entry: UUID, index: Int) {
+        filename = a.filename; mimeType = a.mimeType; contentID = a.contentID; isInline = a.isInline
+        file = "\(entry.uuidString)-\(index)"
+        try? a.data.write(to: Self.folder.appendingPathComponent(file),
+                          options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    var attachment: Attachment? {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        return Attachment(filename: filename, mimeType: mimeType, data: data, contentID: contentID, isInline: isInline)
     }
 }

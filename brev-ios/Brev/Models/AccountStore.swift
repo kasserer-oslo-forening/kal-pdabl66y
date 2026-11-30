@@ -5,11 +5,40 @@ final class AccountStore: ObservableObject {
     @Published private(set) var accounts: [Account] = []
     private let key = "brev.accounts"
 
+    /// Kontolista synkes mellom iPhone og Mac via iCloud-nøkkelringen (fra 0.24).
+    /// Den nyeste lista vinner; passordene synkes på samme måte (se Keychain).
+    private struct Synced: Codable { var updated: Date; var accounts: [Account] }
+    private let syncKey = "kontoliste"
+    private let updatedKey = "brev.accounts.updated"
+
     init() {
         if let data = UserDefaults.standard.data(forKey: key),
            let saved = try? JSONDecoder().decode([Account].self, from: data) {
             accounts = saved
         }
+        accounts.forEach { Keychain.migrateToSync($0.id) }
+        syncFromCloud()
+    }
+
+    /// Henter kontolista fra iCloud-nøkkelringen hvis den er nyere enn den på denne enheten.
+    /// Kalles ved oppstart og når appen kommer i forgrunnen.
+    func syncFromCloud() {
+        let localUpdated = UserDefaults.standard.object(forKey: updatedKey) as? Date ?? .distantPast
+        if let d = Keychain.data(for: syncKey), let remote = try? JSONDecoder().decode(Synced.self, from: d) {
+            if remote.updated > localUpdated {
+                accounts = remote.accounts
+                if let data = try? JSONEncoder().encode(accounts) { UserDefaults.standard.set(data, forKey: key) }
+                UserDefaults.standard.set(remote.updated, forKey: updatedKey)
+            } else if remote.updated < localUpdated {
+                pushToCloud(localUpdated)
+            }
+        } else if !accounts.isEmpty {
+            pushToCloud(localUpdated == .distantPast ? Date() : localUpdated)
+        }
+    }
+
+    private func pushToCloud(_ updated: Date) {
+        if let d = try? JSONEncoder().encode(Synced(updated: updated, accounts: accounts)) { Keychain.setData(d, for: syncKey) }
     }
 
     /// Kontoene som ikke er pauset (de som hentes og vises)
@@ -58,5 +87,8 @@ final class AccountStore: ObservableObject {
         if let data = try? JSONEncoder().encode(accounts) {
             UserDefaults.standard.set(data, forKey: key)
         }
+        let now = Date()
+        UserDefaults.standard.set(now, forKey: updatedKey)
+        pushToCloud(now)
     }
 }

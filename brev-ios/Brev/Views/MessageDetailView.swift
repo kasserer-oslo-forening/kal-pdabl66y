@@ -459,6 +459,7 @@ private struct MessageCard: View {
     /// Lagrer vedlegget midlertidig og åpner det i forhåndsvisning (der det også kan deles/lagres).
     private func open(_ part: MessagePart) {
         guard let data = part.decodedData() else { return }
+        BodyDisk.keep(itemID)   // åpnet vedlegg: behold e-posten med vedlegg på telefonen i ett år
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(part.suggestedFilename)
         if (try? data.write(to: url, options: .atomic)) != nil { previewURL = url }
     }

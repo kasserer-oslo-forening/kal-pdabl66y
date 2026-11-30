@@ -137,3 +137,11 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## Sikker sending og kø for arkiver/slett/flytt (0.23)
 - E-posten legges i utboksen på telefonen i det øyeblikket du trykker Send, med «send etter» satt til angrefristen. Legger du ned appen i angre-fasen, ber Brev iOS om litt tid, venter ut fristen og sender. Blir appen drept, ligger e-posten i utboksen og sendes neste gang appen åpnes (eller når iOS kjører Brev i bakgrunnen). «Angre sending» tar den ut av utboksen.
 - **Arkiver, slett og flytt uten nett:** e-posten forsvinner fra lista med en gang, og handlingen lagres i en kø på telefonen. Den utføres når nettet er tilbake (samme tidspunkter som utboksen). Køen overlever at appen drepes, og e-poster i køen dukker ikke opp igjen ved oppdatering.
+
+## Sikker sending, kladder, vedlegg og kontosynk (0.24)
+- **Aldri dobbeltsending:** hver e-post får en fast Message-ID når den legges i utboksen. Feiler et forsøk (f.eks. dekningen forsvinner mens serveren svarer), sjekker Brev Sendt i Gmail før den prøver igjen. Når serveren har tatt imot e-posten, merkes den «sendt» og sendes aldri på nytt.
+- **Sendt-kopi (sparhell.no):** sparhell-serveren legger ikke selv en kopi i Sendt, så Brev gjør det. Feiler det, blir kopien liggende i utboksen («Sendt: … · Kopien lagres i Sendt når nettet er tilbake») til den er lagret. Gmail gjør dette selv.
+- **Kladden lagres på telefonen mens du skriver** (1,5 sekunder etter siste tastetrykk, `brev-kladder-lokal.json`). Lukkes appen midt i en e-post, åpnes den igjen neste gang. «Lagre kladd» uten nett: kladden lagres i Kladd på serveren når nettet er tilbake.
+- **Vedlegg:** ligger som egne filer ved siden av e-posten, ikke inne i JSON-en. E-poster der du har åpnet et vedlegg, beholdes på telefonen i ett år etter at du sist åpnet dem (andre: 60 dager). Vedlegg i utboksen ligger også som egne filer.
+- **Kontoene synkes mellom iPhone og Mac** via iCloud-nøkkelringen (kontolista og passord/Google-innlogging). Krever at iCloud-nøkkelring er på. Den nyeste kontolista vinner.
+- **Regler i bakgrunnen:** når iOS sjekker e-post i bakgrunnen, kjøres reglene først, og det en regel arkiverer, sletter, flytter eller merker som lest, gir ikke varsel. (Uten ekte push skjer bakgrunnssjekken bare når iOS tillater det.)

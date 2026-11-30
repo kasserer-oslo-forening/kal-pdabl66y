@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import SwiftMail
 import UserNotifications
 
@@ -28,6 +29,10 @@ struct BrevMacApp: App {
                 .tint(Theme.accent)
                 .preferredColorScheme(colorScheme)
                 .frame(minWidth: 900, minHeight: 560)
+                // Kontoer lagt til eller endret på iPhone kommer hit via iCloud-nøkkelringen
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    accounts.syncFromCloud()
+                }
         }
         .defaultSize(width: 1280, height: 800)
         .commands { BrevCommands(mail: mail, state: state, settings: settings) }

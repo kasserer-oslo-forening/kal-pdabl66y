@@ -52,7 +52,14 @@ final class MailStore: ObservableObject {
             folderItems = cached.folders
         }
         BodyDisk.prune()
-        if !outbox.isEmpty || !pendingActions.isEmpty { startNetworkWatch() }
+        if !outbox.isEmpty || !pendingActions.isEmpty || LocalDrafts.all().contains(where: { $0.saveToServer == true }) { startNetworkWatch() }
+        #if os(iOS)
+        // Ble appen lukket mens et skrivevindu var åpent? Åpne kladden igjen (som Apple Mail).
+        if let open = LocalDrafts.all().filter({ $0.saveToServer != true && $0.updated > Date().addingTimeInterval(-14 * 86400) })
+            .max(by: { $0.updated < $1.updated }) {
+            reopenCompose = open.context
+        }
+        #endif
         cacheSaver = Publishers.CombineLatest($items, $folderItems)
             .dropFirst()
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
@@ -581,12 +588,14 @@ final class MailStore: ObservableObject {
     /// (når nettet kommer tilbake, appen åpnes, hvert minutt, eller i bakgrunnen)
     func flushOutbox() async {
         await flushActions()
+        await flushLocalDrafts()
         for entry in outbox where entry.isReady && entry.id != pendingSend?.entryID {
             await send(entry.id)
         }
     }
 
     func removeFromOutbox(_ id: UUID) {
+        outbox.first(where: { $0.id == id })?.removeFiles()
         outbox.removeAll { $0.id == id }
         OutboxEntry.saveAll(outbox)
         NotificationManager.shared.cancelOutboxReminder(id)
@@ -597,12 +606,24 @@ final class MailStore: ObservableObject {
               let account = accounts.account(entry.accountID) else { return }
         sending.insert(entry.id)
         defer { sending.remove(entry.id) }
+        let svc = service(for: account)
+        let email = entry.email
         do {
-            try await service(for: account).send(entry.email)
+            if entry.delivered != true {
+                // Har et tidligere forsøk kommet fram selv om svaret fra serveren forsvant (dårlig dekning)?
+                // Gmail legger alt som sendes i Sendt, så der kan vi sjekke Message-ID-en og unngå å sende to ganger.
+                var already = false
+                if entry.attempts > 0, account.serverSavesSent, let mid = entry.messageID {
+                    already = (try? await svc.sentContains(messageID: mid)) == true
+                }
+                if !already { try await svc.deliver(email) }
+                markDelivered(entry.id)
+            }
+            if !account.serverSavesSent {
+                // Kopien i Sendt prøves på nytt fra utboksen til den er lagret (e-posten er allerede sendt)
+                try await svc.saveSentCopy(email)
+            }
             removeFromOutbox(entry.id)
-            #if os(iOS)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-            #endif
             if let uid = entry.draftUID, let folder = entry.draftFolder, let svc = service(entry.accountID) {
                 try? await svc.deleteDraft(uid, in: folder)
             }
@@ -618,6 +639,17 @@ final class MailStore: ObservableObject {
             }
             scheduleRetry()
         }
+    }
+
+    /// SMTP har tatt imot e-posten: aldri send den igjen, fjern «ikke sendt»-varselet og gi haptikk
+    private func markDelivered(_ id: UUID) {
+        guard let index = outbox.firstIndex(where: { $0.id == id }) else { return }
+        outbox[index].delivered = true
+        OutboxEntry.saveAll(outbox)
+        NotificationManager.shared.cancelOutboxReminder(id)
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
     }
 
     /// Nytt forsøk om ett minutt, og med en gang nettet kommer tilbake
@@ -648,15 +680,35 @@ final class MailStore: ObservableObject {
 
     // MARK: Kladd
 
-    func saveDraft(_ email: Email, from accountID: UUID, replacing old: MailItem?) async {
+    func saveDraft(_ email: Email, from accountID: UUID, replacing old: MailItem?, localKey: UUID? = nil) async {
         guard let account = accounts.account(accountID) else { return }
         do {
             try await service(for: account).saveDraft(email)
+            if let localKey { LocalDrafts.remove(localKey) }
             if let old { await deleteDraft(old) }
             folderItems[.drafts] = nil
             if scope == .folder(.drafts) { await loadFolder(.drafts) }
         } catch {
-            actionError = "Kladden ble ikke lagret: " + Self.describe(error)
+            if let localKey, !Self.needsUser(error) {
+                // Uten nett: kladden ligger trygt på telefonen og lagres i Kladd når nettet er tilbake
+                LocalDrafts.markForServer(localKey)
+                scheduleRetry()
+            } else {
+                actionError = "Kladden ble ikke lagret: " + Self.describe(error)
+            }
+        }
+    }
+
+    /// Kladder som ble lagret uten nett, lagres i Kladd på serveren
+    private func flushLocalDrafts() async {
+        for d in LocalDrafts.all() where d.saveToServer == true {
+            guard let accountID = d.accountID ?? accounts.active.first?.id, let account = accounts.account(accountID) else { continue }
+            do {
+                try await service(for: account).saveDraft(d.email(from: account))
+                LocalDrafts.remove(d.id)
+                if let old = d.draft { await deleteDraft(old) }
+                folderItems[.drafts] = nil
+            } catch { break }
         }
     }
 
@@ -881,6 +933,19 @@ final class MailStore: ObservableObject {
         let hits = items.filter { rule.applies(to: $0) }
         for item in hits { await run(rule, on: item) }
         return hits.count
+    }
+
+    /// Kjører reglene på ny e-post som er hentet i bakgrunnen. Gir tilbake ID-ene til e-post som ikke skal varsles
+    /// (alt en regel arkiverer, sletter, flytter eller merker som lest).
+    func applyRulesInBackground(_ fresh: [MailItem]) async -> Set<String> {
+        let rules = settings.rules.filter(\.enabled)
+        var quiet = Set<String>()
+        for item in fresh {
+            guard let rule = rules.first(where: { $0.applies(to: item) }) else { continue }
+            if rule.action != .flag { quiet.insert(item.id) }
+            await run(rule, on: item)
+        }
+        return quiet
     }
 
     private func run(_ rule: MailRule, on item: MailItem) async {

@@ -48,6 +48,7 @@ struct BrevApp: App {
                 mail.finishBeforeSuspend()
                 Task { await mail.dropConnections() }
             }
+            if phase == .active { accounts.syncFromCloud() }
             if phase == .active, !mail.outbox.isEmpty || !mail.pendingActions.isEmpty {
                 Task { await mail.flushOutbox() }
             }

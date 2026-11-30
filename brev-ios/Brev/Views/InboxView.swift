@@ -174,10 +174,11 @@ struct InboxView: View {
                             .font(.title3)
                             .foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Venter på å bli sendt: \(entry.subject.isEmpty ? "(uten emne)" : entry.subject)")
+                            Text((entry.delivered == true ? "Sendt: " : "Venter på å bli sendt: ") + (entry.subject.isEmpty ? "(uten emne)" : entry.subject))
                                 .font(.subheadline.weight(.medium))
                                 .lineLimit(1)
-                            Text(entry.attempts == 0 ? "Sendes så snart det er nett"
+                            Text(entry.delivered == true ? "Kopien lagres i Sendt når nettet er tilbake"
+                                 : entry.attempts == 0 ? "Sendes så snart det er nett"
                                  : "Sendes av seg selv når nettet er tilbake · trykk for å prøve nå")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

@@ -266,18 +266,35 @@ actor MailService {
     // MARK: Sende
 
     func send(_ email: Email) async throws {
+        try await deliver(email)
+        if !account.serverSavesSent { try? await saveSentCopy(email) }
+    }
+
+    /// Sender e-posten med SMTP (uten kopi i Sendt)
+    func deliver(_ email: Email) async throws {
         let smtp = SMTPServer(host: account.smtpHost, port: account.smtpPort)
         try await smtp.connect()
         try await loginSMTP(smtp)
         _ = try await smtp.sendEmail(email)
         try? await smtp.disconnect()
+    }
 
-        if !account.serverSavesSent {
-            // Legg en kopi i Sendt, så den vises der i andre e-postprogrammer også
-            try? await inInbox { server, _ in
-                let sent = (try? await server.sentFolder.name) ?? "Sent"
-                _ = try await server.append(email: email, to: sent, flags: [.seen])
-            }
+    /// Legger en kopi i Sendt, så den vises der i andre e-postprogrammer også (Gmail gjør det selv)
+    func saveSentCopy(_ email: Email) async throws {
+        if let mid = email.additionalHeaders?.first(where: { $0.key.caseInsensitiveCompare("Message-ID") == .orderedSame })?.value,
+           (try? await sentContains(messageID: mid)) == true { return }
+        let sent = try await folderName(.sent)
+        try await inInbox { server, _ in
+            _ = try await server.append(email: email, to: sent, flags: [.seen])
+        }
+    }
+
+    /// Ligger en e-post med denne Message-ID-en i Sendt? Brukes før et nytt sendeforsøk.
+    func sentContains(messageID: String) async throws -> Bool {
+        let sent = try await folderName(.sent)
+        return try await inMailbox(sent) { server, _ in
+            let found: UIDSet = try await server.search(criteria: [.header("Message-ID", messageID)])
+            return !found.toArray().isEmpty
         }
     }
 }

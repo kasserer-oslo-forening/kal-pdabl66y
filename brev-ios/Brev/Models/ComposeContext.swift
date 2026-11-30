@@ -4,6 +4,8 @@ import SwiftMail
 /// Det som skal stå i skrivevinduet når det åpnes (ny, svar eller videresend).
 struct ComposeContext: Identifiable {
     let id = UUID()
+    /// Nøkkelen kladden lagres under på telefonen (LocalDrafts)
+    var draftKey = UUID()
     var accountID: UUID?
     var to = ""
     var cc = ""

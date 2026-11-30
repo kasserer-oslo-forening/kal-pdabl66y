@@ -10,6 +10,8 @@ struct ComposeView: View {
     @State private var showCc = false
     @State private var error: String?
     @State private var confirmCancel = false
+    /// «Lagre kladd» er trykket: kladden på telefonen skal ikke slettes når vinduet lukkes
+    @State private var keepLocal = false
     @FocusState private var focus: Field?
 
     private enum Field { case to, cc, subject, body }
@@ -105,12 +107,16 @@ struct ComposeView: View {
                     .confirmationDialog("", isPresented: $confirmCancel, titleVisibility: .hidden) {
                         Button(context.draft == nil ? "Slett kladd" : "Slett kladden", role: .destructive) {
                             if let old = context.draft { Task { await mail.deleteDraft(old) } }
+                            LocalDrafts.remove(context.draftKey)
                             dismiss()
                         }
                         Button("Lagre kladd") {
                             if let account, let email = buildEmail(account) {
                                 let old = context.draft
-                                Task { await mail.saveDraft(email, from: account.id, replacing: old) }
+                                let key = context.draftKey
+                                LocalDrafts.save(LocalDraft(context))
+                                keepLocal = true
+                                Task { await mail.saveDraft(email, from: account.id, replacing: old, localKey: key) }
                             }
                             dismiss()
                         }
@@ -136,6 +142,16 @@ struct ComposeView: View {
                 focus = context.to.isEmpty ? .to : .body
             }
             .onChange(of: context.accountID) { _, _ in applySignature() }
+            // Lagrer kladden på telefonen 1,5 sekunder etter at du sluttet å skrive
+            .task(id: "\(context.to)|\(context.cc)|\(context.subject)|\(context.body)|\(context.accountID?.uuidString ?? "")") {
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled, hasContent else { return }
+                LocalDrafts.save(LocalDraft(context))
+            }
+            .onDisappear {
+                // Sendt, slettet eller lukket: kladden på telefonen trengs ikke lenger
+                if !keepLocal { LocalDrafts.remove(context.draftKey) }
+            }
             .alert("Ikke sendt", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {

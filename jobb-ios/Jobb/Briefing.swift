@@ -27,7 +27,8 @@ struct LokInfo: Codable, Equatable {
     var kart: String?       // GTPS-id for «Kart»-knappen
     var klar: Bool? = nil   // alle lokene står på et spor på Alnabru
     var park: String? = nil     // parkering på Alnabru fra lokparkering, f.eks. «R54»
-    var parkStatus: String? = nil  // «planlagt» (ikke kommet) eller «står der»
+    var parkStatus: String? = nil  // «planlagt» (ikke kommet), «står der» eller «delvis»
+    var parkDetaljer: String? = nil  // per lok, f.eks. «714: står på R55 · 706: står på R55»
 }
 
 struct VognInfo: Codable, Equatable {
@@ -278,19 +279,26 @@ extension WebStore {
         }
         // Parkering på Alnabru for disse lokene (brukes når du er ferdig for dagen)
         let norm = { (x: String) in x.replacingOccurrences(of: "-", with: "") }
-        var park: String? = nil, parkStatus: String? = nil
+        // Hvert lok for seg: begge lokene kan stå (eller være planlagt) på hvert sitt spor
+        var perLok: [(lok: String, spor: String, status: String)] = []
         for n in lokNavn {
-            if let k = cards(where: { lok, _ in !lok.isEmpty && (norm(lok).hasSuffix(norm(n)) || norm(n).hasSuffix(norm(lok))) }).first {
-                if k.ute, !k.planlagt.isEmpty { park = k.planlagt; parkStatus = "planlagt" }
-                else if !k.ute, k.spor.hasPrefix("R") { park = k.spor; parkStatus = "står der" }
-                if park != nil { break }
-            }
+            guard let k = cards(where: { lok, _ in !lok.isEmpty && (norm(lok).hasSuffix(norm(n)) || norm(n).hasSuffix(norm(lok))) }).first else { continue }
+            if !k.ute, k.spor.hasPrefix("R") { perLok.append((n, k.spor, "står der")) }
+            else if k.ute, !k.planlagt.isEmpty { perLok.append((n, k.planlagt, "planlagt")) }
         }
+        var unikeSpor: [String] = []
+        for p in perLok where !unikeSpor.contains(p.spor) { unikeSpor.append(p.spor) }
+        let park: String? = unikeSpor.isEmpty ? nil : unikeSpor.joined(separator: "/")
+        let parkStatus: String? = perLok.isEmpty ? nil
+            : perLok.allSatisfy({ $0.status == "står der" }) ? "står der"
+            : perLok.allSatisfy({ $0.status == "planlagt" }) ? "planlagt" : "delvis"
+        let parkDetaljer: String? = perLok.isEmpty ? nil : perLok.map { "\($0.lok): \($0.status == "står der" ? "står på" : "planlagt") \($0.spor)" }.joined(separator: " · ")
+            + (perLok.count < lokNavn.count ? " · " + lokNavn.filter { n in !perLok.contains { $0.lok == n } }.map { "\($0): ikke funnet" }.joined(separator: " · ") : "")
         let tekst = "lok " + lokNavn.joined(separator: " + ")
         let sted = unikeSteder.joined(separator: "\n")
         let kart = lokNavn.compactMap(gtps).first?.id
         setInfo(t.id) { 
-            $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart, klar: klar, park: park, parkStatus: parkStatus); $0.lokStatus = nil
+            $0.lok = LokInfo(tekst: tekst, sted: sted, kilde: kilde, kart: kart, klar: klar, park: park, parkStatus: parkStatus, parkDetaljer: parkDetaljer); $0.lokStatus = nil
             if park != nil { let f = DateFormatter(); f.dateFormat = "HH:mm"; $0.parkTid = f.string(from: Date()) }
         }
         if let kart { openGTPSDefault(kart) }

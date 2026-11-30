@@ -149,7 +149,7 @@ struct SporSheet: View {
     private var knapper: [String] {
         guard valg.totrinn else { return valg.valg }
         if let g = gruppe { return (1...9).map { "R\(g)\($0)" } }
-        return (1...4).map { "Gruppe \($0)" }
+        return (1...4).map { "Gruppe \($0)" } + ["G-spor 🎉"]
     }
 
     var body: some View {
@@ -159,7 +159,7 @@ struct SporSheet: View {
                     ForEach(knapper, id: \.self) { k in
                         Button {
                             picked += 1
-                            if valg.totrinn && gruppe == nil, let g = Int(k.filter(\.isNumber)) {
+                            if valg.totrinn && gruppe == nil, !k.hasPrefix("G-spor"), let g = Int(k.filter(\.isNumber)) {
                                 withAnimation { gruppe = g }
                             } else {
                                 pick(k)
@@ -167,7 +167,7 @@ struct SporSheet: View {
                             }
                         } label: {
                             Text(k)
-                                .font(.system(size: k.hasPrefix("Gruppe") ? 28 : 34, weight: .bold, design: .rounded)).monospacedDigit()
+                                .font(.system(size: k.hasPrefix("Gruppe") || k.hasPrefix("G-spor") ? 28 : 34, weight: .bold, design: .rounded)).monospacedDigit()
                                 .frame(maxWidth: .infinity, minHeight: 84)
                         }
                         .buttonStyle(.borderedProminent)

@@ -10,7 +10,8 @@ final class Recorder {
     var session = RecSession()
     var isRecording = false
     var elapsed: TimeInterval = 0
-    var pending = 0
+    /// Biter som venter på tekst (ligger trygt på disk i Transkripsjon-køen)
+    var pending: Int { Transkripsjon.shared.ventende(session.id) }
     var lastError: String?
     var chunkSeconds: Double = 60
 
@@ -21,8 +22,7 @@ final class Recorder {
     private var clockTimer: Timer?
     private var accumulated: TimeInterval = 0
     private var runStart: Date?
-    private var queue: [(url: URL, at: TimeInterval, tries: Int)] = []
-    private var working = false
+    private var currentRelative: String?
     private var observing = false
 
     var statusText: String {
@@ -47,6 +47,7 @@ final class Recorder {
             return
         }
         observeInterruptions()
+        koble()
         accumulated = session.dur
         isRecording = true
         runStart = Date()
@@ -82,8 +83,24 @@ final class Recorder {
         session.notes.append(Note(id: newId(), t: t, text: text, kind: kind, answer: ""))
     }
 
+    /// Teksten fra køen går rett inn i opptaket som vises
+    func koble() {
+        Transkripsjon.shared.live[session.id] = { [weak self] seg in
+            guard let self else { return }
+            if seg.status == "fail" {
+                if !self.session.segments.contains(where: { $0.id == seg.id }) { self.session.segments.append(seg) }
+            } else {
+                self.session.segments.removeAll { $0.id == "feil-\(Int(seg.t))" }
+                self.session.segments.append(seg)
+            }
+            self.session.segments.sort { $0.t < $1.t }
+        }
+    }
+
+    func frakoble() { Transkripsjon.shared.live[session.id] = nil }
+
     private func startChunk() {
-        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".wav")
+        let (url, relativ) = Transkripsjon.nyFil(opptak: session.id)
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVSampleRateKey: 16000,
@@ -97,6 +114,7 @@ final class Recorder {
             r.record()
             recorder = r
             currentURL = url
+            currentRelative = relativ
             tick()
             chunkStart = elapsed
         } catch {
@@ -119,44 +137,12 @@ final class Recorder {
         chunkTimer = nil
         recorder?.stop()
         recorder = nil
-        if let url = currentURL {
-            queue.append((url, chunkStart, 0))
-            pending += 1
-            Task { await process() }
+        if currentURL != nil, let rel = currentRelative {
+            // Biten ligger allerede i lydmappa; køen tar seg av resten (også uten nett og om appen lukkes)
+            Transkripsjon.shared.leggTil(relativ: rel, opptak: session.id, at: chunkStart)
         }
         currentURL = nil
-    }
-
-    private func process() async {
-        guard !working else { return }
-        working = true
-        while !queue.isEmpty {
-            let item = queue.removeFirst()
-            var done = true
-            do {
-                let data = try Data(contentsOf: item.url)
-                if data.count > 4000 {
-                    let text = try await Gemini.transcribe(wav: data)
-                    if !text.isEmpty { session.segments.append(Seg(id: newId(), t: item.at, text: text)) }
-                }
-            } catch {
-                if item.tries < 4 {
-                    // Prøv igjen senere – lyden beholdes til det lykkes
-                    done = false
-                    queue.append((item.url, item.at, item.tries + 1))
-                    try? await Task.sleep(for: .seconds(5 * Double(item.tries + 1)))
-                } else {
-                    session.segments.append(Seg(id: newId(), t: item.at, text: "", status: "fail"))
-                    lastError = "En bit kunne ikke transkriberes: \(error.localizedDescription)"
-                }
-            }
-            if done {
-                try? FileManager.default.removeItem(at: item.url)
-                pending -= 1
-            }
-        }
-        session.segments.sort { $0.t < $1.t }
-        working = false
+        currentRelative = nil
     }
 
     // Telefonsamtaler o.l. avbryter opptaket; vi fortsetter når avbruddet er over.
@@ -191,7 +177,7 @@ struct ServiceError: LocalizedError {
 
 @MainActor
 enum Gemini {
-    static var key: String { UserDefaults.standard.string(forKey: "geminiKey") ?? "" }
+    static var key: String { GeminiNokkel.verdi }
     static var vocab: [String] {
         (UserDefaults.standard.string(forKey: "vocab") ?? "").split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(100).map { $0 }

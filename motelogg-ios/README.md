@@ -25,3 +25,10 @@ Tar opp møter (også med låst skjerm), transkriberer med Gemini omtrent hvert 
 8. Åpne appen → tannhjulet → lim inn Gemini API-nøkkelen.
 
 Med gratis Apple-ID må appen installeres på nytt fra Xcode hver 7. dag. Møtene beholdes.
+
+## Lyden går aldri tapt (1.1)
+- Hver bit (standard 60 sek.) lagres i Application Support (`referat-lyd/<opptak>/`), ikke i `tmp`, og køen ligger på disk (`referat-ko.json`).
+- Uten nett eller hvis Gemini ikke svarer, blir bitene liggende og prøves på nytt med økende pause (opptil 5 minutter), når nettet kommer tilbake og når appen åpnes. Lukkes appen, fortsetter køen neste gang den åpnes. Teksten havner i riktig opptak selv om du har gått videre.
+- Feil som ikke skyldes nett (f.eks. nøkkelen mangler) stopper ikke opptaket: biten merkes, lyden beholdes, og den prøves igjen når nøkkelen legges inn eller etter 10 minutter.
+- Lyden beholdes i 30 dager etter at den er transkribert. «Transkriber på nytt» i et lagret opptak sender hele lyden til Gemini igjen.
+- Gemini-nøkkelen ligger nå i nøkkelringen på telefonen (flyttes automatisk fra de gamle innstillingene). Den deles fortsatt via `referat_settings` når du er logget inn.

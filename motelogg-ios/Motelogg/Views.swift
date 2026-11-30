@@ -137,7 +137,7 @@ struct ContentView: View {
                 await store.pullSettings()
                 // Hent endringer fra de andre enhetene jevnlig mens appen er åpen
                 while !Task.isCancelled {
-                    if phase == .active { await store.pull() }
+                    if phase == .active { Transkripsjon.shared.start(); await store.pull() }
                     try? await Task.sleep(for: .seconds(10))
                 }
             }
@@ -193,7 +193,7 @@ struct RecordView: View {
                                 Text(rec.statusText).foregroundStyle(.secondary)
                             }
                         }
-                        if let e = rec.lastError { Text(e).foregroundStyle(.red).font(.callout) }
+                        if let e = rec.lastError ?? Transkripsjon.shared.sisteFeil { Text(e).foregroundStyle(.red).font(.callout) }
 
                         Text("Transkripsjon").font(.headline)
                         TranscriptView(session: $rec.session, live: rec.liveMinute, anchor: $anchor,
@@ -239,7 +239,12 @@ struct RecordView: View {
         .task {
             if autostart && !rec.isRecording { await startRecording() }
         }
-        .onDisappear { if !rec.isRecording { store.activeRecordingId = nil } }
+        .onAppear { rec.koble() }
+        .onDisappear {
+            if !rec.isRecording { store.activeRecordingId = nil }
+            // Teksten som kommer senere, går rett i det lagrede opptaket
+            if !rec.isRecording { rec.frakoble() }
+        }
     }
 
     private func startRecording() async {
@@ -298,7 +303,18 @@ struct SessionDetail: View {
                     TextField("Tittel", text: binding.title).font(.title2.bold())
                     Text("\(s.date.formatted(date: .long, time: .shortened)) · \(stamp(s.dur))").foregroundStyle(.secondary)
                     SummaryView(session: s, busy: summarizing, error: summaryError) { Task { await summarize() } }
-                    Text("Transkripsjon").font(.headline)
+                    HStack {
+                        Text("Transkripsjon").font(.headline)
+                        Spacer()
+                        let venter = Transkripsjon.shared.ventende(id)
+                        if venter > 0 {
+                            Label("\(venter) bit(er) venter", systemImage: "clock.arrow.circlepath")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        } else if Transkripsjon.shared.harLyd(id) {
+                            Button("Transkriber på nytt") { Transkripsjon.shared.transkriberPaaNytt(id) }
+                                .font(.footnote)
+                        }
+                    }
                     TranscriptView(session: binding, live: nil, anchor: $anchor, placeholder: "Ingen tekst.")
                 }
                 .padding()
@@ -536,7 +552,7 @@ struct ModelMenu: View {
 
 struct SettingsView: View {
     @Environment(SessionStore.self) private var store
-    @AppStorage("geminiKey") private var key = ""
+    @State private var key = GeminiNokkel.verdi
     @AppStorage("geminiModel") private var model = "gemini-flash-latest"
     @AppStorage("chunkSeconds") private var chunkSeconds = 60.0
     @AppStorage("vocab") private var vocab = ""
@@ -556,6 +572,7 @@ struct SettingsView: View {
                 } header: { Text("Synk") }
                 Section {
                     SecureField("API-nøkkel", text: $key)
+                        .onChange(of: key) { _, k in GeminiNokkel.verdi = k.trimmingCharacters(in: .whitespacesAndNewlines); Transkripsjon.shared.start() }
                     Link("Hent nøkkelen: aistudio.google.com/apikey (prosjekt Nettsidene)", destination: URL(string: "https://aistudio.google.com/apikey")!)
                         .font(.footnote)
                     TextField("Modell", text: $model).autocorrectionDisabled().textInputAutocapitalization(.never)

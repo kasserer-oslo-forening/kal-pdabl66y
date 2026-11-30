@@ -9,6 +9,12 @@ struct MoteloggApp: App {
         WindowGroup {
             RootView()
                 .environment(store)
+                .task {
+                    // Lyd som ikke er transkribert ennå (uten nett, eller appen ble lukket) sendes nå
+                    GeminiNokkel.flyttFraInnstillinger()
+                    Transkripsjon.shared.store = store
+                    Transkripsjon.shared.start()
+                }
                 .onOpenURL { url in
                     if url.host == "record" { LaunchAction.shared.startRequested = true }
                 }
@@ -234,7 +240,7 @@ final class SessionStore {
         guard loggedIn else { return }
         let d = UserDefaults.standard
         if let s = try? await API.shared.fetchSettings() {
-            if (d.string(forKey: "geminiKey") ?? "").isEmpty, let k = s.gemini_key, !k.isEmpty { d.set(k, forKey: "geminiKey") }
+            if GeminiNokkel.verdi.isEmpty, let k = s.gemini_key, !k.isEmpty { GeminiNokkel.verdi = k; Transkripsjon.shared.start() }
             if (d.string(forKey: "vocab") ?? "").isEmpty, let v = s.vocab, !v.isEmpty { d.set(v, forKey: "vocab") }
             if (s.gemini_key ?? "").isEmpty { await pushSettings() }
         } else {
@@ -245,7 +251,7 @@ final class SessionStore {
     func pushSettings() async {
         guard loggedIn else { return }
         let d = UserDefaults.standard
-        let key = d.string(forKey: "geminiKey") ?? ""
+        let key = GeminiNokkel.verdi
         guard !key.isEmpty else { return }
         try? await API.shared.upsertSettings(key: key, vocab: d.string(forKey: "vocab") ?? "")
     }

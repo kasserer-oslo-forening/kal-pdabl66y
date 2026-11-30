@@ -45,8 +45,9 @@ struct BudsjettView: View {
                 if let t = store.frakoblet {
                     // Uten nett: tallene er fra telefonen (30.11.2026)
                     Section {
-                        Label(t == .distantPast ? "Uten nett – viser det som er lagret på telefonen"
-                              : "Uten nett – tallene er fra \(t.formatted(.relative(presentation: .named).locale(Locale(identifier: "nb_NO"))))",
+                        Label((t == .distantPast ? "Uten nett – viser det som er lagret på telefonen"
+                              : "Uten nett – tallene er fra \(t.formatted(.relative(presentation: .named).locale(Locale(identifier: "nb_NO"))))")
+                              + (store.ko.isEmpty ? "" : ". \(store.ko.count) endring(er) er regnet ut her og sendes når nettet er tilbake."),
                               systemImage: "wifi.slash")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)

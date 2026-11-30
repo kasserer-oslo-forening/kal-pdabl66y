@@ -32,3 +32,8 @@ Bundle-ID: `no.sparhell.budsjett`. URL-skjema: `budsjett://`.
 - Raden «Uten nett – tallene er fra …» vises øverst i budsjettet når tallene kommer fra telefonen.
 - **Samtykket hos Enable Banking:** appen varsler 14 og 3 dager før det går ut, og samme dag kl. 10, med beskjed om å fornye (Innstillinger → sveip på banken → Forny).
 - Tilgang: eierlista i `budsjett.innstillinger` har bare kontoen som finnes (30.11.2026), og skjemaet `budsjett` er stengt for API-et.
+
+## Endringer uten nett regnes ut lokalt (0.3)
+- Fordeling, flytting, kategorisering og godkjenning uten nett legges i en kø (`budsjett-ko.json`) og regnes ut med en gang på telefonen: kategoriens fordelt/tilgjengelig, «Klar til fordeling», ukategorisert og ikke godkjent, og transaksjonslistene.
+- Når nettet er tilbake, sendes køen i rekkefølge, og tallene hentes på nytt fra databasen, som regner nøyaktig (for eksempel kredittkort og pengealder, som ikke regnes lokalt).
+- Ny transaksjon, sletting og autofordeling uten nett legges også i køen, men tallene oppdateres først når nettet er tilbake.

@@ -34,8 +34,39 @@ final class Store: ObservableObject {
         feil = e.localizedDescription
     }
 
+    /// Endringer som venter på nett (regnet ut lokalt så lenge)
+    @Published var ko: [BudsjettOp] = BudsjettKo.les()
+
+    /// Sender en endring. Uten nett legges den i køen og regnes ut lokalt med en gang.
+    @discardableResult
+    func skriv(_ handling: String, _ body: [String: Any]) async -> Bool {
+        if ko.isEmpty {
+            do { try await API.shared.kall(handling, body); return true }
+            catch let e as URLError where e.code != .cancelled { /* legges i køen under */ }
+            catch { vis(error); return false }
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return false }
+        let op = BudsjettOp(handling: handling, body: data, maned: body["maned"] as? String)
+        ko.append(op); BudsjettKo.skriv(ko)
+        BudsjettKo.anvendPaTransaksjoner(op)
+        if var ov = oversikt { BudsjettKo.anvend(op, pa: &ov); oversikt = ov }
+        if frakoblet == nil { frakoblet = .distantPast }
+        return true
+    }
+
+    /// Sender køen i rekkefølge når det er nett
+    func sendKo() async {
+        while let op = ko.first {
+            do { try await API.shared.kall(op.handling, op.dict) }
+            catch let e as URLError where e.code != .cancelled { return }
+            catch { feil = "En endring kunne ikke lagres: \(error.localizedDescription)" }
+            ko.removeAll { $0.id == op.id }; BudsjettKo.skriv(ko)
+        }
+    }
+
     func last(bareFor onsket: Date? = nil) async {
         guard innlogget else { return }
+        if !ko.isEmpty { await sendKo() }
         laster = true
         defer { laster = false }
         let iso = manedIso
@@ -50,8 +81,8 @@ final class Store: ObservableObject {
             if iso == Fmt.iso(Date().forsteIManed) { publiserWidget(ov) }
             kategorier = kl.kategorier
             grupper = kl.grupper
-            frakoblet = API.frakobletData
-            if frakoblet == nil {
+            frakoblet = API.frakobletData ?? (ko.isEmpty ? nil : .distantPast)
+            if API.frakobletData == nil && ko.isEmpty {
                 Task { await Mellomlager.planleggSamtykkevarsler(ov.koblinger ?? []) }
                 forhandsHent()
             }
@@ -122,16 +153,15 @@ final class Store: ObservableObject {
 
     func fordel(_ kategori: String, _ belop: Double) async {
         do {
-            try await API.shared.kall("fordel", ["kategori_id": kategori, "maned": manedIso, "belop": belop])
-            await last()
+            if await skriv("fordel", ["kategori_id": kategori, "maned": manedIso, "belop": belop]), ko.isEmpty { await last() }
         } catch { vis(error) }
     }
 
     func flytt(fra: String?, til: String?, _ belop: Double) async {
         do {
-            try await API.shared.kall("flytt", ["fra_kategori_id": jsonVerdi(fra), "til_kategori_id": jsonVerdi(til),
-                                                "maned": manedIso, "belop": belop])
-            await last()
+            var b: [String: Any] = ["maned": manedIso, "belop": belop]
+            b["fra_kategori_id"] = fra ?? NSNull(); b["til_kategori_id"] = til ?? NSNull()
+            if await skriv("flytt", b), ko.isEmpty { await last() }
         } catch { vis(error) }
     }
 
@@ -139,8 +169,7 @@ final class Store: ObservableObject {
         do {
             var b: [String: Any] = ["maned": manedIso, "modus": modus]
             if let kategorier { b["kategori_ids"] = kategorier }
-            try await API.shared.kall("auto_fordel", b)
-            await last()
+            if await skriv("auto_fordel", b), ko.isEmpty { await last() }
         } catch { vis(error) }
     }
 
@@ -150,9 +179,9 @@ final class Store: ObservableObject {
         do {
             for k in kat {
                 guard let s = k.snitt12, s > 0.5, abs(s - k.fordelt) > 0.5 else { continue }
-                try await API.shared.kall("fordel", ["kategori_id": k.id, "maned": manedIso, "belop": s])
+                await skriv("fordel", ["kategori_id": k.id, "maned": manedIso, "belop": s])
             }
-            await last()
+            if ko.isEmpty { await last() }
         } catch { vis(error) }
     }
 
@@ -165,20 +194,20 @@ final class Store: ObservableObject {
         do {
             var b: [String: Any] = ["ids": ids, "kategori_id": jsonVerdi(kategori)]
             if let motpart { b["husk"] = true; b["motpart"] = motpart }
-            try await API.shared.kall("sett_kategori", b)
-        } catch { vis(error) }
+            await skriv("sett_kategori", b)
+        }
     }
 
     func godkjenn(_ ids: [String]) async {
-        do { try await API.shared.kall("godkjenn", ["ids": ids]) } catch { vis(error) }
+        await skriv("godkjenn", ["ids": ids])
     }
 
     func lagre(_ t: [String: Any]) async -> Bool {
-        do { try await API.shared.kall("transaksjon_lagre", t); return true } catch { vis(error); return false }
+        await skriv("transaksjon_lagre", t)
     }
 
     func slett(_ id: String) async -> Bool {
-        do { try await API.shared.kall("transaksjon_slett", ["id": id]); return true } catch { vis(error); return false }
+        await skriv("transaksjon_slett", ["id": id])
     }
 
     func logout() {
@@ -186,6 +215,7 @@ final class Store: ObservableObject {
         innlogget = false
         oversikt = nil
         Mellomlager.slettAlt()
+        BudsjettKo.slett(); ko = []
         UserDefaults.standard.removeObject(forKey: "forhandshentet")
     }
 

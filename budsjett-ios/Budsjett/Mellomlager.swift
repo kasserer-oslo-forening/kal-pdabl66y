@@ -51,6 +51,11 @@ enum Mellomlager {
         if let d = try? JSONEncoder().encode(t) { try? d.write(to: alleURL, options: [.atomic, .completeFileProtectionUnlessOpen]) }
     }
 
+    static func alleTransaksjoner() -> [Transaksjon] {
+        guard let d = try? Data(contentsOf: alleURL) else { return [] }
+        return (try? JSONDecoder().decode([Transaksjon].self, from: d)) ?? []
+    }
+
     /// Filtrerer de lagrede transaksjonene på samme måte som budsjett-funksjonen gjør
     static func filtrer(_ f: [String: Any]) -> [Transaksjon]? {
         guard let d = try? Data(contentsOf: alleURL), let alle = try? JSONDecoder().decode([Transaksjon].self, from: d) else { return nil }

@@ -105,6 +105,8 @@ struct PageScript {
                    guardJS: "location.hostname === 'gtps2.cargonet.no' && location.pathname.indexOf('/main.page') === 0"),
         PageScript(file: "lokparkering", atStart: false, world: .isolated,
                    guardJS: "/(^|\\.)cnlok\\.org$/.test(location.hostname)"),
+        // Husker og fyller inn innlogginger på alle sidene (passord bare i nøkkelringen)
+        PageScript(file: "innlogging", atStart: false, world: .page, guardJS: "true"),
     ]
 
     var source: String? {

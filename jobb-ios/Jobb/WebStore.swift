@@ -109,6 +109,28 @@ final class WebStore: NSObject, ObservableObject {
         return URL(string: "https://fido.banenor.no/Rolle/Rute/\(p[2]).\(p[1]).\(p[0])/\(t.id)")
     }
 
+    /// Siste gang appen logget inn selv på et nettsted (stopper hvis passordet er feil, så den ikke går i ring)
+    private var autoLogin: [String: Date] = [:]
+
+    private func innlogging(_ host: String, _ d: [String: Any]) {
+        if d["lagre"] as? Bool == true {
+            let user = d["user"] as? String ?? ""
+            Innlogginger.lagre(host, user: user, pass: d["pass"] as? String)
+            return
+        }
+        guard d["trenger"] as? Bool == true, let k = Innlogginger.hent(host) else { return }
+        let harPassordfelt = d["harPassordfelt"] as? Bool ?? false
+        if harPassordfelt && k.pass == nil { return }
+        var send = Innlogginger.automatisk
+        if let sist = autoLogin[host], Date().timeIntervalSince(sist) < 120 { send = false }   // innloggingen feilet nettopp
+        if send { autoLogin[host] = Date() }
+        guard let args = try? JSONSerialization.data(withJSONObject: [k.user, harPassordfelt ? (k.pass ?? "") : "", send]),
+              let json = String(data: args, encoding: .utf8) else { return }
+        for v in views.values where v.url?.host == host {
+            v.evaluateJavaScript("window.__jobbFyllInn && window.__jobbFyllInn(...\(json))", in: nil, in: .page, completionHandler: nil)
+        }
+    }
+
     /// Dine tog i dag og de neste (fra Dagsverk) til SharePoint-snarveien («Vognopptak i dag – Dine tog»)
     func pushMineTog() {
         let ids = Array(NSOrderedSet(array: nextTrains.prefix(4).map(\.id))) as? [String] ?? []
@@ -464,6 +486,7 @@ final class WebStore: NSObject, ObservableObject {
             })
             return
         }
+        if let d = msg["innlogging"] as? [String: Any], let host = d["host"] as? String { innlogging(host, d); return }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
         if let sted = msg["steder"] as? String { stederFokus = sted; return }
         if let d = msg["sporvalg"] as? [String: Any], let key = d["key"] as? String, let felt = d["felt"] as? String {

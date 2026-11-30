@@ -93,6 +93,7 @@ Alarmfunksjonen er fjernet (30.11.2026). Appen sletter alarmer den har satt tidl
 - **Koder og telefonnumre:** samme ark som fra Dagsverk.
 
 ## Tog: ankomst og opphold
+Står toget på en stasjon med oppsatt opphold (kryssing), regnes avgangen ikke som gått før TOPAS viser en avgangstid senere enn ankomsten. Prognosen går derfor fra rutetid. I Avv-kolonnen står avviket ved ankomst med liten skrift over avviket ved avgang, for eksempel +5 inn og 0 ut.
 Der du tar over, står et lite ▶ ved stasjonen. Under den står huskelinja «Nye togdata lagt inn» med en avkrysningsboks. Krysser du av, blir den til et lite «✓ data» ved stasjonsnavnet.
 
 Der toget står minst 1 minutt (kryssing, mannskapsbytte o.l.), står ankomsttiden med liten skrift over avgangstiden i Plan- og Fakt.-kolonnen, og under stasjonsnavnet står for eksempel «20 min opphold · ank. 14:04».
@@ -106,3 +107,6 @@ Der toget står minst 1 minutt (kryssing, mannskapsbytte o.l.), står ankomsttid
 
 ## SharePoint: Vognopptak i dag
 «Dine tog» fylles automatisk med togene dine fra Dagsverk (dagens og de neste), så 5804 står der når det er toget ditt i dag.
+
+## Innlogginger
+Appen husker brukernavn og passord du logger inn med på sidene i appen (TPO, TOPAS, Microsoft for FIDO/SharePoint, GTPS, lokparkering), og fyller dem inn og logger inn selv neste gang siden ber om det. Gjelder for eksempel når TPO har logget deg ut. Microsofts «Vil du forbli pålogget?» besvares med Ja. Feiler en automatisk innlogging, prøver appen ikke igjen på 2 minutter. Alt ligger bare i nøkkelringen på telefonen (`Innlogging.swift`, `Scripts/innlogging.js`). Under Innstillinger → Innlogginger kan du slå av automatisk innlogging og glemme en innlogging.

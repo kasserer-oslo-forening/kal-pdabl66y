@@ -261,7 +261,7 @@
   .tdbox { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--late); }
   .c-sub { display: block; font-size: 11px; font-weight: 400; color: var(--mut); }
   .c-arr { display: block; font-size: 11px; font-weight: 400; color: var(--mut); line-height: 1.2; }
-  .stop.dwell .c-pl, .stop.dwell .c-ac { line-height: 1.2; }
+  .stop.dwell .c-pl, .stop.dwell .c-ac, .stop.dwell .c-dv { line-height: 1.2; } .c-arr.late { color: var(--late); } .c-arr.early { color: var(--early); }
   .c-pl { width: 42px; text-align: right; font-size: 13px; color: var(--mut); }
   .c-ac { width: 42px; text-align: right; font-size: 14px; font-weight: 600; }
   .stedinfo { margin: 2px 0 6px 60px; padding: 8px 10px; border-radius: 12px; background: var(--surf2); }
@@ -478,8 +478,17 @@
     let prevDep = t(cur.actualDepartureTime) || t(cur.actualArrivalTime);
     let prevSDep = t(cur.scheduledDepartureTime) || t(cur.scheduledArrivalTime);
     if (prevDep == null || prevSDep == null) return out;
-    // har toget bare ankommet: regn med 1 min opphold / til rutetid som ved andre stopp
-    if (!cur.actualDepartureTime && cur.actualArrivalTime && !cur.justPassingThrough) prevDep = Math.max(prevDep + 60e3, prevSDep);
+    // Står du på en stasjon med oppsatt opphold (kryssing)? TOPAS fører ofte samme tid som
+    // ankomst og avgang når toget kommer inn, så «avgang» regnes som ekte bare når den er
+    // senere enn ankomsten. Ellers står du til rutetid (minst 1 min).
+    const cArr = t(cur.actualArrivalTime), cDep = t(cur.actualDepartureTime);
+    const cSArr = t(cur.scheduledArrivalTime) || prevSDep;
+    const curDwell = prevSDep - cSArr >= 60e3;
+    const ikkeGaatt = cDep == null || (cArr != null && cDep - cArr < 30e3);
+    if (ikkeGaatt && (curDwell || (!cur.justPassingThrough && cDep == null))) {
+      prevDep = Math.max(prevSDep, (cArr ?? prevDep) + 60e3);
+      out.set(ar.list[curPos].i, { arr: cArr ?? prevDep, dep: prevDep, dv: Math.round((prevDep - prevSDep) / 60e3), stop: true, cur: true });
+    }
     for (let k = curPos + 1; k < ar.list.length; k++) {
       const s = ar.list[k].s;
       const sArr = t(s.scheduledArrivalTime) || t(s.scheduledDepartureTime);
@@ -1063,8 +1072,9 @@
       const plan = s.scheduledDepartureTime || s.scheduledArrivalTime;
       const actIso = s.actualDepartureTime || s.actualArrivalTime;
       const estIso = s.estimatedDepartureTime || s.estimatedArrivalTime;
-      const gv = !actIso ? gw.get(i) : null;
-      const act = actIso ? hm(actIso) : gv ? hm(new Date(gv.stop ? gv.dep : gv.arr).toISOString()) : estIso ? hm(estIso) : '';
+      const gvAll = gw.get(i);
+      const gv = !actIso || (gvAll && gvAll.cur) ? gvAll : null;
+      const act = gv ? hm(new Date(gv.stop ? gv.dep : gv.arr).toISOString()) : actIso ? hm(actIso) : estIso ? hm(estIso) : '';
       const dv = s.departureDelay ?? s.arrivalDelay;
       const trackChanged = s.actualTrack && s.scheduledTrack && s.actualTrack !== s.scheduledTrack;
       // Ankomst og opphold (kryssing o.l.): vises når toget står minst 1 min
@@ -1072,6 +1082,10 @@
       const dwell = sArrIso && sDepIso ? Math.round((new Date(sDepIso) - new Date(sArrIso)) / 60e3) : 0;
       const hasDwell = dwell >= 1;
       const arrAct = s.actualArrivalTime ? hm(s.actualArrivalTime) : gv ? hm(new Date(gv.arr).toISOString()) : s.estimatedArrivalTime ? hm(s.estimatedArrivalTime) : '';
+      // Avvik ved ankomst der toget står (f.eks. +5 inn til kryssingen, så i rute ut igjen)
+      const arrMs = s.actualArrivalTime ? new Date(s.actualArrivalTime).getTime() : gvAll ? gvAll.arr : s.estimatedArrivalTime ? new Date(s.estimatedArrivalTime).getTime() : null;
+      const arrDv = hasDwell && arrMs != null && sArrIso ? Math.round((arrMs - new Date(sArrIso).getTime()) / 60e3) : null;
+      const arrDvTxt = arrDv != null ? `<small class="c-arr ${arrDv > 0 ? 'late' : 'early'}" style="${s.actualArrivalTime ? 'font-style:normal' : ''}">${fmtDelay(arrDv)}</small>` : '';
       const cls = ['stop', passed ? 'pass' : '', cur ? 'cur' : '', you && !cur ? 'you' : '', hasDwell ? 'dwell' : ''].join(' ');
       const dot = cur ? 'var(--acc)' : you ? 'var(--youtx)' : passed ? 'var(--line)' : 'transparent';
       const stopping = !s.justPassingThrough;
@@ -1086,8 +1100,8 @@
         <span class="c-name" style="font-weight:${stopping ? 700 : 400}${s.cancelled === 'Y' ? ';text-decoration:line-through' : ''}">${esc(name)}${tdIcon}${fidoMarks(d.trainId, S.train.date, s.stopName)}${hasDwell ? `<small class="c-sub">${dwell} min opphold · ank. ${hm(sArrIso)}</small>` : ''}</span>
         <span class="c-sp" style="${trackChanged ? 'color:var(--late);font-weight:700' : ''}">${esc(s.actualTrack || s.plannedTrack || '')}</span>
         <span class="c-pl">${hasDwell ? `<small class="c-arr">${hm(sArrIso)}</small>` : ''}${hm(plan)}</span>
-        <span class="c-ac" style="${actIso ? '' : 'font-style:italic;font-weight:400'}">${hasDwell ? `<small class="c-arr" style="${s.actualArrivalTime ? 'font-style:normal' : 'font-style:italic'}">${arrAct}</small>` : ''}${act}</span>
-        <span class="c-dv ${(gv ? gv.dv : dv) > 0 ? 'late' : 'early'}" style="${gv ? 'font-style:italic;opacity:.8' : ''}">${actIso ? fmtDelay(dv) : gv ? fmtDelay(gv.dv) : ''}</span></li>`;
+        <span class="c-ac" style="${actIso && !gv ? '' : 'font-style:italic;font-weight:400'}">${hasDwell ? `<small class="c-arr" style="${s.actualArrivalTime ? 'font-style:normal' : 'font-style:italic'}">${arrAct}</small>` : ''}${act}</span>
+        <span class="c-dv ${(gv ? gv.dv : dv) > 0 ? 'late' : 'early'}" style="${gv ? 'font-style:italic;opacity:.8' : ''}">${arrDvTxt}${gv ? fmtDelay(gv.dv) : actIso ? fmtDelay(dv) : ''}</span></li>`;
       if (takeover && !tdDone && APP) {
         h += `<li class="tdrow"><button class="tdbtn" data-act="togdata" data-key="${esc(tdKey)}"><span class="tdbox" aria-hidden="true"></span>Nye togdata lagt inn</button></li>`;
       }

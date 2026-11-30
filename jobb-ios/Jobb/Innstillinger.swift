@@ -34,6 +34,7 @@ final class Innstillinger: ObservableObject {
 struct InnstillingerPage: View {
     @ObservedObject var store: WebStore
     @ObservedObject var innst = Innstillinger.shared
+    @State private var lagrede = Innlogginger.alle()
 
     var body: some View {
         NavigationStack {
@@ -72,10 +73,32 @@ struct InnstillingerPage: View {
                 Section {
                     Button { store.stederFokus = "" } label: { Label("Koder og telefonnumre", systemImage: "key") }
                 }
+
+                Section {
+                    Toggle(isOn: Binding(get: { Innlogginger.automatisk }, set: { Innlogginger.automatisk = $0; lagrede = Innlogginger.alle() })) {
+                        Label("Logg inn automatisk", systemImage: "person.badge.key")
+                    }
+                    ForEach(lagrede, id: \.self) { host in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(host)
+                                Text(Innlogginger.hent(host)?.user ?? "").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Glem", role: .destructive) { Innlogginger.slett(host); lagrede = Innlogginger.alle() }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                } header: {
+                    Text("Innlogginger")
+                } footer: {
+                    Text("Appen husker brukernavn og passord du logger inn med på sidene i appen, og fyller dem inn selv neste gang (for eksempel når TPO har logget deg ut). Lagres bare i nøkkelringen på telefonen. Trykk Glem for å fjerne en innlogging.")
+                }
             }
             .listStyle(.insetGrouped)
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Innstillinger")
+            .onAppear { lagrede = Innlogginger.alle() }
         }
     }
 }

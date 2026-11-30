@@ -7,6 +7,19 @@ struct ListSettings: Codable, Equatable {
     var tody_samlet: Bool = false
     var standard: [String: Int] = [:]
     var vekt: [String: Double] = [:]
+    /// Toppen av lista: «tavle» (A, Poengtavla, standard) eller «strekning» (B, Dagens strekning). Tor 30.11.2026.
+    var topp: String = "tavle"
+
+    init() {}
+    // Tåler at nøkler mangler (eldre innstillinger fra appen eller nettsiden)
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        antall = try c.decodeIfPresent(Int.self, forKey: .antall) ?? 5
+        tody_samlet = try c.decodeIfPresent(Bool.self, forKey: .tody_samlet) ?? false
+        standard = try c.decodeIfPresent([String: Int].self, forKey: .standard) ?? [:]
+        vekt = try c.decodeIfPresent([String: Double].self, forKey: .vekt) ?? [:]
+        topp = try c.decodeIfPresent(String.self, forKey: .topp) ?? "tavle"
+    }
 
     static let kilder: [(key: String, name: String)] = [
         ("egen", "Egne (app, nettside, Påminnelser)"), ("epost", "E-post"), ("signal", "Signal"),

@@ -154,6 +154,8 @@ final class Store: ObservableObject {
     @Published var tasks: [TaskRow] = []
     @Published var waiting: [WaitRow] = []
     @Published var wins: [Win] = []
+    /// Når Tor sist krysset av noe selv. Toppen viser «+N» bare rett etter dette, ikke når data lastes inn.
+    var lastAction = Date.distantPast
     @Published var now = Date()
     @Published var meetings: [Meeting] = []
     @Published var projects: [String: String] = [:]
@@ -457,17 +459,33 @@ final class Store: ObservableObject {
         let base = [0: 10, 1: 20, 2: 30][t.i ?? 0] ?? 10
         return base + min(30, Int((Double(t.m ?? 0) / 3).rounded()))
     }
-    func todayStats() -> (n: Int, p: Int) {
+    func todayStats() -> (n: Int, p: Int) { stats(on: today) }
+
+    /// Antall gjort og poeng en gitt dag (yyyy-MM-dd).
+    func stats(on day: String) -> (n: Int, p: Int) {
         var n = 0, p = 0
         for t in tasks {
             let log = t.log ?? []
-            var k = log.filter { $0 == today }.count
-            if t.done == true, let da = t.done_at, da.prefix(10) == today, !log.contains(today) { k += 1 }
+            var k = log.filter { $0 == day }.count
+            if t.done == true, let da = t.done_at, da.prefix(10) == day, !log.contains(day) { k += 1 }
             n += k; p += k * pts(t)
         }
-        for w in waiting { let k = (w.log ?? []).filter { $0 == today }.count; n += k; p += k * 10 }
-        for w in wins where w.d == today { n += 1; p += w.pts ?? 15 }
+        for w in waiting { let k = (w.log ?? []).filter { $0 == day }.count; n += k; p += k * 10 }
+        for w in wins where w.d == day { n += 1; p += w.pts ?? 15 }
         return (n, p)
+    }
+
+    /// Dager på rad med noe gjort. Teller i dag med når noe er gjort i dag, ellers fra i går (så rekken ikke «brytes» om morgenen).
+    func streak() -> Int {
+        var d = stats(on: today).n > 0 ? today : Day.add(today, -1)
+        var k = 0
+        while k < 365, stats(on: d).n > 0 { k += 1; d = Day.add(d, -1) }
+        return k
+    }
+
+    /// Beste dag de siste sju dagene før i dag (poeng).
+    func weekBest() -> Int {
+        (1...7).map { stats(on: Day.add(today, -$0)).p }.max() ?? 0
     }
 
     // MARK: Handlinger
@@ -511,6 +529,7 @@ final class Store: ObservableObject {
     func tick() { now = Date() }
 
     func complete(_ t: TaskRow, fromReminders: Bool = false) async {
+        if !fromReminders { lastAction = Date() }
         if let sid = Chains.stepId(fromTask: t.id) { await logStep(sid); return }
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
         var n = cur
@@ -556,6 +575,7 @@ final class Store: ObservableObject {
     func choreToday(_ chore: String) -> Int { chores.filter { $0.chore == chore && $0.log_day == today }.count }
 
     func logChore(_ chore: String) async {
+        lastAction = Date()
         let id = UUID().uuidString.lowercased()
         let taskId = Self.choreTask[chore]
         chores.insert(ChoreEntry(id: id, chore: chore, at: Day.nowISO(), task_id: taskId, log_day: today), at: 0)

@@ -83,7 +83,11 @@ struct MainView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { HeroView() }
+                Section {
+                    HeroView()
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
+                }
                 Section {
                     HStack {
                         TextField("Noe du må huske?", text: $newText)
@@ -226,37 +230,237 @@ struct MainView: View {
     }
 }
 
+// MARK: - Toppen: det store tallet (Tor 30.11.2026, se gjoreliste-ios/DESIGN.md)
+// A «Poengtavla» er standard. B «Dagens strekning» velges i Innstillinger. Nettsiden har det samme.
+
 struct HeroView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var big: CGFloat = 72
+    @State private var gain = 0
+    @State private var showGain = false
+
+    private static func greeting(_ d: Date = Date()) -> String {
+        switch Calendar.current.component(.hour, from: d) {
+        case 5..<10: return "God morgen"
+        case 10..<17: return "God dag"
+        case 17..<23: return "God kveld"
+        default: return "God natt"
+        }
+    }
 
     var body: some View {
         let st = store.todayStats()
-        let reached = st.p >= store.goal
-        HStack(spacing: 16) {
-            VStack(spacing: 0) {
-                Text("\(st.p)")
-                    .font(.system(size: 44, weight: .heavy, design: .rounded))
-                    .foregroundStyle(reached ? Color.white : accent)
-                    .contentTransition(.numericText())
-                Text("poeng i dag")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(reached ? Color.white : Color.secondary)
-            }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 14)
-            .background(RoundedRectangle(cornerRadius: 14).fill(reached ? accent : accent.opacity(0.12)))
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(st.n) gjort · " + (reached ? "dagsmålet nådd!" : "\(store.goal - st.p) til dagsmålet"))
-                    .font(.footnote.monospaced())
-                    .foregroundStyle(.secondary)
-                ProgressView(value: Double(min(st.p, store.goal)), total: Double(store.goal))
-                    .tint(accent)
-                if store.syncing {
-                    Text("Oppdaterer …").font(.caption2).foregroundStyle(.secondary)
-                }
+        let goal = store.goal
+        let reached = st.p >= goal
+        Group {
+            if reached {
+                reachedCard(st)
+            } else if store.settings.topp == "strekning" {
+                strekning(st, goal: goal)
+            } else {
+                tavle(st, goal: goal)
             }
         }
-        .animation(.default, value: st.p)
+        .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.3), value: st.p)
+        .sensoryFeedback(.success, trigger: reached) { old, new in !old && new }
+        .onChange(of: st.p) { old, new in
+            guard new > old, Date().timeIntervalSince(store.lastAction) < 3 else { return }
+            gain = new - old
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.5)) { showGain = true }
+            Task {
+                try? await Task.sleep(for: .seconds(1.4))
+                withAnimation(.easeOut(duration: 0.4)) { showGain = false }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: A · Poengtavla
+
+    private func tavle(_ st: (n: Int, p: Int), goal: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(Self.greeting()).font(.subheadline).foregroundStyle(.secondary)
+            HStack(alignment: .lastTextBaseline, spacing: 12) {
+                bigNumber(st.p)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("poeng i dag").font(.headline)
+                    Text("\(goal - st.p) til dagsmålet").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .overlay(alignment: .topTrailing) { gainBadge }
+            bar(value: Double(st.p) / Double(goal))
+            chips(st)
+            syncNote
+        }
+        .padding(.vertical, 4)
+    }
+
+    // MARK: B · Dagens strekning
+
+    private func strekning(_ st: (n: Int, p: Int), goal: Int) -> some View {
+        let frac = min(1, Double(st.p) / Double(goal))
+        let next = ((st.p / 25) + 1) * 25
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("\(Self.greeting()) · \(st.n) gjort").font(.subheadline).foregroundStyle(.secondary)
+            HStack(alignment: .lastTextBaseline, spacing: 10) {
+                bigNumber(st.p)
+                Text("av \(goal)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .overlay(alignment: .topTrailing) { gainBadge }
+            TrackView(fraction: frac)
+                .frame(height: 54)
+                .accessibilityHidden(true)
+            Text(next >= goal ? "\(goal - st.p) poeng igjen til målet." : "Neste stasjon om \(next - st.p) poeng.")
+                .font(.subheadline).foregroundStyle(.secondary)
+            syncNote
+        }
+        .padding(.vertical, 4)
+    }
+
+    // MARK: Målet nådd (begge variantene)
+
+    private func reachedCard(_ st: (n: Int, p: Int)) -> some View {
+        let streak = store.streak()
+        let best = store.weekBest()
+        var extra: [String] = ["\(st.n) gjort"]
+        if streak > 1 { extra.append("\(streak) dager på rad") }
+        if st.p > best, best > 0 { extra.append("ny ukerekord") }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("Dagsmålet er nådd!").font(.headline).opacity(0.9)
+            bigNumber(st.p, color: .white)
+            Text(extra.joined(separator: " · ")).font(.subheadline.weight(.medium)).opacity(0.9)
+            Text("Alt etter målet er bonus. Ta fri, eller ta én til.")
+                .font(.footnote).opacity(0.85).padding(.top, 6)
+            syncNote
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .background(accent.gradient, in: .rect(cornerRadius: 26))
+        .overlay(alignment: .topTrailing) { Confetti().allowsHitTesting(false).accessibilityHidden(true) }
+        .overlay(alignment: .topTrailing) { gainBadge.foregroundStyle(.white).padding(14) }
+    }
+
+    // MARK: Deler
+
+    private func bigNumber(_ p: Int, color: Color = accent) -> some View {
+        Text("\(p)")
+            .font(.system(size: big, weight: .heavy, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .contentTransition(.numericText(value: Double(p)))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+
+    @ViewBuilder private var gainBadge: some View {
+        if showGain {
+            Text("+\(gain)")
+                .font(.title2.weight(.heavy))
+                .foregroundStyle(.green)
+                .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity),
+                                                                    removal: .move(edge: .top).combined(with: .opacity)))
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func bar(value: Double) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(accent.opacity(0.14))
+                Capsule().fill(accent.gradient).frame(width: max(10, g.size.width * min(1, value)))
+            }
+        }
+        .frame(height: 10)
+        .accessibilityHidden(true)
+    }
+
+    private func chips(_ st: (n: Int, p: Int)) -> some View {
+        let streak = store.streak()
+        let best = store.weekBest()
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { chipItems(st, streak: streak, best: best) }
+            VStack(alignment: .leading, spacing: 6) { chipItems(st, streak: streak, best: best) }
+        }
+    }
+
+    @ViewBuilder private func chipItems(_ st: (n: Int, p: Int), streak: Int, best: Int) -> some View {
+        if streak > 0 { Chip(symbol: "flame.fill", tint: .orange, text: streak == 1 ? "1 dag" : "\(streak) dager på rad") }
+        Chip(symbol: "checkmark.circle.fill", tint: accent, text: "\(st.n) gjort")
+        if best > 0 { Chip(symbol: "trophy.fill", tint: .yellow, text: "Ukas beste \(best)") }
+    }
+
+    @ViewBuilder private var syncNote: some View {
+        if store.syncing { Text("Oppdaterer …").font(.caption2).foregroundStyle(.secondary) }
+    }
+}
+
+private struct Chip: View {
+    let symbol: String
+    let tint: Color
+    let text: String
+    var body: some View {
+        Label { Text(text).fixedSize() } icon: { Image(systemName: symbol).foregroundStyle(tint) }
+            .font(.footnote.weight(.semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color(.secondarySystemGroupedBackground), in: .capsule)
+    }
+}
+
+/// B: toget kjører mot dagsmålet, med en stasjon for hver 25. del.
+private struct TrackView: View {
+    let fraction: Double
+    private let stations: [Double] = [0, 0.25, 0.5, 0.75, 1]
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width - 16
+            let y: CGFloat = 32
+            ZStack(alignment: .topLeading) {
+                Path { p in p.move(to: CGPoint(x: 8, y: y)); p.addLine(to: CGPoint(x: 8 + w, y: y)) }
+                    .stroke(Color(.systemGray3), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [8, 4]))
+                Path { p in p.move(to: CGPoint(x: 8, y: y)); p.addLine(to: CGPoint(x: 8 + w * fraction, y: y)) }
+                    .stroke(accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                ForEach(stations, id: \.self) { s in
+                    let on = fraction >= s
+                    Circle()
+                        .fill(on ? accent : Color(.systemBackground))
+                        .strokeBorder(on ? accent : Color(.systemGray3), lineWidth: 3)
+                        .frame(width: 16, height: 16)
+                        .position(x: 8 + w * s, y: y)
+                    if s > 0 {
+                        Text(s == 1 ? "Mål" : "\(Int(s * 100))")
+                            .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                            .position(x: 8 + w * s, y: y + 18)
+                    }
+                }
+                Image(systemName: "train.side.front.car")
+                    .font(.title2)
+                    .foregroundStyle(accent)
+                    .position(x: 8 + w * fraction, y: y - 18)
+            }
+        }
+    }
+}
+
+/// Litt konfetti i hjørnet når dagsmålet er nådd. Står stille (ingen animasjon), så den passer også med «Reduser bevegelse».
+private struct Confetti: View {
+    private let bits: [(x: CGFloat, y: CGFloat, r: Double, c: Color)] = [
+        (-30, 14, 20, .yellow), (-80, 28, -30, .orange), (-130, 10, 50, .cyan),
+        (-50, 52, -10, .pink), (-110, 60, 70, .white), (-170, 34, -60, .green),
+    ]
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ForEach(bits.indices, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(bits[i].c)
+                    .frame(width: 7, height: 12)
+                    .rotationEffect(.degrees(bits[i].r))
+                    .offset(x: bits[i].x, y: bits[i].y)
+            }
+        }
+        .frame(width: 200, height: 80, alignment: .topTrailing)
     }
 }
 
@@ -689,12 +893,16 @@ struct ListSettingsSections: View {
 
     var body: some View {
         Section {
+            Picker("Toppen", selection: bind(\.topp)) {
+                Text("Poengtavla").tag("tavle")
+                Text("Dagens strekning").tag("strekning")
+            }
             Toggle("Husarbeid i samme liste", isOn: bind(\.tody_samlet))
             Stepper("Vis \(store.settings.antall) om gangen", value: bind(\.antall), in: 3...15)
         } header: {
             Text("Lista")
         } footer: {
-            Text("Av: gjøremål og husarbeid (Tody) vises i hver sin liste.")
+            Text("Toppen: Poengtavla viser det store tallet med fremdrift og rekorder. Dagens strekning viser et tog som kjører mot dagsmålet. Husarbeid av: gjøremål og husarbeid (Tody) vises i hver sin liste.")
         }
         Section {
             ForEach(ListSettings.kilder, id: \.key) { k in

@@ -36,7 +36,7 @@
     "tabBarMinimizeBehavior(.never)": 0
   },
   "gjoreliste-ios": {
-    ".monospaced()": 7,
+    ".monospaced()": 5,
     "ToolbarSpacer(.fixed)": 0,
     "UIScreen.main": 0,
     "asyncAfter": 0,

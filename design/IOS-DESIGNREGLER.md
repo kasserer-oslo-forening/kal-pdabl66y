@@ -57,6 +57,8 @@ Systemet flytter verktøylinja, navigasjonen og fanelinja til en søyle langs h�
 - **Widgeter** for det du vil se uten å åpne appen. **Live Activities** for noe som pågår (opptak, vakt). **App Shortcuts** for de vanligste handlingene. **Varsler med knapper** der du kan gjøre noe direkte.
 - Tomme tilstander med `ContentUnavailableView`.
 
+- **Widgetdata (1.12.2026):** Appen skriver et lite øyeblikksbilde som widgeten leser. Det lagres som fil i app-gruppa (`group.no.sparhell.<app>`, `widget.json`) med filbeskyttelse `completeUntilFirstUserAuthentication` og utenfor iCloud-sikkerhetskopien, ikke i `UserDefaults`. Beløp, avsendere og emner merkes `.privacySensitive()`, så de skjules på låst skjerm. Jobb signeres i skyen og tåler ikke app-grupper: der går widgetdataene gjennom den delte nøkkelringen (bare denne enheten), og de slettes med «Slett alt på denne telefonen».
+
 ## 8. Endringer skal kunne angres
 - Alle designendringer etter reviewen føres i `design/ENDRINGSLOGG.md`: hva, hvorfor, commit, og hvordan det tilbakestilles.
 - Utgangspunktet før redesignet ligger i grenen `design-for-2026-11-30`. Ber Tor om å gå tilbake, hent filene derfra (`git checkout design-for-2026-11-30 -- <sti>`) eller reverter commitene i loggen.

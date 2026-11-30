@@ -14,6 +14,8 @@ on:
     branches: [main]
     paths:
       - "vaner-android/**"
+      - "!vaner-android/agent/**"
+      - "!vaner-android/supabase/**"
       - ".github/workflows/vaner-android.yml"
   workflow_dispatch:
 

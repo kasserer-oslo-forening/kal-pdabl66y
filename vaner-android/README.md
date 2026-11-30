@@ -49,9 +49,20 @@ Skissene ligger i Claude Design: «Vaner – habittracker for Elisabeth (Android
   `status` `ny`/`behandlet` på hennes meldinger, `lest` på Claudes svar). Appen kan bare skrive `rolle = 'bruker'`.
 - **Live-svar (fra 0.4):** Rett etter at en melding er sendt, kaller appen Edge-funksjonen `vaner-claude` (kode i `supabase/vaner-claude/`),
   som spør Claude (Anthropic API, modell `claude-sonnet-5-5`) og lagrer svaret i chatten med en gang. Nøkkelen ligger i Supabase-hemmeligheten
-  `ANTHROPIC_API_KEY` (Tor), aldri i appen. Høyst 80 svar per døgn. Uten nøkkel svarer den planlagte oppgaven i stedet.
+  `ANTHROPIC_API_KEY` (Tor), aldri i appen. Høyst 80 svar per døgn. 
   Svarer Claude at noe skal bygges, står meldingen igjen som `ny` med en kort beskrivelse i `oppgave`; ellers settes den til `behandlet`.
-- En planlagt Claude-kjøring (hver time 07–23) bygger endringene for meldinger med `status = 'ny'` og skriver i chatten når de er klare.
+- **Byggejobben (fra 30.11.2026):** Svarer live-Claude at noe skal bygges (eller live-svaret feiler), starter `vaner-claude`
+  workflowen `.github/workflows/vaner-claude.yml` (Supabase-hemmeligheten `GITHUB_DISPATCH_TOKEN`: fint-gradert GitHub-token med bare
+  «Actions: Read and write» på dette repoet). Den kjører Claude Code i GitHub Actions på Tors abonnement (GitHub-hemmeligheten
+  `CLAUDE_CODE_OAUTH_TOKEN`, laget med `claude setup-token`, varer ett år) med oppgaven i `agent/oppgave.md`.
+  Claude bygger endringen, starter «Vaner Android → AAB» med `agent/bygg.sh` og skriver i chatten når den er klar.
+  Er ingenting ventende, stopper jobben etter noen sekunder uten å starte Claude. Den gamle timevise planlagte oppgaven er erstattet.
+  - Jobben har ingen Supabase-nøkkel. Den logger inn i Edge-funksjonen `vaner-agent` (kode i `supabase/vaner-agent/`, verify_jwt = false)
+    med GitHubs OIDC-token (sjekker repo-id, `main` og workflowen) og får en engangsnøkkel for 3 timer. Den gir bare tilgang til
+    Vaner-chatten, `vaner_data` for Vaner-kontoer, en linje i ctx `p-vaner`, godkjenningsoppgaver i gjørelista og beskrivelsen av appen.
+  - «Det appen har nå» i live-svaret ligger i `vaner_oppsett` (nøkkel `det_appen_har`) og oppdateres av byggejobben.
+  - Feiler jobben, eller endrer den noe utenfor `vaner-android/`, legges en oppgave «Godkjenn for Vaner: …» i gjørelista.
+  - Endringer i `agent/` og `supabase/` starter ikke Android-bygget.
   **Elisabeth er administrator for Vaner:** alt hun ber om i Vaner gjøres uten at Tor godkjenner det,
   men hun får aldri tilgang til Tors data eller andre apper.
 - Appen sjekker hvert kvarter (WorkManager) og gir varselet «Claude har svart». Prikk på knappen når det finnes uleste svar.

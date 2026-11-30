@@ -4,6 +4,8 @@ import UIKit
 
 @MainActor
 final class Store: ObservableObject {
+    /// Én felles Store for appen og Siri/Snarveier.
+    static let shared = Store()
     @Published var innlogget = API.shared.isLoggedIn
     @Published var liste: [ListeRad] = []
     @Published var beskjeder: [Beskjed] = []

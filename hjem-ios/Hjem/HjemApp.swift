@@ -1,8 +1,9 @@
 import SwiftUI
+import AppIntents
 
 @main
 struct HjemApp: App {
-    @StateObject var store = Store()
+    @StateObject var store = Store.shared
     @Environment(\.scenePhase) var fase
 
     var body: some Scene {
@@ -80,5 +81,54 @@ struct LoginView: View {
         } catch {
             feil = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
+    }
+}
+
+// MARK: - Siri og Snarveier (design-review 30.11.2026)
+
+/// «Legg melk på handlelista» / «Legg til på handlelista i Hjem».
+struct LeggPaaHandlelistaIntent: AppIntent {
+    static var title: LocalizedStringResource = "Legg på handlelista"
+    static var description = IntentDescription("Legger en vare på handlelista i Hjem.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Vare", requestValueDialog: "Hva skal på handlelista?")
+    var vare: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let v = vare.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !v.isEmpty else { return .result(dialog: "Jeg fikk ikke med meg noen vare.") }
+        await Store.shared.leggTil(v, liste: "handle", frist: nil)
+        return .result(dialog: "La \(v) på handlelista.")
+    }
+}
+
+/// «Husk … i Hjem»: noe dere må huske i dag.
+struct HuskIntent: AppIntent {
+    static var title: LocalizedStringResource = "Husk i dag"
+    static var description = IntentDescription("Legger noe på huskelista for i dag i Hjem.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Hva", requestValueDialog: "Hva skal dere huske?")
+    var tekst: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let t = tekst.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return .result(dialog: "Jeg fikk ikke med meg noe å huske.") }
+        await Store.shared.leggTil(t, liste: "huske", frist: Dato.idag)
+        return .result(dialog: "Lagt på huskelista for i dag.")
+    }
+}
+
+struct HjemShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: LeggPaaHandlelistaIntent(),
+                    phrases: ["Legg til på handlelista i \(.applicationName)", "Handleliste i \(.applicationName)"],
+                    shortTitle: "Legg på handlelista", systemImageName: "cart.badge.plus")
+        AppShortcut(intent: HuskIntent(),
+                    phrases: ["Husk i \(.applicationName)", "Legg til på huskelista i \(.applicationName)"],
+                    shortTitle: "Husk i dag", systemImageName: "checklist")
     }
 }

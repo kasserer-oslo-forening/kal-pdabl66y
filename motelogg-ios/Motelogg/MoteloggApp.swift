@@ -6,7 +6,7 @@ struct MoteloggApp: App {
     @State private var store = SessionStore()
     @Environment(\.scenePhase) private var fase
 
-    init() { Transkripsjon.registrerBakgrunn() }
+    init() { Transkripsjon.registrerBakgrunn(); Krasjrapport.start(app: "referat") }
 
     var body: some Scene {
         WindowGroup {

@@ -5,6 +5,8 @@ struct BudsjettApp: App {
     @StateObject var store = Store()
     @Environment(\.scenePhase) var fase
 
+    init() { Krasjrapport.start(app: "budsjett") }
+
     var body: some Scene {
         WindowGroup {
             Group {

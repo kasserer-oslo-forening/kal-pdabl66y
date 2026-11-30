@@ -62,3 +62,8 @@ Synkingen skjer når appen er åpen eller kommer fram på skjermen. Den kan slå
 
 - Ren SwiftUI og EventKit for iOS 17. Ingen eksterne pakker: appen snakker med Supabase over HTTPS (Auth og PostgREST), og innloggingen lagres i nøkkelringen.
 - Nøkkelen i `API.swift` er den offentlige *publishable*-nøkkelen. Dataene er beskyttet av innlogging og radtilgang i databasen (bare Tors e-postadresser).
+
+## Uten nett og konflikt med Claude (1.1, samme på nettsiden)
+- **Alt virker uten nett:** avkrysning, utsett, stryk, nye oppgaver, hurtigknappene, kjedene, sletting og innstillinger vises med en gang og legges i en kø (iPhone: i `gjoreliste-cache.json`; nettsiden: `localStorage` `gl-ko`). Køen sendes i rekkefølge når det er nett, og overlever at appen lukkes.
+- **Konflikt med Claude-kjøringene:** en endring sender bare feltene du faktisk endret. Har Claude endret andre felt i mellomtiden (viktighet, hast, tekst, dato), blir de stående. Endrer dere samme felt, vinner den som kom sist.
+- **Nettsiden uten nett:** siden kan åpnes uten nett (`sw.js`), viser lista slik den sist var (`gl-kopi`) og sier fra at endringene sendes når nettet er tilbake. supabase-js ligger i `vendor/` med SRI.

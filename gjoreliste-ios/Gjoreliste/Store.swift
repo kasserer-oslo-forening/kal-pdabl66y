@@ -127,8 +127,9 @@ struct CacheFile: Codable {
     var meetings: [Meeting]
     var projects: [String: String]
     var chores: [ChoreEntry]
-    var pending: [String]          // oppgaver med endringer som ikke har nådd databasen
+    var pending: [String]          // eldre: oppgaver med endringer som ikke har nådd databasen
     var savedAt: String
+    var ko: [VentendeOp]?          // fra 30.11.2026: alle endringer som venter på nett, i rekkefølge
 }
 
 enum LocalCache {
@@ -174,21 +175,24 @@ final class Store: ObservableObject {
     /// Rekkefølgen holdes litt etter at du har endret viktighet, før lista stokkes om.
     @Published var frozenOrder: [String]?
     private var unfreezeTask: Task<Void, Never>?
-    /// Oppgaver som er endret her, men ikke lagret i databasen ennå (for eksempel uten nett).
-    private var pending: Set<String> = []
+    /// Endringer som ikke har nådd databasen ennå (uten nett), i rekkefølge. Lagres på disk og sendes når nettet er tilbake.
+    @Published var ko: [VentendeOp] = []
+    var sender = false
 
     init() {
         if let c = LocalCache.read() {
             tasks = c.tasks; waiting = c.waiting; wins = c.wins; meetings = c.meetings
-            projects = c.projects; chores = c.chores; pending = Set(c.pending)
+            projects = c.projects; chores = c.chores; ko = c.ko ?? []
+            // Eldre versjoner husket bare hvilke oppgaver som var endret: send hele tilstanden én gang
+            for id in c.pending { if let t = tasks.first(where: { $0.id == id }) { ko.append(.oppdater("tasks", id, stateFields(t))) } }
         }
     }
 
     /// Lagrer lista lokalt, så den kan vises med en gang neste gang appen åpnes.
     func saveCache() {
         LocalCache.write(CacheFile(tasks: tasks, waiting: waiting, wins: wins, meetings: meetings,
-                                   projects: projects, chores: chores, pending: Array(pending),
-                                   savedAt: Day.nowISO()))
+                                   projects: projects, chores: chores, pending: [],
+                                   savedAt: Day.nowISO(), ko: ko))
     }
 
     /// Hurtigknappene og Tody-oppgaven hver av dem krysser av.
@@ -223,12 +227,8 @@ final class Store: ObservableObject {
         account = API.shared.email
         let since = Day.add(today, -7)
         // Endringer gjort uten nett sendes før vi henter nytt
-        for id in pending {
-            guard let t = tasks.first(where: { $0.id == id }) else { pending.remove(id); continue }
-            do { try await API.shared.update("tasks", id: id, stateFields(t)); pending.remove(id) }
-            catch APIError.notLoggedIn { loggedIn = false; return }
-            catch { break }
-        }
+        await sendKo()
+        if !loggedIn { return }
         do {
             async let t: [TaskRow] = API.shared.select("tasks")
             async let w: [WaitRow] = API.shared.select("waiting")
@@ -241,14 +241,13 @@ final class Store: ObservableObject {
             await loadSettings()
             // Behold koblinger til påminnelser som ennå ikke har nådd databasen
             let localLinks = Dictionary(tasks.compactMap { t in t.reminder_id.map { (t.id, $0) } }, uniquingKeysWith: { a, _ in a })
-            let unsaved = Dictionary(tasks.filter { pending.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            tasks = tt.map { r in
-                if let local = unsaved[r.id] { return local }
+            tasks = medKo(tt.map { r in
                 var r = r
                 if r.reminder_id == nil, let rid = localLinks[r.id] { r.reminder_id = rid }
                 return r
-            }
-            waiting = ww; wins = wiwi; meetings = mm; chores = chch
+            })
+            waiting = ww; wins = wiwi; meetings = mm
+            chores = medKoChores(chch)
             projects = Dictionary(pp.map { ($0.k, $0.n) }, uniquingKeysWith: { a, _ in a })
             error = nil
             // Avkrysninger gjort i en widget mens appen var lukket
@@ -283,7 +282,7 @@ final class Store: ObservableObject {
         guard let data = try? JSONEncoder().encode(s), let txt = String(data: data, encoding: .utf8) else { return }
         UserDefaults.standard.set(data, forKey: "listSettings")
         publishWidget()
-        Task { try? await API.shared.update("config", id: "gjoreliste-innstillinger", ["tekst": txt, "oppdatert": Day.nowISO()], stamp: false) }
+        Task { await iKo(.oppdater("config", "gjoreliste-innstillinger", ["tekst": txt, "oppdatert": Day.nowISO()], stempel: false)) }
     }
 
     /// Holder rekkefølgen i 1,2 sekunder, så stokkes lista om med en animasjon.
@@ -332,7 +331,7 @@ final class Store: ObservableObject {
         await load()
     }
     private func resetLocal() {
-        tasks = []; waiting = []; wins = []; meetings = []; chores = []; pending = []
+        tasks = []; waiting = []; wins = []; meetings = []; chores = []; ko = []
         LocalCache.clear()
     }
 
@@ -346,7 +345,7 @@ final class Store: ObservableObject {
         }
         loggedIn = false
         tasks = []
-        pending = []
+        ko = []
         LocalCache.clear()
         Shared.saveSnapshot(.empty)
         WidgetCenter.shared.reloadAllTimelines()
@@ -490,19 +489,20 @@ final class Store: ObservableObject {
 
     // MARK: Handlinger
 
-    private func stateFields(_ t: TaskRow) -> [String: Any] {
+    func stateFields(_ t: TaskRow) -> [String: Any] {
         ["done": t.done ?? false, "done_at": nn(t.done_at), "dropped": t.dropped ?? false,
          "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next), "kl": nn(t.kl),
          "imp": nn(t.imp), "score_juster": nn(t.score_juster)]
     }
     private func apply(_ n: TaskRow, undoText: String?, prev: TaskRow) async {
         guard let idx = tasks.firstIndex(where: { $0.id == n.id }) else { return }
+        let for_ = tasks[idx]
         tasks[idx] = n
         if let undoText { showUndo(undoText, prev) }
-        pending.insert(n.id)
-        do { try await API.shared.update("tasks", id: n.id, stateFields(n)); pending.remove(n.id) }
-        catch APIError.notLoggedIn { loggedIn = false }
-        catch { /* uten nett: lagres lokalt og sendes neste gang appen får kontakt */ }
+        // Bare feltene som faktisk er endret sendes, så endringer Claude har gjort i andre felt ikke overskrives.
+        let ny = stateFields(n), gammel = stateFields(for_)
+        let endret = ny.filter { k, v in !Self.lik(v, gammel[k]) }
+        if !endret.isEmpty { await iKo(.oppdater("tasks", n.id, endret)) }
         publishWidget()
         scheduleSync()
     }
@@ -580,13 +580,7 @@ final class Store: ObservableObject {
         let taskId = Self.choreTask[chore]
         chores.insert(ChoreEntry(id: id, chore: chore, at: Day.nowISO(), task_id: taskId, log_day: today), at: 0)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        do {
-            try await API.shared.insert("chore_log", ["id": id, "chore": chore, "task_id": nn(taskId), "log_day": today])
-        } catch {
-            chores.removeAll { $0.id == id }
-            self.error = "Kunne ikke lagre: \(error.localizedDescription)"
-            return
-        }
+        await iKo(.settInn("chore_log", id, ["id": id, "chore": chore, "task_id": nn(taskId), "log_day": today]))
         let text = Self.choreInfo[chore]?.done ?? "Registrert."
         if let tid = taskId, let t = tasks.first(where: { $0.id == tid }) {
             var n = t
@@ -606,15 +600,14 @@ final class Store: ObservableObject {
     func removeChore(_ id: String) async {
         guard let entry = chores.first(where: { $0.id == id }) else { return }
         chores.removeAll { $0.id == id }
-        do { try await API.shared.delete("chore_log", id: id) }
-        catch { self.error = "Kunne ikke slette: \(error.localizedDescription)" }
+        await iKo(.slett("chore_log", id))
         wins.removeAll { $0.id == "chore-" + id }
         if let run = entry.run, entry.kind != "bonus" {
             // Kjeden er ikke lenger fullført: fjern bonusen og legg tilbake påminnelsen om neste steg
             for b in chores where b.run == run && b.kind == "bonus" {
                 chores.removeAll { $0.id == b.id }
                 wins.removeAll { $0.id == "chore-" + b.id }
-                try? await API.shared.delete("chore_log", id: b.id)
+                await iKo(.slett("chore_log", b.id))
             }
             if let c = Chains.chain(of: entry.chore) {
                 if chores.contains(where: { $0.run == run }) { await scheduleFollowUp(c, run: run) }
@@ -646,7 +639,7 @@ final class Store: ObservableObject {
     /// Fjerner en oppgave helt (brukes når du angrer en ny oppgave).
     func removeTask(_ id: String) async {
         tasks.removeAll { $0.id == id }
-        try? await API.shared.delete("tasks", id: id)
+        await iKo(.slett("tasks", id))
         publishWidget()
     }
 
@@ -654,18 +647,14 @@ final class Store: ObservableObject {
     func add(_ text: String, undo: Bool = true) async -> String? {
         let id = "i" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36)
         let row: [String: Any] = ["id": id, "t": text, "p": "inn", "i": 1, "m": 0, "needs_triage": true, "origin": "ios"]
-        do {
-            try await API.shared.insert("tasks", row)
-            tasks.append(TaskRow(id: id, t: text, p: "inn", i: 1, done: false, dropped: false, log: [],
-                                 needs_triage: true, created_at: Day.nowISO()))
-            publishWidget()
-            scheduleSync()
-            if undo { showUndo("Lagt til.", nil) { [weak self] in await self?.removeTask(id) } }
-            return id
-        } catch {
-            self.error = "Kunne ikke lagre: \(error.localizedDescription)"
-            return nil
-        }
+        // Vises med en gang og lagres på telefonen; sendes når det er nett
+        tasks.append(TaskRow(id: id, t: text, p: "inn", i: 1, done: false, dropped: false, log: [],
+                             needs_triage: true, created_at: Day.nowISO()))
+        await iKo(.settInn("tasks", id, row))
+        publishWidget()
+        scheduleSync()
+        if undo { showUndo("Lagt til.", nil) { [weak self] in await self?.removeTask(id) } }
+        return id
     }
 
     /// En påminnelse som er laget direkte i Påminnelser-appen blir en ny oppgave Claude sorterer.
@@ -675,19 +664,15 @@ final class Store: ObservableObject {
                                   "needs_triage": true, "origin": "paaminnelser", "reminder_id": reminderId]
         var d: String?
         if let due, let date = Calendar.current.date(from: due) { d = Day.iso(date); row["d"] = d }
-        do {
-            try await API.shared.insert("tasks", row)
-            tasks.append(TaskRow(id: id, t: row["t"] as? String ?? title, p: "inn", i: 1, d: d, done: false, dropped: false,
-                                 log: [], needs_triage: true, reminder_id: reminderId, created_at: Day.nowISO()))
-        } catch {
-            self.error = "Kunne ikke lagre påminnelsen: \(error.localizedDescription)"
-        }
+        tasks.append(TaskRow(id: id, t: row["t"] as? String ?? title, p: "inn", i: 1, d: d, done: false, dropped: false,
+                             log: [], needs_triage: true, reminder_id: reminderId, created_at: Day.nowISO()))
+        await iKo(.settInn("tasks", id, row))
     }
 
     func setReminderId(_ taskId: String, _ rid: String?) async {
         guard let idx = tasks.firstIndex(where: { $0.id == taskId }), tasks[idx].reminder_id != rid else { return }
         tasks[idx].reminder_id = rid
-        try? await API.shared.update("tasks", id: taskId, ["reminder_id": nn(rid)])
+        await iKo(.oppdater("tasks", taskId, ["reminder_id": nn(rid)]))
     }
 }
 
@@ -849,15 +834,9 @@ extension Store {
     /// Lagrer en rad i chore_log. Databasen gjør poengene om til en wins-rad («chore-<id>»).
     private func saveChore(_ e: ChoreEntry) async -> Bool {
         chores.insert(e, at: 0)
-        do {
-            try await API.shared.insert("chore_log", ["id": e.id, "chore": e.chore, "task_id": nn(e.task_id),
-                                                      "log_day": e.log_day, "run": nn(e.run), "kind": e.kind ?? "done",
-                                                      "pts": e.pts ?? 0, "label": nn(e.label)])
-        } catch {
-            chores.removeAll { $0.id == e.id }
-            self.error = "Kunne ikke lagre: \(error.localizedDescription)"
-            return false
-        }
+        await iKo(.settInn("chore_log", e.id, ["id": e.id, "chore": e.chore, "task_id": nn(e.task_id),
+                                               "log_day": e.log_day, "run": nn(e.run), "kind": e.kind ?? "done",
+                                               "pts": e.pts ?? 0, "label": nn(e.label)]))
         if e.task_id == nil, let p = e.pts, p > 0 { wins.append(Win(id: "chore-" + e.id, d: e.log_day, pts: p)) }
         return true
     }
@@ -876,12 +855,10 @@ extension Store {
             let fields: [String: Any] = ["id": tid, "t": step.task, "w": "Del av kjeden. Gjør du hele kjeden, får du bonus.",
                                          "p": "hjem", "c": "Hjemme", "m": 5, "i": 1, "d": day, "kl": kl,
                                          "origin": "kjede", "needs_triage": false]
-            do {
-                try await API.shared.insert("tasks", fields)
-                tasks.append(TaskRow(id: tid, t: step.task, p: "hjem", c: "Hjemme", m: 5, i: 1, d: day,
-                                     done: false, dropped: false, log: [], needs_triage: false,
-                                     created_at: Day.nowISO(), kl: kl))
-            } catch { continue }
+            tasks.append(TaskRow(id: tid, t: step.task, p: "hjem", c: "Hjemme", m: 5, i: 1, d: day,
+                                 done: false, dropped: false, log: [], needs_triage: false,
+                                 created_at: Day.nowISO(), kl: kl))
+            await iKo(.settInn("tasks", tid, fields))
             let content = UNMutableNotificationContent()
             content.title = step.task
             content.body = "Neste steg i kjeden."
@@ -909,6 +886,6 @@ extension Store {
         guard !ids.isEmpty else { return }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
         tasks.removeAll { ids.contains($0.id) }
-        for id in ids { try? await API.shared.delete("tasks", id: id) }
+        for id in ids { await iKo(.slett("tasks", id)) }
     }
 }

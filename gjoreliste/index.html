@@ -252,7 +252,7 @@ section .scroll{background:var(--surface);border:1px solid var(--line);border-ra
 .login p{margin:0;color:var(--muted);font-size:.92rem}
 .sync{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="vendor/supabase-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"></script>
 </head><body>
 <form class="login" id="loginform" hidden>
   <h1>Gjøreliste</h1>
@@ -298,7 +298,7 @@ const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
 const diff=(a,b)=>Math.round((parse(a)-parse(b))/864e5);
 const TODAY=iso(new Date());
 const fmt=s=>{const d=parse(s);return WD[d.getDay()]+" "+d.getDate()+"."+(d.getMonth()+1)+(d.getFullYear()!==parse(TODAY).getFullYear()?"."+d.getFullYear():"")};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nextMonday=()=>{const d=parse(TODAY);const k=(8-d.getDay())%7||7;d.setDate(d.getDate()+k);return iso(d)};
 let MEET={};
 const mDate=(m,hm)=>{const d=parse(m.d);const[h,mi]=(hm||"23:59").split(":").map(Number);d.setHours(h,mi);return d};
@@ -354,7 +354,7 @@ function putText(p){
   if(p.snooze)return "Utsatt til "+fmt(p.snooze)+".";
   return "Endret.";
 }
-async function removeTask(id){delete ROWS.tasks[id];rebuild();render();await sb.from("tasks").delete().eq("id",id)}
+async function removeTask(id){delete ROWS.tasks[id];rebuild();render();koLegg({op:"delete",table:"tasks",id})}
 function restore(id,prev){const cur=st(id),patch={};STATE_KEYS.forEach(k=>{patch[k]=k in prev?prev[k]:null});Object.keys(cur).forEach(k=>{if(!(k in prev))patch[k]=null});S[id]=Object.assign({},prev);pushState(id,patch);render()}
 
 /* ---------- utvalg ---------- */
@@ -399,7 +399,7 @@ const DELER=[["frist","Frist"],["hast","Claudes vurdering av hast"],["venting","
 const IMPNAVN={5:"Haster mest",4:"Viktig",3:"Vanlig",2:"Kan vente litt",1:"Kan vente"};
 function SET(){let o={};try{o=JSON.parse((CONFIG["gjoreliste-innstillinger"]||{}).tekst||"{}")}catch(e){}return Object.assign({antall:5,tody_samlet:false,topp:"tavle"},o,{standard:Object.assign({},o.standard),vekt:Object.assign({},o.vekt)})}
 function saveSet(o){const tekst=JSON.stringify(o);CONFIG["gjoreliste-innstillinger"]=Object.assign({},CONFIG["gjoreliste-innstillinger"],{id:"gjoreliste-innstillinger",tekst});render();
-  sb.from("config").update({tekst,oppdatert:new Date().toISOString()}).eq("id","gjoreliste-innstillinger").then(({error})=>setSync(!error))}
+  koLegg({op:"update",table:"config",id:"gjoreliste-innstillinger",row:{tekst,oppdatert:new Date().toISOString()}})}
 const isChore=t=>/^(tody|kjede)-/.test(t.id);
 function kilde(t){if(isChore(t))return "tody";const r=ROWS.tasks[t.id]||{};if(["ios","web","paaminnelser"].includes(r.origin))return "egen";
   const l=(((t.src||[])[0]||{}).k||"").toLowerCase();
@@ -651,7 +651,7 @@ const note=id=>NOTES[id]||{};
 function saveNote(id,patch,rerender){
   const t=DATA.tasks.find(x=>x.id===id);
   NOTES[id]=Object.assign({title:t?t.t:(note(id).title||id),meeting:t&&t.mt&&MEET[t.mt]?MEET[t.mt].t+" "+fmt(MEET[t.mt].d):(note(id).meeting||""),kind:t?(t.kind||""):(note(id).kind||"tema")},note(id),patch,{updatedAt:new Date().toISOString()});
-  sb.from("notes").upsert({id,data:NOTES[id],updated_at:new Date().toISOString()}).then(({error})=>setSync(!error));
+  koLegg({op:"upsert",table:"notes",id,row:{id,data:NOTES[id],updated_at:new Date().toISOString()}});
   if(rerender)render();
 }
 function fileLinks(id){
@@ -739,9 +739,9 @@ function vNaa(root){
     const row={id,t:v,p:"inn",i:1,m:0,needs_triage:true,origin:"web"};
     inp.value="";
     if(mode==="next")inp.focus();else inp.blur();
-    const {error}=await sb.from("tasks").insert(row);
-    if(error){inp.value=v;toast("Kunne ikke lagre: "+error.message);return}
+    // Vises med en gang og lagres i nettleseren; sendes når det er nett (som i iPhone-appen)
     addRow("tasks",Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},row));
+    koLegg({op:"insert",table:"tasks",id,row});
     if(mode==="done"){const t=allTasks().find(x=>x.id===id);if(t){complete(t);toast("Lagt til og gjort.",()=>removeTask(id));return}}
     render();
     if(mode==="next"){const n=document.getElementById("newt");if(n)n.focus()}
@@ -893,8 +893,52 @@ function pushState(id,patch){
   if(!Object.keys(upd).length)return;
   upd.updated_at=new Date().toISOString();
   if(ROWS[table][id])Object.assign(ROWS[table][id],upd);
-  sb.from(table).update(upd).eq("id",id).then(({error})=>setSync(!error));
+  koLegg({op:"update",table,id,row:upd});
 }
+/* ---------- uten nett: kø og lokal kopi (30.11.2026, samme som iPhone-appen) ----------
+   Alt du gjør, vises med en gang og legges i en kø i nettleseren. Køen sendes i rekkefølge når det er nett.
+   Bare feltene du endret sendes, så endringer Claude har gjort i andre felt blir stående. */
+let KO=(()=>{try{return JSON.parse(localStorage.getItem("gl-ko")||"[]")}catch(e){return[]}})(), koSender=false;
+function koLagre(){try{localStorage.setItem("gl-ko",JSON.stringify(KO))}catch(e){}}
+function koLegg(o){
+  const f=KO.length&&!koSender?KO.findLastIndex(x=>x.table===o.table&&x.id===o.id&&x.op!=="delete"):-1;
+  if(o.op==="update"&&f>=0)KO[f].row=Object.assign({},KO[f].row,o.row);
+  else if(o.op==="delete"&&KO.some(x=>x.op==="insert"&&x.table===o.table&&x.id===o.id)&&!koSender)KO=KO.filter(x=>!(x.table===o.table&&x.id===o.id));
+  else KO.push(o);
+  koLagre();lagreKopi();koSend();
+}
+const erNettfeil=e=>!navigator.onLine||!e||e.status===0||/fetch|network|Load failed/i.test(e.message||"");
+async function koSend(){
+  if(koSender)return;koSender=true;
+  try{
+    while(KO.length){
+      const o=KO[0];let r;
+      try{
+        if(o.op==="update")r=await sb.from(o.table).update(o.row).eq("id",o.id);
+        else if(o.op==="insert")r=await sb.from(o.table).upsert(o.row,{onConflict:"id",ignoreDuplicates:true});
+        else if(o.op==="upsert")r=await sb.from(o.table).upsert(o.row);
+        else r=await sb.from(o.table).delete().eq("id",o.id);
+      }catch(e){r={error:e}}
+      if(r&&r.error){
+        if(erNettfeil(r.error)){setSync(false,"Uten nett – "+KO.length+(KO.length===1?" endring sendes":" endringer sendes")+" når nettet er tilbake.");return}
+        toast("En endring kunne ikke lagres: "+r.error.message);
+      }
+      KO.shift();koLagre();
+    }
+    setSync(true);
+  }finally{koSender=false}
+}
+/** Legger endringene som venter, oppå det som er hentet, så de ikke forsvinner fra skjermen. */
+function medKo(){KO.forEach(o=>{const T=ROWS[o.table];if(!T)return;
+  if(o.op==="delete")delete T[o.id];
+  else if(o.op==="insert"){if(!T[o.id])T[o.id]=Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},o.row)}
+  else if(o.op==="update"&&T[o.id])Object.assign(T[o.id],o.row)})}
+/** Siste kjente liste lagres i nettleseren, så siden kan vises uten nett. */
+function lagreKopi(){try{localStorage.setItem("gl-kopi",JSON.stringify({t:Date.now(),ROWS,DATA:{projects:DATA.projects,events:DATA.events,meetings:DATA.meetings},WINS,CTX,NOTES,CONFIG}))}catch(e){}}
+function lesKopi(){try{const k=JSON.parse(localStorage.getItem("gl-kopi")||"null");if(!k)return 0;
+  ROWS=k.ROWS||ROWS;Object.assign(DATA,k.DATA||{});WINS=k.WINS||{};CTX=k.CTX||{};NOTES=k.NOTES||{};CONFIG=k.CONFIG||{};return k.t||1}catch(e){return 0}}
+const klokke=t=>new Date(t).toLocaleString("nb-NO",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+window.addEventListener("online",()=>{koSend().then(()=>Object.keys(TABLES).forEach(reloadLater))});
 const TABLES={
   tasks:async()=>{const {data,error}=await sb.from("tasks").select("*");if(error)throw error;ROWS.tasks={};data.forEach(r=>ROWS.tasks[r.id]=r)},
   waiting:async()=>{const {data,error}=await sb.from("waiting").select("*");if(error)throw error;ROWS.waiting={};data.forEach(r=>ROWS.waiting[r.id]=r)},
@@ -911,13 +955,20 @@ let pending=new Set(), reloadT=null;
 function reloadLater(t){pending.add(t);clearTimeout(reloadT);reloadT=setTimeout(async()=>{
   if(busy()){reloadLater(t);return}
   const list=[...pending];pending.clear();
-  try{await Promise.all(list.map(x=>TABLES[x]()));rebuild();render()}catch(e){setSync(false)}
+  try{await Promise.all(list.map(x=>TABLES[x]()));medKo();rebuild();render();lagreKopi()}catch(e){setSync(false)}
 },600)}
 async function start(session){
   document.getElementById("loginform").hidden=true;document.getElementById("app").hidden=false;
   document.getElementById("who").textContent=session.user.email;
   setSync(true,"Henter lista …");
-  try{await Promise.all(Object.values(TABLES).map(f=>f()))}catch(e){setSync(false,"Kunne ikke hente lista: "+(e.message||e));return}
+  await koSend();
+  try{await Promise.all(Object.values(TABLES).map(f=>f()));medKo();lagreKopi()}catch(e){
+    const t=lesKopi();
+    if(!t){setSync(false,"Kunne ikke hente lista: "+(e.message||e));return}
+    medKo();rebuild();render();
+    setSync(false,"Uten nett – viser lista slik den var "+klokke(t)+". Endringer sendes når nettet er tilbake.");
+    return;
+  }
   rebuild();render();
   if(!DATA.projects.length&&!DATA.tasks.length){setSync(false,"Denne e-postadressen har ikke tilgang til lista.");return}
   setSync(true);
@@ -951,6 +1002,7 @@ document.getElementById("setpw").onclick=async()=>{const pw=prompt("Nytt passord
   const {error}=await sb.auth.updateUser({password:pw});toast(error?"Kunne ikke lagre passordet: "+error.message:"Passordet er lagret. Logg inn med e-post og passord på andre enheter.")};
 document.getElementById("logout").onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false;
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 sb.auth.onAuthStateChange((ev,session)=>{if(session&&!started){started=true;start(session)}});
 sb.auth.getSession().then(({data})=>{if(data.session&&!started){started=true;start(data.session)}else if(!data.session){document.getElementById("loginform").hidden=false}});
 

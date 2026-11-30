@@ -7,6 +7,7 @@ struct MacSettingsView: View {
             Tab("Kontoer", systemImage: "at") { AccountsPane() }
             Tab("Generelt", systemImage: "gearshape") { GeneralPane() }
             Tab("Signatur", systemImage: "signature") { SignaturePane() }
+            Tab("Gjøreliste", systemImage: "checklist") { GjorelisteInnloggingView().formStyle(.grouped) }
         }
         .frame(width: 720, height: 520)
     }

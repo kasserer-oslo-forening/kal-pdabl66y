@@ -1,6 +1,7 @@
 import Foundation
 
-/// Snakker med Gjøreliste i Supabase gjennom brev_*-funksjonene (egen nøkkel, som Tody-skriptet).
+/// Snakker med Gjøreliste i Supabase gjennom brev_*-funksjonene, med Tors innlogging (GjorelisteInnlogging).
+/// Den gamle felles nøkkelen (BREV_TOKEN) brukes bare til Tor har logget inn på enheten.
 enum GjorelisteAPI {
 
     struct Project: Decodable, Hashable, Identifiable {
@@ -101,10 +102,16 @@ enum GjorelisteAPI {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue(Secrets.supabaseAnonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer " + Secrets.supabaseAnonKey, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         var body = params
-        body["p_token"] = Secrets.brevToken
+        if let tilgang = await GjorelisteInnlogging.tilgang() {
+            // Logget inn i gjørelista: funksjonene godtar innloggingen (is_owner), ingen felles nøkkel trengs
+            request.setValue("Bearer " + tilgang, forHTTPHeaderField: "Authorization")
+            body["p_token"] = NSNull()
+        } else {
+            request.setValue("Bearer " + Secrets.supabaseAnonKey, forHTTPHeaderField: "Authorization")
+            body["p_token"] = Secrets.brevToken
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

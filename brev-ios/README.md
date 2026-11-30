@@ -153,3 +153,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Videresend** er egen knapp ved siden av Svar.
 - Arkivert e-post (Arkiv, Gmails «Alle e-poster») har **Til innboks** i stedet for Arkiver. I Gmail kopieres den tilbake til innboksen (gir innboks-etiketten tilbake).
 - Arkiver/slett/flytt går tilbake til lista med en gang; serveren gjør jobben etterpå.
+
+## Gjøreliste-innlogging i stedet for felles nøkkel (01.12.2026)
+- Brev kobler seg til gjørelista med din vanlige innlogging (samme e-post og passord som i Gjøreliste): Innstillinger → Gjøremål → Gjøreliste-konto på iPhone, Innstillinger → Gjøreliste på Mac. Én gang per enhet; innloggingen ligger bare i nøkkelringen på enheten.
+- Funksjonene `brev_*` godtar innloggingen (`is_owner()`). Den gamle felles nøkkelen `BREV_TOKEN` brukes bare til du har logget inn, og fjernes deretter (hemmeligheten, `config.brev-token-sha256` og kodelinjene).

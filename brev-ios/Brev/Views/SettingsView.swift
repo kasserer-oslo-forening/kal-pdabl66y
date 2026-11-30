@@ -173,6 +173,11 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        GjorelisteInnloggingView()
+                    } label: {
+                        LabeledContent("Gjøreliste-konto", value: GjorelisteInnlogging.innloggetSom ?? "Ikke logget inn")
+                    }
                     Toggle("Foreslå gjøremål fra e-post", isOn: $settings.suggestTasks)
                 } header: {
                     Text("Gjøremål")

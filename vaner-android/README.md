@@ -47,7 +47,11 @@ Skissene ligger i Claude Design: «Vaner – habittracker for Elisabeth (Android
   med skjermbildet som vedlegg (kan fjernes). Ikonet er et generisk «gnist»-ikon (AutoAwesome), ikke Anthropics logo.
 - Meldingene ligger i `vaner_meldinger` (rolle `bruker`/`claude`, tekst, skjermbilde som base64-JPEG, skjermnavn, appversjon,
   `status` `ny`/`behandlet` på hennes meldinger, `lest` på Claudes svar). Appen kan bare skrive `rolle = 'bruker'`.
-- En planlagt Claude-kjøring leser nye meldinger, gjør endringene, bygger og svarer i chatten (`insert … rolle = 'claude'`).
+- **Live-svar (fra 0.4):** Rett etter at en melding er sendt, kaller appen Edge-funksjonen `vaner-claude` (kode i `supabase/vaner-claude/`),
+  som spør Claude (Anthropic API, modell `claude-sonnet-5-5`) og lagrer svaret i chatten med en gang. Nøkkelen ligger i Supabase-hemmeligheten
+  `ANTHROPIC_API_KEY` (Tor), aldri i appen. Høyst 80 svar per døgn. Uten nøkkel svarer den planlagte oppgaven i stedet.
+  Svarer Claude at noe skal bygges, står meldingen igjen som `ny` med en kort beskrivelse i `oppgave`; ellers settes den til `behandlet`.
+- En planlagt Claude-kjøring (hver time 07–23) bygger endringene for meldinger med `status = 'ny'` og skriver i chatten når de er klare.
   **Elisabeth er administrator for Vaner:** alt hun ber om i Vaner gjøres uten at Tor godkjenner det,
   men hun får aldri tilgang til Tors data eller andre apper.
 - Appen sjekker hvert kvarter (WorkManager) og gir varselet «Claude har svart». Prikk på knappen når det finnes uleste svar.

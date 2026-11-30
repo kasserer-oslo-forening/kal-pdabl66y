@@ -33,7 +33,7 @@ private suspend fun http(metode: String, sti: String, body: String? = null, toke
         runCatching {
             val c = URL(BASE + sti).openConnection() as HttpURLConnection
             c.requestMethod = metode
-            c.connectTimeout = 15000; c.readTimeout = 30000
+            c.connectTimeout = 15000; c.readTimeout = 90000
             c.setRequestProperty("apikey", NOKKEL)
             c.setRequestProperty("Content-Type", "application/json")
             if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
@@ -241,6 +241,14 @@ object Sky {
                 runCatching { java.time.OffsetDateTime.parse(o.optString("opprettet")).toInstant() }.getOrDefault(Instant.now()),
             )
         }.reversed()
+    }
+
+    /** Ber Claude svare med en gang (Edge-funksjonen vaner-claude). Gir sann når et svar ble lagret. */
+    suspend fun liveSvar(ctx: Context): Boolean {
+        val t = Konto.token(ctx) ?: return false
+        val s = withContext(Dispatchers.IO) { http("POST", "/functions/v1/vaner-claude", "{}", t) }
+        if (s.ok) hentMeldinger(ctx)
+        return s.ok
     }
 
     /** Antall svar fra Claude hun ikke har sett (brukes av bakgrunnssjekken). */

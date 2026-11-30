@@ -102,6 +102,7 @@ fun ClaudeChatSkjerm(skjermbilde: Bitmap?, skjerm: String, onTilbake: () -> Unit
     var tekst by rememberSaveable { mutableStateOf("") }
     var vedlegg by remember { mutableStateOf(skjermbilde) }
     var sender by remember { mutableStateOf(false) }
+    var skriver by remember { mutableStateOf(false) }
     var feil by remember { mutableStateOf<String?>(null) }
     val liste = rememberLazyListState()
 
@@ -110,7 +111,7 @@ fun ClaudeChatSkjerm(skjermbilde: Bitmap?, skjerm: String, onTilbake: () -> Unit
     LaunchedEffect(Unit) {
         while (true) { Sky.hentMeldinger(ctx); Sky.markerLest(ctx); delay(20_000) }
     }
-    LaunchedEffect(meldinger.size) { if (meldinger.isNotEmpty()) liste.animateScrollToItem(meldinger.size) }
+    LaunchedEffect(meldinger.size, skriver) { if (meldinger.isNotEmpty()) liste.animateScrollToItem(meldinger.size) }
 
     val venter = meldinger.lastOrNull()?.let { !it.fraClaude } ?: false
 
@@ -167,9 +168,16 @@ fun ClaudeChatSkjerm(skjermbilde: Bitmap?, skjerm: String, onTilbake: () -> Unit
                                         sender = true; feil = null
                                         val t = tekst.trim(); val b = vedlegg
                                         scope.launch {
-                                            if (Sky.sendMelding(ctx, t, b, b?.let { tilBase64(it) }, skjerm)) { tekst = ""; vedlegg = null }
-                                            else feil = "Fikk ikke sendt. Sjekk at du er på nett, og prøv igjen."
-                                            sender = false
+                                            if (Sky.sendMelding(ctx, t, b, b?.let { tilBase64(it) }, skjerm)) {
+                                                tekst = ""; vedlegg = null; sender = false
+                                                skriver = true
+                                                Sky.liveSvar(ctx)
+                                                skriver = false
+                                                Sky.markerLest(ctx)
+                                            } else {
+                                                feil = "Fikk ikke sendt. Sjekk at du er på nett, og prøv igjen."
+                                                sender = false
+                                            }
                                         }
                                     },
                                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp).size(44.dp),
@@ -201,7 +209,13 @@ fun ClaudeChatSkjerm(skjermbilde: Bitmap?, skjerm: String, onTilbake: () -> Unit
                 }
             }
             items(meldinger, key = { it.id }) { m -> MeldingRad(m) }
-            if (venter) item {
+            if (skriver) item {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text("Claude skriver …", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (venter && !skriver) item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Filled.AutoAwesome, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(

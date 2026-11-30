@@ -142,12 +142,15 @@ enum GoogleCalendarAPI {
         if draft.allDay {
             let first = CalendarMath.cal.startOfDay(for: start)
             let last = max(first, CalendarMath.cal.startOfDay(for: end))
-            body["start"] = ["date": dateOnly.string(from: first)]
-            body["end"] = ["date": dateOnly.string(from: CalendarMath.add(.day, 1, to: last))]
+            // PATCH slår sammen med det som ligger hos Google: tøm klokkeslettet eksplisitt,
+            // ellers blir en hendelse med klokkeslett aldri gjort om til heldags (og omvendt)
+            body["start"] = ["date": dateOnly.string(from: first), "dateTime": NSNull(), "timeZone": NSNull()]
+            body["end"] = ["date": dateOnly.string(from: CalendarMath.add(.day, 1, to: last)),
+                           "dateTime": NSNull(), "timeZone": NSNull()]
         } else {
             let realEnd = end > start ? end : start.addingTimeInterval(3600)
-            body["start"] = ["dateTime": iso.string(from: start), "timeZone": TimeZone.current.identifier]
-            body["end"] = ["dateTime": iso.string(from: realEnd), "timeZone": TimeZone.current.identifier]
+            body["start"] = ["dateTime": iso.string(from: start), "timeZone": TimeZone.current.identifier, "date": NSNull()]
+            body["end"] = ["dateTime": iso.string(from: realEnd), "timeZone": TimeZone.current.identifier, "date": NSNull()]
         }
         body["attendees"] = draft.attendees.map { a -> [String: Any] in
             var item: [String: Any] = ["email": a.email]
@@ -159,6 +162,11 @@ enum GoogleCalendarAPI {
     }
 
     static func create(_ fields: [String: Any], in calendar: GCalendar, send: Bool) async throws -> CalEvent {
+        // Tomme felt (NSNull) trengs bare ved endring; ta dem bort for nye hendelser
+        var fields = fields
+        for key in ["start", "end"] {
+            if let time = fields[key] as? [String: Any] { fields[key] = time.filter { !($0.value is NSNull) } }
+        }
         let data = try await request(calendar.accountID, path: eventsPath(calendar),
                                      query: [sendUpdates(send)],
                                      method: "POST", body: try JSONSerialization.data(withJSONObject: fields))

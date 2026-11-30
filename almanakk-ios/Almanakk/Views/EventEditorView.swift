@@ -53,6 +53,17 @@ struct EventEditorView: View {
 
                     Section {
                         Toggle("Hele dagen", isOn: $draft.allDay)
+                            .onChange(of: draft.allDay) { _, allDay in
+                                // Som i Apples Kalender: slår du av «Hele dagen», får hendelsen 09:00–10:00
+                                guard !allDay else { return }
+                                let cal = CalendarMath.cal
+                                let day = cal.startOfDay(for: draft.start)
+                                if draft.start == day {
+                                    let start = cal.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day
+                                    draft.start = start
+                                    draft.end = start.addingTimeInterval(3600)
+                                }
+                            }
                         DatePicker("Starter", selection: $draft.start,
                                    displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
                         DatePicker("Slutter", selection: $draft.end, in: draft.start...,
@@ -85,9 +96,6 @@ struct EventEditorView: View {
                     }
                     .id(EditorField.notes)
 
-                    if let error {
-                        Text(error).font(.footnote).foregroundStyle(.red)
-                    }
                 }
                 .onAppear {
                     guard let field = initialFocus else { return }
@@ -111,6 +119,11 @@ struct EventEditorView: View {
                             .disabled(calendar.calendar(calendarKey) == nil)
                     }
                 }
+            }
+            .alert("Kunne ikke lagre", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(error ?? "")
             }
             .confirmationDialog("Dette er en gjentakende hendelse", isPresented: $askScope, titleVisibility: .visible) {
                 if draft.recurrence == originalRecurrence {

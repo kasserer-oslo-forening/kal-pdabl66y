@@ -163,11 +163,15 @@ struct InboxView: View {
 
     private var mailList: some View {
         List {
+            // Rolig linje, ikke rødt banner (Tor 30.11)
             ForEach(errorBanners) { banner in
-                Label(banner.text, systemImage: "exclamationmark.triangle.fill")
+                Label(banner.text, systemImage: "wifi.exclamationmark")
                     .font(.footnote)
-                    .foregroundStyle(.red)
-                    .listRowBackground(Color.red.opacity(0.08))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 32, bottom: 2, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Theme.background)
             }
 
             if searchFocused || isSearchActive {

@@ -29,8 +29,19 @@ actor MailService {
 
     private func connectedServer() async throws -> IMAPServer {
         if let imap { return imap }
-        let server = IMAPServer(host: account.imapHost, port: account.imapPort)
-        try await server.connect()
+        // Mobilnett og oppvåkning fra bakgrunnen gir ofte et tidsavbrudd første gang – prøv opptil tre ganger
+        var server = IMAPServer(host: account.imapHost, port: account.imapPort)
+        for attempt in 0..<3 {
+            do {
+                try await server.connect()
+                break
+            } catch {
+                if attempt == 2 { throw error }
+                try? await server.disconnect()
+                try await Task.sleep(for: .seconds(attempt == 0 ? 1 : 3))
+                server = IMAPServer(host: account.imapHost, port: account.imapPort)
+            }
+        }
         if account.usesGoogleLogin {
             let id = account.id
             let email = account.email

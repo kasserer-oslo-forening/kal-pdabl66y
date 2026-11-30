@@ -42,7 +42,10 @@ struct BrevApp: App {
                 .id(darkStyle)   // tegner på nytt med den valgte mørke bakgrunnen
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { NotificationManager.shared.scheduleBackgroundRefresh() }
+            if phase == .background {
+                NotificationManager.shared.scheduleBackgroundRefresh()
+                Task { await mail.dropConnections() }
+            }
         }
         .backgroundTask(.appRefresh(NotificationManager.refreshTaskID)) {
             await NotificationManager.shared.checkForNewMail(accounts: accounts, settings: settings)

@@ -12,6 +12,8 @@ final class MailStore: ObservableObject {
     @Published private(set) var isLoading = false
     /// Feil per konto, vises som et banner øverst i innboksen
     @Published private(set) var accountErrors: [UUID: String] = [:]
+    /// Antall henteforsøk på rad som har feilet per konto. Korte nettbrudd vises ikke (Tor 30.11).
+    private var failureCounts: [UUID: Int] = [:]
     /// Siste feil fra en handling (arkiver, slett, send …)
     @Published var actionError: String?
     /// Hvilken postkasse som vises (alle innbokser, ulest, en konto, et filter …)
@@ -592,9 +594,10 @@ final class MailStore: ObservableObject {
                 case .success(let mails):
                     fetched += mails
                     accountErrors[id] = nil
+                    failureCounts[id] = 0
                 case .failure(let error):
                     failed.insert(id)
-                    accountErrors[id] = Self.describe(error)
+                    noteFailure(id, error)
                 }
             }
         }
@@ -842,6 +845,32 @@ final class MailStore: ObservableObject {
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return String(collapsed.prefix(160))
+    }
+
+    /// Innlogging må du gjøre noe med, så den vises med en gang. Nettfeil (tidsavbrudd o.l.) vises
+    /// først når tre hentinger på rad har feilet, og da som en rolig linje – Brev prøver igjen selv.
+    private func noteFailure(_ id: UUID, _ error: Error) {
+        let count = (failureCounts[id] ?? 0) + 1
+        failureCounts[id] = count
+        if Self.needsUser(error) {
+            accountErrors[id] = Self.describe(error)
+        } else if count >= 3 {
+            accountErrors[id] = "Får ikke kontakt akkurat nå – prøver igjen"
+        }
+    }
+
+    static func needsUser(_ error: Error) -> Bool {
+        if error is GoogleAuthError { return true }
+        if case MailError.missingPassword = error { return true }
+        let text = describe(error).lowercased()
+        return text.contains("authenticationfailed") || text.contains("invalid credentials")
+            || text.contains("logg inn") || text.contains("passord")
+    }
+
+    /// Lukker alle tilkoblinger når appen går i bakgrunnen; iOS kutter dem uansett, og en død
+    /// tilkobling gir tidsavbrudd neste gang appen åpnes.
+    func dropConnections() async {
+        for service in services.values { await service.disconnect() }
     }
 
     static func describe(_ error: Error) -> String {

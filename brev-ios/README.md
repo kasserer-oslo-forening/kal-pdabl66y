@@ -122,3 +122,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Møtet legges i kalenderen invitasjonen kom til: kalenderen med samme id som den inviterte adressen (Googles hovedkalender heter det samme som e-postadressen), ellers hovedkalenderen til kontoen e-posten kom til. Standardkalenderen brukes bare hvis ingen av dem finnes.
 - Mer luft til venstre i innboksen: blå prikk i margen og teksten litt inn, som Spark.
 - Innstillinger → Utseende → **Skrift**: Som Spark (standard), Som Apple Mail, Avrundet, Serif (New York) og Lett. Spark bruker systemskriften med roligere tykkelse (halvfet avsender, vanlig emne).
+
+## Færre tilkoblingsfeil (0.21)
+- Brev prøver å koble til opptil tre ganger (etter 1 og 3 sekunder) før det gir opp. Tidsavbrudd skjer ofte rett etter at appen har vært i bakgrunnen eller på mobilnett.
+- Tilkoblingene lukkes når appen går i bakgrunnen, så Brev ikke prøver å bruke en død tilkobling neste gang.
+- Korte nettbrudd vises ikke. Først når tre hentinger på rad har feilet, står det en rolig grå linje («Får ikke kontakt akkurat nå – prøver igjen»). Innloggingsfeil, som du må gjøre noe med, vises med en gang.

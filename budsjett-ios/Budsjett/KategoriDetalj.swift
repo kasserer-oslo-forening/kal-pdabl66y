@@ -127,6 +127,7 @@ struct KategoriDetalj: View {
     private func hurtigvalg(_ k: BudsjettKategori) -> [Hurtig] {
         var v: [Hurtig] = []
         if let b = k.mal_behov, b > 0.5 { v.append(Hurtig(tittel: "Fyll målet", belop: k.fordelt + b)) }
+        if let s = k.snitt12, s > 0.5, abs(s - k.fordelt) > 0.5 { v.append(Hurtig(tittel: "Snitt siste 12 mnd", belop: s)) }
         if k.tilgjengelig < -0.5 { v.append(Hurtig(tittel: "Dekk overforbruket", belop: k.fordelt - k.tilgjengelig)) }
         if k.aktivitet < -0.5 && abs(-k.aktivitet - k.fordelt) > 0.5 { v.append(Hurtig(tittel: "Brukt denne måneden", belop: -k.aktivitet)) }
         if abs(k.fordelt) > 0.5 { v.append(Hurtig(tittel: "Nullstill", belop: 0)) }

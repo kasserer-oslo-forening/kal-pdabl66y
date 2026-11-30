@@ -142,6 +142,7 @@ struct BudsjettView: View {
                             Button { Task { await store.autoFordel("mal"); fordelt += 1 } } label: { Label("Fyll opp alle mål", systemImage: "target") }
                             Button { Task { await store.autoFordel("forrige"); fordelt += 1 } } label: { Label("Som forrige måned", systemImage: "arrow.uturn.backward") }
                             Button { Task { await store.autoFordel("brukt_forrige"); fordelt += 1 } } label: { Label("Det som ble brukt forrige måned", systemImage: "cart") }
+                            Button { Task { await store.fordelSnitt12(); fordelt += 1 } } label: { Label("Snitt siste 12 måneder", systemImage: "chart.line.flattrend.xyaxis") }
                         }
                         Button(role: .destructive) { Task { await store.autoFordel("null") } } label: { Label("Nullstill fordelingen", systemImage: "arrow.counterclockwise") }
                         Divider()

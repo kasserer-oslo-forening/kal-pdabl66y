@@ -32,6 +32,8 @@ struct BudsjettKategori: Decodable, Identifiable, Hashable {
     var mal_belop: Double?
     var mal_dato: String?
     var mal_behov: Double?
+    /// Snitt brukt per måned de siste 12 månedene (før denne måneden).
+    var snitt12: Double?
     var notat: String?
 
     var harMal: Bool { mal_type != nil && (mal_belop ?? 0) > 0 }

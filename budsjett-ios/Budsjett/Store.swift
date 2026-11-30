@@ -108,6 +108,18 @@ final class Store: ObservableObject {
         } catch { vis(error) }
     }
 
+    /// Fordeler snittet av de siste 12 månedene til alle kategorier som har et snitt.
+    func fordelSnitt12() async {
+        let kat = (oversikt?.grupper ?? []).flatMap { $0.kategorier ?? [] }
+        do {
+            for k in kat {
+                guard let s = k.snitt12, s > 0.5, abs(s - k.fordelt) > 0.5 else { continue }
+                try await API.shared.kall("fordel", ["kategori_id": k.id, "maned": manedIso, "belop": s])
+            }
+            await last()
+        } catch { vis(error) }
+    }
+
     func transaksjoner(_ filter: [String: Any]) async -> [Transaksjon] {
         do { return try await API.shared.hent(TransaksjonListe.self, "transaksjoner", filter).transaksjoner }
         catch { vis(error); return [] }

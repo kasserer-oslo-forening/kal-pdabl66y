@@ -163,6 +163,38 @@ struct InboxView: View {
 
     private var mailList: some View {
         List {
+            // Utboks: e-post som venter på nett. Trykk = prøv nå, sveip = slett.
+            ForEach(mail.outbox) { entry in
+                Button {
+                    Task { await mail.flushOutbox() }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "paperplane.circle")
+                            .font(.title3)
+                            .foregroundStyle(Theme.accent)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Venter på å bli sendt: \(entry.subject.isEmpty ? "(uten emne)" : entry.subject)")
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                            Text(entry.attempts == 0 ? "Sendes så snart det er nett"
+                                 : "Sendes av seg selv når nettet er tilbake · trykk for å prøve nå")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 6, leading: 32, bottom: 6, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Theme.background)
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) { mail.removeFromOutbox(entry.id) } label: {
+                        Label("Slett", systemImage: "trash")
+                    }
+                }
+            }
+
             // Rolig linje, ikke rødt banner (Tor 30.11)
             ForEach(errorBanners) { banner in
                 Label(banner.text, systemImage: "wifi.exclamationmark")

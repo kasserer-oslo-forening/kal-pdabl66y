@@ -75,6 +75,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     /// Kjøres i bakgrunnen: sjekker innboksene og varsler om ny, ulest e-post
     func checkForNewMail(accounts: AccountStore, settings: SettingsStore) async {
         scheduleBackgroundRefresh()
+        // Send det som ligger i utboksen først
+        await mail?.flushOutbox()
         var unreadTotal = 0
         for account in accounts.inboxAccounts {
             let prefs = settings.notify(for: account.id)
@@ -258,6 +260,26 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     // MARK: Kalendervarsler
 
     /// Planlegger varsler for hendelser de neste sju dagene (iOS tillater maks 64 ventende varsler)
+    // MARK: Utboks
+
+    /// Varsel om e-posten fortsatt ikke er sendt etter 15 minutter. Fjernes når den blir sendt.
+    func scheduleOutboxReminder(_ entry: OutboxEntry) async {
+        let content = UNMutableNotificationContent()
+        content.title = "E-post ikke sendt"
+        let subject = entry.subject.isEmpty ? "(uten emne)" : entry.subject
+        content.body = "«\(subject)» til \(entry.recipients.first?.address ?? "mottakeren") er ikke sendt ennå. Åpne Brev for å prøve igjen."
+        content.sound = .default
+        content.userInfo = ["outbox": entry.id.uuidString]
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 15 * 60, repeats: false)
+        try? await center.add(UNNotificationRequest(identifier: "outbox-" + entry.id.uuidString,
+                                                    content: content, trigger: trigger))
+    }
+
+    func cancelOutboxReminder(_ id: UUID) {
+        center.removePendingNotificationRequests(withIdentifiers: ["outbox-" + id.uuidString])
+        center.removeDeliveredNotifications(withIdentifiers: ["outbox-" + id.uuidString])
+    }
+
     func scheduleEventAlerts(_ events: [CalEvent], minutesBefore: Int, enabled: Bool) async {
         let pending = await center.pendingNotificationRequests()
         center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("event-") })

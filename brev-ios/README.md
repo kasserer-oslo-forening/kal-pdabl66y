@@ -127,3 +127,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Brev prøver å koble til opptil tre ganger (etter 1 og 3 sekunder) før det gir opp. Tidsavbrudd skjer ofte rett etter at appen har vært i bakgrunnen eller på mobilnett.
 - Tilkoblingene lukkes når appen går i bakgrunnen, så Brev ikke prøver å bruke en død tilkobling neste gang.
 - Korte nettbrudd vises ikke. Først når tre hentinger på rad har feilet, står det en rolig grå linje («Får ikke kontakt akkurat nå – prøver igjen»). Innloggingsfeil, som du må gjøre noe med, vises med en gang.
+
+## Uten nett: lese, svare og utboks (0.22)
+- **Hele e-posten lagres på telefonen** (tekst, bilder og vedlegg) for alt i innboksen, de nyeste 150, i bakgrunnen etter hver oppdatering. De kan leses og besvares uten nett. E-poster som ikke er åpnet eller hentet på 60 dager, slettes fra telefonen (ikke fra serveren).
+- **Utboks:** Alt som sendes legges først i en utboks på telefonen. Uten nett blir det liggende øverst i innboksen («Venter på å bli sendt …») og sendes av seg selv når nettet er tilbake, når appen åpnes, hvert minutt mens appen er åpen, og når iOS kjører Brev i bakgrunnen. Utboksen overlever at appen lukkes. Trykk på linja for å prøve nå, sveip for å slette.
+- **Varsel:** Er e-posten ikke sendt etter 15 minutter, får du et varsel («E-post ikke sendt»). Trykk på det for å åpne Brev og prøve igjen. Varselet fjernes hvis e-posten blir sendt før det.
+- Feil som krever deg (innlogging, passord) vises med en gang, og e-posten blir liggende i utboksen.

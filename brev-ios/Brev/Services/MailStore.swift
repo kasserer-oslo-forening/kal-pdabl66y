@@ -1,4 +1,5 @@
 import Foundation
+import Network
 #if os(iOS)
 import UIKit
 #endif
@@ -50,6 +51,8 @@ final class MailStore: ObservableObject {
             items = cached.items
             folderItems = cached.folders
         }
+        BodyDisk.prune()
+        if !outbox.isEmpty { startNetworkWatch() }
         cacheSaver = Publishers.CombineLatest($items, $folderItems)
             .dropFirst()
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
@@ -530,20 +533,87 @@ final class MailStore: ObservableObject {
         reopenCompose = pending.context
     }
 
+    /// Legger e-posten i utboksen (lagret på telefonen) og prøver å sende den med en gang.
+    /// Uten nett blir den liggende og sendes av seg selv når nettet er tilbake.
     private func deliver(_ pending: PendingSend) async {
         if pendingSend?.id == pending.id { pendingSend = nil }
-        guard let account = accounts.account(pending.accountID) else { return }
+        let entry = OutboxEntry(pending.email, accountID: pending.accountID, draft: pending.context.draft)
+        outbox.append(entry)
+        OutboxEntry.saveAll(outbox)
+        await NotificationManager.shared.scheduleOutboxReminder(entry)
+        await send(entry)
+    }
+
+    // MARK: Utboks
+
+    /// E-post som venter på å bli sendt (uten nett eller etter feil)
+    @Published private(set) var outbox: [OutboxEntry] = OutboxEntry.loadAll()
+    private var sending: Set<UUID> = []
+    private var retryScheduled = false
+    private var pathMonitor: NWPathMonitor?
+
+    /// Sender alt som ligger i utboksen (når nettet kommer tilbake, appen åpnes, eller i bakgrunnen)
+    func flushOutbox() async {
+        for entry in outbox { await send(entry) }
+    }
+
+    func removeFromOutbox(_ id: UUID) {
+        outbox.removeAll { $0.id == id }
+        OutboxEntry.saveAll(outbox)
+        NotificationManager.shared.cancelOutboxReminder(id)
+    }
+
+    private func send(_ entry: OutboxEntry) async {
+        guard !sending.contains(entry.id), let account = accounts.account(entry.accountID) else { return }
+        sending.insert(entry.id)
+        defer { sending.remove(entry.id) }
         do {
-            try await service(for: account).send(pending.email)
+            try await service(for: account).send(entry.email)
+            removeFromOutbox(entry.id)
             #if os(iOS)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             #endif
-            if let draft = pending.context.draft { await deleteDraft(draft) }
+            if let uid = entry.draftUID, let folder = entry.draftFolder, let svc = service(entry.accountID) {
+                try? await svc.deleteDraft(uid, in: folder)
+            }
             folderItems[.sent] = nil   // hentes på nytt neste gang Sendt åpnes
         } catch {
-            actionError = "E-posten ble ikke sendt: " + Self.describe(error)
-            reopenCompose = pending.context
+            if let index = outbox.firstIndex(where: { $0.id == entry.id }) {
+                outbox[index].attempts += 1
+                outbox[index].lastError = Self.describe(error)
+                OutboxEntry.saveAll(outbox)
+            }
+            if Self.needsUser(error) {
+                actionError = "E-posten ligger i utboksen og blir ikke sendt før dette er fikset: " + Self.describe(error)
+            }
+            scheduleRetry()
         }
+    }
+
+    /// Nytt forsøk om ett minutt, og med en gang nettet kommer tilbake
+    private func scheduleRetry() {
+        startNetworkWatch()
+        guard !retryScheduled else { return }
+        retryScheduled = true
+        Task {
+            try? await Task.sleep(for: .seconds(60))
+            retryScheduled = false
+            if !outbox.isEmpty { await flushOutbox() }
+        }
+    }
+
+    func startNetworkWatch() {
+        guard pathMonitor == nil else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in
+                guard let self, !self.outbox.isEmpty else { return }
+                await self.flushOutbox()
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "brev.nett"))
+        pathMonitor = monitor
     }
 
     // MARK: Kladd
@@ -622,18 +692,39 @@ final class MailStore: ObservableObject {
     private func loadPreviews() async {
         let targets = items.prefix(40).filter { $0.preview == nil }
         for item in targets {
+            guard let message = try? await message(for: item) else { continue }
+            update(item.id) { $0.preview = Self.preview(of: message) }
+        }
+        await downloadForOffline()
+    }
+
+    /// Laster ned hele e-posten (med vedlegg) for alt i innboksen som ikke er lagret ennå,
+    /// så alt kan leses og besvares uten nett senere.
+    private var downloading = false
+    private func downloadForOffline() async {
+        guard !downloading else { return }
+        downloading = true
+        defer { downloading = false }
+        let targets = items.prefix(150).filter { bodies[$0.id] == nil && !BodyDisk.has($0.id) }
+        for item in targets {
             guard let svc = service(item.accountID),
                   let message = try? await svc.fetchMessage(item) else { continue }
-            bodies[item.id] = message
-            update(item.id) { $0.preview = Self.preview(of: message) }
+            BodyDisk.save(message, id: item.id)
+            if item.preview == nil { update(item.id) { $0.preview = Self.preview(of: message) } }
         }
     }
 
     func message(for item: MailItem) async throws -> Message {
         if let cached = bodies[item.id] { return cached }
+        // Lagret på telefonen – virker uten nett
+        if let stored = BodyDisk.load(item.id) {
+            bodies[item.id] = stored
+            return stored
+        }
         guard let svc = service(item.accountID) else { throw MailError.missingPassword }
         let message = try await svc.fetchMessage(item)
         bodies[item.id] = message
+        BodyDisk.save(message, id: item.id)
         return message
     }
 

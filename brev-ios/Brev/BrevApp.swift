@@ -46,6 +46,9 @@ struct BrevApp: App {
                 NotificationManager.shared.scheduleBackgroundRefresh()
                 Task { await mail.dropConnections() }
             }
+            if phase == .active, !mail.outbox.isEmpty {
+                Task { await mail.flushOutbox() }
+            }
         }
         .backgroundTask(.appRefresh(NotificationManager.refreshTaskID)) {
             await NotificationManager.shared.checkForNewMail(accounts: accounts, settings: settings)

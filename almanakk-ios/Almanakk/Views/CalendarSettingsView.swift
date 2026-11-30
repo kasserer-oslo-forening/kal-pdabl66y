@@ -179,6 +179,7 @@ struct CalendarsAndSetsView: View {
 /// Arket som åpnes fra sidemenyen i kalenderen
 struct CalendarsSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
@@ -188,7 +189,13 @@ struct CalendarsSheet: View {
                         Button { dismiss() } label: { Image(systemName: "xmark") }
                             .accessibilityLabel("Lukk")
                     }
+                    // Innstillinger ligger her, ikke som egen knapp i søylen (Tor 30.11.2026)
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                            .accessibilityLabel("Innstillinger")
+                    }
                 }
+                .sheet(isPresented: $showSettings) { SettingsView() }
         }
     }
 }

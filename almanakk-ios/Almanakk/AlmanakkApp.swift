@@ -46,7 +46,6 @@ struct RootView: View {
 
     @State private var newEvent: EventDraft?
     @State private var showSets = false
-    @State private var showSettings = false
     @State private var showSearch = false
 
     var body: some View {
@@ -59,25 +58,19 @@ struct RootView: View {
                         .navigationTitle("")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
-                            // Sidemenyen ovenfra: kalendersett, innstillinger, ny hendelse
+                            // Søylen på iPhone Duo (Tor 30.11.2026, se almanakk-ios/DESIGN.md):
+                            // søk øverst, Kalendere og «+» nederst der tommelen hviler. Innstillinger ligger i Kalendere-arket.
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
                                     .accessibilityLabel("Søk")
                             }
-                            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                            ToolbarItem(placement: .topBarTrailing) {
+                            ToolbarItemGroup(placement: .bottomBar) {
                                 Button { showSets = true } label: { Image(systemName: "square.stack.3d.up") }
-                                    .accessibilityLabel("Kalendersett: \(calendar.activeSetName)")
-                            }
-                            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                                    .accessibilityLabel("Innstillinger")
-                            }
-                            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                            ToolbarItem(placement: .topBarTrailing) {
+                                    .accessibilityLabel("Kalendere: \(calendar.activeSetName)")
+                                Spacer()
                                 Button { newEvent = EventDraft.at(Date()) } label: { Image(systemName: "plus") }
                                     .accessibilityLabel("Ny hendelse")
+                                    .buttonStyle(.borderedProminent)
                             }
                         }
                         .sheet(isPresented: $showSearch) {
@@ -85,7 +78,6 @@ struct RootView: View {
                                 .presentationDetents([.large])
                         }
                         .sheet(isPresented: $showSets) { CalendarsSheet() }
-                        .sheet(isPresented: $showSettings) { SettingsView() }
                 }
                 // Fra widgeten: «+» åpner ny hendelse
                 .onOpenURL { url in

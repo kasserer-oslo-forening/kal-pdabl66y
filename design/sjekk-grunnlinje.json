@@ -1,7 +1,7 @@
 {
   "almanakk-ios": {
     ".monospaced()": 0,
-    "ToolbarSpacer(.fixed)": 3,
+    "ToolbarSpacer(.fixed)": 0,
     "UIScreen.main": 0,
     "asyncAfter": 4,
     "egen linje øverst/nederst": 0,
@@ -13,7 +13,7 @@
   },
   "brev-ios": {
     ".monospaced()": 0,
-    "ToolbarSpacer(.fixed)": 4,
+    "ToolbarSpacer(.fixed)": 3,
     "UIScreen.main": 1,
     "asyncAfter": 5,
     "egen linje øverst/nederst": 0,

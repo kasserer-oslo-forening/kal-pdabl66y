@@ -8,6 +8,7 @@ struct MainView: View {
     @EnvironmentObject var state: MacState
     @ObservedObject private var notifications = NotificationManager.shared
     @Environment(\.openWindow) private var openWindow
+    @MainActor private static var gjenopprettet = false
     @Environment(\.openSettings) private var openSettings
     @State private var columns = NavigationSplitViewVisibility.all
 
@@ -79,6 +80,13 @@ struct MainView: View {
             }
         }
         .task {
+            // Skrivevinduer som var åpne da Brev ble lukket, åpnes igjen med kladden (fra 0.7)
+            if !Self.gjenopprettet {
+                Self.gjenopprettet = true
+                for d in LocalDrafts.all() where d.saveToServer != true && d.updated > Date().addingTimeInterval(-14 * 86400) {
+                    openWindow(id: "compose", value: state.newCompose(d.context))
+                }
+            }
             await NotificationManager.shared.refreshStatus()
             await refreshLoop()
         }

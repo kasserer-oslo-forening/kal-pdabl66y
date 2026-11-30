@@ -15,3 +15,8 @@ Tor må legge til plattformen macOS på Brev i App Store Connect før første op
 
 Kontoene logges inn på nytt på Mac-en (de synkes ikke fra telefonen ennå).
 Kalender, gjøremål og vær kommer i neste steg.
+
+## Kladd lagres mens du skriver (0.7)
+- Skrivevinduet lagres på Macen 1,5 sekunder etter at du sluttet å skrive (samme fil som på iPhone, `brev-kladder-lokal.json`).
+- Lukkes Brev, krasjer appen eller går Macen tom for strøm, åpnes skrivevinduene igjen neste gang Brev starter.
+- «Lagre kladd» uten nett: kladden lagres i Kladd på serveren når nettet er tilbake.

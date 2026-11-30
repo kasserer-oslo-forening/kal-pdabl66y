@@ -11,6 +11,8 @@ struct MacComposeView: View {
     @State private var context: ComposeContext
     @State private var showCc: Bool
     @State private var confirmClose = false
+    /// «Lagre kladd» er trykket: kladden på Macen skal ikke slettes når vinduet lukkes
+    @State private var keepLocal = false
     @FocusState private var focus: Field?
 
     private enum Field { case to, cc, subject, body }
@@ -87,7 +89,10 @@ struct MacComposeView: View {
             Button("Lagre kladd") {
                 if let account, let email = buildEmail(account) {
                     let old = context.draft
-                    Task { await mail.saveDraft(email, from: account.id, replacing: old) }
+                    let key = context.draftKey
+                    LocalDrafts.save(LocalDraft(context))
+                    keepLocal = true
+                    Task { await mail.saveDraft(email, from: account.id, replacing: old, localKey: key) }
                 }
                 finish()
             }
@@ -96,6 +101,13 @@ struct MacComposeView: View {
                 finish()
             }
             Button("Fortsett å skrive", role: .cancel) {}
+        }
+        // Kladden lagres på Macen 1,5 sekunder etter at du sluttet å skrive (som på iPhone, fra 0.7).
+        // Lukkes Brev eller krasjer Macen, åpnes skrivevinduet igjen neste gang.
+        .task(id: "\(context.to)|\(context.cc)|\(context.subject)|\(context.body)|\(context.accountID?.uuidString ?? "")") {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, hasContent else { return }
+            LocalDrafts.save(LocalDraft(context))
         }
         .onAppear {
             if !context.accountResolved {
@@ -158,6 +170,8 @@ struct MacComposeView: View {
     }
 
     private func finish() {
+        // Sendt, slettet eller lagret: kladden på Macen trengs ikke lenger (lagret kladd ligger i køen til den er på serveren)
+        if !keepLocal { LocalDrafts.remove(context.draftKey) }
         state.composeContexts[windowID] = nil
         dismissWindow()
     }

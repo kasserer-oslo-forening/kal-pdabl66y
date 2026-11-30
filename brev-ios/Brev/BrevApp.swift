@@ -117,7 +117,7 @@ struct RootView: View {
         let d = BrevWidgetData(uleste: uleste.count,
                                fraPersoner: personer.prefix(4).map { BrevWidgetPost(fra: $0.senderName, emne: $0.subject, dato: $0.date) })
         guard d != BrevWidgetData.les(), let data = try? JSONEncoder().encode(d) else { return }
-        UserDefaults(suiteName: BrevWidgetData.gruppe)?.set(data, forKey: BrevWidgetData.nokkel)
+        BrevWidgetData.skriv(data)
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
@@ -135,8 +135,18 @@ struct BrevWidgetData: Codable, Equatable {
     var fraPersoner: [BrevWidgetPost] = []
     static let gruppe = "group.no.sparhell.brev"
     static let nokkel = "widget"
+    /// Lagres som fil i app-gruppa med filbeskyttelse og utenfor iCloud-sikkerhetskopien, som resten av appens data.
+    static var fil: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: gruppe)?.appendingPathComponent("widget.json")
+    }
+    static func skriv(_ data: Data) {
+        guard var f = fil else { return }
+        try? data.write(to: f, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var v = URLResourceValues(); v.isExcludedFromBackup = true
+        try? f.setResourceValues(v)
+    }
     static func les() -> BrevWidgetData {
-        guard let d = UserDefaults(suiteName: gruppe)?.data(forKey: nokkel),
+        guard let f = fil, let d = try? Data(contentsOf: f),
               let v = try? JSONDecoder().decode(BrevWidgetData.self, from: d) else { return BrevWidgetData() }
         return v
     }

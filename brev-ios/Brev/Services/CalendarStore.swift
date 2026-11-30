@@ -322,4 +322,51 @@ final class CalendarStore: ObservableObject {
                                                              minutesBefore: settings.eventAlertMinutes,
                                                              enabled: settings.eventAlerts)
     }
+
+    // MARK: Invitasjoner
+
+    enum InvitationResult {
+        case added(String)          // lagt i kalenderen (navn)
+        case alreadyThere(String)   // fantes fra før (f.eks. lagt inn av Google selv)
+        case removed(String)
+        case nothing
+    }
+
+    /// Ja/Kanskje: legg møtet i standardkalenderen (én gang). Nei: ta bort det Brev la inn.
+    func applyInvitation(_ inv: Invitation, response: Invitation.Response, sourceItemID: String) async throws -> InvitationResult {
+        let key = "brev.rsvp.event." + (inv.uid ?? inv.title + "\(inv.start.timeIntervalSince1970)")
+        let stored = UserDefaults.standard.string(forKey: key)
+
+        if response == .declined {
+            guard let stored else { return .nothing }
+            let parts = stored.components(separatedBy: "||")
+            guard parts.count == 2, let target = calendar(parts[0]) else { return .nothing }
+            try? await GoogleCalendarAPI.delete(parts[1], in: target, send: false)
+            UserDefaults.standard.removeObject(forKey: key)
+            await reloadEvents()
+            return .removed(target.name)
+        }
+
+        if let stored, let target = calendar(stored.components(separatedBy: "||").first ?? "") {
+            return .alreadyThere(target.name)
+        }
+        await loadCalendarsIfNeeded()
+        // Står møtet der allerede (samme start og tittel)? Gmail legger ofte invitasjoner inn selv.
+        if let existing = allEvents.values.first(where: {
+            abs($0.start.timeIntervalSince(inv.start)) < 60
+                && $0.title.trimmingCharacters(in: .whitespaces).lowercased() == inv.title.trimmingCharacters(in: .whitespaces).lowercased()
+        }) {
+            return .alreadyThere(calendar(existing.calendarKey)?.name ?? "kalenderen")
+        }
+        guard let target = defaultCalendar else { throw CalendarAPIError.server("ingen kalender å legge møtet i") }
+        let end = inv.allDay ? max(inv.start, inv.end.addingTimeInterval(-86400)) : inv.end
+        let draft = EventDraft(title: inv.title, start: inv.start, end: end, allDay: inv.allDay,
+                               location: inv.location ?? "", notes: inv.notes ?? "", sourceItemID: sourceItemID)
+        let fields = GoogleCalendarAPI.fields(for: draft, start: draft.start, end: draft.end)
+        let created = try await GoogleCalendarAPI.create(fields, in: target, send: false)
+        allEvents[created.id] = created
+        rebuild()
+        UserDefaults.standard.set(target.id + "||" + created.eventID, forKey: key)
+        return .added(target.name)
+    }
 }

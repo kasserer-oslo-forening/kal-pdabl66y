@@ -111,3 +111,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Svaret sendes som adressen invitasjonen gikk til (for eksempel tor@sparhell.no), fra «Svar og send fra»-kontoen.
 - Valget ditt huskes på telefonen og vises i kortet. Du kan ombestemme deg og trykke et annet svar.
 - «Legg i kalender» legger møtet i din egen kalender. Det skjer ikke av seg selv når du svarer Ja.
+
+## Invitasjoner i kalenderen og ryddigere innboks (0.19)
+- **Ja** eller **Kanskje** på en invitasjon legger møtet rett i standardkalenderen (Innstillinger → Kalender), og kortet sier tydelig hvor det ble lagt. Står møtet der fra før (Gmail legger ofte inn invitasjoner selv), legges det ikke inn en gang til. **Nei** tar bort møtet Brev la inn.
+- Innboksen har ikke lenger avatarer, kontoprikker eller streker mellom e-postene. Ulest vises med blå prikk.
+- Sidemenyen har hvite symboler på grått glass og blå «Skriv ny», som Spark.
+- Søk: hvor det søkes og antall treff står på én kompakt linje, uten månedsskiller i treffene. **X** øverst i sidemenyen avslutter søket og går tilbake til innboksen.

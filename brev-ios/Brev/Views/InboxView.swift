@@ -48,7 +48,7 @@ struct InboxView: View {
             .toolbar {
                 if !showCalendar {
                     // ☰ = hvilke innbokser, «Innboks ⌄» = hvilken mappe
-                    ToolbarItem(placement: .topBarLeading) { accountMenu }
+                    ToolbarItem(placement: .topBarLeading) { accountMenu.tint(.primary) }
                     ToolbarItem(placement: .topBarLeading) { folderMenu }
                         .sharedBackgroundVisibility(.hidden)
                     // Søkefeltet står alltid i topplinjen til høyre for «Innboks» (systemets søkefelt
@@ -56,22 +56,42 @@ struct InboxView: View {
                     ToolbarItem(placement: .topBarLeading) { searchField }
                         .sharedBackgroundVisibility(.hidden)
                 }
-                // Rekkefølge i sidemenyen, ovenfra: e-post/kalender, (kalendersett), innstillinger, ny
+                // Avslutt søket og gå tilbake dit du kom fra (øverst i sidemenyen mens du søker)
+                if !showCalendar && (isSearchActive || searchFocused) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            withAnimation(.snappy) {
+                                searchFocused = false
+                                searchText = ""
+                                savedSearch = ""
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .tint(.primary)
+                        .accessibilityLabel("Avslutt søket")
+                    }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
+                // Rekkefølge i sidemenyen, ovenfra: e-post/kalender, (kalendersett), innstillinger, ny.
+                // Hvite symboler på grått glass og blå «skriv ny», som Spark – lett å se i mørk modus.
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) { showCalendar.toggle() }
                     } label: {
                         Image(systemName: showCalendar ? "tray.full" : "calendar")
                     }
+                    .tint(.primary)
                     .accessibilityLabel(showCalendar ? "Innboks" : "Kalender")
                 }
                 if showCalendar {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                    ToolbarItem(placement: .topBarTrailing) { calendarSetMenu }
+                    ToolbarItem(placement: .topBarTrailing) { calendarSetMenu.tint(.primary) }
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                        .tint(.primary)
                         .accessibilityLabel("Innstillinger")
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -85,6 +105,8 @@ struct InboxView: View {
                     } label: {
                         Image(systemName: showCalendar ? "plus" : "square.and.pencil")
                     }
+                    .buttonStyle(.glassProminent)
+                    .tint(Theme.accent)
                     .accessibilityLabel(showCalendar ? "Ny hendelse" : "Ny e-post")
                 }
             }
@@ -149,29 +171,35 @@ struct InboxView: View {
             }
 
             if searchFocused || isSearchActive {
-                Picker("Søk i", selection: $searchScope) {
-                    Text(title).tag(SearchScope.current)
-                    Text("Alle mapper").tag(SearchScope.all)
+                // Én kompakt linje: hvor det søkes + antall treff (Tor 30.11)
+                HStack(spacing: 10) {
+                    Picker("Søk i", selection: $searchScope) {
+                        Text(title).tag(SearchScope.current)
+                        Text("Alle mapper").tag(SearchScope.all)
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    Spacer(minLength: 4)
+                    if isSearchActive {
+                        if mail.isSearching { ProgressView().controlSize(.small) }
+                        Text(shortSearchStatus)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .accessibilityLabel(searchStatus)
+                    }
                 }
-                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                 .listRowSeparator(.hidden)
+                .listRowBackground(Theme.background)
             }
 
             if searchFocused {
                 searchSuggestionRows
             }
 
-            if isSearchActive {
-                HStack(spacing: 8) {
-                    if mail.isSearching { ProgressView().controlSize(.small) }
-                    Text(searchStatus)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                .listRowSeparator(.hidden)
-            }
-
-            ForEach(DateSections.group(listItems, enabled: mail.scope != .snoozed)) { section in
+            // Ingen månedsskiller i søkeresultatet – flere treff på skjermen
+            ForEach(DateSections.group(listItems, enabled: mail.scope != .snoozed && !isSearchActive)) { section in
                 Section {
                     ForEach(section.items) { item in
                         messageRow(item)
@@ -275,6 +303,7 @@ struct InboxView: View {
                 .environmentObject(mail)
         }
         .listRowBackground(Theme.background)
+        .listRowSeparator(.hidden)
     }
 
     // MARK: Søk
@@ -290,6 +319,12 @@ struct InboxView: View {
     private var isFolderScopeForSearch: Bool {
         if case .folder = mail.scope { return true }
         return false
+    }
+
+    private var shortSearchStatus: String {
+        let n = mail.searchResults.count
+        if mail.isSearching && n == 0 { return "Søker …" }
+        return n == 1 ? "1 treff" : "\(n) treff"
     }
 
     private var searchStatus: String {
@@ -757,18 +792,8 @@ struct MessageRow: View {
     private var personName: String { showRecipient ? item.recipientName : item.senderName }
 
     var body: some View {
+        // Uten avatar og kontoprikk, som Spark (Tor 30.11): bare blå prikk for ulest
         HStack(alignment: .top, spacing: 12) {
-            ZStack(alignment: .bottomTrailing) {
-                Avatar(name: personName, key: showRecipient ? personName : (item.senderAddress.isEmpty ? item.senderName : item.senderAddress))
-                if showAccount, let account {
-                    Circle()
-                        .fill(account.color)
-                        .frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(Theme.background, lineWidth: 2))
-                        .offset(x: 2, y: 2)
-                }
-            }
-
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(personName)

@@ -230,6 +230,7 @@ private struct MessageCard: View {
     let onToggle: () -> Void
 
     @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var calendar: CalendarStore
     @Environment(\.colorScheme) private var scheme
     @State private var showDetails = false
     @State private var showHistory = false
@@ -347,6 +348,17 @@ private struct MessageCard: View {
                 if let invitation {
                     InvitationCard(invitation: invitation, onRespond: { response in
                         try await InvitationReply.send(invitation, response: response, item: item, accounts: accounts)
+                        // Ja/Kanskje legger møtet i kalenderen med en gang, Nei tar det bort igjen
+                        do {
+                            switch try await calendar.applyInvitation(invitation, response: response, sourceItemID: item.id) {
+                            case .added(let name): return "Lagt i kalenderen «\(name)»."
+                            case .alreadyThere(let name): return "Står allerede i kalenderen «\(name)»."
+                            case .removed(let name): return "Tatt ut av kalenderen «\(name)»."
+                            case .nothing: return nil
+                            }
+                        } catch {
+                            return "Svaret er sendt, men møtet kom ikke i kalenderen: " + MailStore.describe(error)
+                        }
                     }) {
                         addingEvent = EventDraft(title: invitation.title, start: invitation.start,
                                                  end: invitation.allDay ? max(invitation.start, invitation.end.addingTimeInterval(-86400)) : invitation.end,
@@ -489,8 +501,10 @@ private extension String {
 
 private struct InvitationCard: View {
     let invitation: Invitation
-    let onRespond: (Invitation.Response) async throws -> Void
+    /// Sender svaret og legger møtet i kalenderen; gir tilbake en melding om hva som skjedde med kalenderen
+    let onRespond: (Invitation.Response) async throws -> String?
     let onAdd: () -> Void
+    @State private var calendarNote: String?
 
     @State private var response: Invitation.Response?
     @State private var sending: Invitation.Response?
@@ -523,8 +537,11 @@ private struct InvitationCard: View {
         error = nil
         Task {
             do {
-                try await onRespond(choice)
-                withAnimation(.snappy) { response = choice }
+                let note = try await onRespond(choice)
+                withAnimation(.snappy) {
+                    calendarNote = note
+                    response = choice
+                }
             } catch {
                 self.error = "Svaret ble ikke sendt: " + MailStore.describe(error)
             }
@@ -584,10 +601,18 @@ private struct InvitationCard: View {
                     }
                 }
                 if let response {
-                    Label("Du har svart \(response.title.lowercased()). Arrangøren har fått beskjed.",
-                          systemImage: "checkmark.circle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Du har svart \(response.title.lowercased()). Arrangøren har fått beskjed.",
+                              systemImage: "checkmark.circle.fill")
+                        if let calendarNote {
+                            Label(calendarNote, systemImage: response == .declined ? "calendar.badge.minus" : "calendar.badge.checkmark")
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(color(response))
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(color(response).opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle")
@@ -595,7 +620,7 @@ private struct InvitationCard: View {
                         .foregroundStyle(.red)
                 }
             }
-            if !invitation.isCancelled {
+            if !invitation.isCancelled && (!invitation.canReply || response == nil) {
                 Button(action: onAdd) {
                     Label("Legg i kalender", systemImage: "calendar.badge.plus")
                         .frame(maxWidth: .infinity)

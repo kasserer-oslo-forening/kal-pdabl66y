@@ -395,13 +395,14 @@ const kildeNavn=k=>(KILDER.find(x=>x[0]===k)||[k,k])[1];
 function impOf(t){const s=st(t.id);return s.imp||SET().standard[kilde(t)]||3}
 function scoreParts(t){
   const o=SET(),s=st(t.id),adj=s.juster||{},r=ROWS.tasks[t.id]||{},w=k=>o.vekt[k]==null?1:o.vekt[k],a=k=>adj[k]==null?1:adj[k];
-  const i=impOf(t),P=[{key:"viktighet",title:"Viktighet "+i,detail:s.imp?"Satt av deg.":"Standard for "+kildeNavn(kilde(t)).toLowerCase()+".",raw:i*20,weight:1,adjust:1}];
+  const i=impOf(t),P=[{key:"viktighet",title:"Viktighet "+i,detail:s.imp?"Satt av deg.":"Standard for "+kildeNavn(kilde(t)).toLowerCase()+".",raw:i*10,weight:1,adjust:1}];
   const f=isChore(t)?dueOf(t):(t.purr||t.purrDeleg)?t.d:r.frist;
-  if(f){const k=diff(f,TODAY);P.push({key:"frist",title:"Frist",detail:k<0?"Fristen har gått ut.":k===0?"Frist i dag.":"Frist "+(k===1?"i morgen":fmt(f))+".",raw:k<=0?25:k<=2?15:k<=7?8:0,weight:w("frist"),adjust:a("frist")})}
+  if(f){const k=diff(f,TODAY);P.push({key:"frist",title:"Frist",detail:k<0?"Fristen har gått ut.":k===0?"Frist i dag.":"Frist "+(k===1?"i morgen":fmt(f))+".",raw:k<=0?20:k<=2?14:k<=7?7:0,weight:w("frist"),adjust:a("frist")})}
   if(!isChore(t)){
-    P.push({key:"hast",title:"Claudes vurdering av hast",detail:r.i===2?"Jeg mener den haster.":r.i===1?"Jeg mener den haster litt.":"Jeg mener den ikke haster.",raw:r.i===2?15:r.i===1?5:0,weight:w("hast"),adjust:a("hast")});
+    const h=Math.min(20,Math.max(0,r.hast!=null?r.hast:r.i===2?15:r.i===1?8:0));
+    P.push({key:"hast",title:"Claudes vurdering av hast",detail:h+" av 20. "+(h>=14?"Jeg mener den haster.":h>=7?"Jeg mener den haster litt.":"Jeg mener den ikke haster."),raw:h,weight:w("hast"),adjust:a("hast")});
     const days=Math.max(0,diff(TODAY,String(r.created_at||TODAY).slice(0,10)));
-    P.push({key:"venting",title:"Har ventet",detail:days===1?"1 dag.":days+" dager.",raw:Math.min(20,days/3),weight:w("venting"),adjust:a("venting")});
+    P.push({key:"venting",title:"Har ventet",detail:days===1?"1 dag.":days+" dager.",raw:Math.min(10,days/2),weight:w("venting"),adjust:a("venting")});
   }
   P.forEach(x=>x.points=Math.round(x.raw*x.weight*x.adjust));
   return P;
@@ -444,7 +445,7 @@ function scoreBox(t){
     if(x.key!=="viktighet"&&x.raw>0){const sg=document.createElement("div");sg.className="seg";
       [["Full",1],["Halv",.5],["Av",0]].forEach(([l,v])=>{const b=document.createElement("button");b.className="btn"+(x.adjust===v?" on":"");b.textContent=l;b.onclick=()=>setAdjust(t,x.key,v);sg.appendChild(b)});row.appendChild(sg)}
     d.appendChild(row)});
-  d.insertAdjacentHTML("beforeend",'<div class="spt tot"><span>Score</span><b>'+score(t)+'</b></div><div class="spd">Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.</div>');
+  d.insertAdjacentHTML("beforeend",'<div class="spt tot"><span>Score</span><b>'+score(t)+' av 100</b></div><div class="spd">Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.</div>');
   return d;
 }
 function settingsBox(root){
@@ -458,7 +459,7 @@ function settingsBox(root){
   KILDER.forEach(([k,n])=>row(n,sel([5,4,3,2,1].map(x=>[x,x]),o.standard[k]||3,v=>{o.standard[k]=+v;saveSet(o)})));
   f.insertAdjacentHTML("beforeend",'<div class="lbl">Hvor mye teller</div>');
   DELER.forEach(([k,n])=>row(n,sel([[0,"Teller ikke"],[0.5,"Halvt"],[1,"Vanlig"],[1.5,"Mye"],[2,"Dobbelt"]],o.vekt[k]==null?1:o.vekt[k],v=>{o.vekt[k]=+v;saveSet(o)})));
-  f.insertAdjacentHTML("beforeend",'<p class="spd">Scoren er viktighet × 20, pluss frist (opptil 25), Claudes vurdering av hast (opptil 15) og hvor lenge oppgaven har ventet (opptil 20). Oppgaver der du har valgt viktighet selv, endres ikke av standardene.</p>');
+  f.insertAdjacentHTML("beforeend",'<p class="spd">Scoren er opptil 100: din viktighet × 10 (opptil 50) og Claudes del (opptil 50) – frist (opptil 20), Claudes vurdering av hast (opptil 20) og hvor lenge oppgaven har ventet (opptil 10). Oppgaver der du har valgt viktighet selv, endres ikke av standardene.</p>');
   d.appendChild(f);root.appendChild(d);
 }
 

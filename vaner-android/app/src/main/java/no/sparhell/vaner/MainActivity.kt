@@ -49,6 +49,7 @@ import java.time.LocalDate
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Krasj.start(applicationContext)
         enableEdgeToEdge()
         Konto.init(applicationContext)
         Lager.last(applicationContext)

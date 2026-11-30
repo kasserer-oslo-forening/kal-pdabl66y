@@ -1,0 +1,17 @@
+# Endringslogg for redesignet (fra 30.11.2026)
+
+Alt som endres etter design-reviewen, føres her, så Tor kan si «gå tilbake til hvordan det var».
+
+**Utgangspunktet** ligger i grenen `design-for-2026-11-30` (commit `5529480`, 30.11.2026 kl. 22:35), slik alle appene var rett før redesignet startet.
+
+## Slik går du tilbake
+- **Én app helt tilbake:** `git checkout design-for-2026-11-30 -- <app>-ios/` (og `gjoreliste/` for Gjøreliste-nettsiden), commit og push. Appen bygges på nytt automatisk.
+- **Én endring tilbake:** `git revert <commit>` for commiten i tabellen under.
+- Ber Tor om å gå tilbake: gjør det, skriv det i tabellen («Tilbakestilt»), og senk eller hev ikke designsjekkens grunnlinje uten å si fra.
+
+## Endringer
+Nyeste øverst.
+
+| Dato | App | Endring | Hvorfor | Commit | Status |
+|---|---|---|---|---|---|
+| 30.11.2026 | Alle | Felles designregler (`design/IOS-DESIGNREGLER.md`), `DESIGN.md` per app og designsjekk i alle iOS-byggene | Tor: reglene skal ikke glemmes av senere chatter; Jobb-søylen falt tilbake i noen bygg | se `git log -- design/` | Aktiv |

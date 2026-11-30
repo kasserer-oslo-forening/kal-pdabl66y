@@ -32,6 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Designsjekk (design/IOS-DESIGNREGLER.md og brev-ios/DESIGN.md)
+        run: python3 .github/scripts/design-sjekk.py brev-ios
+
       - name: Sett stier
         run: |
           echo "ARCHIVE=$RUNNER_TEMP/Brev.xcarchive" >> "$GITHUB_ENV"

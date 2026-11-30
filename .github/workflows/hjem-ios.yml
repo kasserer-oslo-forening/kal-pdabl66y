@@ -31,6 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Designsjekk (design/IOS-DESIGNREGLER.md og hjem-ios/DESIGN.md)
+        run: python3 .github/scripts/design-sjekk.py hjem-ios
+
       - name: Sett stier
         run: |
           echo "ARCHIVE=$RUNNER_TEMP/Hjem.xcarchive" >> "$GITHUB_ENV"

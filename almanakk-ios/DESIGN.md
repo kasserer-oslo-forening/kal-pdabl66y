@@ -1,0 +1,15 @@
+# Design – Almanakk
+
+> Les først `design/IOS-DESIGNREGLER.md` (felles for alle iOS-appene) og designreglene i `CLAUDE.md`. Denne fila har beslutninger bare for denne appen. Endre ikke noe som står her uten at Tor har bedt om det. Før endringer i `design/ENDRINGSLOGG.md`.
+
+**Farge:** blå (`#2173F2`), årstallet i rødt.
+
+## Vedtatt (Tor 30.11.2026)
+- **«+» (ny hendelse) nederst i søylen**, der tommelen hviler. Søk øverst.
+- «I dag», Kalendere og visning nederst i søylen sammen med «+».
+- Ukenummer som tall, norske ukedager som én bokstav (M T O T F L S). Aldri «CW».
+- Månedsnavnet lavere (ca. 22 pt), ikke 34 pt.
+- Innstillinger ligger i Kalendere-arket, ikke som egen knapp.
+- Indre skjerm: måned på venstre halvdel og dagen på høyre, delt ved bretten.
+- Trykk på dag gir trykkmarkering og valg-haptikk. Ny hendelse åpnes direkte, uten fast pause mellom ark.
+- Kalendermodulen er delt med Brev; endringer der gjøres i begge (helst som felles pakke).

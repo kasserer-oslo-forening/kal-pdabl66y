@@ -34,6 +34,17 @@ Vaner (habittracker for Elisabeth) er bare Android: `vaner-android/`, pakkenavn 
 ## Ikke endre etablert design uten å spørre (Tor 30.11.2026, gjelder alle prosjektene)
 Endre aldri etablert design, meny, navigasjon eller oppsett som Tor ikke har bedt om å få endret. Gjør bare det Tor ber om. Ser du et problem som gjør at noe etablert bør endres, så si fra og spør Tor først, før du endrer det.
 
+## Designregler for iPhone Duo – SKAL følges (Tor 30.11.2026)
+Tor bruker **iPhone Duo**. Før du endrer noe i en iOS-app, les:
+1. `design/IOS-DESIGNREGLER.md` – felles regler for alle iOS-appene (søylen til høyre, den lave ytre skjermen, den indre skjermen, følelse og flyt, ikoner og widgeter).
+2. `<app>-ios/DESIGN.md` – beslutninger Tor har tatt for akkurat den appen (for eksempel hvor knappene skal stå).
+
+Viktigst: bruk systemets `NavigationStack`/`TabView`/`.toolbar` så knappene havner i søylen til høyre, lag aldri egne linjer øverst eller nederst, lag-ny-knappen nederst i søylen, og stopp/slett aldri der tommelen hviler.
+
+**Designsjekken** (`.github/scripts/design-sjekk.py`) kjøres først i hvert iOS-bygg og stopper bygget hvis kjente brudd øker. Kjør den lokalt før du pusher: `python3 .github/scripts/design-sjekk.py <app>-ios`. Øk aldri grunnlinja (`design/sjekk-grunnlinje.json`) for å få et bygg gjennom.
+
+**Alle designendringer føres i `design/ENDRINGSLOGG.md`**, så Tor kan gå tilbake. Utgangspunktet før redesignet ligger i grenen `design-for-2026-11-30`.
+
 ## Design: appene skal føles som Apples egne apper
 Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det gjelder oppførselen, ikke bare utseendet: rulling, sveip, sprett og respons skal være som i Mail, Påminnelser, Kalender, Notater og Innstillinger. Følg Apples Human Interface Guidelines. Spør deg selv: «Hvordan ville Apple laget denne skjermen?» Finn den nærmeste Apple-appen og gjør det likt.
 

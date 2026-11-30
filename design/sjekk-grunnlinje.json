@@ -1,0 +1,86 @@
+{
+  "almanakk-ios": {
+    ".monospaced()": 0,
+    "ToolbarSpacer(.fixed)": 3,
+    "UIScreen.main": 0,
+    "asyncAfter": 4,
+    "egen linje øverst/nederst": 0,
+    "font(.system(size:))": 35,
+    "onTapGesture": 7,
+    "skjult navigasjonslinje": 0,
+    "skjult tilbake-knapp": 0,
+    "tabBarMinimizeBehavior(.never)": 0
+  },
+  "brev-ios": {
+    ".monospaced()": 0,
+    "ToolbarSpacer(.fixed)": 4,
+    "UIScreen.main": 1,
+    "asyncAfter": 5,
+    "egen linje øverst/nederst": 0,
+    "font(.system(size:))": 17,
+    "onTapGesture": 7,
+    "skjult navigasjonslinje": 0,
+    "skjult tilbake-knapp": 0,
+    "tabBarMinimizeBehavior(.never)": 0
+  },
+  "budsjett-ios": {
+    ".monospaced()": 0,
+    "ToolbarSpacer(.fixed)": 0,
+    "UIScreen.main": 0,
+    "asyncAfter": 0,
+    "egen linje øverst/nederst": 1,
+    "font(.system(size:))": 0,
+    "onTapGesture": 2,
+    "skjult navigasjonslinje": 0,
+    "skjult tilbake-knapp": 0,
+    "tabBarMinimizeBehavior(.never)": 0
+  },
+  "gjoreliste-ios": {
+    ".monospaced()": 7,
+    "ToolbarSpacer(.fixed)": 0,
+    "UIScreen.main": 0,
+    "asyncAfter": 0,
+    "egen linje øverst/nederst": 0,
+    "font(.system(size:))": 3,
+    "onTapGesture": 1,
+    "skjult navigasjonslinje": 0,
+    "skjult tilbake-knapp": 0,
+    "tabBarMinimizeBehavior(.never)": 0
+  },
+  "hjem-ios": {
+    ".monospaced()": 0,
+    "ToolbarSpacer(.fixed)": 0,
+    "UIScreen.main": 0,
+    "asyncAfter": 0,
+    "egen linje øverst/nederst": 0,
+    "font(.system(size:))": 3,
+    "onTapGesture": 0,
+    "skjult navigasjonslinje": 0,
+    "skjult tilbake-knapp": 0,
+    "tabBarMinimizeBehavior(.never)": 0
+  },
+  "jobb-ios": {
+    ".monospaced()": 0,
+    "ToolbarSpacer(.fixed)": 0,
+    "UIScreen.main": 0,
+    "asyncAfter": 0,
+    "egen linje øverst/nederst": 1,
+    "font(.system(size:))": 12,
+    "onTapGesture": 2,
+    "skjult navigasjonslinje": 0,
+    "skjult tilbake-knapp": 0,
+    "tabBarMinimizeBehavior(.never)": 1
+  },
+  "motelogg-ios": {
+    ".monospaced()": 0,
+    "ToolbarSpacer(.fixed)": 0,
+    "UIScreen.main": 0,
+    "asyncAfter": 0,
+    "egen linje øverst/nederst": 0,
+    "font(.system(size:))": 1,
+    "onTapGesture": 1,
+    "skjult navigasjonslinje": 0,
+    "skjult tilbake-knapp": 0,
+    "tabBarMinimizeBehavior(.never)": 0
+  }
+}

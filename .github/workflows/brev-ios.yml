@@ -68,15 +68,20 @@ jobs:
           }
           SWIFT
 
-      - name: Velg nyeste Xcode 27 eller nyere
+      - name: Velg Xcode 27.1 (iOS SDK 27.1)
         run: |
-          XC=$(ls -d /Applications/Xcode_2[7-9]*.app /Applications/Xcode_[3-9][0-9]*.app 2>/dev/null | sort -V | tail -1)
+          XC=$(ls -d /Applications/Xcode_27.1*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
           if [ -z "$XC" ]; then
-            echo "::error::Fant ingen Xcode 27 eller nyere på byggemaskinen. Tilgjengelig:"; ls -d /Applications/Xcode*.app
+            echo "::error::Xcode 27.1 finnes ikke på byggemaskinen. Tilgjengelig:"; ls -d /Applications/Xcode*.app
             exit 1
           fi
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+          XV=$(xcodebuild -version | head -1 | awk '{print $2}')
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "Xcode $XV, iOS SDK $SDK"
+          case "$XV" in 27.1|27.1.*) ;; *) echo "::error::Feil Xcode ($XV), krever 27.1"; exit 1;; esac
+          case "$SDK" in 27.1|27.1.*) ;; *) echo "::error::Feil iOS SDK ($SDK), krever 27.1"; exit 1;; esac
 
       - name: Kompiler uten signering (fanger kodefeil før signeringen)
         run: |

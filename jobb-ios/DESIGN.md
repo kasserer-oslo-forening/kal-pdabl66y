@@ -9,4 +9,4 @@
 - Ytre skjerm: «I dag», TOPAS, FIDO, Lok + søk. De andre sidene i meny/sidepanel.
 - Indre skjerm: alle sidene i sidepanelet.
 - «I dag» viser neste dagsverk, avvik og hvem som er på jobb.
-- Tor er usikker på om «I dag» dekker det han trenger. Spør Tor hva han trenger før forsiden bygges videre ut.
+- **Forsiden er Dagsverk** (Tor 1.12.2026): den dekker det han trenger, men skal være ryddig. Den er tegnet i `Scripts/topas-skall.js`. Stil: systemfarger, oppgavene i én gruppert liste med tynne skillelinjer (som Påminnelser), pågående oppgave med farget kant til venstre, skjema i lista med oransje markering når det haster, runde knapper. Ikke gå tilbake til separate kort per rad eller stiplede rammer.

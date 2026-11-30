@@ -318,6 +318,47 @@
   .addtel { background: var(--surf2); color: var(--acc); border: 1px solid var(--line); }
   .empty { padding: 24px 12px; text-align: center; color: var(--mut); }
   .err { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: var(--warnbg); color: var(--warntx); font-size: 13px; }
+  /* ---- Ryddigere Dagsverk (Tor 1.12.2026, se jobb-ios/DESIGN.md): systemfarger, én gruppert liste som i Apples apper ---- */
+  .app { --bg:#f2f2f7; --surf:#ffffff; --surf2:#e5e5ea; --hi:#e3f1ec; --line:rgba(60,60,67,.18); --tx:#000; --mut:rgba(60,60,67,.6); --dim:rgba(60,60,67,.45); font-size: 15px; }
+  @media (prefers-color-scheme: dark) { .app { --bg:#000; --surf:#1c1c1e; --surf2:#2c2c2e; --hi:#123a31; --line:rgba(84,84,88,.6); --tx:#fff; --mut:rgba(235,235,245,.6); --dim:rgba(235,235,245,.4); } }
+  .main { padding: 0 16px 16px; }
+  .hdr { padding: 12px 0 4px; }
+  .hdr h1 { font-size: 22px; letter-spacing: -.01em; }
+  .iconbtn { width: 36px; height: 36px; border-radius: 18px; background: var(--surf2); color: var(--acc); font-size: 20px; font-weight: 600; }
+  .oppm { padding: 6px 0 14px; gap: 14px; }
+  .oppm-tid { font-size: 48px; }
+  .oppm-txt b { font-size: 17px; } .oppm-txt span { font-size: 14px; }
+  .sechdr { font-size: 13px; color: var(--mut); text-transform: uppercase; letter-spacing: .02em; padding: 14px 4px 6px; }
+  .list { background: var(--surf); border-radius: 14px; overflow: hidden; gap: 0; margin: 0 0 12px; }
+  .list > li { position: relative; }
+  .list > li:not(:first-child):not(.pinfo)::before { content: ''; position: absolute; top: 0; left: 70px; right: 0; height: 1px; transform: scaleY(.5); background: var(--line); }
+  .task, .task.drive { background: transparent; border-radius: 0; min-height: 50px; padding: 6px 14px; gap: 12px; }
+  .task.skjema .t-main b { white-space: normal; }
+  .task.now { background: var(--hi); box-shadow: inset 4px 0 0 var(--acc); }
+  .task.done { opacity: .45; }
+  .t-time { width: 46px; } .t-time b { font-size: 15px; } .t-time span { font-size: 12px; }
+  .t-main b { font-size: 16px; font-weight: 600; } .t-main b.light { font-weight: 400; } .t-main span { font-size: 13px; }
+  .pill { font-size: 12px; padding: 4px 8px; border-radius: 10px; }
+  .pinfo { padding: 0 14px 10px 72px; margin-top: -4px; font-size: 13px; }
+  .task.skjema, .task.skjema.due, .task.skjema.done, .task.skjema.err { border: 0; border-radius: 0; background: transparent; }
+  .task.skjema.due { background: rgba(255,149,0,.12); box-shadow: inset 4px 0 0 #ff9500; }
+  .task.skjema .t-time span { color: #ff9500; font-weight: 600; }
+  .task.skjema.err .t-time span { color: #ff3b30; }
+  .sk-btns button { min-width: 50px; height: 36px; border-radius: 18px; font-size: 15px; }
+  .sk-btns button + button { border: 0; background: var(--surf2); }
+  .skban .task.skjema { background: var(--surf); border-radius: 14px; }
+  .vo-link { background: var(--surf); border-radius: 14px; min-height: 52px; padding: 8px 14px; margin: 0 0 12px; gap: 12px; }
+  .vo-link { display: grid; grid-template-columns: 1fr auto; row-gap: 2px; }
+  .vo-link b { font-size: 13px; font-weight: 600; color: var(--mut); text-transform: uppercase; letter-spacing: .02em; grid-column: 1; }
+  .vo-link span:nth-child(2) { font-size: 15px; color: var(--tx); grid-column: 1; }
+  .vo-link span:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--dim); }
+  .lokban, .sref-mini { background: var(--surf); border-radius: 14px; }
+  .lokre { background: var(--surf); border-radius: 14px; }
+  .info, .people, .circ { border-radius: 14px; }
+  .warn, .ev, .err { border-radius: 14px; padding: 12px 14px; font-size: 14px; }
+  .stedinfo { margin: 0 14px 10px 72px; }
+  .stedlegg { margin: 0 0 4px 58px; }
+  .oppdatert { text-align: center; padding: 4px 0 8px; }
   `;
 
   // ---------- DOM ----------
@@ -630,8 +671,7 @@
     if (first) {
       const sluttTid = lastTask && new Date(lastTask.endTime) > new Date(lastD.endTime) ? lastTask.endTime : lastD.endTime;
       h += `<div class="oppm"><div class="oppm-tid">${hm(first.startTime)}</div>
-        <div class="oppm-txt"><b>Oppmøte ${esc(shortName(first.startStationName))}</b><span>${esc(dayLabel(parts[0].p.date))}</span></div></div>`;
-      if (!delt) h += `<div class="sm mut" style="padding:0 6px 6px">Ferdig ${hm(sluttTid)} · ${dur(first.startTime, sluttTid)}</div>`;
+        <div class="oppm-txt"><b>Oppmøte ${esc(shortName(first.startStationName))}</b><span>${esc(dayLabel(parts[0].p.date))}</span>${delt ? '' : `<span>Ferdig ${hm(sluttTid)} · ${dur(first.startTime, sluttTid)}</span>`}</div></div>`;
     }
     if (S.err) h += `<div class="err">${esc(S.err)}</div>`;
     for (const x of parts) {
@@ -648,9 +688,10 @@
         h += `<div class="delthdr${n ? ' del2' : ''}"><div class="dh-tid">${hm(st)}</div><div class="grow"><b>Dagsverk ${esc(x.duties.map((d) => d.dutyId).join(', '))}${n === 1 ? ' – retur' : ''}</b><span>${esc(dayLabel(x.p.date))} · start ${esc(shortName((a && (a.startStationName || a.startStation)) || d0.startStationName))}</span></div></div>`;
         if (n > 0) h += voLink(x);
       }
+      if (!delt) h += '<div class="sechdr">Oppgaver</div>';
       h += renderTaskList(x.p, x.tasks);
     });
-    h += `<div class="xs dim" style="padding:8px 6px">Oppdatert ${hm(new Date(S.planAt).toISOString())}</div>`;
+    h += `<div class="xs dim oppdatert">Oppdatert ${hm(new Date(S.planAt).toISOString())}</div>`;
     return h;
   }
 

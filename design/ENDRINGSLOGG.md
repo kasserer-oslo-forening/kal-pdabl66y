@@ -16,3 +16,4 @@ Nyeste øverst.
 |---|---|---|---|---|---|
 | 30.11.2026 | Jobb | Fanene blir sidepanel på den indre skjermen (`.tabViewStyle(.sidebarAdaptable)`); dra-for-å-oppdatere på nettsidene | Design-review: alle ni sidene synlige på indre skjerm; føles som Safari | se `git log -- jobb-ios/` | Aktiv |
 | 30.11.2026 | Alle | Felles designregler (`design/IOS-DESIGNREGLER.md`), `DESIGN.md` per app og designsjekk i alle iOS-byggene | Tor: reglene skal ikke glemmes av senere chatter; Jobb-søylen falt tilbake i noen bygg | se `git log -- design/` | Aktiv |
+| 30.11.2026 | Gjøreliste | DESIGN.md: topp variant A er standard, B som valg i Innstillinger; husarbeid som egen seksjon under gjøremålene er standard | Bare dokumentasjon |

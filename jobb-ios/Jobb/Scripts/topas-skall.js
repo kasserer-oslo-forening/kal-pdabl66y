@@ -182,9 +182,6 @@
   .pinfo { display: flex; gap: 8px; align-items: baseline; padding: 4px 10px 8px 62px; font-size: 14px; color: var(--mut); list-style: none; }
   .pinfo .pico { color: var(--dim); }
   .plink { color: var(--acc); font-weight: 600; text-decoration: none; }
-  .alarmset { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 13px 14px; margin: 0 0 10px; border-radius: 12px; background: #f08a00; color: #1a1000; font-size: 15px; }
-  .alarmset .grow { font-size: 13px; opacity: .85; }
-  .alarmok { display: block; width: 100%; text-align: left; border: 0; font: inherit; padding: 11px 14px; margin: 0 0 10px; border-radius: 12px; background: rgba(52,199,89,.22); color: var(--tx); font-size: 15px; font-weight: 600; }
   .sref-wrap { margin: 0 0 10px; padding: 8px; border-radius: 14px; background: var(--surf2); }
   .sref-top { display: flex; align-items: center; gap: 6px; padding: 0 2px 8px; font-size: 15px; }
   .sref-top .lokre { width: 40px; height: 40px; background: var(--bg); }
@@ -384,13 +381,17 @@
     S.plan = await api('/api/day-plan');
     S.planAt = now();
     // Velg dagen som faktisk er i dag, så lenge du ikke selv har valgt en annen
-    if (S.dayAuto) {
-      const k = ['prev', 'curr', 'next'].find((x) => isToday(S.plan && S.plan[x]));
-      S.day = k || 'curr';
-    }
+    if (S.dayAuto) S.day = autoDay();
     tellAppNext();
   }
 
+  // Dagen som skal vises: et dagsverk som fortsatt pågår (også når toget er forsinket forbi
+  // planlagt slutt) går foran dagens dato.
+  function autoDay() {
+    const t0 = now();
+    const going = ['prev', 'curr', 'next'].find((x) => { const p = S.plan && S.plan[x]; return p && tasksOf(p).some((t) => taskOngoing(t, p, t0)); });
+    return going || ['prev', 'curr', 'next'].find((x) => isToday(S.plan && S.plan[x])) || 'curr';
+  }
   function curPlan() { return S.plan && S.plan[S.day]; }
 
   function tasksOf(plan) {
@@ -720,14 +721,16 @@
     const t0 = now();
     let curIdx = -1;
     const today = isToday(p);
-    if (today) {
-      curIdx = tasks.findIndex((t) => t0 >= new Date(t.startTime).getTime() && t0 < new Date(t.endTime).getTime());
-      if (curIdx < 0) curIdx = tasks.findIndex((t) => new Date(t.startTime).getTime() > t0);
+    if (today || tasks.some((t) => taskOngoing(t, p, t0))) {
+      curIdx = tasks.findIndex((t) => taskOngoing(t, p, t0));
+      if (curIdx < 0) curIdx = tasks.findIndex((t) => new Date(t.startTime).getTime() + shiftFor(t, p) > t0);
     }
     const stedSett = new Set();
     const stedOnce = (name) => { const st = stedFor(name); if (!st || stedSett.has(st.navn)) return ''; stedSett.add(st.navn); return stedInfo(name); };
     h += '<ol class="list">' + tasks.map((t, ti) => {
-      const st = new Date(t.startTime).getTime(), et = new Date(t.endTime).getTime();
+      const sh = t.type === 'DRIVING.TRAIN' ? 0 : shiftFor(t, p);
+      const st = new Date(t.startTime).getTime() + sh;
+      const et = t.type === 'DRIVING.TRAIN' ? effEnd(t, isoDate(p.date)) : new Date(t.endTime).getTime() + sh;
       const isNow = t0 >= st && t0 < et;
       const done = t0 >= et;
       const drive = t.type === 'DRIVING.TRAIN';
@@ -794,12 +797,8 @@
     return (inf.lok || v || APP) ? h : '';
   }
 
-  // Alarmer før oppmøte (appen setter dem med AlarmKit). Vises når det er under 24 t til jobb.
-  // Alltid to: den dempede, og en med vanlig alarmlyd 5 min etter. Ved nattevakt (oppmøte
-  // 20:00–03:59) foreslås 2 t før, ellers 1 t. Selve valget tas i en dialog i appen.
   // Arbeidsøkter: oppgaver med under 3 t mellomrom hører sammen. Et delt dagsverk (f.eks. ut
-  // til KRS, hvile, og retur neste dag) blir da to økter, og alarm for returen vises først når
-  // du er framme. Lange oppgaver som ikke er kjøring (hvile/overnatting) teller ikke.
+  // til KRS, hvile, og retur neste dag) blir da to økter. Lange oppgaver som ikke er kjøring (hvile/overnatting) teller ikke.
   function workBlocks() {
     const iv = [], seen = new Set();
     for (const k of ['prev', 'curr', 'next']) {
@@ -831,27 +830,6 @@
     const t = new Date(iso);
     return workBlocks().find((b) => b.st <= t && t <= b.en) || null;
   }
-  function isNightShift(st) { const h = parseInt(hm(st.toISOString()), 10); return h >= 20 || h < 4; }
-  function alarmBanner() {
-    if (!APP) return '';
-    const bl = workBlocks(), t0 = now();
-    if (bl.some((b) => b.st <= t0 && t0 < b.en)) return '';   // på jobb nå: vent til du er framme
-    const n = bl.find((b) => b.st > t0);
-    if (!n || n.st - t0 > 24 * 3600e3) return '';
-    const a = S.alarm;
-    if (a && a.satt && a.oppmote && Math.abs(new Date(a.oppmote) - n.st) < 60e3) {
-      const lead = Math.round((n.st - new Date(a.tid)) / 3600e3);
-      return `<button class="alarmok" data-act="alarmliste">⏰ Alarmer kl. ${hm(a.tid)} og ${hm(a.tid2)} – ${lead} t før oppmøte ${hm(n.st.toISOString())}<span class="grow"> · vis ›</span></button>`;
-    }
-    const natt = isNightShift(n.st);
-    const lead = natt && n.st - now() > 2 * 3600e3 ? 2 : 1;
-    const at = new Date(n.st.getTime() - lead * 3600e3);
-    if (at <= now()) return '';
-    const at2 = new Date(at.getTime() + 5 * 60e3);
-    const tittel = `Jobb kl. ${hm(n.st.toISOString())}${n.duty ? ' – dagsverk ' + n.duty : ''}${n.from ? ', ' + n.from : ''}`;
-    return `<button class="alarmset" data-act="alarm" data-v="${esc(n.st.toISOString())}" data-natt="${natt ? 1 : 0}" data-title="${esc(tittel)}"><b>Sett alarmer kl. ${hm(at.toISOString())} og ${hm(at2.toISOString())}</b><span class="grow">${lead} t før ${natt ? 'nattevakt' : 'oppmøte'} ${hm(n.st.toISOString())} · nr. 2 fem min etter</span>›</button>`;
-  }
-
   // Dagsverk-siden: hvilket lok du skal ha til neste tog, og hvor det står
   let lokBannerShown = false;
   function lokBanner() {
@@ -1138,9 +1116,10 @@
   let pendingScroll = true;
   function render() {
     if (!root) return;
+    if (S.dayAuto && S.plan) S.day = autoDay();
     const scroll = mainEl.scrollTop;
     let html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
-    if (S.view === 'dag') { lokBannerShown = false; const lb = lokBanner(); html = skjemaBanner() + alarmBanner() + lb + skiftRef() + html; }
+    if (S.view === 'dag') { lokBannerShown = false; const lb = lokBanner(); html = skjemaBanner() + lb + skiftRef() + html; }
     if (S.view === 'dag' || S.view === 'tog') html = circBanner() + html;
     // behold fokus i søkefeltet
     const active = root.activeElement && root.activeElement.dataset && root.activeElement.dataset.inp;
@@ -1200,15 +1179,53 @@
     return out.filter((x) => { const key = x.t.display + x.t.startTime; if (seen.has(key)) return false; seen.add(key); return true; })
       .sort((a, b) => new Date(a.t.startTime) - new Date(b.t.startTime));
   }
+  // Når er en kjøreoppgave faktisk ferdig? Med sanntid: faktisk eller beregnet tid der du går av.
+  // Er toget forsinket, varer oppgaven (og dagsverket) lenger enn planen – appen skal ikke hoppe
+  // videre til neste dagsverk eller tog før du faktisk er framme.
+  function effEnd(t, date) {
+    const plan = new Date(t.endTime).getTime();
+    if (t.type !== 'DRIVING.TRAIN') return plan;
+    const c = S.trains[trainNo(t.display) + '|' + date];
+    const d = c && c.data;
+    if (!d || !d.stops) return plan;
+    const st = d.stops.find((x) => x.stopId === t.endStation);
+    if (st) {
+      const a = actT(st);
+      if (a != null) return a;
+      const e = st.estimatedArrivalTime || st.estimatedDepartureTime;
+      if (e) return Math.max(plan, new Date(e).getTime());
+    }
+    const ts = trainStatus(d);
+    if (ts && !ts.finished && d.delayInMinutes > 0) return plan + d.delayInMinutes * 60e3;
+    return plan;
+  }
+  // Forsinkelsen fra siste kjøreoppgave før `t` i samme økt (for å flytte oppgaver som kommer etter et forsinket tog)
+  function shiftFor(t, p) {
+    const st = new Date(t.startTime).getTime();
+    let best = null;
+    for (const x of tasksOf(p)) {
+      if (x.type !== 'DRIVING.TRAIN') continue;
+      const xe = new Date(x.endTime).getTime();
+      if (xe <= st && st - xe < 3 * 3600e3 && (!best || xe > new Date(best.endTime).getTime())) best = x;
+    }
+    return best ? Math.max(0, effEnd(best, isoDate(p.date)) - new Date(best.endTime).getTime()) : 0;
+  }
+  function taskOngoing(t, p, t0) {
+    const sh = t.type === 'DRIVING.TRAIN' ? 0 : shiftFor(t, p);
+    const st = new Date(t.startTime).getTime() + sh;
+    const en = t.type === 'DRIVING.TRAIN' ? effEnd(t, isoDate(p.date)) : new Date(t.endTime).getTime() + sh;
+    return st <= t0 && en > t0;
+  }
+
   // Toget du kjører nå, ellers det neste. Det forrige bare når det er mer enn 24 t til neste.
   function pickTrain() {
     const all = allDrives(), t0 = now();
     if (!all.length) return null;
     const pick = (x) => ({ id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime });
-    const cur = all.find((x) => new Date(x.t.startTime) <= t0 && new Date(x.t.endTime) > t0);
+    const cur = all.find((x) => new Date(x.t.startTime) <= t0 && effEnd(x.t, isoDate(x.p.date)) > t0);
     if (cur) return pick(cur);
     const next = all.find((x) => new Date(x.t.startTime) > t0);
-    const prev = [...all].reverse().find((x) => new Date(x.t.endTime) <= t0);
+    const prev = [...all].reverse().find((x) => effEnd(x.t, isoDate(x.p.date)) <= t0);
     if (next && (new Date(next.t.startTime) - t0 <= 24 * 3600e3 || !prev)) return pick(next);
     return prev ? pick(prev) : null;
   }
@@ -1217,7 +1234,7 @@
   function tellAppNext() {
     if (!APP) return;
     const t0 = now();
-    const list = allDrives().filter((x) => new Date(x.t.endTime) > t0).slice(0, 4)
+    const list = allDrives().filter((x) => effEnd(x.t, isoDate(x.p.date)) > t0).slice(0, 4)
       .map((x) => { const b = blockOf(x.t.startTime); return { id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime, oppmote: b ? b.st.toISOString() : '', park: isParkTrain(trainNo(x.t.display), x.t.startTime) }; });
     const key = JSON.stringify(list);
     if (key !== lastToldNext && list.length) { lastToldNext = key; toApp({ next: list }); }
@@ -1251,8 +1268,6 @@
     }
     else if (a === 'skiftmin') { const k = b.dataset.key; skift[k] = { ...(skift[k] || {}), min: v === '1' }; saveSkift(); render(); }
     else if (a === 'tlsave') { const i = root.querySelector('[data-tlinp]'); const n = i && i.value.trim(); if (n) { try { localStorage.setItem(TL_KEY, n); } catch (e) { /* privat modus */ } } render(); }
-    else if (a === 'alarmliste') { toApp({ alarmliste: true }); }
-    else if (a === 'alarm') { toApp({ alarm: v, natt: b.dataset.natt === '1', tittel: b.dataset.title || 'Jobb' }); }
     else if (a === 'togfane') { S.togFane = v; render(); refresh(false); }
     else if (a === 'addtel') { S.editTel = b.dataset.emp; render(); const i = root.querySelector('[data-telinp]'); if (i) i.focus(); }
     else if (a === 'savetel') {
@@ -1305,7 +1320,6 @@
     saveSkift();
     if (host) render();
   };
-  window.__jobbSetAlarm = (a) => { S.alarm = a || null; if (host) render(); };
   window.__jobbSetInfo = (all) => { S.info = all || {}; if (host) render(); };
   // Etter en stund borte: vis toget du kjører nå / skal kjøre (som ved første åpning)
   window.__jobbResetTrain = () => { S.train = null; S.togFane = 'sanntid'; if (host) { pendingScroll = true; refresh(true); } };

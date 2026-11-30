@@ -31,6 +31,7 @@ struct ContentView: View {
         // Telefonlisten hentes fra SharePoint av seg selv (én gang i døgnet)
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
+                JobbAlarm.removeAll()
                 store.refreshPhonebook()
                 store.wakeUp(after: Date().timeIntervalSince(backgroundSince ?? .distantPast))
             } else if phase == .background {
@@ -38,27 +39,7 @@ struct ContentView: View {
             }
         }
         // Se etter vognopptaket jevnlig (det legges ut like før avgang)
-        .alert("Alarmen ble ikke satt", isPresented: Binding(get: { store.alarmError != nil }, set: { if !$0 { store.alarmError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(store.alarmError ?? "") }
-        .sensoryFeedback(.success, trigger: store.alarmSetCount)
         .sensoryFeedback(.success, trigger: store.skjemaResult)
-        .confirmationDialog(store.alarmRequest.map { "Oppmøte kl. \(Self.hm($0.oppmote))" } ?? "",
-                            isPresented: Binding(get: { store.alarmRequest != nil }, set: { if !$0 { store.alarmRequest = nil } }),
-                            titleVisibility: .visible, presenting: store.alarmRequest) { req in
-            ForEach(req.leads, id: \.self) { h in
-                let at = req.oppmote.addingTimeInterval(TimeInterval(-h * 3600))
-                if at > Date() {
-                    Button("\(h) t før – kl. \(Self.hm(at)) og \(Self.hm(at.addingTimeInterval(TimeInterval(JobbAlarm.backupMinutes * 60))))") {
-                        store.setAlarms(req, hours: h)
-                    }
-                }
-            }
-            Button("Avbryt", role: .cancel) {}
-        } message: { req in
-            Text("\(req.natt ? "Nattevakt: 2 t før er foreslått. " : "")To alarmer med vanlig alarmlyd, nr. 2 \(JobbAlarm.backupMinutes) min etter.")
-        }
-        .sheet(isPresented: $store.showAlarms, onDismiss: { store.pushAlarmState() }) { AlarmsSheet() }
         .sheet(item: $store.skjema) { SkjemaSheet(req: $0) }
         .sheet(item: $store.sporvalg) { v in SporSheet(valg: v) { store.setSpor(v, $0) } }
         .sheet(isPresented: Binding(get: { store.stederFokus != nil }, set: { if !$0 { store.stederFokus = nil } })) {
@@ -115,7 +96,6 @@ struct SitePage: View {
                             if let url = store.views[site]?.url {
                                 Button { UIApplication.shared.open(url) } label: { Label("Åpne i Safari", systemImage: "safari") }
                             }
-                            Button { store.showAlarms = true } label: { Label("Alarmer", systemImage: "alarm") }
                             Button { store.stederFokus = "" } label: { Label("Koder og telefonnumre", systemImage: "key") }
                             if site == .vognopptak && store.spPdf != nil {
                                 Button { store.atcHidden = false } label: { Label("ATC-tabell", systemImage: "tablecells") }
@@ -144,68 +124,6 @@ struct WebViewHost: UIViewRepresentable {
     let webView: WKWebView
     func makeUIView(context: Context) -> WKWebView { webView }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
-}
-
-/// Alarmene Jobb har satt. iOS viser ikke alarmer fra andre apper i Klokke, så de vises her.
-struct AlarmsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var entries: [JobbAlarm.Entry] = []
-    @State private var error: String?
-    @State private var testCount = 0
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    if entries.isEmpty {
-                        Text("Ingen alarmer fra Jobb står nå.").foregroundStyle(.secondary)
-                    }
-                    ForEach(entries) { e in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
-                                .font(.system(.largeTitle, design: .rounded).weight(.light)).monospacedDigit()
-                            Text("\(e.date.formatted(.dateTime.weekday(.wide).day().month(.wide))) · \(e.kind.label)")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button(role: .destructive) { JobbAlarm.cancel(e.id); reload() } label: { Label("Slett", systemImage: "trash") }
-                        }
-                    }
-                } header: {
-                    Text("Satt av Jobb")
-                } footer: {
-                    Text("iOS viser ikke alarmer fra andre apper i Klokke. Listen her er det iOS har registrert for Jobb akkurat nå. Alarmene ringer som Klokke-alarmer, også i stille modus.")
-                }
-                Section {
-                    Button { test() } label: { Label("Prøv alarmene", systemImage: "alarm.waves.left.and.right") }
-                } footer: {
-                    Text("Ringer om 1 og 2 min med vanlig alarmlyd. Alarmene før jobb røres ikke.")
-                }
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle("Alarmer")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } } }
-            .refreshable { reload() }
-            .alert("Alarmene ble ikke satt", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: { Text(error ?? "") }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .sensoryFeedback(.success, trigger: testCount)
-        .task {
-            while !Task.isCancelled { reload(); try? await Task.sleep(for: .seconds(5)) }
-        }
-    }
-
-    private func reload() { entries = JobbAlarm.registered() }
-    private func test() {
-        Task {
-            do { try await JobbAlarm.scheduleTest(); testCount += 1 } catch { self.error = error.localizedDescription }
-            reload()
-        }
-    }
 }
 
 struct SporValg: Identifiable {

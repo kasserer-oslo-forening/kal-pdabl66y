@@ -14,11 +14,6 @@ final class WebStore: NSObject, ObservableObject {
     private var phonebookPending = false
     @Published var phonebookStatus: String = ""
     @Published var contactsStatus: String = ""
-    @Published var alarmError: String?
-    @Published var alarmSetCount = 0
-    /// Dagsverk ba om alarm: ContentView viser valget (1 t eller 2 t før).
-    @Published var alarmRequest: AlarmRequest?
-    @Published var showAlarms = false
     @Published var skjema: SkjemaRequest?
     var skjemaSender: SkjemaSender?
     @Published var skjemaResult = 0
@@ -174,27 +169,6 @@ final class WebStore: NSObject, ObservableObject {
 
     /// Appen kommer fram etter en stund borte (på vei til jobb): vis toget du skal kjøre
     /// i Tog og FIDO, oppdater TOPAS og hent lok/vognopptak på nytt.
-    /// Fortell Dagsverk om alarmen appen har satt (grønn boks), eller at det ikke er noen.
-    func pushAlarmState() {
-        var js = "window.__jobbSetAlarm && window.__jobbSetAlarm(null)"
-        if let a = JobbAlarm.current() {
-            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            let opp = a.oppmote.map { "'\(f.string(from: $0))'" } ?? "null"
-            js = "window.__jobbSetAlarm && window.__jobbSetAlarm({tid: '\(f.string(from: a.first))', tid2: '\(f.string(from: a.backup))', oppmote: \(opp), satt: true})"
-        }
-        for site in [Site.tog, .dagsverk] { views[site]?.evaluateJavaScript(js, in: nil, in: .page, completionHandler: nil) }
-    }
-
-    /// Setter alarm 1 `hours` timer før oppmøtet og reservealarmen fem minutter etter.
-    func setAlarms(_ req: AlarmRequest, hours: Int) {
-        let at = req.oppmote.addingTimeInterval(TimeInterval(-hours * 3600))
-        guard at > Date() else { alarmError = "Det er mindre enn \(hours) t til oppmøtet."; return }
-        Task {
-            do { try await JobbAlarm.schedule(at: at, oppmote: req.oppmote, title: req.title); alarmSetCount += 1 }
-            catch { alarmError = error.localizedDescription }
-            pushAlarmState()
-        }
-    }
 
     /// Toget vognopptaket i SharePoint gjelder (tognummer i filnavnet), ellers neste tog.
     func atcTrain() -> (String?, VognInfo?) {
@@ -251,7 +225,6 @@ final class WebStore: NSObject, ObservableObject {
     }
 
     func wakeUp(after seconds: TimeInterval) {
-        pushAlarmState()
         if seconds > 30 * 60 {
             fidoUserNavigated = false
             gtpsUserNavigated = false
@@ -372,7 +345,6 @@ final class WebStore: NSObject, ObservableObject {
             return
         }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
-        if msg["alarmliste"] != nil { showAlarms = true; return }
         if let sted = msg["steder"] as? String { stederFokus = sted; return }
         if let d = msg["sporvalg"] as? [String: Any], let key = d["key"] as? String, let felt = d["felt"] as? String {
             sporvalg = SporValg(key: key, felt: felt, valg: d["valg"] as? [String] ?? [], valgt: d["valgt"] as? String ?? "", tittel: d["tittel"] as? String ?? "Velg spor")
@@ -386,13 +358,6 @@ final class WebStore: NSObject, ObservableObject {
         if let r = msg["lokRefresh"] {
             let d = r as? [String: Any]
             refreshLok(manual: true, id: d?["id"] as? String, date: d?["date"] as? String)
-            return
-        }
-        if let iso = msg["alarm"] as? String {
-            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            guard let date = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return }
-            // «alarm» er oppmøtetiden. Valget av 1 t eller 2 t før tas i en dialog i appen.
-            alarmRequest = AlarmRequest(oppmote: date, title: msg["tittel"] as? String ?? "Jobb", natt: msg["natt"] as? Bool ?? false)
             return
         }
         if let go = msg["go"] as? String, let target = Site.fromTopasView(go) {
@@ -475,7 +440,6 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
                 for delay in [1.5, 5.0] {
                     try? await Task.sleep(for: .seconds(delay))
                     if !self.trainInfo.isEmpty { self.pushInfoToTopas() }
-                    self.pushAlarmState()
                     self.pushSteder()
                 }
             }

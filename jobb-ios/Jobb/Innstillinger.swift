@@ -108,7 +108,7 @@ struct InnstillingerPage: View {
                 } header: {
                     Text("Personvern")
                 } footer: {
-                    Text("Alt Jobb lagrer, ligger bare på denne telefonen: ikke i iCloud-sikkerhetskopien, ikke på noen server. Telefonlisten og TPO-kopien er kryptert når telefonen er låst.")
+                    Text("Alt Jobb lagrer, ligger bare på denne telefonen: ikke i iCloud-sikkerhetskopien, ikke på noen server. Telefonlisten og TPO-kopien er kryptert når telefonen er låst. Krasjer appen, sendes en anonym krasjrapport (uten innhold) til utvikleren.")
                 }
             }
             .listStyle(.insetGrouped)

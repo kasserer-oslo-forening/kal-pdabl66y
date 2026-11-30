@@ -6,7 +6,7 @@ import WebKit
 /// - Filene ligger i Application Support, er tatt ut av iCloud-sikkerhetskopien og er kryptert av iOS når
 ///   telefonen er låst (filbeskyttelse «complete unless open»).
 /// - Innlogginger ligger i nøkkelringen med «bare denne enheten» (synkes ikke med iCloud-nøkkelringen).
-/// - Ingenting sendes til Tors server eller andre steder enn jobbsidene selv.
+/// - Ingenting sendes til Tors server eller andre steder enn jobbsidene selv, bortsett fra anonyme krasjrapporter (Krasjrapport.swift).
 /// «Slett alt på denne telefonen» i Innstillinger fjerner alt.
 enum Personvern {
     /// Tar fila ut av iCloud-sikkerhetskopien og krypterer den når telefonen er låst

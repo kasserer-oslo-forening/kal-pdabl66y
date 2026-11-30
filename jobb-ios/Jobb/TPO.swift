@@ -391,6 +391,15 @@ struct LedigeKalender: View {
     @State private var privat = PrivateCalendar.load()
     @State private var valgt = TPOFormat.today()
     @State private var visDag = false
+    @State private var visKalendere = false
+    /// Kalendere du har slått av (nøkkel fra Almanakk, eller «dagsverk» / «ledige»)
+    @AppStorage("kal.skjult") private var skjultRaw = ""
+    private var skjult: Set<String> { Set(skjultRaw.split(separator: "\n").map(String.init)) }
+    private func sett(_ key: String, vis: Bool) {
+        var s = skjult
+        if vis { s.remove(key) } else { s.insert(key) }
+        skjultRaw = s.sorted().joined(separator: "\n")
+    }
 
     func vurder(_ v: TPODagsverk) -> LedigVurdering { Self.vurder(v, snap: snap, privat: privat) }
 
@@ -425,12 +434,13 @@ struct LedigeKalender: View {
         let cal = JK.cal
         let dayStart = cal.startOfDay(for: day), dayEnd = JK.add(.day, 1, dayStart)
         var out: [JKItem] = []
-        for e in privat?.visibleEvents ?? [] where e.start < dayEnd && e.end > dayStart {
+        let skjult = self.skjult
+        for e in privat?.visibleEvents ?? [] where e.start < dayEnd && e.end > dayStart && !skjult.contains(e.calendarKey) {
             if !e.allDay && e.end.timeIntervalSince(e.start) < 20 * 3600 && TPOTime.ymd(e.start) != key { continue }
             out.append(JKItem(id: "p-" + e.id, title: e.title, start: e.start, end: e.end, allDay: e.allDay,
                               color: privat?.color(e.calendarKey) ?? .gray, kind: .privat))
         }
-        if let m = snap.mine.first(where: { $0.dato == key }) {
+        if !skjult.contains("dagsverk"), let m = snap.mine.first(where: { $0.dato == key }) {
             for v in m.dagsverk {
                 guard let s = TPOTime.date(v.start), let e = TPOTime.date(v.slutt) else { continue }
                 out.append(JKItem(id: "dv-\(v.id)-\(v.start)", title: "Dv \(v.id) \(TPOTime.hm(s))", start: s, end: e, allDay: false,
@@ -438,7 +448,7 @@ struct LedigeKalender: View {
             }
         }
         let ledige = snap.ledige.filter { $0.start.hasPrefix(key) }
-        if !ledige.isEmpty {
+        if !ledige.isEmpty && !skjult.contains("ledige") {
             let ok = ledige.contains { vurder($0).nivaa == .passer }
             out.append(JKItem(id: "l-" + key, title: "\(ledige.count) ledig", start: dayStart.addingTimeInterval(12 * 3600), end: dayStart.addingTimeInterval(13 * 3600),
                               allDay: false, color: ok ? .green : .gray, kind: .ledig))
@@ -450,6 +460,39 @@ struct LedigeKalender: View {
         JKMonthView(items: items) { d in valgt = TPOTime.ymd(d); visDag = true }
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { privat = PrivateCalendar.load() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { visKalendere = true } label: { Label("Kalendere", systemImage: "calendar") }
+                }
+            }
+            .sheet(isPresented: $visKalendere) {
+                NavigationStack {
+                    List {
+                        Section("Fra TPO") {
+                            Toggle(isOn: Binding(get: { !skjult.contains("dagsverk") }, set: { sett("dagsverk", vis: $0) })) {
+                                Label { Text("Dine dagsverk") } icon: { Circle().fill(Color(red: 0.0, green: 0.55, blue: 0.75)).frame(width: 12, height: 12) }
+                            }
+                            Toggle(isOn: Binding(get: { !skjult.contains("ledige") }, set: { sett("ledige", vis: $0) })) {
+                                Label { Text("Ledige tjenester") } icon: { Circle().fill(Color.green).frame(width: 12, height: 12) }
+                            }
+                        }
+                        if let p = privat {
+                            Section("Fra Almanakk") {
+                                ForEach(p.calendars, id: \.key) { c in
+                                    Toggle(isOn: Binding(get: { !skjult.contains(c.key) }, set: { sett(c.key, vis: $0) })) {
+                                        Label { Text(c.name) } icon: { Circle().fill(p.color(c.key)).frame(width: 12, height: 12) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .navigationTitle("Kalendere")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { visKalendere = false } } }
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
             .sheet(isPresented: $visDag) {
                 NavigationStack {
                     ScrollView {

@@ -290,6 +290,17 @@
     return h + '<div class="list">' + S.sokRes.map((r) => `<a class="row" href="${esc(fileHref(r.url, r.url))}" ${/\.aspx$/i.test(r.url) ? '' : 'target="_blank" rel="noopener"'}><span class="ic">${/\.aspx$/i.test(r.url) ? I_DIR : I_PDF}</span><span class="t"><b>${esc(r.title)}</b><span>${esc((r.ext || 'side').toUpperCase())}${r.mod ? ' · ' + esc(new Date(r.mod).toLocaleDateString('nb-NO')) : ''}</span></span></a>`).join('') + '</div>';
   }
 
+  // Appen forteller hvilke tog som er dine (dagens og de neste fra Dagsverk), så «Dine tog»
+  // alltid er riktige – også når et dagsverk har flere tog eller går over to dager.
+  window.__jobbSetMineTog = (list) => {
+    const l = (list || []).map(trainNo).filter(Boolean);
+    if (!l.length || l.join(',') === S.mine.join(',')) return;
+    S.mine = l;
+    try { localStorage.setItem(MINE_KEY, l.join(',')); } catch (e) { /* privat */ }
+    if (S.open) render();
+  };
+  if (Array.isArray(window.__jobbMineTog)) window.__jobbSetMineTog(window.__jobbMineTog);
+
   function render() {
     if (!root) return;
     titleEl.textContent = S.view === 'mappe' ? S.path[S.path.length - 1].name : S.view === 'vo' ? 'Vognopptak' : S.view === 'sider' ? 'Sider' : S.view === 'sok' ? 'Søk' : 'Operativ driftsinfo';

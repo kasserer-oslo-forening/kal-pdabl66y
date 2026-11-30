@@ -255,7 +255,10 @@
   .c-sp { width: 22px; text-align: right; font-size: 13px; color: var(--mut); }
   .stop.dwell { height: auto; min-height: 28px; padding-top: 4px; padding-bottom: 4px; }
   .fm { display: inline-block; margin-left: 5px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 15px; vertical-align: 1px; background: rgba(127,127,127,.25); color: var(--tx); }
-  .fm-k { background: rgba(242,166,90,.3); }
+  .fm-k { background: rgba(242,166,90,.3); } .fm-ok { background: rgba(52,199,89,.3); }
+  .tdrow { list-style: none; padding: 2px 0 6px 20px; }
+  .tdbtn { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: rgba(242,166,90,.18); border: 1px solid rgba(242,166,90,.6); font-size: 15px; font-weight: 600; color: var(--tx); }
+  .tdbox { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--late); }
   .c-sub { display: block; font-size: 11px; font-weight: 400; color: var(--mut); }
   .c-arr { display: block; font-size: 11px; font-weight: 400; color: var(--mut); line-height: 1.2; }
   .stop.dwell .c-pl, .stop.dwell .c-ac { line-height: 1.2; }
@@ -1073,14 +1076,21 @@
       const dot = cur ? 'var(--acc)' : you ? 'var(--youtx)' : passed ? 'var(--line)' : 'transparent';
       const stopping = !s.justPassingThrough;
       let name = shortName(s.stopName);
-      if (leg && s.stopId === leg.startStation) name += ' · du tar over';
-      else if (leg && s.stopId === leg.endStation) name += ' · du går av';
+      const takeover = leg && s.stopId === leg.startStation;
+      if (!takeover && leg && s.stopId === leg.endStation) name += ' · du går av';
+      // Der du tar over: et lite symbol i stedet for tekst, og huskelinja «Nye togdata lagt inn»
+      const tdKey = 'td|' + trainNo(d.trainId) + '|' + S.train.date;
+      const tdDone = !!skift[tdKey];
+      const tdIcon = takeover ? `<span class="fm" title="Du tar over her" aria-label="Du tar over her">▶</span>${tdDone ? '<span class="fm fm-ok" aria-label="Nye togdata lagt inn">✓ data</span>' : ''}` : '';
       h += `<li class="${cls}" ${cur ? 'data-cur="1"' : ''}><span class="dot" style="background:${dot}"></span>
-        <span class="c-name" style="font-weight:${stopping ? 700 : 400}${s.cancelled === 'Y' ? ';text-decoration:line-through' : ''}">${esc(name)}${fidoMarks(d.trainId, S.train.date, s.stopName)}${hasDwell ? `<small class="c-sub">${dwell} min opphold · ank. ${hm(sArrIso)}</small>` : ''}</span>
+        <span class="c-name" style="font-weight:${stopping ? 700 : 400}${s.cancelled === 'Y' ? ';text-decoration:line-through' : ''}">${esc(name)}${tdIcon}${fidoMarks(d.trainId, S.train.date, s.stopName)}${hasDwell ? `<small class="c-sub">${dwell} min opphold · ank. ${hm(sArrIso)}</small>` : ''}</span>
         <span class="c-sp" style="${trackChanged ? 'color:var(--late);font-weight:700' : ''}">${esc(s.actualTrack || s.plannedTrack || '')}</span>
         <span class="c-pl">${hasDwell ? `<small class="c-arr">${hm(sArrIso)}</small>` : ''}${hm(plan)}</span>
         <span class="c-ac" style="${actIso ? '' : 'font-style:italic;font-weight:400'}">${hasDwell ? `<small class="c-arr" style="${s.actualArrivalTime ? 'font-style:normal' : 'font-style:italic'}">${arrAct}</small>` : ''}${act}</span>
         <span class="c-dv ${(gv ? gv.dv : dv) > 0 ? 'late' : 'early'}" style="${gv ? 'font-style:italic;opacity:.8' : ''}">${actIso ? fmtDelay(dv) : gv ? fmtDelay(gv.dv) : ''}</span></li>`;
+      if (takeover && !tdDone && APP) {
+        h += `<li class="tdrow"><button class="tdbtn" data-act="togdata" data-key="${esc(tdKey)}"><span class="tdbox" aria-hidden="true"></span>Nye togdata lagt inn</button></li>`;
+      }
     });
     h += `</ol><div class="xs dim" style="padding:8px 6px">Fet = stopp · liten tid over = ankomst der toget står · kursiv = beregnet (${S.prognose === 'topas' ? 'TOPAS' : 'grønn bølge: kryssinger bortfaller, aldri før rutetid fra stopp'}) · rødt spor = sporendring · oppdatert ${hm(new Date(c.at).toISOString())}</div>`;
     h += restOfDuty(leg);
@@ -1294,6 +1304,7 @@
     else if (a === 'kart') { toApp({ kart: v }); }
     else if (a === 'lokrefresh') { toApp({ lokRefresh: b.dataset.id ? { id: b.dataset.id, date: b.dataset.date } : true }); }
     else if (a === 'steder') { toApp({ steder: v || '' }); }
+    else if (a === 'togdata') { skift[b.dataset.key] = { lagt: Date.now() }; saveSkift(); render(); }
     else if (a === 'prognose') { S.prognose = v; try { localStorage.setItem('jobb-prognose', v); } catch (e) { /* privat */ } render(); }
     else if (a === 'sporvalg') {
       toApp({ sporvalg: { key: b.dataset.key, felt: b.dataset.felt, valg: b.dataset.opts.split(','), valgt: b.dataset.val, tittel: b.dataset.title } });

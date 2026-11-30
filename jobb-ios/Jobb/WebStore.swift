@@ -109,6 +109,14 @@ final class WebStore: NSObject, ObservableObject {
         return URL(string: "https://fido.banenor.no/Rolle/Rute/\(p[2]).\(p[1]).\(p[0])/\(t.id)")
     }
 
+    /// Dine tog i dag og de neste (fra Dagsverk) til SharePoint-snarveien («Vognopptak i dag – Dine tog»)
+    func pushMineTog() {
+        let ids = Array(NSOrderedSet(array: nextTrains.prefix(4).map(\.id))) as? [String] ?? []
+        UserDefaults.standard.set(ids, forKey: "mineTog")
+        guard let d = try? JSONSerialization.data(withJSONObject: ids), let json = String(data: d, encoding: .utf8) else { return }
+        views[.vognopptak]?.evaluateJavaScript("window.__jobbMineTog = \(json); window.__jobbSetMineTog && window.__jobbSetMineTog(\(json))", in: nil, in: .page, completionHandler: nil)
+    }
+
     /// Fortell FIDO-drakten hvilket tog som er ditt, så togfeltet i søket ikke står med et gammelt nummer.
     func fillFIDOTrain() {
         guard let t = nextTrains.first, let v = views[.fido],
@@ -408,6 +416,11 @@ final class WebStore: NSObject, ObservableObject {
             source: "if (location.hostname === 'tog.personell.vy.no') { window.__jobbTlf = \(tlfJSON); }",
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
 
+        let mine = (try? String(data: JSONSerialization.data(withJSONObject: UserDefaults.standard.stringArray(forKey: "mineTog") ?? []), encoding: .utf8)) ?? "[]"
+        ucc.addUserScript(WKUserScript(
+            source: "if (/sharepoint\\.com$/.test(location.hostname)) { window.__jobbMineTog = \(mine); }",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+
         // TPO-innloggingen: merk feltene for brukernavn og passord, så iOS kjenner igjen skjemaet
         // og fyller ut begge feltene når du velger innloggingen fra nøkkelknappen over tastaturet.
         ucc.addUserScript(WKUserScript(
@@ -552,6 +565,7 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
                 }
             }
         }
+        if s == .vognopptak { pushMineTog() }
         if s == .fido {
             fillFIDOTrain()
             if let t = nextTrains.first { Task { try? await Task.sleep(for: .seconds(2)); await self.fetchFIDOStations(t) } }

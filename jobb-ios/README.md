@@ -93,11 +93,16 @@ Alarmfunksjonen er fjernet (30.11.2026). Appen sletter alarmer den har satt tidl
 - **Koder og telefonnumre:** samme ark som fra Dagsverk.
 
 ## Tog: ankomst og opphold
+Der du tar over, står et lite ▶ ved stasjonen. Under den står huskelinja «Nye togdata lagt inn» med en avkrysningsboks. Krysser du av, blir den til et lite «✓ data» ved stasjonsnavnet.
+
 Der toget står minst 1 minutt (kryssing, mannskapsbytte o.l.), står ankomsttiden med liten skrift over avgangstiden i Plan- og Fakt.-kolonnen, og under stasjonsnavnet står for eksempel «20 min opphold · ank. 14:04».
 
 ## TPO
 - **Linja «Hentet …» øverst** kan trykkes: da åpnes innloggingen i TPO, og appen henter ferske data med en gang du er innlogget. Er dataene over 12 timer gamle, står det «Hent nå» i oransje. Appen prøver også å hente nytt hver gang den åpnes, så lenge du fortsatt er innlogget.
 - **Endret i TPO – stemmer ikke med jobbkalenderen:** trykk Sett (eller sveip) når du har sett et avvik, så forsvinner det. Tider innen 20 min regnes som like. Et delt dagsverk som ligger som én lang hendelse i kalenderen, regnes som riktig. Sammenligner dagsverkene i TPO med kalenderen i Almanakk som har «jobb» i navnet, for dagene Almanakk har hentet (omtrent en måned fram). Viser nye tjenester, endrede tider og dager der TPO sier fri, men kalenderen har jobb. Nye avvik gir et varsel på telefonen.
 - **Varsler og henvendelser:** varslene fra TPO, med «Innvilget» eller «Avslått» der teksten sier det. Nye svar gir et varsel på telefonen.
-- **Ledige tjenester:** de neste ledige tjenestene står rett i lista, med om de passer, krasjer eller gir for kort hvile. Kalenderen under har samme oppsett som Almanakk (månedsnavn med rødt år, CW-ukenummer, bånd for flerdagshendelser, prikker med titler). Den viser dagsverkene dine, ledige tjenester og de private avtalene fra Almanakk. Trykk på en dag for detaljene.
+- **Ledige tjenester:** de neste ledige tjenestene står rett i lista, med om de passer, krasjer eller gir for kort hvile. Kalenderen under har samme oppsett som Almanakk (månedsnavn med rødt år, CW-ukenummer, bånd for flerdagshendelser, prikker med titler). Den viser dagsverkene dine, ledige tjenester og de private avtalene fra Almanakk. Trykk på en dag for detaljene. Med kalenderknappen øverst velger du hvilke kalendere som vises (dine dagsverk, ledige tjenester og hver kalender fra Almanakk). Valget huskes.
 - **Ramme og andres dagsverk:** under «På jobb», som før.
+
+## SharePoint: Vognopptak i dag
+«Dine tog» fylles automatisk med togene dine fra Dagsverk (dagens og de neste), så 5804 står der når det er toget ditt i dag.

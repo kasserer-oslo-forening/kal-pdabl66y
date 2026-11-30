@@ -490,7 +490,7 @@ final class WebStore: NSObject, ObservableObject {
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
         if let sted = msg["steder"] as? String { stederFokus = sted; return }
         if let d = msg["sporvalg"] as? [String: Any], let key = d["key"] as? String, let felt = d["felt"] as? String {
-            sporvalg = SporValg(key: key, felt: felt, valg: d["valg"] as? [String] ?? [], valgt: d["valgt"] as? String ?? "", tittel: d["tittel"] as? String ?? "Velg spor")
+            sporvalg = SporValg(key: key, felt: felt, valg: d["valg"] as? [String] ?? [], valgt: d["valgt"] as? String ?? "", tittel: d["tittel"] as? String ?? "Velg spor", totrinn: d["totrinn"] as? Bool ?? false)
             return
         }
         if let d = msg["skjema"] as? [String: Any] {

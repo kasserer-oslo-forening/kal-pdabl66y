@@ -134,6 +134,8 @@ struct WebViewHost: UIViewRepresentable {
 struct SporValg: Identifiable {
     let id = UUID()
     let key: String, felt: String, valg: [String], valgt: String, tittel: String
+    /// Parkering av stammen: først gruppe 1–4, så spor 1–10 i gruppen (gruppe 2, spor 3 = R23)
+    var totrinn = false
 }
 
 /// Store knapper for å velge spor – lett å treffe med én tommel, også i farta.
@@ -142,35 +144,55 @@ struct SporSheet: View {
     let pick: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var picked = 0
+    @State private var gruppe: Int?
+
+    private var knapper: [String] {
+        guard valg.totrinn else { return valg.valg }
+        if let g = gruppe { return (1...10).map { "R\(g)\($0)" } }
+        return (1...4).map { "Gruppe \($0)" }
+    }
 
     var body: some View {
         NavigationStack {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                ForEach(valg.valg, id: \.self) { spor in
-                    Button {
-                        picked += 1
-                        pick(spor)
-                        dismiss()
-                    } label: {
-                        Text(spor)
-                            .font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
-                            .frame(maxWidth: .infinity, minHeight: 84)
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    ForEach(knapper, id: \.self) { k in
+                        Button {
+                            picked += 1
+                            if valg.totrinn && gruppe == nil, let g = Int(k.filter(\.isNumber)) {
+                                withAnimation { gruppe = g }
+                            } else {
+                                pick(k)
+                                dismiss()
+                            }
+                        } label: {
+                            Text(k)
+                                .font(.system(size: k.hasPrefix("Gruppe") ? 28 : 34, weight: .bold, design: .rounded)).monospacedDigit()
+                                .frame(maxWidth: .infinity, minHeight: 84)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(k == valg.valgt ? Color.accentColor : Color(.secondarySystemFill))
+                        .foregroundStyle(k == valg.valgt ? Color.white : Color.primary)
+                        .buttonBorderShape(.roundedRectangle(radius: 16))
+                        .accessibilityLabel(k.hasPrefix("Gruppe") ? k : "Spor \(k)")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(spor == valg.valgt ? Color.accentColor : Color(.secondarySystemFill))
-                    .foregroundStyle(spor == valg.valgt ? Color.white : Color.primary)
-                    .buttonBorderShape(.roundedRectangle(radius: 16))
-                    .accessibilityLabel("Spor \(spor)")
+                }
+                .padding(.horizontal)
+                .padding(.top, 8)
+            }
+            .navigationTitle(valg.totrinn ? (gruppe.map { "Gruppe \($0) – velg spor" } ?? "Velg gruppe") : valg.tittel)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if valg.totrinn, gruppe != nil {
+                        Button { withAnimation { gruppe = nil } } label: { Label("Gruppe", systemImage: "chevron.left") }
+                    } else {
+                        Button("Avbryt") { dismiss() }
+                    }
                 }
             }
-            .padding(.horizontal)
-            .padding(.top, 8)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .navigationTitle(valg.tittel)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } } }
         }
-        .presentationDetents([.height(valg.valg.count > 4 ? 420 : 320), .medium])
+        .presentationDetents(valg.totrinn ? [.large] : [.height(valg.valg.count > 4 ? 420 : 320), .medium])
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.selection, trigger: picked)
     }

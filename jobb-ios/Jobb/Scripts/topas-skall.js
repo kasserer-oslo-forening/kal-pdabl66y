@@ -953,13 +953,19 @@
     return `<section class="sref-wrap"><div class="sref-top"><b class="grow">${title}</b>${call}
       <button class="lokre" data-act="lokrefresh" data-id="${esc(d.id)}" data-date="${esc(d.date)}" ${inf.lokHenter ? 'disabled' : ''} aria-label="Les lokparkering på nytt">↻</button>
       <button class="lokre" data-act="skiftmin" data-key="${esc(key)}" data-v="1" aria-label="Minimer">⌃</button></div>
-      ${note}<div class="srefs">${box('lok', 'Lok', lok, LOK_SPOR)}${box('stamme', 'Stamme', stamme, STAMME_SPOR)}</div></section>`;
+      ${note}<div class="srefs">${box('lok', 'Lok', lok, LOK_SPOR)}${box('stamme', 'Stamme', stamme, kind === 'park' ? ['totrinn'] : STAMME_SPOR)}</div></section>`;
   }
+  // Skifting (start) står øverst i Dagsverk. Parkering (når du er ferdig for dagen) står nederst.
   function skiftParts() {
-    if (!APP) return { boxes: '', chips: '' };
+    if (!APP) return { boxes: '', chips: '', park: '' };
     const tg = skiftTargets();
-    const all = [tg.park && skiftBox('park', tg.park), tg.start && skiftBox('start', tg.start)].filter(Boolean);
-    return { boxes: all.filter((x) => typeof x === 'string').join(''), chips: all.filter((x) => x.chip).map((x) => x.chip).join('') };
+    const start = tg.start && skiftBox('start', tg.start), park = tg.park && skiftBox('park', tg.park);
+    const all = [park, start].filter(Boolean);
+    return {
+      boxes: typeof start === 'string' ? start : '',
+      park: typeof park === 'string' ? park : '',
+      chips: all.filter((x) => x.chip).map((x) => x.chip).join(''),
+    };
   }
   function skiftRef() {
     const sp = skiftParts();
@@ -1182,7 +1188,7 @@
     if (S.dayAuto && S.plan) S.day = autoDay();
     const scroll = mainEl.scrollTop;
     let html = S.view === 'tog' ? renderTog() : S.view === 'sirk' ? renderSirk() : S.view === 'lenker' ? renderLenker() : renderDag();
-    if (S.view === 'dag') { lokBannerShown = false; const lb = lokBanner(); html = skjemaBanner() + lb + skiftRef() + html; }
+    if (S.view === 'dag') { lokBannerShown = false; const lb = lokBanner(); html = skjemaBanner() + lb + skiftRef() + html + skiftParts().park; }
     if (S.view === 'dag' || S.view === 'tog') html = circBanner() + html;
     // behold fokus i søkefeltet
     const active = root.activeElement && root.activeElement.dataset && root.activeElement.dataset.inp;
@@ -1321,7 +1327,8 @@
     else if (a === 'togdata') { skift[b.dataset.key] = { lagt: Date.now() }; saveSkift(); render(); }
     else if (a === 'prognose') { S.prognose = v; try { localStorage.setItem('jobb-prognose', v); } catch (e) { /* privat */ } render(); }
     else if (a === 'sporvalg') {
-      toApp({ sporvalg: { key: b.dataset.key, felt: b.dataset.felt, valg: b.dataset.opts.split(','), valgt: b.dataset.val, tittel: b.dataset.title } });
+      const opts = b.dataset.opts.split(',');
+      toApp({ sporvalg: { key: b.dataset.key, felt: b.dataset.felt, valg: opts[0] === 'totrinn' ? [] : opts, totrinn: opts[0] === 'totrinn', valgt: b.dataset.val, tittel: b.dataset.title } });
     }
     else if (a === 'skjema') {
       const key = b.dataset.tog + '|' + b.dataset.dato;

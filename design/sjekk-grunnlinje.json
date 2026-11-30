@@ -5,8 +5,8 @@
     "UIScreen.main": 0,
     "asyncAfter": 4,
     "egen linje øverst/nederst": 0,
-    "font(.system(size:))": 35,
-    "onTapGesture": 7,
+    "font(.system(size:))": 31,
+    "onTapGesture": 6,
     "skjult navigasjonslinje": 0,
     "skjult tilbake-knapp": 0,
     "tabBarMinimizeBehavior(.never)": 0
@@ -17,8 +17,8 @@
     "UIScreen.main": 1,
     "asyncAfter": 5,
     "egen linje øverst/nederst": 0,
-    "font(.system(size:))": 17,
-    "onTapGesture": 7,
+    "font(.system(size:))": 13,
+    "onTapGesture": 6,
     "skjult navigasjonslinje": 0,
     "skjult tilbake-knapp": 0,
     "tabBarMinimizeBehavior(.never)": 0

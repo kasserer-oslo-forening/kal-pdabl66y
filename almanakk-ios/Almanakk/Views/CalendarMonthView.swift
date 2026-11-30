@@ -82,11 +82,13 @@ struct CalendarMonthView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            (Text(monthName).font(.system(size: 34, weight: .bold))
-            + Text(" ")
-            + Text(yearText).font(.system(size: 34, weight: .bold)).foregroundColor(.red))
-                .onTapGesture { goToToday() }
-                .accessibilityHint("Gå til i dag")
+            // Lavere månedsnavn (ca. 22 pt), så kalenderen får plassen på den lave skjermen (Tor 30.11.2026)
+            Button { goToToday() } label: {
+                (Text(monthName) + Text(" ") + Text(yearText).foregroundColor(.red))
+                    .font(.title2.weight(.bold))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Gå til i dag")
             Spacer()
             if calendar.isLoading { ProgressView().controlSize(.small) }
         }
@@ -106,9 +108,10 @@ struct CalendarMonthView: View {
 
     private var weekdayRow: some View {
         HStack(spacing: 0) {
-            ForEach(["MAN.", "TIR.", "ONS.", "TOR.", "FRE.", "LØR.", "SØN."], id: \.self) { name in
+            // Norske ukedager som én bokstav, som i Apples Kalender (Tor 30.11.2026)
+            ForEach(Array(["M", "T", "O", "T", "F", "L", "S"].enumerated()), id: \.offset) { _, name in
                 Text(name)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
             }
@@ -378,10 +381,9 @@ struct DayCell: View {
     private func headerLine(withWeather: Bool) -> some View {
         HStack(alignment: .top, spacing: 0) {
             if let weekNumber {
-                VStack(alignment: .leading, spacing: -1) {
-                    Text("CW").font(.system(size: 8, weight: .medium))
-                    Text("\(weekNumber)").font(.system(size: 10, weight: .bold))
-                }
+                // Ukenummer som tall, aldri «CW» (Tor 30.11.2026)
+                Text("\(weekNumber)").font(.system(size: 10, weight: .bold))
+                    .accessibilityLabel("Uke \(weekNumber)")
                 .foregroundStyle(isCurrentWeek ? Theme.accent : .secondary)
                 .fixedSize()
             }

@@ -408,6 +408,25 @@ final class WebStore: NSObject, ObservableObject {
             source: "if (location.hostname === 'tog.personell.vy.no') { window.__jobbTlf = \(tlfJSON); }",
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
 
+        // TPO-innloggingen: merk feltene for brukernavn og passord, så iOS kjenner igjen skjemaet
+        // og fyller ut begge feltene når du velger innloggingen fra nøkkelknappen over tastaturet.
+        ucc.addUserScript(WKUserScript(
+            source: """
+            if (location.hostname === 'tpowebservice.nsb.no') {
+              const merk = () => {
+                const pw = document.querySelector('input[type=password]');
+                if (!pw) return;
+                pw.setAttribute('autocomplete', 'current-password');
+                const form = pw.closest('form') || document;
+                const u = [...form.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=checkbox])')][0];
+                if (u) { u.setAttribute('autocomplete', 'username'); u.setAttribute('autocapitalize', 'none'); u.setAttribute('autocorrect', 'off'); }
+              };
+              new MutationObserver(merk).observe(document.documentElement, { childList: true, subtree: true });
+              document.addEventListener('DOMContentLoaded', merk);
+            }
+            """,
+            injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+
         for s in PageScript.all {
             guard let src = s.source else { continue }
             ucc.addUserScript(WKUserScript(

@@ -134,7 +134,7 @@ struct WebViewHost: UIViewRepresentable {
 struct SporValg: Identifiable {
     let id = UUID()
     let key: String, felt: String, valg: [String], valgt: String, tittel: String
-    /// Parkering av stammen: først gruppe 1–4, så spor 1–10 i gruppen (gruppe 2, spor 3 = R23)
+    /// Parkering av stammen: først gruppe 1–4, så spor 1–9 i gruppen (gruppe 2, spor 3 = R23)
     var totrinn = false
 }
 
@@ -148,7 +148,7 @@ struct SporSheet: View {
 
     private var knapper: [String] {
         guard valg.totrinn else { return valg.valg }
-        if let g = gruppe { return (1...10).map { "R\(g)\($0)" } }
+        if let g = gruppe { return (1...9).map { "R\(g)\($0)" } }
         return (1...4).map { "Gruppe \($0)" }
     }
 

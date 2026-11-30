@@ -6,6 +6,8 @@ struct HjemApp: App {
     @StateObject var store = Store.shared
     @Environment(\.scenePhase) var fase
 
+    init() { Krasjrapport.start(app: "hjem") }
+
     var body: some Scene {
         WindowGroup {
             Group {

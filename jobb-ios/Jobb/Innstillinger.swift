@@ -35,6 +35,7 @@ struct InnstillingerPage: View {
     @ObservedObject var store: WebStore
     @ObservedObject var innst = Innstillinger.shared
     @State private var lagrede = Innlogginger.alle()
+    @State private var bekreftSlett = false
 
     var body: some View {
         NavigationStack {
@@ -93,6 +94,21 @@ struct InnstillingerPage: View {
                     Text("Innlogginger")
                 } footer: {
                     Text("Appen husker brukernavn og passord du logger inn med på sidene i appen, og fyller dem inn selv neste gang (for eksempel når TPO har logget deg ut). Lagres bare i nøkkelringen på telefonen. Trykk Glem for å fjerne en innlogging.")
+                }
+
+                Section {
+                    Button("Slett alt på denne telefonen", role: .destructive) { bekreftSlett = true }
+                        .confirmationDialog("Slette alt Jobb har lagret?", isPresented: $bekreftSlett, titleVisibility: .visible) {
+                            Button("Slett alt", role: .destructive) {
+                                Task { await Personvern.slettAlt(); lagrede = Innlogginger.alle(); store.selected = .dagsverk }
+                            }
+                        } message: {
+                            Text("Telefonlisten, TPO-kopien, innlogginger, innstillinger og innloggingen på jobbsidene fjernes. Du må logge inn på nytt.")
+                        }
+                } header: {
+                    Text("Personvern")
+                } footer: {
+                    Text("Alt Jobb lagrer, ligger bare på denne telefonen: ikke i iCloud-sikkerhetskopien, ikke på noen server. Telefonlisten og TPO-kopien er kryptert når telefonen er låst.")
                 }
             }
             .listStyle(.insetGrouped)

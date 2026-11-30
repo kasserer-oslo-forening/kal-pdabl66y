@@ -65,9 +65,12 @@ enum TPOStore {
     static func save(json: String) throws -> TPOSnapshot {
         let d = Data(json.utf8)
         let snap = try JSONDecoder().decode(TPOSnapshot.self, from: d)
-        try d.write(to: file, options: .atomic)
+        try d.write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
+        Personvern.beskytt(file)
         return snap
     }
+
+    static func clear() { try? FileManager.default.removeItem(at: file) }
     static var script: String? {
         let url = Bundle.main.url(forResource: "tpo-snapshot", withExtension: "js")
             ?? Bundle.main.url(forResource: "tpo-snapshot", withExtension: "js", subdirectory: "Scripts")

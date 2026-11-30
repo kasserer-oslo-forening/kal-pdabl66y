@@ -30,6 +30,7 @@ enum Phonebook {
         let lines = parse(s)
         guard !lines.isEmpty else { throw NSError(domain: "Jobb", code: 1, userInfo: [NSLocalizedDescriptionKey: "Fant ingen linjer på formen etternavn;fornavn;telefon;depot."]) }
         try lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+        Personvern.beskytt(file)
         return lines.count
     }
 
@@ -39,7 +40,7 @@ enum Phonebook {
         let clean = parse(lines.joined(separator: "\n"))
         guard !clean.isEmpty else { return false }
         let changed = clean != load()
-        if changed { try? clean.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8) }
+        if changed { try? clean.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8); Personvern.beskytt(file) }
         UserDefaults.standard.set(Date(), forKey: "telefonliste.hentet")
         UserDefaults.standard.set(source, forKey: "telefonliste.kilde")
         return changed

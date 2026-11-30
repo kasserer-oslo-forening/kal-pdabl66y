@@ -110,3 +110,11 @@ Der toget står minst 1 minutt (kryssing, mannskapsbytte o.l.), står ankomsttid
 
 ## Innlogginger
 Appen husker brukernavn og passord du logger inn med på sidene i appen (TPO, TOPAS, Microsoft for FIDO/SharePoint, GTPS, lokparkering), og fyller dem inn og logger inn selv neste gang siden ber om det. Gjelder for eksempel når TPO har logget deg ut. Microsofts «Vil du forbli pålogget?» besvares med Ja. Feiler en automatisk innlogging, prøver appen ikke igjen på 2 minutter. Alt ligger bare i nøkkelringen på telefonen (`Innlogging.swift`, `Scripts/innlogging.js`). Under Innstillinger → Innlogginger kan du slå av automatisk innlogging og glemme en innlogging.
+
+## Deling med kolleger og personvern (0.2)
+- Jobb har ingen server og ingen kobling til Tors data. Alt hentes med innloggingen til den som bruker appen, og lagres bare på telefonen. Kolleger kan bruke den med sin egen innlogging.
+- Telefonlisten (`telefonliste.txt`) og TPO-kopien (`tpo.json`) er tatt ut av iCloud-sikkerhetskopien og kryptert når telefonen er låst (filbeskyttelse «complete unless open»). Innlogginger og koder ligger i nøkkelringen med «bare denne enheten».
+- Innstillinger → Personvern → «Slett alt på denne telefonen» fjerner telefonliste, TPO-kopi, innlogginger, innstillinger og innloggingen på jobbsidene.
+- Synk av kolleger til Kontakter (av som standard) legger numrene i Kontakter-appen, som kan synkes til iCloud. Det er det eneste som forlater telefonen, og bare hvis du slår det på.
+- Alnabru-funksjonene (lokparkering, «I rute til stammen») gjelder bare for dem som kjører fra Alnabru. For andre stasjoneringssteder vises de ikke.
+- Til kolleger: TestFlight med eksterne testere krever at Apple godkjenner første bygg (Beta App Review).

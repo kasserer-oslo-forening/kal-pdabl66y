@@ -46,7 +46,7 @@ fun DetaljSkjerm(d: Data, v: Vane, idag: LocalDate, onTilbake: () -> Unit, onRed
                 title = { Text(v.navn, maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onTilbake) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Tilbake") } },
                 actions = {
-                    OnskeIkon("Vane: ${v.navn}")
+                    ClaudeIkon("Vane: ${v.navn}")
                     IconButton(onClick = onRediger) { Icon(Icons.Outlined.Edit, "Rediger") }
                     IconButton(onClick = { meny = true }) { Icon(Icons.Filled.MoreVert, "Mer") }
                     DropdownMenu(expanded = meny, onDismissRequest = { meny = false }) {

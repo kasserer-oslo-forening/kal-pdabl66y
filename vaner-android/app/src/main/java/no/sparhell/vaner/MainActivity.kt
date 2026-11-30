@@ -54,9 +54,18 @@ class MainActivity : ComponentActivity() {
         Lager.last(applicationContext)
         Paminnelser.lagKanal(applicationContext)
         Paminnelser.planleggAlle(applicationContext)
+        if (intent?.getBooleanExtra("apne_claude", false) == true) apneClaude.value = true
         setContent { VanerTema { VanerApp() } }
     }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("apne_claude", false)) apneClaude.value = true
+    }
 }
+
+/** Satt når hun trykker på varselet «Claude har svart». */
+val apneClaude = kotlinx.coroutines.flow.MutableStateFlow(false)
 
 enum class Fane(val tekst: String, val valgt: ImageVector, val ikkeValgt: ImageVector) {
     IDAG("I dag", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircle),
@@ -70,6 +79,7 @@ sealed interface Side {
     data object Hoved : Side
     data class Detalj(val id: String) : Side
     data class Rediger(val id: String?) : Side
+    data class Chat(val skjerm: String) : Side
 }
 
 object Innstillinger {
@@ -83,24 +93,25 @@ fun VanerApp() {
     val ctx = LocalContext.current.applicationContext
     val aktivitet = LocalContext.current as? android.app.Activity
     val okt by Konto.innlogget.collectAsStateWithLifecycle()
-    val visKode by Konto.visKode.collectAsStateWithLifecycle()
+    val maaBytte by Konto.maaByttePassord.collectAsStateWithLifecycle()
+    val apneFraVarsel by apneClaude.collectAsStateWithLifecycle()
     val data by Lager.data.collectAsStateWithLifecycle()
-    val onsker by Sky.onsker.collectAsStateWithLifecycle()
     var idag by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
 
-    visKode?.let { k -> KodeSkjerm(k) { Konto.visKode.value = null }; return }
     val innlogget = okt ?: run { InnloggingSkjerm(); return }
+    if (maaBytte) { NyttPassordSkjerm(); return }
 
     // Henter vanene og svarene fra kontoen når appen åpnes og når hun kommer tilbake til den.
     LaunchedEffect(innlogget.id) {
         Lager.last(ctx)
         Paminnelser.planleggAlle(ctx)
         Sky.hent(ctx)
-        Sky.hentOnsker(ctx)
+        Sky.hentMeldinger(ctx)
+        SvarSjekk.planlegg(ctx)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         idag = LocalDate.now().toString()
-        Sky.scope.launch { Sky.hent(ctx); Sky.hentOnsker(ctx) }
+        Sky.scope.launch { Sky.hent(ctx); Sky.hentMeldinger(ctx) }
     }
 
     var fane by rememberSaveable { mutableStateOf(Fane.IDAG) }
@@ -112,17 +123,20 @@ fun VanerApp() {
     BackHandler(enabled = stabel.size > 1) { tilbake() }
     BackHandler(enabled = stabel.size == 1 && fane != Fane.IDAG) { fane = Fane.IDAG }
 
-    // Ønske-knappen: tar skjermbilde av der hun er, og åpner arket.
-    var onske by remember { mutableStateOf<Pair<android.graphics.Bitmap?, String>?>(null) }
-    val apneOnske: (String) -> Unit = { skjerm ->
-        if (aktivitet != null) taSkjermbilde(aktivitet) { bmp -> onske = bmp to skjerm } else onske = null to skjerm
+    // Claude-knappen: tar skjermbilde av der hun er, og åpner chatten med bildet som vedlegg.
+    var chatBilde by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val apneChat: (String) -> Unit = { skjerm ->
+        if (aktivitet != null) taSkjermbilde(aktivitet) { bmp -> chatBilde = bmp; apne(Side.Chat(skjerm)) }
+        else { chatBilde = null; apne(Side.Chat(skjerm)) }
     }
-    val ulestSvar = onsker.firstOrNull { it.svar != null && !it.svarLest }
+    LaunchedEffect(apneFraVarsel) {
+        if (apneFraVarsel) { apneClaude.value = false; chatBilde = null; if (side !is Side.Chat) apne(Side.Chat("Varsel")) }
+    }
 
     val d = data ?: return
     val dagen = LocalDate.parse(idag)
 
-    CompositionLocalProvider(LocalOnske provides apneOnske) {
+    CompositionLocalProvider(LocalClaude provides apneChat) {
     AnimatedContent(targetState = side, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "side") { s ->
         when (s) {
             is Side.Hoved -> Scaffold(
@@ -145,9 +159,9 @@ fun VanerApp() {
                         Fane.IDAG -> IDagSkjerm(d, dagen, m, onApne = { apne(Side.Detalj(it)) }, onNy = { apne(Side.Rediger(null)) })
                         Fane.VANER -> VanerSkjerm(d, dagen, m, onApne = { apne(Side.Detalj(it)) }, onNy = { apne(Side.Rediger(null)) })
                         Fane.STATISTIKK -> StatistikkSkjerm(d, dagen, m)
-                        Fane.INNSTILLINGER -> InnstillingerSkjerm(m, onsker)
+                        Fane.INNSTILLINGER -> InnstillingerSkjerm(m)
                     }
-                    OnskeKnapp(fane.tekst, Modifier.align(Alignment.TopEnd).padding(innrykk).padding(top = 16.dp, end = 16.dp))
+                    ClaudeKnapp(fane.tekst, Modifier.align(Alignment.TopEnd).padding(innrykk).padding(top = 16.dp, end = 16.dp))
                 }
             }
             is Side.Detalj -> {
@@ -162,6 +176,7 @@ fun VanerApp() {
                     tilbake()
                 })
             }
+            is Side.Chat -> ClaudeChatSkjerm(chatBilde, s.skjerm, onTilbake = { chatBilde = null; tilbake() })
             is Side.Rediger -> RedigerSkjerm(
                 eksisterende = d.vaner.firstOrNull { it.id == s.id },
                 onAvbryt = ::tilbake,
@@ -173,8 +188,6 @@ fun VanerApp() {
             )
         }
     }
-        onske?.let { (bmp, skjerm) -> OnskeArk(bmp, skjerm) { onske = null } }
-        ulestSvar?.let { o -> SvarDialog(o) { Sky.scope.launch { Sky.markerLest(ctx, o.id) } } }
     }
 }
 
@@ -183,6 +196,7 @@ private val SideSaver = androidx.compose.runtime.saveable.Saver<androidx.compose
         st.value.map {
             when (it) {
                 Side.Hoved -> "h"
+                is Side.Chat -> "h"
                 is Side.Detalj -> "d:${it.id}"
                 is Side.Rediger -> "r:${it.id ?: ""}"
             }

@@ -52,8 +52,8 @@ data class Okt(val id: String, val epost: String)
 /** Innlogging. Øktene (tokens) ligger i appens private innstillinger på telefonen. */
 object Konto {
     val innlogget = MutableStateFlow<Okt?>(null)
-    /** Gjenopprettingskoden som skal vises (etter ny konto, glemt passord eller «ny kode»). */
-    val visKode = MutableStateFlow<String?>(null)
+    /** Sann når Claude har satt et midlertidig passord: hun må velge et nytt før hun kommer videre. */
+    val maaByttePassord = MutableStateFlow(false)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("konto", Context.MODE_PRIVATE)
     fun id(ctx: Context): String? = prefs(ctx).getString("id", null)
@@ -62,6 +62,7 @@ object Konto {
         val p = prefs(ctx)
         val id = p.getString("id", null); val epost = p.getString("epost", null)
         innlogget.value = if (id != null && epost != null) Okt(id, epost) else null
+        maaByttePassord.value = p.getBoolean("bytt_passord", false)
     }
 
     private fun lagreOkt(ctx: Context, j: JSONObject) {
@@ -70,7 +71,10 @@ object Konto {
             .putString("access", j.getString("access_token"))
             .putString("refresh", j.getString("refresh_token"))
             .putLong("utloper", System.currentTimeMillis() + j.optLong("expires_in", 3600) * 1000)
-        if (user != null) e.putString("id", user.getString("id")).putString("epost", user.optString("email"))
+        if (user != null) {
+            e.putString("id", user.getString("id")).putString("epost", user.optString("email"))
+            e.putBoolean("bytt_passord", user.optJSONObject("user_metadata")?.optBoolean("bytt_passord", false) ?: false)
+        }
         e.commit()
     }
 
@@ -88,41 +92,19 @@ object Konto {
         return null
     }
 
-    private suspend fun konto(body: JSONObject, token: String? = null): Pair<String?, String?> {
-        val s = http("POST", "/functions/v1/vaner-konto", body.toString(), token)
-        if (s.kode == -1) return null to INGEN_NETT
-        val j = s.json()
-        return if (s.ok) j.optString("kode") to null else null to j.optString("feil", "Noe gikk galt. Prøv igjen.")
-    }
-
     suspend fun opprett(ctx: Context, epost: String, passord: String): String? {
-        val (kode, feil) = konto(JSONObject().put("handling", "opprett").put("epost", epost.trim()).put("passord", passord))
-        if (feil != null) return feil
-        loggInn(ctx, epost, passord)?.let { return it }
-        visKode.value = kode
-        return null
-    }
-
-    suspend fun gjenopprett(ctx: Context, epost: String, kode: String, passord: String): String? {
-        val (ny, feil) = konto(JSONObject().put("handling", "gjenopprett").put("epost", epost.trim()).put("kode", kode).put("passord", passord))
-        if (feil != null) return feil
-        loggInn(ctx, epost, passord)?.let { return it }
-        visKode.value = ny
-        return null
-    }
-
-    suspend fun nyKode(ctx: Context): String? {
-        val t = token(ctx) ?: return INGEN_NETT
-        val (kode, feil) = konto(JSONObject().put("handling", "ny_kode"), t)
-        if (feil != null) return feil
-        visKode.value = kode
-        return null
+        val s = http("POST", "/functions/v1/vaner-konto", JSONObject().put("handling", "opprett").put("epost", epost.trim()).put("passord", passord).toString())
+        if (s.kode == -1) return INGEN_NETT
+        if (!s.ok) return s.json().optString("feil", "Noe gikk galt. Prøv igjen.")
+        return loggInn(ctx, epost, passord)
     }
 
     suspend fun byttPassord(ctx: Context, nytt: String): String? {
         val t = token(ctx) ?: return INGEN_NETT
-        val s = http("PUT", "/auth/v1/user", JSONObject().put("password", nytt).toString(), t)
+        val body = JSONObject().put("password", nytt).put("data", JSONObject().put("bytt_passord", false))
+        val s = http("PUT", "/auth/v1/user", body.toString(), t)
         if (s.kode == -1) return INGEN_NETT
+        if (s.ok) { prefs(ctx).edit().putBoolean("bytt_passord", false).apply(); maaByttePassord.value = false }
         return if (s.ok) null else s.json().optString("msg", "Kunne ikke bytte passordet.").let {
             if (it.contains("different", true)) "Det nye passordet må være forskjellig fra det gamle." else "Kunne ikke bytte passordet."
         }
@@ -146,6 +128,8 @@ object Konto {
         val id = id(ctx)
         val vaner = Lager.data.value?.vaner?.map { it.id } ?: emptyList()
         Paminnelser.avbrytAlle(ctx, vaner)
+        SvarSjekk.stopp(ctx)
+        Sky.meldinger.value = emptyList()
         val token = prefs(ctx).getString("access", null)
         if (token != null) Sky.scope.launch { http("POST", "/auth/v1/logout", "{}", token) }
         prefs(ctx).edit().clear().commit()
@@ -156,13 +140,18 @@ object Konto {
     }
 }
 
-data class Onske(val id: String, val tekst: String, val status: String, val svar: String?, val svarLest: Boolean, val opprettet: Instant)
+data class Melding(
+    val id: String, val rolle: String, val tekst: String, val harBilde: Boolean,
+    val status: String, val lest: Boolean, val opprettet: Instant,
+) { val fraClaude get() = rolle == "claude" }
 
 /** Lagrer vanene i kontoen i skyen, og sender ønsker. Telefonen har en kopi, så appen virker uten nett. */
 object Sky {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val status = MutableStateFlow("")
-    val onsker = MutableStateFlow<List<Onske>>(emptyList())
+    val meldinger = MutableStateFlow<List<Melding>>(emptyList())
+    /** Skjermbilder hun har sendt fra denne telefonen, så de kan vises i chatten uten å lastes ned igjen. */
+    val lokaleBilder = mutableMapOf<String, android.graphics.Bitmap>()
     private var ventende: Job? = null
     private val klokke = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -227,35 +216,46 @@ object Sky {
         status.value = lagretKl()
     }
 
-    suspend fun sendOnske(ctx: Context, tekst: String, bilde: String?, skjerm: String): Boolean {
+    suspend fun sendMelding(ctx: Context, tekst: String, bilde: android.graphics.Bitmap?, b64: String?, skjerm: String): Boolean {
         val t = Konto.token(ctx) ?: return false
         val versjon = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { "${it.versionName} (${androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it)})" } }.getOrDefault("")
-        val body = JSONObject().put("tekst", tekst).put("skjerm", skjerm).put("versjon", versjon)
-        if (bilde != null) body.put("bilde", bilde)
-        val s = http("POST", "/rest/v1/vaner_tilbakemeldinger", body.toString(), t, mapOf("Prefer" to "return=minimal"))
-        if (s.ok) hentOnsker(ctx)
-        return s.ok
+        val body = JSONObject().put("rolle", "bruker").put("tekst", tekst).put("skjerm", skjerm).put("versjon", versjon)
+        if (b64 != null) body.put("bilde", b64)
+        val s = http("POST", "/rest/v1/vaner_meldinger?select=id", body.toString(), t, mapOf("Prefer" to "return=representation"))
+        if (!s.ok) return false
+        runCatching { JSONArray(s.tekst).getJSONObject(0).getString("id") }.getOrNull()?.let { id -> if (bilde != null) lokaleBilder[id] = bilde }
+        hentMeldinger(ctx)
+        return true
     }
 
-    suspend fun hentOnsker(ctx: Context) {
+    suspend fun hentMeldinger(ctx: Context) {
         val t = Konto.token(ctx) ?: return
-        val s = http("GET", "/rest/v1/vaner_tilbakemeldinger?select=id,tekst,status,svar,svar_lest,opprettet&order=opprettet.desc&limit=50", token = t)
+        val s = http("GET", "/rest/v1/vaner_meldinger?select=id,rolle,tekst,status,lest,opprettet,har_bilde&order=opprettet.desc&limit=200", token = t)
         if (!s.ok) return
         val a = runCatching { JSONArray(s.tekst) }.getOrElse { return }
-        onsker.value = (0 until a.length()).map { i ->
+        meldinger.value = (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
-            Onske(
-                o.getString("id"), o.optString("tekst"), o.optString("status"),
-                o.optString("svar").takeIf { !o.isNull("svar") && it.isNotBlank() },
-                o.optBoolean("svar_lest"),
+            Melding(
+                o.getString("id"), o.optString("rolle"), o.optString("tekst"), o.optBoolean("har_bilde"),
+                o.optString("status"), o.optBoolean("lest"),
                 runCatching { java.time.OffsetDateTime.parse(o.optString("opprettet")).toInstant() }.getOrDefault(Instant.now()),
             )
-        }
+        }.reversed()
     }
 
-    suspend fun markerLest(ctx: Context, id: String) {
+    /** Antall svar fra Claude hun ikke har sett (brukes av bakgrunnssjekken). */
+    suspend fun uleste(ctx: Context): List<String>? {
+        val t = Konto.token(ctx) ?: return null
+        val s = http("GET", "/rest/v1/vaner_meldinger?select=id&rolle=eq.claude&lest=eq.false", token = t)
+        if (!s.ok) return null
+        val a = runCatching { JSONArray(s.tekst) }.getOrElse { return null }
+        return (0 until a.length()).map { a.getJSONObject(it).getString("id") }
+    }
+
+    suspend fun markerLest(ctx: Context) {
+        if (meldinger.value.none { it.fraClaude && !it.lest }) return
         val t = Konto.token(ctx) ?: return
-        http("POST", "/rest/v1/rpc/vaner_marker_lest", JSONObject().put("p_id", id).toString(), t)
-        onsker.value = onsker.value.map { if (it.id == id) it.copy(svarLest = true) else it }
+        http("POST", "/rest/v1/rpc/vaner_marker_lest", "{}", t)
+        meldinger.value = meldinger.value.map { if (it.fraClaude) it.copy(lest = true) else it }
     }
 }

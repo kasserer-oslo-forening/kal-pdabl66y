@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -188,7 +189,7 @@ private fun Stolper(stolper: List<Pair<String, Float?>>) {
 }
 
 @Composable
-fun InnstillingerSkjerm(modifier: Modifier, onsker: List<Onske>) {
+fun InnstillingerSkjerm(modifier: Modifier) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val okt by Konto.innlogget.collectAsStateWithLifecycle()
@@ -197,7 +198,6 @@ fun InnstillingerSkjerm(modifier: Modifier, onsker: List<Onske>) {
     var varslerPa by remember { mutableStateOf(true) }
     var visPassord by remember { mutableStateOf(false) }
     var sporUtlogging by remember { mutableStateOf(false) }
-    var melding by remember { mutableStateOf<String?>(null) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         varslerPa = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -225,10 +225,9 @@ fun InnstillingerSkjerm(modifier: Modifier, onsker: List<Onske>) {
                     if (synk.isNotBlank()) Text(synk, style = MaterialTheme.typography.bodySmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { visPassord = true }) { Text("Bytt passord") }
-                        OutlinedButton(onClick = { scope.launch { melding = Konto.nyKode(ctx) } }) { Text("Ny gjenopprettingskode") }
                         OutlinedButton(onClick = { sporUtlogging = true }) { Text("Logg ut") }
                     }
-                    melding?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    Text("Glemt passordet? Nytt passord kan bestilles via Claude.", style = MaterialTheme.typography.bodySmall)
                 }
             }
 
@@ -249,15 +248,17 @@ fun InnstillingerSkjerm(modifier: Modifier, onsker: List<Onske>) {
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Dine ønsker", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    OnskeKnapp("Innstillinger")
+            val apneClaude = LocalClaude.current
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, onClick = { apneClaude("Innstillinger") }) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Icon(Icons.Filled.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text("Claude", style = MaterialTheme.typography.bodyLarge)
+                        Text("Si hva du vil endre i appen, så lager Claude en ny versjon. Svarene kommer i chatten.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Filled.ChevronRight, null)
                 }
-                if (onsker.isEmpty()) Text(
-                    "Trykk på «Ønske» øverst på skjermen når du vil ha noe endret i appen. Svarene kommer her.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                ) else OnskeListe(onsker)
             }
 
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {

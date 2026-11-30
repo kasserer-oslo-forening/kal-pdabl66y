@@ -3,6 +3,7 @@ import WebKit
 import PDFKit
 import Vision
 import CoreLocation
+import WidgetKit
 
 // MARK: - Data som vises på Tog-siden
 
@@ -13,6 +14,9 @@ struct NextTrain: Equatable {
     var end: String
     var oppmote: String = ""   // start på arbeidsøkta toget hører til (ISO)
     var park: Bool = false     // siste tog i økta og ender på Alnabru: finn parkeringen
+    var fra: String = ""       // stasjonene og dagsverket, til widgeten
+    var til: String = ""
+    var dv: String = ""
 
     var oppmoteDate: Date? {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -75,6 +79,7 @@ extension WebStore {
 
     /// Kalles når TOPAS-skallet melder hvilke tog som er neste.
     func trainsChanged(_ list: [NextTrain]) {
+        JobbWidgetData.publiser(list)
         guard !list.isEmpty else { return }
         let changed = list != nextTrains
         nextTrains = list
@@ -483,4 +488,42 @@ extension WebStore {
 
 extension String {
     var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
+
+// MARK: - Til widgeten «Neste tog» (samme JobbWidgetData ligger i JobbWidgets/JobbWidgets.swift – hold dem like)
+
+struct JobbWidgetTog: Codable, Equatable {
+    var id: String
+    var start: Date
+    var slutt: Date
+    var oppmote: Date?
+    var fra: String
+    var til: String
+    var dv: String
+}
+
+struct JobbWidgetData: Codable, Equatable {
+    var tog: [JobbWidgetTog] = []
+    static let gruppe = "group.no.sparhell.jobb"
+    static let nokkel = "widget"
+
+    static func les() -> JobbWidgetData {
+        guard let d = UserDefaults(suiteName: gruppe)?.data(forKey: nokkel),
+              let v = try? JSONDecoder().decode(JobbWidgetData.self, from: d) else { return JobbWidgetData() }
+        return v
+    }
+
+    @MainActor
+    static func publiser(_ list: [NextTrain]) {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let p = { (s: String) -> Date? in f.date(from: s) ?? ISO8601DateFormatter().date(from: s) }
+        let tog = list.compactMap { t -> JobbWidgetTog? in
+            guard let a = p(t.start), let b = p(t.end) else { return nil }
+            return JobbWidgetTog(id: t.id, start: a, slutt: b, oppmote: t.oppmoteDate, fra: t.fra, til: t.til, dv: t.dv)
+        }
+        let d = JobbWidgetData(tog: tog)
+        guard d != les(), let data = try? JSONEncoder().encode(d) else { return }
+        UserDefaults(suiteName: gruppe)?.set(data, forKey: nokkel)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
 }

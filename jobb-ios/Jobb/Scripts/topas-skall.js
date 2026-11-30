@@ -1347,7 +1347,7 @@
     if (!APP) return;
     const t0 = now();
     const list = allDrives().filter((x) => effEnd(x.t, isoDate(x.p.date)) > t0).slice(0, 4)
-      .map((x) => { const b = blockOf(x.t.startTime); return { id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime, oppmote: b ? b.st.toISOString() : '', park: isParkTrain(trainNo(x.t.display), x.t.startTime) }; });
+      .map((x) => { const b = blockOf(x.t.startTime); return { id: trainNo(x.t.display), date: isoDate(x.p.date), start: x.t.startTime, end: x.t.endTime, oppmote: b ? b.st.toISOString() : '', park: isParkTrain(trainNo(x.t.display), x.t.startTime), fra: shortName(x.t.startStationName || x.t.startStation), til: shortName(x.t.endStationName || x.t.endStation), dv: ((x.p && x.p.dutyAggregates) || []).map((d) => d.dutyId).filter(Boolean).join(', ') }; });
     const key = JSON.stringify(list);
     if (key !== lastToldNext && list.length) { lastToldNext = key; toApp({ next: list }); }
   }

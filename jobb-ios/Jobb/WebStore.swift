@@ -492,7 +492,8 @@ final class WebStore: NSObject, ObservableObject {
         if let list = msg["next"] as? [[String: Any]] {
             trainsChanged(list.compactMap { d in
                 guard let id = d["id"] as? String, let date = d["date"] as? String else { return nil }
-                return NextTrain(id: id, date: date, start: d["start"] as? String ?? "", end: d["end"] as? String ?? "", oppmote: d["oppmote"] as? String ?? "", park: d["park"] as? Bool ?? false)
+                return NextTrain(id: id, date: date, start: d["start"] as? String ?? "", end: d["end"] as? String ?? "", oppmote: d["oppmote"] as? String ?? "", park: d["park"] as? Bool ?? false,
+                                 fra: d["fra"] as? String ?? "", til: d["til"] as? String ?? "", dv: d["dv"] as? String ?? "")
             })
             return
         }

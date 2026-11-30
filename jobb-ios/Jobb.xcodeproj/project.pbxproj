@@ -6,17 +6,64 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		03E1A6A56286A830B8CA1BD1 /* JobbWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0B242C23BAE678D19F9F7DF5 /* JobbWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0A14B3F469AC292F93B6536A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CC0000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 518D3EE2DAAFB7679F34DEE1;
+			remoteInfo = JobbWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E6574FB970A58D37B0F59A8D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				03E1A6A56286A830B8CA1BD1 /* JobbWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CB0FD5EFC5B8BA5C9646955D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 518D3EE2DAAFB7679F34DEE1 /* JobbWidgets */;
+			targetProxy = 0A14B3F469AC292F93B6536A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin PBXFileReference section */
 		CC0000000000000000000001 /* Jobb.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Jobb.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC0000000000000000000012 /* Jobb-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Jobb-Info.plist"; sourceTree = "<group>"; };
+		0B242C23BAE678D19F9F7DF5 /* JobbWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = JobbWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CA8A75C0387D981A5B1FD2BD /* JobbWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "JobbWidgets-Info.plist"; sourceTree = "<group>"; };
+		19CFCFEE5F5800D8C5D68425 /* JobbWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = JobbWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		CC0000000000000000000002 /* Jobb */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Jobb; sourceTree = "<group>"; };
+		AB9528CB420D2A21D3E15F18 /* JobbWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = JobbWidgets; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		CC0000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		247823BF166C3ECD252357C5 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -29,6 +76,9 @@
 		CC0000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
+				AB9528CB420D2A21D3E15F18 /* JobbWidgets */,
+				CA8A75C0387D981A5B1FD2BD /* JobbWidgets-Info.plist */,
+				19CFCFEE5F5800D8C5D68425 /* JobbWidgets.entitlements */,
 				CC0000000000000000000002 /* Jobb */,
 				CC0000000000000000000012 /* Jobb-Info.plist */,
 				CC0000000000000000000005 /* Products */,
@@ -38,6 +88,7 @@
 		CC0000000000000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				0B242C23BAE678D19F9F7DF5 /* JobbWidgets.appex */,
 				CC0000000000000000000001 /* Jobb.app */,
 			);
 			name = Products;
@@ -53,10 +104,12 @@
 				CC0000000000000000000007 /* Sources */,
 				CC0000000000000000000003 /* Frameworks */,
 				CC0000000000000000000008 /* Resources */,
+				E6574FB970A58D37B0F59A8D /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CB0FD5EFC5B8BA5C9646955D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				CC0000000000000000000002 /* Jobb */,
@@ -68,6 +121,28 @@
 			productReference = CC0000000000000000000001 /* Jobb.app */;
 			productType = "com.apple.product-type.application";
 		};
+		518D3EE2DAAFB7679F34DEE1 /* JobbWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 033A2BA03841FB08CCF16363 /* Build configuration list for PBXNativeTarget "JobbWidgets" */;
+			buildPhases = (
+				00FCE6C0A9922051C4FD5326 /* Sources */,
+				247823BF166C3ECD252357C5 /* Frameworks */,
+				A191758E524D70868644B5D5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AB9528CB420D2A21D3E15F18 /* JobbWidgets */,
+			);
+			name = JobbWidgets;
+			packageProductDependencies = (
+			);
+			productName = JobbWidgets;
+			productReference = 0B242C23BAE678D19F9F7DF5 /* JobbWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -78,6 +153,9 @@
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					518D3EE2DAAFB7679F34DEE1 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 					CC0000000000000000000006 = {
 						CreatedOnToolsVersion = 16.0;
 					};
@@ -98,6 +176,7 @@
 			projectRoot = "";
 			targets = (
 				CC0000000000000000000006 /* Jobb */,
+				518D3EE2DAAFB7679F34DEE1 /* JobbWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -110,10 +189,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A191758E524D70868644B5D5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		CC0000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00FCE6C0A9922051C4FD5326 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -165,6 +258,7 @@
 		CC0000000000000000000015 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Jobb.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -194,6 +288,7 @@
 		CC0000000000000000000016 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Jobb.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -220,6 +315,62 @@
 			};
 			name = Release;
 		};
+		4357361A4B598E52C413066F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = JobbWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "JobbWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Jobb";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.jobb.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Debug;
+		};
+		5427FDC9AAC8F8DFEC2A8210 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = JobbWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "JobbWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Jobb";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.jobb.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -237,6 +388,15 @@
 			buildConfigurations = (
 				CC0000000000000000000013 /* Debug */,
 				CC0000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		033A2BA03841FB08CCF16363 /* Build configuration list for PBXNativeTarget "JobbWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4357361A4B598E52C413066F /* Debug */,
+				5427FDC9AAC8F8DFEC2A8210 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

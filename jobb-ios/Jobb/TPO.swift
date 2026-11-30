@@ -182,20 +182,35 @@ struct TPOPage: View {
         }
     }
 
+    @State private var settNaa = Set<String>()
+    private func merk(_ a: String) {
+        TPOAvvik.markerSett(a)
+        withAnimation { _ = settNaa.insert(a) }
+    }
+
     private func isOld(_ s: TPOSnapshot) -> Bool {
         guard let d = s.hentetDato else { return true }
         return Date().timeIntervalSince(d) > 12 * 3600
     }
 
     @ViewBuilder private func avvikSection(_ s: TPOSnapshot) -> some View {
-        let avvik = TPOAvvik.finn(s, PrivateCalendar.load())
+        let avvik = TPOAvvik.finn(s, PrivateCalendar.load()).filter { !settNaa.contains($0) }
         if !avvik.isEmpty {
             Section {
                 ForEach(avvik, id: \.self) { a in
-                    Label(a, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.subheadline)
+                    HStack(alignment: .firstTextBaseline) {
+                        Label(a, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.subheadline)
+                        Spacer(minLength: 4)
+                        Button("Sett") { merk(a) }.buttonStyle(.bordered).controlSize(.small)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button { merk(a) } label: { Label("Sett", systemImage: "checkmark") }.tint(.green)
+                    }
                 }
             } header: {
                 Text("Endret i TPO – stemmer ikke med jobbkalenderen")
+            } footer: {
+                Text("Trykk Sett (eller sveip) når du har sett et avvik, så forsvinner det.")
             }
         }
     }
@@ -522,42 +537,63 @@ struct TPOVarsel: Identifiable {
 // MARK: - Avvik mellom TPO og jobbkalenderen
 
 enum TPOAvvik {
+    /// Slakk for tider: under dette regnes som likt (09:53 mot 10:00 er det samme for et menneske)
+    static let slakk: TimeInterval = 20 * 60
+    static let settKey = "tpo.avvik.sett"
+
+    /// Avvik du har krysset av som sett, vises ikke lenger
+    static var sett: Set<String> { Set(UserDefaults.standard.stringArray(forKey: settKey) ?? []) }
+    static func markerSett(_ a: String) {
+        var s = sett; s.insert(a)
+        UserDefaults.standard.set(Array(s), forKey: settKey)
+    }
+
     /// Sammenligner dagsverkene i TPO med jobbkalenderen (kalenderen fra Almanakk med «jobb» i navnet)
     /// for dagene Almanakk har hentet. Gir én linje per dag som ikke stemmer.
-    static func finn(_ snap: TPOSnapshot, _ privat: PrivateCalendar?) -> [String] {
+    /// Et delt dagsverk ligger i kalenderen som én lang hendelse (f.eks. «Kristiansand» fra
+    /// avreise til hjemkomst) – den regnes som riktig for alle dagsverkene den dekker.
+    static func finn(_ snap: TPOSnapshot, _ privat: PrivateCalendar?, medSett: Bool = false) -> [String] {
         guard let p = privat else { return [] }
         let jobbKeys = Set(p.calendars.filter { $0.name.range(of: "jobb", options: .caseInsensitive) != nil }.map(\.key))
         guard !jobbKeys.isEmpty else { return [] }
-        let jobb = p.events.filter { jobbKeys.contains($0.calendarKey) && !$0.allDay }
+        // Samme hendelse kan ligge flere ganger (flere kalendere): fjern like
+        var seen = Set<String>()
+        let jobb = p.events.filter { jobbKeys.contains($0.calendarKey) && !$0.allDay }.filter {
+            seen.insert("\($0.title)|\($0.start.timeIntervalSince1970)|\($0.end.timeIntervalSince1970)").inserted
+        }
         guard let sisteDag = p.events.map(\.start).max() else { return [] }
         let fra = TPOFormat.today(), til = TPOTime.ymd(sisteDag)
+        let lang: (PrivateCalendar.Event) -> Bool = { $0.end.timeIntervalSince($0.start) >= 12 * 3600 }
         var ut: [String] = []
         for d in snap.mine where d.dato >= fra && d.dato <= til {
-            let kal = jobb.filter { TPOTime.ymd($0.start) == d.dato }.sorted { $0.start < $1.start }
+            let startPaaDagen = jobb.filter { TPOTime.ymd($0.start) == d.dato }.sorted { $0.start < $1.start }
             let dv = d.dagsverk.compactMap { v -> (TPODagsverk, Date, Date)? in
                 guard let s = TPOTime.date(v.start), let e = TPOTime.date(v.slutt) else { return nil }
                 return (v, s, e)
             }
             let dag = TPOFormat.dayLabel(d.dato)
-            let kalTxt = kal.map { "\($0.title) \(TPOTime.hm($0.start))–\(TPOTime.hm($0.end))" }.joined(separator: ", ")
+            let txt: ([PrivateCalendar.Event]) -> String = { $0.map { "\($0.title) \(TPOTime.hm($0.start))–\(TPOTime.hm($0.end))" }.joined(separator: ", ") }
             if dv.isEmpty {
-                if !kal.isEmpty {
+                if !startPaaDagen.isEmpty {
                     let tpo = d.fri ? "fri" + (d.kode.isEmpty ? "" : " (\(d.kode))") : (d.kode.isEmpty ? d.type : d.kode)
-                    ut.append("\(dag): TPO sier \(tpo), kalenderen har \(kalTxt)")
+                    ut.append("\(dag): TPO sier \(tpo), kalenderen har \(txt(startPaaDagen))")
                 }
-                continue
-            }
-            if kal.isEmpty {
-                ut.append("\(dag): ny tjeneste i TPO – " + dv.map { "dagsverk \($0.0.id) \(TPOTime.hm($0.1))–\(TPOTime.hm($0.2))" }.joined(separator: ", ") + " (ikke i kalenderen)")
                 continue
             }
             for (v, s, e) in dv {
-                let stemmer = kal.contains { abs($0.start.timeIntervalSince(s)) < 90 && abs($0.end.timeIntervalSince(e)) < 90 }
-                if !stemmer {
-                    ut.append("\(dag): dagsverk \(v.id) er \(TPOTime.hm(s))–\(TPOTime.hm(e)) i TPO, kalenderen har \(kalTxt)")
+                let overlapper = jobb.filter { $0.start < e && $0.end > s }
+                let stemmer = overlapper.contains { lang($0) }   // delt dagsverk som én lang hendelse
+                    || overlapper.contains { abs($0.start.timeIntervalSince(s)) <= slakk && abs($0.end.timeIntervalSince(e)) <= slakk }
+                if stemmer { continue }
+                if overlapper.isEmpty {
+                    ut.append("\(dag): ny tjeneste i TPO – dagsverk \(v.id) \(TPOTime.hm(s))–\(TPOTime.hm(e)) (ikke i kalenderen)")
+                } else {
+                    ut.append("\(dag): dagsverk \(v.id) er \(TPOTime.hm(s))–\(TPOTime.hm(e)) i TPO, kalenderen har \(txt(overlapper))")
                 }
             }
         }
-        return ut
+        if medSett { return ut }
+        let sett = Self.sett
+        return ut.filter { !sett.contains($0) }
     }
 }

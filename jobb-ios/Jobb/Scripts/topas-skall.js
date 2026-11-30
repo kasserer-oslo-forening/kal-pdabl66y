@@ -464,9 +464,9 @@
   }
 
   // «Grønn bølge»-prognose: fra siste faktiske passering kjører toget planlagt kjøretid mellom
-  // stasjonene. Kryssinger bortfaller så lenge toget er forsinket (oppholdet kortes ned til 1 min
-  // der toget stopper, 0 der det kjører forbi), men det går aldri fra et stopp før rutetid –
-  // en kryssing som ville skjedd før rutetid antas ikke å bli flyttet, så da står du til rutetid.
+  // stasjonene. Kryssinger bortfaller så lenge toget er forsinket (oppholdet kortes ned til 1 min),
+  // men det går aldri fra en stasjon der det står etter planen (kryssing eller stopp) før rutetid.
+  // Kommer du tidlig til en oppsatt kryssing, står du til rutetid.
   function greenWave(stops, ar, curPos) {
     const out = new Map();
     if (curPos < 0) return out;
@@ -484,8 +484,10 @@
       if (sArr == null) continue;
       const run = Math.max(0, sArr - prevSDep);
       const arr = prevDep + run;
-      const stop = !s.justPassingThrough && sDep - sArr > 0;
-      const dep = stop ? Math.max(sDep, arr + 60e3) : (s.justPassingThrough ? arr : Math.max(sDep, arr));
+      // Står toget etter planen (avgang etter ankomst), er det en kryssing eller et stopp:
+      // da går det aldri før rutetid, uansett hva TOPAS sier om «kjører forbi».
+      const stop = sDep - sArr >= 60e3;
+      const dep = stop ? Math.max(sDep, arr + 60e3) : arr;
       out.set(ar.list[k].i, { arr, dep, dv: Math.round((dep - sDep) / 60e3), stop });
       prevDep = dep; prevSDep = sDep;
     }
@@ -1065,7 +1067,7 @@
       // Ankomst og opphold (kryssing o.l.): vises når toget står minst 1 min
       const sArrIso = s.scheduledArrivalTime, sDepIso = s.scheduledDepartureTime;
       const dwell = sArrIso && sDepIso ? Math.round((new Date(sDepIso) - new Date(sArrIso)) / 60e3) : 0;
-      const hasDwell = dwell >= 1 && !s.justPassingThrough;
+      const hasDwell = dwell >= 1;
       const arrAct = s.actualArrivalTime ? hm(s.actualArrivalTime) : gv ? hm(new Date(gv.arr).toISOString()) : s.estimatedArrivalTime ? hm(s.estimatedArrivalTime) : '';
       const cls = ['stop', passed ? 'pass' : '', cur ? 'cur' : '', you && !cur ? 'you' : '', hasDwell ? 'dwell' : ''].join(' ');
       const dot = cur ? 'var(--acc)' : you ? 'var(--youtx)' : passed ? 'var(--line)' : 'transparent';

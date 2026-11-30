@@ -57,7 +57,7 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 Over stasjonstabellen kan du velge **Grønn bølge** (standard) eller **TOPAS**. Grønn bølge regner fra siste faktiske passering:
 - Mellom stasjonene brukes planlagt kjøretid.
 - Er du forsinket, bortfaller kryssingene: der toget stopper, regnes 1 min opphold, og der det kjører forbi, 0 min.
-- Toget går aldri fra et stopp før rutetid. En kryssing som ville skjedd før rutetid, antas ikke å bli flyttet, så da står du til rutetid.
+- Toget går aldri før rutetid fra en stasjon der det står etter planen (kryssing eller stopp), også når TOPAS sier at det kjører forbi. Kommer du tidlig til en oppsatt kryssing, står du til rutetid.
 
 Kursiv tid og avvik på stasjonene foran deg er prognosen. Over tabellen står når du er framme og hvor du er i rute igjen. Valget huskes.
 
@@ -97,7 +97,7 @@ Der toget står minst 1 minutt (kryssing, mannskapsbytte o.l.), står ankomsttid
 
 ## TPO
 - **Linja «Hentet …» øverst** kan trykkes: da åpnes innloggingen i TPO, og appen henter ferske data med en gang du er innlogget. Er dataene over 12 timer gamle, står det «Hent nå» i oransje. Appen prøver også å hente nytt hver gang den åpnes, så lenge du fortsatt er innlogget.
-- **Endret i TPO – stemmer ikke med jobbkalenderen:** sammenligner dagsverkene i TPO med kalenderen i Almanakk som har «jobb» i navnet, for dagene Almanakk har hentet (omtrent en måned fram). Viser nye tjenester, endrede tider og dager der TPO sier fri, men kalenderen har jobb. Nye avvik gir et varsel på telefonen.
+- **Endret i TPO – stemmer ikke med jobbkalenderen:** trykk Sett (eller sveip) når du har sett et avvik, så forsvinner det. Tider innen 20 min regnes som like. Et delt dagsverk som ligger som én lang hendelse i kalenderen, regnes som riktig. Sammenligner dagsverkene i TPO med kalenderen i Almanakk som har «jobb» i navnet, for dagene Almanakk har hentet (omtrent en måned fram). Viser nye tjenester, endrede tider og dager der TPO sier fri, men kalenderen har jobb. Nye avvik gir et varsel på telefonen.
 - **Varsler og henvendelser:** varslene fra TPO, med «Innvilget» eller «Avslått» der teksten sier det. Nye svar gir et varsel på telefonen.
 - **Ledige tjenester:** de neste ledige tjenestene står rett i lista, med om de passer, krasjer eller gir for kort hvile. Kalenderen under har samme oppsett som Almanakk (månedsnavn med rødt år, CW-ukenummer, bånd for flerdagshendelser, prikker med titler). Den viser dagsverkene dine, ledige tjenester og de private avtalene fra Almanakk. Trykk på en dag for detaljene.
 - **Ramme og andres dagsverk:** under «På jobb», som før.

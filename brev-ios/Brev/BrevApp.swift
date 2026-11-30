@@ -14,6 +14,7 @@ struct BrevApp: App {
     @AppStorage(Theme.fontStyleKey) private var fontStyle = Theme.FontStyle.spark.rawValue
 
     init() {
+        Krasjrapport.start(app: "brev")
         let store = AccountStore()
         let prefs = SettingsStore()
         _accounts = StateObject(wrappedValue: store)

@@ -11,6 +11,7 @@ struct BrevMacApp: App {
     @StateObject private var state = MacState()
 
     init() {
+        Krasjrapport.start(app: "brev")
         let store = AccountStore()
         let prefs = SettingsStore()
         _accounts = StateObject(wrappedValue: store)

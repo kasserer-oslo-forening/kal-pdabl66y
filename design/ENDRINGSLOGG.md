@@ -14,6 +14,7 @@ Nyeste øverst.
 
 | Dato | App | Endring | Hvorfor | Commit | Status |
 |---|---|---|---|---|---|
+| 30.11.2026 | Budsjett | Rad «Uten nett – tallene er fra …» øverst i budsjettet når tallene kommer fra telefonen | Tor: lokal mellomlagring; viktig å se at tallene ikke er ferske | se `git log -- budsjett-ios/` | Aktiv |
 | 30.11.2026 | Referat | Knappen «Transkriber på nytt» (eller «N bit(er) venter») til høyre for overskriften «Transkripsjon» i et lagret opptak | Tor: lyden skal aldri gå tapt, og et opptak skal kunne transkriberes på nytt | se `git log -- motelogg-ios/` | Aktiv |
 | 30.11.2026 | Hjem | Rad «Uten nett» øverst i lista (iOS) / kort øverst (Android) når henting feiler: alder på dataene og antall endringer som venter | Tor: Hjem må virke uten nett og vise feilmelding | se `git log -- hjem-ios/ hjem-android/` | Aktiv |
 | 30.11.2026 | Jobb | Fanene blir sidepanel på den indre skjermen (`.tabViewStyle(.sidebarAdaptable)`); dra-for-å-oppdatere på nettsidene | Design-review: alle ni sidene synlige på indre skjerm; føles som Safari | se `git log -- jobb-ios/` | Aktiv |

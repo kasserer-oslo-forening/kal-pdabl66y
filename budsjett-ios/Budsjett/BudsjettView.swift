@@ -42,6 +42,16 @@ struct BudsjettView: View {
     var body: some View {
         NavigationStack {
             List {
+                if let t = store.frakoblet {
+                    // Uten nett: tallene er fra telefonen (30.11.2026)
+                    Section {
+                        Label(t == .distantPast ? "Uten nett – viser det som er lagret på telefonen"
+                              : "Uten nett – tallene er fra \(t.formatted(.relative(presentation: .named).locale(Locale(identifier: "nb_NO"))))",
+                              systemImage: "wifi.slash")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Section {
                     KlarTilFordeling(belop: store.oversikt?.klar_til_fordeling ?? 0, pengealder: store.oversikt?.pengealder)
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))

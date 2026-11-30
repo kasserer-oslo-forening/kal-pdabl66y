@@ -88,8 +88,33 @@ final class API {
     }
 
     /// Kaller en handling i budsjett-funksjonen, f.eks. «oversikt» eller «fordel».
+    /// Satt når siste svar kom fra lageret på telefonen (uten nett): tidspunktet dataene ble hentet
+    @MainActor static var frakobletData: Date?
+
     @discardableResult
     func kall(_ handling: String, _ body: [String: Any] = [:]) async throws -> Data {
+        guard Mellomlager.lese.contains(handling) else { return try await kallNett(handling, body) }
+        do {
+            let data = try await kallNett(handling, body)
+            Mellomlager.lagre(data, handling, body)
+            await MainActor.run { API.frakobletData = nil }
+            return data
+        } catch let e as URLError where e.code != .cancelled {
+            // Uten nett: bruk det som sist ble hentet
+            if let lagret = Mellomlager.hent(handling, body) {
+                await MainActor.run { API.frakobletData = lagret.tid }
+                return lagret.data
+            }
+            if handling == "transaksjoner", let liste = Mellomlager.filtrer(body),
+               let data = try? JSONEncoder().encode(["transaksjoner": liste]) {
+                await MainActor.run { API.frakobletData = Date.distantPast }
+                return data
+            }
+            throw e
+        }
+    }
+
+    private func kallNett(_ handling: String, _ body: [String: Any]) async throws -> Data {
         guard let s = session else { throw APIError.notLoggedIn }
         if s.expires_at - 60 < Date().timeIntervalSince1970 { try await refresh() }
         for attempt in 0..<2 {

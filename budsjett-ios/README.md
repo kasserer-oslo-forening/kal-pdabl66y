@@ -25,3 +25,10 @@ Tor registrerer en app hos Enable Banking (produksjon, «Activate by linking acc
 `https://oqdjxiokzjepznvhbvkn.supabase.co/functions/v1/budsjett/callback`. Banker kobles fra appen (Kontoer → + → Koble til bank) med BankID. Samtykket må fornyes omtrent hvert halvår (Innstillinger → sveip på banken → Forny).
 
 Bundle-ID: `no.sparhell.budsjett`. URL-skjema: `budsjett://`.
+
+## Uten nett og samtykkevarsel (0.2)
+- Alt appen leser (oversikt, kategorier, transaksjoner, plan, historikk, regler, undergrupper) lagres på telefonen og vises uten nett. I tillegg hentes de siste 12 månedene (oversikt og alle transaksjoner) i bakgrunnen, høyst hver 6. time. Uten nett filtreres de lagrede transaksjonene på samme måte som i funksjonen.
+- Lageret ligger i Application Support (`budsjett-mellomlager/`), utenfor iCloud-sikkerhetskopien, med filbeskyttelse «complete unless open». Det slettes når du logger ut.
+- Raden «Uten nett – tallene er fra …» vises øverst i budsjettet når tallene kommer fra telefonen.
+- **Samtykket hos Enable Banking:** appen varsler 14 og 3 dager før det går ut, og samme dag kl. 10, med beskjed om å fornye (Innstillinger → sveip på banken → Forny).
+- Tilgang: eierlista i `budsjett.innstillinger` har bare kontoen som finnes (30.11.2026), og skjemaet `budsjett` er stengt for API-et.

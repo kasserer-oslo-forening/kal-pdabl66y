@@ -48,7 +48,41 @@ final class Store: ObservableObject {
             oversikt = ov
             kategorier = kl.kategorier
             grupper = kl.grupper
+            frakoblet = API.frakobletData
+            if frakoblet == nil {
+                Task { await Mellomlager.planleggSamtykkevarsler(ov.koblinger ?? []) }
+                forhandsHent()
+            }
         } catch { vis(error) }
+    }
+
+    /// Satt når tallene som vises kommer fra telefonen (uten nett)
+    @Published var frakoblet: Date?
+    private var forhandsHenter = false
+
+    /// Henter de siste 12 månedene i bakgrunnen (høyst hver 6. time), så alt kan leses uten nett.
+    func forhandsHent() {
+        let sist = UserDefaults.standard.object(forKey: "forhandshentet") as? Date ?? .distantPast
+        guard !forhandsHenter, Date().timeIntervalSince(sist) > 6 * 3600 else { return }
+        forhandsHenter = true
+        Task.detached(priority: .background) {
+            let naa = Date().forsteIManed
+            var alle: [Transaksjon] = []
+            var ok = true
+            for n in (-11...1) {
+                let m = Fmt.iso(naa.leggTilManeder(n))
+                _ = try? await API.shared.kall("oversikt", ["maned": m])
+                if n <= 0 {
+                    if let l = try? await API.shared.hent(TransaksjonListe.self, "transaksjoner", ["maned": m, "limit": 1000]) {
+                        alle += l.transaksjoner
+                    } else { ok = false }
+                }
+            }
+            for h in ["kategorier", "plan", "undergrupper", "regler", "koblinger"] { _ = try? await API.shared.kall(h) }
+            _ = try? await API.shared.kall("historikk", ["maneder": 18])
+            if ok { Mellomlager.lagreAlle(alle); UserDefaults.standard.set(Date(), forKey: "forhandshentet") }
+            await MainActor.run { [weak self] in self?.forhandsHenter = false }
+        }
     }
 
     private var manedLasting: Task<Void, Never>?
@@ -149,5 +183,7 @@ final class Store: ObservableObject {
         API.shared.signOut()
         innlogget = false
         oversikt = nil
+        Mellomlager.slettAlt()
+        UserDefaults.standard.removeObject(forKey: "forhandshentet")
     }
 }

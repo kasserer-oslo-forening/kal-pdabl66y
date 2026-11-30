@@ -97,7 +97,7 @@ struct Kobling: Decodable, Identifiable, Hashable {
     var feil: String?
 }
 
-struct Transaksjon: Decodable, Identifiable, Hashable {
+struct Transaksjon: Codable, Identifiable, Hashable {
     var id: String
     var konto_id: String
     var konto: String?
@@ -133,8 +133,8 @@ struct Transaksjon: Decodable, Identifiable, Hashable {
 }
 
 /// Claudes forslag til kategori: alternativer og et navn på en mulig ny kategori (undergruppe i Diverse).
-struct Forslag: Decodable, Hashable {
-    struct Alternativ: Decodable, Hashable, Identifiable { var id: String; var navn: String }
+struct Forslag: Codable, Hashable {
+    struct Alternativ: Codable, Hashable, Identifiable { var id: String; var navn: String }
     var kilde: String?
     var ny_kategori: String?
     var alternativer: [Alternativ]?

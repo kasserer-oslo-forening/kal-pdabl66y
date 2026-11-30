@@ -6,17 +6,64 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		1452B43814B2E1A4CF1E6129 /* BudsjettWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5C723E19FD269E28B18DCFE6 /* BudsjettWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5EA39A16996308EDF6A345B6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CC0000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8D99755B6622E7551E1FAAC7;
+			remoteInfo = BudsjettWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		509D64F7DE0BCA8D6639C7D6 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1452B43814B2E1A4CF1E6129 /* BudsjettWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0CB27F4B9D214A56CFA724F2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8D99755B6622E7551E1FAAC7 /* BudsjettWidgets */;
+			targetProxy = 5EA39A16996308EDF6A345B6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin PBXFileReference section */
 		CC0000000000000000000001 /* Budsjett.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Budsjett.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC0000000000000000000012 /* Budsjett-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Budsjett-Info.plist"; sourceTree = "<group>"; };
+		5C723E19FD269E28B18DCFE6 /* BudsjettWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BudsjettWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		316954FEB29BA6F2BA6006B9 /* BudsjettWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "BudsjettWidgets-Info.plist"; sourceTree = "<group>"; };
+		DE156124463ADE68B9D7915F /* BudsjettWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BudsjettWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		CC0000000000000000000002 /* Budsjett */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Budsjett; sourceTree = "<group>"; };
+		13EA8DEFA7FEF901B10D010A /* BudsjettWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BudsjettWidgets; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		CC0000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3688008147DB5B94C7EFF304 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -29,6 +76,9 @@
 		CC0000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
+				13EA8DEFA7FEF901B10D010A /* BudsjettWidgets */,
+				316954FEB29BA6F2BA6006B9 /* BudsjettWidgets-Info.plist */,
+				DE156124463ADE68B9D7915F /* BudsjettWidgets.entitlements */,
 				CC0000000000000000000002 /* Budsjett */,
 				CC0000000000000000000012 /* Budsjett-Info.plist */,
 				CC0000000000000000000005 /* Products */,
@@ -38,6 +88,7 @@
 		CC0000000000000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				5C723E19FD269E28B18DCFE6 /* BudsjettWidgets.appex */,
 				CC0000000000000000000001 /* Budsjett.app */,
 			);
 			name = Products;
@@ -53,10 +104,12 @@
 				CC0000000000000000000007 /* Sources */,
 				CC0000000000000000000003 /* Frameworks */,
 				CC0000000000000000000008 /* Resources */,
+				509D64F7DE0BCA8D6639C7D6 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				0CB27F4B9D214A56CFA724F2 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				CC0000000000000000000002 /* Budsjett */,
@@ -68,6 +121,28 @@
 			productReference = CC0000000000000000000001 /* Budsjett.app */;
 			productType = "com.apple.product-type.application";
 		};
+		8D99755B6622E7551E1FAAC7 /* BudsjettWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0BA4237A74CC1798EE8636B7 /* Build configuration list for PBXNativeTarget "BudsjettWidgets" */;
+			buildPhases = (
+				DB45A4A45C35459453E30432 /* Sources */,
+				3688008147DB5B94C7EFF304 /* Frameworks */,
+				C0EE879441595C839BA54B80 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				13EA8DEFA7FEF901B10D010A /* BudsjettWidgets */,
+			);
+			name = BudsjettWidgets;
+			packageProductDependencies = (
+			);
+			productName = BudsjettWidgets;
+			productReference = 5C723E19FD269E28B18DCFE6 /* BudsjettWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -78,6 +153,9 @@
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					8D99755B6622E7551E1FAAC7 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 					CC0000000000000000000006 = {
 						CreatedOnToolsVersion = 16.0;
 					};
@@ -98,6 +176,7 @@
 			projectRoot = "";
 			targets = (
 				CC0000000000000000000006 /* Budsjett */,
+				8D99755B6622E7551E1FAAC7 /* BudsjettWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -110,10 +189,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0EE879441595C839BA54B80 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		CC0000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DB45A4A45C35459453E30432 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -165,6 +258,7 @@
 		CC0000000000000000000015 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Budsjett.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -195,6 +289,7 @@
 		CC0000000000000000000016 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Budsjett.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -222,6 +317,62 @@
 			};
 			name = Release;
 		};
+		52A0B9DA11F23D85143B4130 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BudsjettWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BudsjettWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Budsjett";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.budsjett.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Debug;
+		};
+		EDE4B83DC934ACBE97E64416 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BudsjettWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BudsjettWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Budsjett";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.budsjett.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -239,6 +390,15 @@
 			buildConfigurations = (
 				CC0000000000000000000013 /* Debug */,
 				CC0000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0BA4237A74CC1798EE8636B7 /* Build configuration list for PBXNativeTarget "BudsjettWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				52A0B9DA11F23D85143B4130 /* Debug */,
+				EDE4B83DC934ACBE97E64416 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

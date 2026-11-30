@@ -34,3 +34,4 @@ Nyeste øverst.
 | 1.12.2026 | Referat | Live Activity: opptaket vises i Dynamic Island og på låseskjermen med klokke som teller. Ingen stoppknapp der (med vilje). | `git revert` på commiten |
 | 1.12.2026 | Hjem | Ny widget-utvidelse HjemWidgets (no.sparhell.hjem.widgets, app-gruppe group.no.sparhell.hjem): handleliste og husk i dag på Hjem-skjermen, låseskjermen og i StandBy. | `git revert` på commiten |
 | 1.12.2026 | Jobb | Ny widget-utvidelse JobbWidgets (no.sparhell.jobb.widgets, app-gruppe group.no.sparhell.jobb): «Neste tog» med oppmøte, tog og strekning, også på låseskjermen. Skallet sender nå stasjoner og dagsverknummer til appen. | `git revert` på commiten |
+| 1.12.2026 | Budsjett | Ny widget-utvidelse BudsjettWidgets (no.sparhell.budsjett.widgets, app-gruppe group.no.sparhell.budsjett): «Klar til fordeling», kategorier over budsjett og transaksjoner å se på. Beløpene skjules på låst skjerm. | `git revert` på commiten |

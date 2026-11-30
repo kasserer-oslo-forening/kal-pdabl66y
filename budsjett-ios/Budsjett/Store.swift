@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import WidgetKit
 
 @MainActor
 final class Store: ObservableObject {
@@ -46,6 +47,7 @@ final class Store: ObservableObject {
             if let onsket, onsket != maned { return }
             guard iso == manedIso else { return }
             oversikt = ov
+            if iso == Fmt.iso(Date().forsteIManed) { publiserWidget(ov) }
             kategorier = kl.kategorier
             grupper = kl.grupper
             frakoblet = API.frakobletData
@@ -185,5 +187,37 @@ final class Store: ObservableObject {
         oversikt = nil
         Mellomlager.slettAlt()
         UserDefaults.standard.removeObject(forKey: "forhandshentet")
+    }
+
+    /// Klar til fordeling, overforbruk og transaksjoner å se på – til widgeten (bare for inneværende måned).
+    private func publiserWidget(_ ov: Oversikt) {
+        let kat = ov.grupper.flatMap { $0.kategorier ?? [] }
+        let over = kat.filter { $0.tilgjengelig < -0.5 && $0.spesial == nil }.sorted { $0.tilgjengelig < $1.tilgjengelig }.map(\.navn)
+        var d = BudsjettWidgetData(klar: ov.klar_til_fordeling, overforbruk: over,
+                                   aaSePaa: (ov.ukategorisert ?? 0) + (ov.ikke_godkjent ?? 0), oppdatert: .now, harData: true)
+        let gammel = BudsjettWidgetData.les()
+        d.oppdatert = gammel.oppdatert
+        guard d != gammel else { return }
+        d.oppdatert = .now
+        guard let data = try? JSONEncoder().encode(d) else { return }
+        UserDefaults(suiteName: BudsjettWidgetData.gruppe)?.set(data, forKey: BudsjettWidgetData.nokkel)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+}
+
+// MARK: - Felles med widgeten (samme definisjon ligger i BudsjettWidgets/BudsjettWidgets.swift – hold dem like)
+
+struct BudsjettWidgetData: Codable, Equatable {
+    var klar: Double = 0
+    var overforbruk: [String] = []
+    var aaSePaa: Int = 0
+    var oppdatert: Date = .distantPast
+    var harData = false
+    static let gruppe = "group.no.sparhell.budsjett"
+    static let nokkel = "widget"
+    static func les() -> BudsjettWidgetData {
+        guard let d = UserDefaults(suiteName: gruppe)?.data(forKey: nokkel),
+              let v = try? JSONDecoder().decode(BudsjettWidgetData.self, from: d) else { return BudsjettWidgetData() }
+        return v
     }
 }

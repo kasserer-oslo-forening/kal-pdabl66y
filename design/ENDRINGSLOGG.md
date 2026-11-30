@@ -32,3 +32,4 @@ Nyeste øverst.
 | 1.12.2026 | Gjøreliste | Siri/Snarveier: «Legg til i Gjøreliste» og «Hvor mange poeng har jeg i Gjøreliste». Kjede-varslene har knappene «Gjort» og «I morgen». Varsler vises også mens appen er åpen. | `git revert` på commiten |
 | 1.12.2026 | Hjem | Siri/Snarveier: «Legg til på handlelista i Hjem» og «Husk i Hjem». | `git revert` på commiten |
 | 1.12.2026 | Referat | Live Activity: opptaket vises i Dynamic Island og på låseskjermen med klokke som teller. Ingen stoppknapp der (med vilje). | `git revert` på commiten |
+| 1.12.2026 | Hjem | Ny widget-utvidelse HjemWidgets (no.sparhell.hjem.widgets, app-gruppe group.no.sparhell.hjem): handleliste og husk i dag på Hjem-skjermen, låseskjermen og i StandBy. | `git revert` på commiten |

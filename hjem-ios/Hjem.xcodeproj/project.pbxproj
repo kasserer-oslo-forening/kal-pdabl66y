@@ -6,17 +6,64 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		96B4BD57AB688D4C7468E7F5 /* HjemWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E1A2C1AA56AC991FB76031FC /* HjemWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		9152E3F27651276CFCA157C7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CC0000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1690FCDDB90DB7FF50CF1C59;
+			remoteInfo = HjemWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		FFA34620B5E8CEEC453819A4 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				96B4BD57AB688D4C7468E7F5 /* HjemWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		FC400FDB08ECC7DD324C62CF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1690FCDDB90DB7FF50CF1C59 /* HjemWidgets */;
+			targetProxy = 9152E3F27651276CFCA157C7 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin PBXFileReference section */
 		CC0000000000000000000001 /* Hjem.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hjem.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC0000000000000000000012 /* Hjem-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Hjem-Info.plist"; sourceTree = "<group>"; };
+		E1A2C1AA56AC991FB76031FC /* HjemWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HjemWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		78F3F26F8D9B6A5E7E82452E /* HjemWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "HjemWidgets-Info.plist"; sourceTree = "<group>"; };
+		D6DDCE4FFF1695F890BEF3C0 /* HjemWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HjemWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		CC0000000000000000000002 /* Hjem */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Hjem; sourceTree = "<group>"; };
+		FCA18FA509D0106841E00F83 /* HjemWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HjemWidgets; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		CC0000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2BCAEE281296154ACFF14027 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -29,6 +76,9 @@
 		CC0000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
+				FCA18FA509D0106841E00F83 /* HjemWidgets */,
+				78F3F26F8D9B6A5E7E82452E /* HjemWidgets-Info.plist */,
+				D6DDCE4FFF1695F890BEF3C0 /* HjemWidgets.entitlements */,
 				CC0000000000000000000002 /* Hjem */,
 				CC0000000000000000000012 /* Hjem-Info.plist */,
 				CC0000000000000000000005 /* Products */,
@@ -38,6 +88,7 @@
 		CC0000000000000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				E1A2C1AA56AC991FB76031FC /* HjemWidgets.appex */,
 				CC0000000000000000000001 /* Hjem.app */,
 			);
 			name = Products;
@@ -53,10 +104,12 @@
 				CC0000000000000000000007 /* Sources */,
 				CC0000000000000000000003 /* Frameworks */,
 				CC0000000000000000000008 /* Resources */,
+				FFA34620B5E8CEEC453819A4 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				FC400FDB08ECC7DD324C62CF /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				CC0000000000000000000002 /* Hjem */,
@@ -68,6 +121,28 @@
 			productReference = CC0000000000000000000001 /* Hjem.app */;
 			productType = "com.apple.product-type.application";
 		};
+		1690FCDDB90DB7FF50CF1C59 /* HjemWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 290C7A5A1A7C62674921E1D4 /* Build configuration list for PBXNativeTarget "HjemWidgets" */;
+			buildPhases = (
+				307858DF6251B29C514D8E40 /* Sources */,
+				2BCAEE281296154ACFF14027 /* Frameworks */,
+				AE33DC990DFAABC73377CCCF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				FCA18FA509D0106841E00F83 /* HjemWidgets */,
+			);
+			name = HjemWidgets;
+			packageProductDependencies = (
+			);
+			productName = HjemWidgets;
+			productReference = E1A2C1AA56AC991FB76031FC /* HjemWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -78,6 +153,9 @@
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					1690FCDDB90DB7FF50CF1C59 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 					CC0000000000000000000006 = {
 						CreatedOnToolsVersion = 16.0;
 					};
@@ -98,6 +176,7 @@
 			projectRoot = "";
 			targets = (
 				CC0000000000000000000006 /* Hjem */,
+				1690FCDDB90DB7FF50CF1C59 /* HjemWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -110,10 +189,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AE33DC990DFAABC73377CCCF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		CC0000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		307858DF6251B29C514D8E40 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -165,6 +258,7 @@
 		CC0000000000000000000015 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Hjem.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -198,6 +292,7 @@
 		CC0000000000000000000016 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Hjem.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -228,6 +323,62 @@
 			};
 			name = Release;
 		};
+		02D1939FEE8B3DBC15E6161B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = HjemWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "HjemWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Hjem";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.hjem.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8330D4A653111D1CFE9CDAB0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = HjemWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "HjemWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Hjem";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.hjem.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -245,6 +396,15 @@
 			buildConfigurations = (
 				CC0000000000000000000013 /* Debug */,
 				CC0000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		290C7A5A1A7C62674921E1D4 /* Build configuration list for PBXNativeTarget "HjemWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				02D1939FEE8B3DBC15E6161B /* Debug */,
+				8330D4A653111D1CFE9CDAB0 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

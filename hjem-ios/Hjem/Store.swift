@@ -1,14 +1,15 @@
 import Foundation
 import SwiftUI
 import UIKit
+import WidgetKit
 
 @MainActor
 final class Store: ObservableObject {
     /// Én felles Store for appen og Siri/Snarveier.
     static let shared = Store()
     @Published var innlogget = API.shared.isLoggedIn
-    @Published var liste: [ListeRad] = []
-    @Published var beskjeder: [Beskjed] = []
+    @Published var liste: [ListeRad] = [] { didSet { publiserWidget() } }
+    @Published var beskjeder: [Beskjed] = [] { didSet { publiserWidget() } }
     @Published var sted: Sted?
     @Published var vaer: Vaer?
     @Published var feil: String?
@@ -100,6 +101,18 @@ final class Store: ObservableObject {
     }
 
     // MARK: Lasting
+
+    /// Skriver handlelista, «husk i dag» og siste beskjed til widgeten når noe endrer seg.
+    private func publiserWidget() {
+        let idag = Dato.idag
+        var d = HjemWidgetData()
+        d.handle = liste.filter { $0.liste == "handle" && !$0.done }.sorted { $0.created_at < $1.created_at }.map(\.tekst)
+        d.huske = liste.filter { $0.liste == "huske" && !$0.done && ($0.frist ?? "9") <= idag }.map(\.tekst)
+        if let b = beskjeder.first { d.beskjed = b.tekst?.isEmpty == false ? b.tekst : "Tegning"; d.beskjedFra = b.fra }
+        guard d != HjemWidgetData.les(), let data = try? JSONEncoder().encode(d) else { return }
+        UserDefaults(suiteName: HjemWidgetData.gruppe)?.set(data, forKey: HjemWidgetData.nokkel)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
 
     func last() async {
         guard innlogget else { return }
@@ -242,5 +255,21 @@ final class Store: ObservableObject {
         innlogget = false
         liste = []; beskjeder = []; ventende = []; oppdatert = nil
         HjemCache.slett()
+    }
+}
+
+// MARK: - Felles med widgeten (samme definisjon ligger i HjemWidgets/HjemWidgets.swift og Hjem/Store.swift – hold dem like)
+
+struct HjemWidgetData: Codable, Equatable {
+    var handle: [String] = []
+    var huske: [String] = []
+    var beskjed: String?
+    var beskjedFra: String?
+    static let gruppe = "group.no.sparhell.hjem"
+    static let nokkel = "widget"
+    static func les() -> HjemWidgetData {
+        guard let d = UserDefaults(suiteName: gruppe)?.data(forKey: nokkel),
+              let v = try? JSONDecoder().decode(HjemWidgetData.self, from: d) else { return HjemWidgetData() }
+        return v
     }
 }

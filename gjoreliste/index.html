@@ -719,8 +719,8 @@ function vNaa(root){
   a.onsubmit=e=>{e.preventDefault();addNew("close")};
   ax.querySelectorAll("button").forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onmousedown=e=>e.preventDefault();b.onclick=()=>addNew(b.dataset.m)});
   inp.onfocus=()=>{ax.hidden=false};inp.onblur=()=>{setTimeout(()=>{if(document.activeElement!==inp)ax.hidden=true},200)};
-  root.appendChild(a);root.appendChild(ax);
   (DATA.meetings||[]).filter(m=>diff(m.d,TODAY)>=0&&diff(m.d,TODAY)<=(m.brief?7:1)&&!meetOver(m)&&DATA.tasks.some(t=>t.mt===m.id&&!st(t.id).done&&!st(t.id).drop)).forEach(m=>meetBlock(root,m));
+  root.appendChild(a);root.appendChild(ax);
   // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se innstillingene nederst).
   const o=SET(),N=Math.max(1,o.antall||5);
   const section=(title,list,more,setMore,empty)=>{

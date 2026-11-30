@@ -44,9 +44,11 @@ struct BrevApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 NotificationManager.shared.scheduleBackgroundRefresh()
+                // Send det som står i angre-fasen og utfør køen før iOS fryser appen
+                mail.finishBeforeSuspend()
                 Task { await mail.dropConnections() }
             }
-            if phase == .active, !mail.outbox.isEmpty {
+            if phase == .active, !mail.outbox.isEmpty || !mail.pendingActions.isEmpty {
                 Task { await mail.flushOutbox() }
             }
         }

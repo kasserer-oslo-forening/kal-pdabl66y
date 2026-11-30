@@ -67,8 +67,12 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
     var draftUID: UInt32?
     var draftFolder: String?
     var created = Date()
+    /// Angre-fasen: sendes ikke før dette tidspunktet (lagret, så den sendes også om appen drepes)
+    var sendAfter: Date?
     var lastError: String?
     var attempts = 0
+
+    var isReady: Bool { (sendAfter ?? .distantPast) <= Date() }
 
     init(_ email: Email, accountID: UUID, draft: MailItem?) {
         self.accountID = accountID
@@ -104,6 +108,39 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
     }
 
     static func saveAll(_ list: [OutboxEntry]) {
+        if let data = try? JSONEncoder().encode(list) {
+            try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+    }
+}
+
+
+/// Arkiver/slett/flytt som ikke kom fram til serveren (uten nett). Lagret på telefonen og
+/// utført når nettet er tilbake. E-posten er borte fra lista med en gang.
+struct PendingAction: Codable, Identifiable, Sendable {
+    enum Kind: String, Codable, Sendable { case archive, trash, move }
+    var id = UUID()
+    var itemID: String
+    var accountID: UUID
+    var uid: UInt32
+    var folder: String
+    var kind: Kind
+    var target: String?
+    var created = Date()
+    var attempts = 0
+
+    private static var fileURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("brev-handlinger.json")
+    }
+
+    static func loadAll() -> [PendingAction] {
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        return (try? JSONDecoder().decode([PendingAction].self, from: data)) ?? []
+    }
+
+    static func saveAll(_ list: [PendingAction]) {
         if let data = try? JSONEncoder().encode(list) {
             try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }

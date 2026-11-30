@@ -164,7 +164,7 @@ struct InboxView: View {
     private var mailList: some View {
         List {
             // Utboks: e-post som venter på nett. Trykk = prøv nå, sveip = slett.
-            ForEach(mail.outbox) { entry in
+            ForEach(mail.outbox.filter { $0.id != mail.pendingSend?.entryID }) { entry in
                 Button {
                     Task { await mail.flushOutbox() }
                 } label: {

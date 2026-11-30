@@ -133,3 +133,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Utboks:** Alt som sendes legges først i en utboks på telefonen. Uten nett blir det liggende øverst i innboksen («Venter på å bli sendt …») og sendes av seg selv når nettet er tilbake, når appen åpnes, hvert minutt mens appen er åpen, og når iOS kjører Brev i bakgrunnen. Utboksen overlever at appen lukkes. Trykk på linja for å prøve nå, sveip for å slette.
 - **Varsel:** Er e-posten ikke sendt etter 15 minutter, får du et varsel («E-post ikke sendt»). Trykk på det for å åpne Brev og prøve igjen. Varselet fjernes hvis e-posten blir sendt før det.
 - Feil som krever deg (innlogging, passord) vises med en gang, og e-posten blir liggende i utboksen.
+
+## Sikker sending og kø for arkiver/slett/flytt (0.23)
+- E-posten legges i utboksen på telefonen i det øyeblikket du trykker Send, med «send etter» satt til angrefristen. Legger du ned appen i angre-fasen, ber Brev iOS om litt tid, venter ut fristen og sender. Blir appen drept, ligger e-posten i utboksen og sendes neste gang appen åpnes (eller når iOS kjører Brev i bakgrunnen). «Angre sending» tar den ut av utboksen.
+- **Arkiver, slett og flytt uten nett:** e-posten forsvinner fra lista med en gang, og handlingen lagres i en kø på telefonen. Den utføres når nettet er tilbake (samme tidspunkter som utboksen). Køen overlever at appen drepes, og e-poster i køen dukker ikke opp igjen ved oppdatering.

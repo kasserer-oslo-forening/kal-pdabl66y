@@ -52,7 +52,7 @@ final class MailStore: ObservableObject {
             folderItems = cached.folders
         }
         BodyDisk.prune()
-        if !outbox.isEmpty { startNetworkWatch() }
+        if !outbox.isEmpty || !pendingActions.isEmpty { startNetworkWatch() }
         cacheSaver = Publishers.CombineLatest($items, $folderItems)
             .dropFirst()
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
@@ -497,8 +497,7 @@ final class MailStore: ObservableObject {
 
     struct PendingSend: Identifiable {
         let id = UUID()
-        let email: Email
-        let accountID: UUID
+        let entryID: UUID
         let context: ComposeContext
         let deadline: Date
     }
@@ -508,41 +507,67 @@ final class MailStore: ObservableObject {
     /// Skrivevindu som skal åpnes igjen (etter «Angre» eller feil ved sending)
     @Published var reopenCompose: ComposeContext?
 
-    /// Sender etter innstilt antall sekunder, så det går an å angre
+    /// Legger e-posten i utboksen på telefonen med en gang (med «send etter» = angrefristen), så den
+    /// sendes selv om appen legges ned eller drepes i angre-fasen. Angre tar den ut igjen.
     func queueSend(_ email: Email, from accountID: UUID, context: ComposeContext) {
-        if let earlier = pendingSend { Task { await deliver(earlier) } }
+        if let earlier = pendingSend {
+            pendingSend = nil
+            sendNow(earlier.entryID)
+        }
         let delay = settings.undoSendSeconds
-        let pending = PendingSend(email: email, accountID: accountID, context: context,
-                                  deadline: Date().addingTimeInterval(Double(delay)))
+        var entry = OutboxEntry(email, accountID: accountID, draft: context.draft)
+        entry.sendAfter = delay > 0 ? Date().addingTimeInterval(Double(delay)) : nil
+        outbox.append(entry)
+        OutboxEntry.saveAll(outbox)
+        Task { await NotificationManager.shared.scheduleOutboxReminder(entry) }
         guard delay > 0 else {
-            Task { await deliver(pending) }
+            Task { await send(entry.id) }
             return
         }
+        let pending = PendingSend(entryID: entry.id, context: context, deadline: entry.sendAfter!)
         pendingSend = pending
         Task {
             try? await Task.sleep(for: .seconds(delay))
             guard pendingSend?.id == pending.id else { return }   // angret eller allerede sendt
             pendingSend = nil
-            await deliver(pending)
+            await send(entry.id)
         }
     }
 
     func undoSend() {
         guard let pending = pendingSend else { return }
         pendingSend = nil
+        removeFromOutbox(pending.entryID)
         reopenCompose = pending.context
     }
 
-    /// Legger e-posten i utboksen (lagret på telefonen) og prøver å sende den med en gang.
-    /// Uten nett blir den liggende og sendes av seg selv når nettet er tilbake.
-    private func deliver(_ pending: PendingSend) async {
-        if pendingSend?.id == pending.id { pendingSend = nil }
-        let entry = OutboxEntry(pending.email, accountID: pending.accountID, draft: pending.context.draft)
-        outbox.append(entry)
-        OutboxEntry.saveAll(outbox)
-        await NotificationManager.shared.scheduleOutboxReminder(entry)
-        await send(entry)
+    /// Hopp over resten av angrefristen
+    private func sendNow(_ id: UUID) {
+        if let index = outbox.firstIndex(where: { $0.id == id }) {
+            outbox[index].sendAfter = nil
+            OutboxEntry.saveAll(outbox)
+        }
+        Task { await send(id) }
     }
+
+    #if os(iOS)
+    /// Når appen legges ned: be iOS om litt tid, vent ut angrefristen og send (og utfør køen)
+    func finishBeforeSuspend() {
+        guard !outbox.isEmpty || !pendingActions.isEmpty else { return }
+        var task: UIBackgroundTaskIdentifier = .invalid
+        task = UIApplication.shared.beginBackgroundTask(withName: "Send e-post") {
+            UIApplication.shared.endBackgroundTask(task)
+        }
+        Task {
+            let last = outbox.compactMap(\.sendAfter).max() ?? Date()
+            let wait = min(25, max(0, last.timeIntervalSinceNow + 0.3))
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if let pending = pendingSend, pending.deadline <= Date() { pendingSend = nil }
+            await flushOutbox()
+            UIApplication.shared.endBackgroundTask(task)
+        }
+    }
+    #endif
 
     // MARK: Utboks
 
@@ -552,9 +577,13 @@ final class MailStore: ObservableObject {
     private var retryScheduled = false
     private var pathMonitor: NWPathMonitor?
 
-    /// Sender alt som ligger i utboksen (når nettet kommer tilbake, appen åpnes, eller i bakgrunnen)
+    /// Sender alt som er klart i utboksen og utfører ventende arkiver/slett/flytt
+    /// (når nettet kommer tilbake, appen åpnes, hvert minutt, eller i bakgrunnen)
     func flushOutbox() async {
-        for entry in outbox { await send(entry) }
+        await flushActions()
+        for entry in outbox where entry.isReady && entry.id != pendingSend?.entryID {
+            await send(entry.id)
+        }
     }
 
     func removeFromOutbox(_ id: UUID) {
@@ -563,8 +592,9 @@ final class MailStore: ObservableObject {
         NotificationManager.shared.cancelOutboxReminder(id)
     }
 
-    private func send(_ entry: OutboxEntry) async {
-        guard !sending.contains(entry.id), let account = accounts.account(entry.accountID) else { return }
+    private func send(_ id: UUID) async {
+        guard !sending.contains(id), let entry = outbox.first(where: { $0.id == id }),
+              let account = accounts.account(entry.accountID) else { return }
         sending.insert(entry.id)
         defer { sending.remove(entry.id) }
         do {
@@ -598,7 +628,7 @@ final class MailStore: ObservableObject {
         Task {
             try? await Task.sleep(for: .seconds(60))
             retryScheduled = false
-            if !outbox.isEmpty { await flushOutbox() }
+            if !outbox.isEmpty || !pendingActions.isEmpty { await flushOutbox() }
         }
     }
 
@@ -608,7 +638,7 @@ final class MailStore: ObservableObject {
         monitor.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
             Task { @MainActor in
-                guard let self, !self.outbox.isEmpty else { return }
+                guard let self, !self.outbox.isEmpty || !self.pendingActions.isEmpty else { return }
                 await self.flushOutbox()
             }
         }
@@ -676,7 +706,9 @@ final class MailStore: ObservableObject {
         let shown = Set(accounts.inboxAccounts.map(\.id))
         let kept = items.filter { failed.contains($0.accountID) && shown.contains($0.accountID) }
         let previews = Dictionary(items.compactMap { i in i.preview.map { (i.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        let queued = queuedItemIDs
         items = (fetched.map { var i = $0; i.preview = previews[i.id]; return i } + kept)
+            .filter { !queued.contains($0.id) }
             .sorted { $0.date > $1.date }
 
         // Husk høyeste UID per konto, så bakgrunnssjekken bare varsler om e-post som kom etterpå
@@ -766,15 +798,15 @@ final class MailStore: ObservableObject {
     }
 
     func archive(_ item: MailItem, quiet: Bool = false) async {
-        await remove(item, quiet: quiet) { try await $0.archive(item.uid, in: item.folder) }
+        await remove(item, quiet: quiet, kind: .archive) { try await $0.archive(item.uid, in: item.folder) }
     }
 
     func trash(_ item: MailItem, quiet: Bool = false) async {
-        await remove(item, quiet: quiet) { try await $0.trash(item.uid, in: item.folder) }
+        await remove(item, quiet: quiet, kind: .trash) { try await $0.trash(item.uid, in: item.folder) }
     }
 
     func move(_ item: MailItem, to folder: String, quiet: Bool = false) async {
-        await remove(item, quiet: quiet) { try await $0.move(item.uid, to: folder, in: item.folder) }
+        await remove(item, quiet: quiet, kind: .move, target: folder) { try await $0.move(item.uid, to: folder, in: item.folder) }
     }
 
     func folders(for accountID: UUID) async -> [String] {
@@ -866,7 +898,44 @@ final class MailStore: ObservableObject {
         }
     }
 
-    private func remove(_ item: MailItem, quiet: Bool = false, _ action: (MailService) async throws -> Void) async {
+    // MARK: Kø for arkiver/slett/flytt uten nett
+
+    @Published private(set) var pendingActions: [PendingAction] = PendingAction.loadAll()
+
+    private func enqueue(_ item: MailItem, _ kind: PendingAction.Kind, target: String?) {
+        guard !pendingActions.contains(where: { $0.itemID == item.id }) else { return }
+        pendingActions.append(PendingAction(itemID: item.id, accountID: item.accountID, uid: item.uid,
+                                            folder: item.folder, kind: kind, target: target))
+        PendingAction.saveAll(pendingActions)
+        scheduleRetry()
+    }
+
+    private func flushActions() async {
+        for action in pendingActions {
+            guard let svc = service(action.accountID) else { continue }
+            do {
+                switch action.kind {
+                case .archive: try await svc.archive(action.uid, in: action.folder)
+                case .trash: try await svc.trash(action.uid, in: action.folder)
+                case .move: try await svc.move(action.uid, to: action.target ?? "INBOX", in: action.folder)
+                }
+                pendingActions.removeAll { $0.id == action.id }
+            } catch {
+                guard let index = pendingActions.firstIndex(where: { $0.id == action.id }) else { continue }
+                pendingActions[index].attempts += 1
+                // Gi opp etter mange forsøk med nett (f.eks. e-posten er allerede flyttet på en annen enhet)
+                if pendingActions[index].attempts >= 30 { pendingActions.remove(at: index) }
+                scheduleRetry()
+            }
+        }
+        PendingAction.saveAll(pendingActions)
+    }
+
+    /// E-post som venter på å bli arkivert/slettet/flyttet skal ikke dukke opp igjen ved oppdatering
+    private var queuedItemIDs: Set<String> { Set(pendingActions.map(\.itemID)) }
+
+    private func remove(_ item: MailItem, quiet: Bool = false, kind: PendingAction.Kind, target: String? = nil,
+                        _ action: (MailService) async throws -> Void) async {
         guard let svc = service(item.accountID) else { return }
         let wasSearchHit = searchResults.contains { $0.id == item.id }
         searchResults.removeAll { $0.id == item.id }
@@ -876,6 +945,9 @@ final class MailStore: ObservableObject {
                 try await action(svc)
                 bodies[item.id] = nil
                 if snoozed[item.id] != nil { unsnooze(removed) }
+            } catch where !Self.needsUser(error) {
+                // Uten nett: e-posten blir borte fra lista nå og flyttes på serveren når nettet er tilbake
+                enqueue(removed, kind, target: target)
             } catch {
                 items.insert(removed, at: min(index, items.count))
                 if !quiet { actionError = Self.describe(error) }
@@ -889,6 +961,8 @@ final class MailStore: ObservableObject {
             do {
                 try await action(svc)
                 bodies[item.id] = nil
+            } catch where !Self.needsUser(error) {
+                enqueue(removed, kind, target: target)
             } catch {
                 folderItems[folder]!.insert(removed, at: min(index, folderItems[folder]!.count))
                 if !quiet { actionError = Self.describe(error) }
@@ -899,6 +973,8 @@ final class MailStore: ObservableObject {
         if wasSearchHit {
             do {
                 try await action(svc)
+            } catch where !Self.needsUser(error) {
+                enqueue(item, kind, target: target)
             } catch {
                 searchResults.append(item)
                 searchResults.sort { $0.date > $1.date }

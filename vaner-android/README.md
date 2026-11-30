@@ -78,3 +78,10 @@ Skissene ligger i Claude Design: «Vaner – habittracker for Elisabeth (Android
   men hun får aldri tilgang til Tors data eller andre apper.
 - Appen sjekker hvert kvarter (WorkManager) og gir varselet «Claude har svart». Prikk på knappen når det finnes uleste svar.
 
+
+## Synk og sikkerhet (0.6.1)
+- **Bare Elisabeth kan sende ønsker til Claude** (Tor 30.11.2026). Bruker-id-ene står i `vaner_oppsett` → `onske_brukere`.
+  Radtilgangen på `vaner_meldinger` og Edge-funksjonen `vaner-agent` slipper bare dem gjennom. Andre Vaner-kontoer kan bruke appen, men ikke chatten.
+- **Lagring uten nett:** Endringer lagres alltid på telefonen først. WorkManager (`SkySynk`) sender dem til kontoen så snart det er nett, også når appen er lukket.
+- **To telefoner:** Har den andre telefonen lagret noe siden sist, slås endringene sammen per vane, per rutine og per dag mot sist felles versjon
+  (`vaner-<id>.grunnlag.json`). Endrer begge telefonene det samme, vinner telefonen som lagrer sist. Ingenting vises for Elisabeth.

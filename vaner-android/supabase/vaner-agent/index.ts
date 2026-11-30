@@ -23,16 +23,25 @@ async function sha256(s: string) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+// Bare kontoene i vaner_oppsett.onske_brukere (Elisabeth) kan sende ønsker som bygges (Tor 30.11.2026).
+async function tillatte(): Promise<string[]> {
+  const { data } = await admin.from("vaner_oppsett").select("verdi").eq("nokkel", "onske_brukere").maybeSingle();
+  try { return JSON.parse(data?.verdi ?? "[]"); } catch { return []; }
+}
+
 async function vanerBruker(id: string) {
   if (!/^[0-9a-f-]{36}$/.test(id ?? "")) return false;
+  if (!(await tillatte()).includes(id)) return false;
   const { data } = await admin.auth.admin.getUserById(id);
   return !!data?.user?.app_metadata?.vaner;
 }
 
 async function ventende() {
+  const ok = await tillatte();
+  if (!ok.length) return [];
   const { data } = await admin.from("vaner_meldinger")
     .select("id, user_id, tekst, oppgave, skjerm, versjon, opprettet, har_bilde")
-    .eq("rolle", "bruker").eq("status", "ny").order("opprettet");
+    .eq("rolle", "bruker").eq("status", "ny").in("user_id", ok).order("opprettet");
   return data ?? [];
 }
 
@@ -83,7 +92,7 @@ Deno.serve(async (req) => {
         return svar(200, { meldinger, traader, ctx_p_vaner: ctx?.tekst ?? "", det_appen_har: besk?.verdi ?? "" });
       }
       case "bilde": {
-        const { data } = await admin.from("vaner_meldinger").select("bilde").eq("id", inn.id).maybeSingle();
+        const { data } = await admin.from("vaner_meldinger").select("bilde").eq("id", inn.id).in("user_id", await tillatte()).maybeSingle();
         return svar(200, { bilde: data?.bilde ?? null });
       }
       case "svar": {

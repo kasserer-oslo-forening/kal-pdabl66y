@@ -66,3 +66,12 @@ create table public.vaner_meldinger (
 );
 -- RLS: les egne; sett inn egne bare med rolle = 'bruker'; oppdater bare kolonnen lest. Funksjonen vaner_marker_lest().
 create table public.vaner_kontoer (user_id uuid primary key references auth.users(id) on delete cascade, epost text not null unique, opprettet timestamptz not null default now());
+
+-- 30.11.2026 (Tor): bare Elisabeths konto kan sende meldinger/ønsker. Lista ligger i vaner_oppsett.onske_brukere.
+create or replace function public.vaner_kan_onske(p_uid uuid)
+ returns boolean language sql stable security definer set search_path to ''
+as $$ select coalesce((select (o.verdi::jsonb) ? p_uid::text from public.vaner_oppsett o where o.nokkel = 'onske_brukere'), false) $$;
+drop policy if exists vaner_meld_ny_egen on public.vaner_meldinger;
+create policy vaner_meld_ny_egen on public.vaner_meldinger for insert to authenticated
+  with check (user_id = (select auth.uid()) and rolle = 'bruker' and status = 'ny' and lest = false
+              and public.vaner_kan_onske((select auth.uid())));

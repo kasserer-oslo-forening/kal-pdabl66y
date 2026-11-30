@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -166,6 +167,7 @@ object Sky {
     fun planleggPush(ctx: Context) {
         if (Konto.id(ctx) == null) return
         settUlagret(ctx, true)
+        SkySynk.planlegg(ctx)
         status.value = "Lagrer …"
         ventende?.cancel()
         ventende = scope.launch { delay(1500); push(ctx) }
@@ -177,17 +179,47 @@ object Sky {
         scope.launch { try { push(ctx) } finally { p.finish() } }
     }
 
-    suspend fun push(ctx: Context): Boolean {
+    /** Siste versjon som både telefonen og kontoen var enige om (grunnlaget for sammenslåing mellom to telefoner). */
+    private fun grunnFil(ctx: Context, id: String) = File(ctx.filesDir, "vaner-$id.grunnlag.json")
+    private fun lesGrunn(ctx: Context, id: String): Data? =
+        grunnFil(ctx, id).takeIf { it.exists() }?.let { f -> runCatching { Lager.fraJson(JSONObject(f.readText())) }.getOrNull() }
+    private fun skrivGrunn(ctx: Context, id: String, d: Data) = runCatching { grunnFil(ctx, id).writeText(Lager.tilJson(d).toString()) }
+
+    /**
+     * Lagrer i kontoen. Har en annen telefon lagret noe siden sist, slås endringene sammen først
+     * (per vane, per rutine og per dag), så ingenting fra noen av telefonene går tapt.
+     * Er det ikke nett, prøver WorkManager igjen av seg selv så snart det er nett.
+     */
+    private val pushLaas = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun push(ctx: Context): Boolean = pushLaas.withLock { pushInne(ctx) }
+
+    private suspend fun pushInne(ctx: Context): Boolean {
         val id = Konto.id(ctx) ?: return false
-        val d = Lager.data.value ?: Lager.last(ctx)
         val t = Konto.token(ctx)
         if (t == null) { status.value = "Ikke lagret i kontoen ennå – venter på nett"; return false }
+        var d = Lager.data.value ?: Lager.last(ctx)
+        val sist = prefs(ctx).getString("sist-$id", null)
+        if (sist != null) {
+            val s0 = http("GET", "/rest/v1/vaner_data?select=data,oppdatert", token = t)
+            if (!s0.ok) { status.value = "Ikke lagret i kontoen ennå – venter på nett"; return false }
+            val rad = runCatching { JSONArray(s0.tekst).getJSONObject(0) }.getOrNull()
+            val serverTid = rad?.optString("oppdatert")
+            if (rad != null && serverTid != null && runCatching { Instant.parse(serverTid).isAfter(Instant.parse(sist)) }.getOrDefault(false)) {
+                val fjern = Lager.fraJson(rad.getJSONObject("data"))
+                val grunn = lesGrunn(ctx, id) ?: fjern
+                d = Flett.flett(grunn, d, fjern)
+                Lager.erstatt(ctx, d)
+                withContext(Dispatchers.Main) { Paminnelser.planleggAlle(ctx) }
+            }
+        }
         val naa = Instant.now().toString()
         val body = JSONObject().put("user_id", id).put("data", Lager.tilJson(d)).put("oppdatert", naa).toString()
         val s = http("POST", "/rest/v1/vaner_data?on_conflict=user_id", body, t, mapOf("Prefer" to "resolution=merge-duplicates,return=minimal"))
         return if (s.ok) {
             settUlagret(ctx, false)
             prefs(ctx).edit().putString("sist-$id", naa).apply()
+            skrivGrunn(ctx, id, d)
             status.value = lagretKl()
             true
         } else { status.value = "Ikke lagret i kontoen ennå – venter på nett"; false }
@@ -209,7 +241,9 @@ object Sky {
         val serverTid = rad.optString("oppdatert")
         val sist = prefs(ctx).getString("sist-$id", null)
         if (sist == null || runCatching { Instant.parse(serverTid).isAfter(Instant.parse(sist)) }.getOrDefault(true)) {
-            Lager.erstatt(ctx, Lager.fraJson(rad.getJSONObject("data")))
+            val fra = Lager.fraJson(rad.getJSONObject("data"))
+            Lager.erstatt(ctx, fra)
+            skrivGrunn(ctx, id, fra)
             prefs(ctx).edit().putString("sist-$id", runCatching { Instant.parse(serverTid).toString() }.getOrDefault(serverTid)).apply()
             withContext(Dispatchers.Main) { Paminnelser.planleggAlle(ctx) }
         }
@@ -265,5 +299,59 @@ object Sky {
         val t = Konto.token(ctx) ?: return
         http("POST", "/rest/v1/rpc/vaner_marker_lest", "{}", t)
         meldinger.value = meldinger.value.map { if (it.fraClaude) it.copy(lest = true) else it }
+    }
+}
+
+
+/** Slår sammen to versjoner av vanene (denne telefonen og kontoen) mot sist felles versjon. */
+object Flett {
+    private fun <T> velg(grunn: T?, lokal: T?, fjern: T?): T? = when {
+        lokal == fjern -> lokal
+        lokal == grunn -> fjern          // bare kontoen (den andre telefonen) har endret
+        fjern == grunn -> lokal          // bare denne telefonen har endret
+        else -> lokal                    // begge har endret det samme: denne telefonen vinner
+    }
+
+    private fun <T> perId(grunn: List<T>, lokal: List<T>, fjern: List<T>, id: (T) -> String): List<T> {
+        val g = grunn.associateBy(id); val l = lokal.associateBy(id); val f = fjern.associateBy(id)
+        val rekkefolge = (lokal.map(id) + fjern.map(id)).distinct()
+        return rekkefolge.mapNotNull { k -> velg(g[k], l[k], f[k]) }
+    }
+
+    fun flett(grunn: Data, lokal: Data, fjern: Data): Data {
+        val vaner = perId(grunn.vaner, lokal.vaner, fjern.vaner) { it.id }
+        val ider = vaner.map { it.id }.toSet()
+        val rutiner = perId(grunn.rutiner, lokal.rutiner, fjern.rutiner) { it.id }
+            .map { r -> r.copy(vaner = r.vaner.filter { it in ider }) }
+        val logg = mutableMapOf<String, Map<java.time.LocalDate, Int>>()
+        for (vid in ider) {
+            val g = grunn.logg[vid] ?: emptyMap(); val l = lokal.logg[vid] ?: emptyMap(); val f = fjern.logg[vid] ?: emptyMap()
+            val dager = mutableMapOf<java.time.LocalDate, Int>()
+            for (dato in (l.keys + f.keys + g.keys)) velg(g[dato], l[dato], f[dato])?.let { dager[dato] = it }
+            if (dager.isNotEmpty()) logg[vid] = dager
+        }
+        return Data(vaner = vaner, logg = logg, rutiner = rutiner)
+    }
+}
+
+/** Sender ulagrede endringer til kontoen så snart det er nett, også når appen er lukket. */
+class SkySynk(ctx: Context, p: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result {
+        val ctx = applicationContext
+        if (Konto.id(ctx) == null) return Result.success()
+        return if (Sky.push(ctx)) Result.success() else Result.retry()
+    }
+
+    companion object {
+        fun planlegg(ctx: Context) {
+            val krav = androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build()
+            val jobb = androidx.work.OneTimeWorkRequestBuilder<SkySynk>()
+                .setConstraints(krav)
+                .setInitialDelay(5, java.util.concurrent.TimeUnit.SECONDS)
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            androidx.work.WorkManager.getInstance(ctx.applicationContext)
+                .enqueueUniqueWork("vaner-synk", androidx.work.ExistingWorkPolicy.KEEP, jobb)
+        }
     }
 }

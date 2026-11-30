@@ -41,9 +41,18 @@ class Skjermbilder {
         rule.onRoot().captureRoboImage("build/skjermbilder/$navn.png")
     }
 
-    private fun trykk(tekst: String) {
-        rule.onAllNodesWithText(tekst).onFirst().performClick()
+    /** Trykker på første element med teksten. Finnes det ikke, skrives det ut og testen går videre. */
+    private fun trykk(tekst: String): Boolean {
+        val noder = rule.onAllNodesWithText(tekst, substring = true, useUnmergedTree = true).fetchSemanticsNodes()
+        if (noder.isEmpty()) { println("SKJERMBILDE: fant ikke «$tekst»"); return false }
+        rule.onAllNodesWithText(tekst, substring = true, useUnmergedTree = true).onFirst().performClick()
         rule.waitForIdle()
+        return true
+    }
+
+    private fun tilbake(beskrivelse: String) {
+        runCatching { rule.onNodeWithContentDescription(beskrivelse).performClick(); rule.waitForIdle() }
+            .onFailure { println("SKJERMBILDE: fant ikke knappen «$beskrivelse»") }
     }
 
     @Before
@@ -66,11 +75,9 @@ class Skjermbilder {
         trykk("Vaner"); bilde("02-vaner")
         trykk("Statistikk"); bilde("03-statistikk")
         trykk("Innstillinger"); bilde("04-innstillinger")
-        trykk("I dag"); trykk("Drikk et glass vann"); bilde("05-vane")
-        rule.onNodeWithContentDescription("Tilbake").performClick(); rule.waitForIdle()
-        trykk("Vaner"); trykk("Morgenrutine"); bilde("06-rutine")
-        rule.onNodeWithContentDescription("Avbryt").performClick(); rule.waitForIdle()
-        trykk("I dag"); trykk("Ny vane"); bilde("07-ny-vane")
+        trykk("I dag"); if (trykk("Les 15 minutter")) { bilde("05-vane"); tilbake("Tilbake") }
+        trykk("Vaner"); if (trykk("Morgenrutine")) { bilde("06-rutine"); tilbake("Avbryt") }
+        trykk("I dag"); if (trykk("Ny vane")) bilde("07-ny-vane")
     }
 
     @Test

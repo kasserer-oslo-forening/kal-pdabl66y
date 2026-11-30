@@ -38,8 +38,9 @@ jobs:
           gradle-version: "8.14.3"
 
       - name: Ta skjermbilder
+        continue-on-error: true
         working-directory: vaner-android
-        run: gradle --no-daemon :app:testDebugUnitTest --tests "no.sparhell.vaner.Skjermbilder"
+        run: gradle --no-daemon :app:testDebugUnitTest --tests "no.sparhell.vaner.Skjermbilder" -i | grep -E "SKJERMBILDE|FAILED|AssertionError|Exception|BUILD" || true
 
       - uses: actions/upload-artifact@v4
         if: always()

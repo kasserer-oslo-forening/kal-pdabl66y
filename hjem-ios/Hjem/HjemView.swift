@@ -1,4 +1,5 @@
 import SwiftUI
+import EventKit
 
 struct HjemView: View {
     @EnvironmentObject var store: Store
@@ -10,18 +11,8 @@ struct HjemView: View {
         NavigationStack {
             Group {
                 if bredde == .regular {
-                    // iPad: tre kolonner, hver sin liste
-                    HStack(alignment: .top, spacing: 0) {
-                        List {
-                            FrakobletSeksjon()
-                            KlokkeSeksjon(stor: true)
-                            VaerSeksjon()
-                            HuskSeksjon()
-                        }
-                        List { BeskjedSeksjon() }
-                        List { ListeSeksjon() }
-                    }
-                    .listStyle(.insetGrouped)
+                    // iPad på veggen: store fliser som leses med et blikk (Tor 30.11.2026, se hjem-ios/DESIGN.md)
+                    VeggView()
                 } else {
                     List {
                         FrakobletSeksjon()
@@ -392,5 +383,307 @@ struct TegningVisning: View {
         .aspectRatio(tegning.w / max(tegning.h, 0.1), contentMode: .fit)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel("Tegning")
+    }
+}
+
+
+// MARK: - Veggen (iPad)
+// Tre kolonner liggende, to stående: klokke og vær · husk i dag og beskjed · kalender og handleliste.
+
+/// Skrift med fast grunnstørrelse som likevel følger Dynamic Type (brukes til de store tallene på veggen).
+private func storSkrift(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+    Font.system(size: UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: size), weight: weight)
+}
+
+struct VeggView: View {
+    @EnvironmentObject var store: Store
+    @StateObject private var kalender = KalenderKilde()
+
+    var body: some View {
+        GeometryReader { g in
+            let liggende = g.size.width > g.size.height
+            VStack(spacing: 14) {
+                if let grunn = store.frakoblet {
+                    Label(grunn, systemImage: "wifi.slash")
+                        .font(.headline)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if liggende {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(spacing: 16) { KlokkeFlis(); VaerFlis() }
+                        VStack(spacing: 16) { HuskFlis(); BeskjedFlis() }
+                        VStack(spacing: 16) { KalenderFlis(kilde: kalender); HandleFlis() }
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(spacing: 16) { KlokkeFlis(); VaerFlis(); KalenderFlis(kilde: kalender) }
+                        VStack(spacing: 16) { HuskFlis(); BeskjedFlis(); HandleFlis() }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+        }
+        .background(Color(.systemGroupedBackground))
+        .dynamicTypeSize(.xxLarge ... .accessibility3)
+        .task { await kalender.last() }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in Task { await kalender.last() } }
+    }
+}
+
+/// Felles flis: rolig, uten skygge, som en widget.
+private struct Flis<Innhold: View>: View {
+    var tittel: String?
+    var ikon: String?
+    var farge: Color = .secondary
+    var bakgrunn: AnyShapeStyle = AnyShapeStyle(Color(.secondarySystemGroupedBackground))
+    @ViewBuilder var innhold: Innhold
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let tittel {
+                Label { Text(tittel.uppercased()) } icon: { if let ikon { Image(systemName: ikon) } }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(farge)
+            }
+            innhold
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(bakgrunn, in: .rect(cornerRadius: 28))
+        .clipped()
+    }
+}
+
+private struct KlokkeFlis: View {
+    var body: some View {
+        Flis {
+            TimelineView(.everyMinute) { ctx in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(ctx.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Dato.norsk))
+                        .font(storSkrift(88, .heavy))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    Text(Dato.overskrift(ctx.date))
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct VaerFlis: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        let natt = store.vaer.flatMap { naa($0) }?.symbol?.hasSuffix("_night") ?? false
+        Flis(tittel: "Været" + (store.sted?.navn.map { " · \($0)" } ?? ""), farge: .white.opacity(0.8),
+             bakgrunn: AnyShapeStyle((natt ? Color.indigo : Color.blue).gradient)) {
+            if store.sted == nil {
+                Text("Velg posisjon i Innstillinger.").foregroundStyle(.white)
+            } else if let v = store.vaer, let n = naa(v) {
+                HStack(spacing: 16) {
+                    Image(systemName: VaerTjeneste.sfSymbol(n.symbol))
+                        .symbolRenderingMode(.multicolor)
+                        .font(storSkrift(72))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(Int(n.temp.rounded()))°").font(storSkrift(76, .light)).monospacedDigit()
+                        Text(VaerTjeneste.navn(n.symbol) + spenn(v)).font(.title3.weight(.medium))
+                    }
+                }
+                .foregroundStyle(.white)
+                .accessibilityElement(children: .combine)
+                if let varsel = varsel(v) {
+                    Label(varsel, systemImage: "umbrella.fill")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.white.opacity(0.18), in: .rect(cornerRadius: 16))
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    ForEach(Array(hvert3(v).enumerated()), id: \.element.id) { i, t in
+                        VStack(spacing: 6) {
+                            Text(i == 0 ? "Nå" : t.tid.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).locale(Dato.norsk)))
+                                .font(.subheadline).opacity(0.8)
+                            Image(systemName: VaerTjeneste.sfSymbol(t.symbol)).symbolRenderingMode(.multicolor).font(.title2)
+                            Text("\(Int(t.temp.rounded()))°").font(.title3.weight(.semibold)).monospacedDigit()
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .foregroundStyle(.white)
+            } else {
+                HStack { ProgressView().tint(.white); Text("Henter været …") }.foregroundStyle(.white)
+            }
+        }
+    }
+
+    private func naa(_ v: Vaer) -> Vaer.Time? { v.timer.first { $0.tid > Date().addingTimeInterval(-3600) } }
+    private func hvert3(_ v: Vaer) -> [Vaer.Time] {
+        let t = v.timer.filter { $0.tid > Date().addingTimeInterval(-3600) }
+        return Array(stride(from: 0, to: min(t.count, 18), by: 3).map { t[$0] })
+    }
+    private func spenn(_ v: Vaer) -> String {
+        let slutt = Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: Date())!
+        let t = v.timer.filter { $0.tid > Date().addingTimeInterval(-3600) && $0.tid <= slutt }.map(\.temp)
+        guard let lo = t.min(), let hi = t.max(), Int(lo.rounded()) != Int(hi.rounded()) else { return "" }
+        return " · \(Int(lo.rounded()))° til \(Int(hi.rounded()))°"
+    }
+    /// Første nedbør de neste 24 timene, som en kort beskjed: «Regn fra kl. 07 i morgen – ta med paraply».
+    private func varsel(_ v: Vaer) -> String? {
+        let naa = Date()
+        guard let f = v.timer.first(where: { $0.tid > naa && $0.tid < naa.addingTimeInterval(24 * 3600) && ($0.nedbor ?? 0) >= 0.3 }) else { return nil }
+        let kode = f.symbol ?? ""
+        let hva = kode.contains("snow") ? "Snø" : kode.contains("sleet") ? "Sludd" : "Regn"
+        let kl = f.tid.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).locale(Dato.norsk))
+        let dag = Calendar.current.isDateInToday(f.tid) ? "" : " i morgen"
+        if f.tid < naa.addingTimeInterval(3600) { return hva + " nå" + (hva == "Regn" ? " – ta med paraply" : "") }
+        return "\(hva) fra kl. \(kl)\(dag)" + (hva == "Regn" ? " – ta med paraply" : "")
+    }
+}
+
+private struct HuskFlis: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let huske = store.liste.filter { $0.liste == "huske" && ($0.frist ?? "9") <= Dato.idag && (!$0.done || ($0.done_at ?? "").hasPrefix(Dato.idag)) }
+            .sorted { a, b in a.done == b.done ? a.created_at < b.created_at : !a.done }
+        Flis(tittel: "Husk i dag", ikon: "checklist") {
+            if huske.isEmpty {
+                Text("Ingenting å huske i dag.").font(.title2).foregroundStyle(.secondary)
+            }
+            ForEach(huske.prefix(8)) { r in
+                ListeRadView(rad: r, visFrist: false).font(.title2.weight(.medium))
+                if r.id != huske.prefix(8).last?.id { Divider() }
+            }
+        }
+    }
+}
+
+private struct BeskjedFlis: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        if let b = store.beskjeder.first {
+            Flis(tittel: "Beskjed fra \(b.fra ?? "?") · \(Dato.naar(b.created_at))", ikon: "heart.fill", farge: .pink,
+                 bakgrunn: AnyShapeStyle(Color.pink.opacity(b.sett_at == nil ? 0.10 : 0.05))) {
+                if let t = b.tekst, !t.isEmpty { Text(t).font(.largeTitle.weight(.semibold)) }
+                if let t = b.tegning, !t.strokes.isEmpty { TegningVisning(tegning: t) }
+                if store.beskjeder.count > 1 {
+                    Text("+ \(store.beskjeder.count - 1) eldre").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .contextMenu {
+                Button(role: .destructive) { Task { await store.fjern(b) } } label: { Label("Fjern", systemImage: "archivebox") }
+            }
+        } else {
+            Flis(tittel: "Beskjeder", ikon: "heart", farge: .pink) {
+                Text("Ingen beskjeder. Trykk på blyanten for å skrive eller tegne en.").font(.title3).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct HandleFlis: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let h = store.liste.filter { $0.liste == "handle" && !$0.done }.sorted { $0.created_at < $1.created_at }
+        Flis(tittel: "Handleliste", ikon: "cart.fill", farge: .green) {
+            if h.isEmpty {
+                Text("Ingenting å handle.").font(.title2).foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(h.prefix(9).map(\.tekst).joined(separator: " · ") + (h.count > 9 ? " …" : ""))
+                        .font(.title2.weight(.medium))
+                    Spacer()
+                    Text("\(h.count)").font(.title.weight(.bold)).foregroundStyle(.green).monospacedDigit()
+                }
+            }
+        }
+    }
+}
+
+// MARK: Kalender (fra kalenderne på iPaden)
+
+struct Hendelse: Identifiable {
+    var id: String
+    var tittel: String
+    var start: Date
+    var slutt: Date
+    var heldag: Bool
+    var farge: Color
+}
+
+@MainActor
+final class KalenderKilde: ObservableObject {
+    @Published var hendelser: [Hendelse] = []
+    @Published var tilgang: Bool?
+    private let es = EKEventStore()
+
+    func last() async {
+        if EKEventStore.authorizationStatus(for: .event) == .notDetermined {
+            _ = try? await es.requestFullAccessToEvents()
+        }
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { tilgang = false; return }
+        tilgang = true
+        let start = Calendar.current.startOfDay(for: Date())
+        let slutt = Calendar.current.date(byAdding: .day, value: 2, to: start)!
+        let pred = es.predicateForEvents(withStart: start, end: slutt, calendars: nil)
+        hendelser = es.events(matching: pred)
+            .filter { $0.endDate > Date() || $0.isAllDay }
+            .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }
+            .map { Hendelse(id: ($0.eventIdentifier ?? UUID().uuidString) + $0.startDate.description, tittel: $0.title ?? "",
+                            start: $0.startDate, slutt: $0.endDate, heldag: $0.isAllDay, farge: Color(cgColor: $0.calendar.cgColor)) }
+    }
+}
+
+private struct KalenderFlis: View {
+    @ObservedObject var kilde: KalenderKilde
+
+    var body: some View {
+        let cal = Calendar.current
+        let idag = kilde.hendelser.filter { cal.isDateInToday($0.start) || ($0.start < Date() && $0.slutt > Date()) }
+        let imorgen = kilde.hendelser.filter { cal.isDateInTomorrow($0.start) }
+        Flis(tittel: "Kalender", ikon: "calendar", farge: .red) {
+            if kilde.tilgang == false {
+                Text("Hjem trenger tilgang til kalenderen.").font(.title3).foregroundStyle(.secondary)
+                Button("Åpne Innstillinger") {
+                    if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                }
+                .buttonStyle(.bordered)
+            } else {
+                dag("I dag", idag, tom: "Ingenting mer i dag.")
+                dag("I morgen", imorgen, tom: "Ingenting i morgen.")
+            }
+        }
+    }
+
+    @ViewBuilder private func dag(_ navn: String, _ h: [Hendelse], tom: String) -> some View {
+        Text(navn).font(.title3.weight(.bold)).padding(.top, 4)
+        if h.isEmpty {
+            Text(tom).font(.title3).foregroundStyle(.secondary)
+        }
+        ForEach(h.prefix(5)) { e in
+            HStack(alignment: .top, spacing: 12) {
+                Text(e.heldag ? "Hele" : e.start.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Dato.norsk)))
+                    .font(.title3.weight(.semibold)).monospacedDigit()
+                    .frame(width: 80, alignment: .trailing)
+                RoundedRectangle(cornerRadius: 2).fill(e.farge).frame(width: 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(e.tittel).font(.title3.weight(.medium)).lineLimit(2)
+                    if !e.heldag {
+                        Text("til " + e.slutt.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Dato.norsk)))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        }
     }
 }

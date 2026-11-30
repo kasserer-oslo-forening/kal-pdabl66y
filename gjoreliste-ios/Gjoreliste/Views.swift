@@ -83,6 +83,7 @@ struct MainView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { HeroView() }
                 Section {
                     HStack {
                         TextField("Noe du må huske?", text: $newText)
@@ -93,7 +94,6 @@ struct MainView: View {
                             .disabled(isEmpty)
                     }
                 }
-                Section { HeroView() }
                 // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se Innstillinger).
                 let todo = store.todoList()
                 listSection(store.settings.tody_samlet ? "Gjøremål og husarbeid" : "Gjøremål", todo, extra: $extra,

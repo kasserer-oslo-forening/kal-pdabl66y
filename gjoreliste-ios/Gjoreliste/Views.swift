@@ -412,7 +412,7 @@ struct DetailView: View {
                 HStack {
                     Text("Score").bold()
                     Spacer()
-                    Text("\(store.score(t))").bold().monospacedDigit()
+                    Text("\(store.score(t)) av 100").bold().monospacedDigit()
                 }
             } header: {
                 Text("Viktighet og score")
@@ -718,7 +718,7 @@ struct ListSettingsSections: View {
         } header: {
             Text("Hvor mye teller")
         } footer: {
-            Text("Scoren er viktighet × 20, pluss frist (opptil 25), Claudes vurdering av hast (opptil 15) og hvor lenge oppgaven har ventet (opptil 20).")
+            Text("Scoren er opptil 100: din viktighet × 10 (opptil 50) og Claudes del (opptil 50) – frist (opptil 20), Claudes vurdering av hast (opptil 20) og hvor lenge oppgaven har ventet (opptil 10).")
         }
     }
 }

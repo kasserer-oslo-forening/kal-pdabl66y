@@ -48,6 +48,7 @@ struct TaskRow: Codable, Identifiable, Hashable {
     var imp: Int?            // Tors viktighet 1–5 (5 viktigst). nil = standard for kilden
     var frist: String?       // ekte frist (ikke planlagt dag)
     var score_juster: [String: Double]?   // Tors justering av scoredelene: 1, 0.5 eller 0
+    var hast: Int?           // Claudes vurdering av hast 0–20
 }
 struct WaitRow: Codable, Identifiable { var id: String; var log: [String]? }
 struct Win: Codable, Identifiable { var id: String; var d: String; var pts: Int? }

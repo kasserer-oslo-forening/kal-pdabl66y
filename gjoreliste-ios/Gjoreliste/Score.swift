@@ -63,24 +63,25 @@ extension Store {
         let i = imp(t)
         parts.append(ScorePart(key: "viktighet", title: "Viktighet \(i)",
                                detail: t.imp != nil ? "Satt av deg." : "Standard for \(kildeNavn(kilde(t)).lowercased()).",
-                               raw: Double(i * 20), weight: 1, adjust: 1))
+                               raw: Double(i * 10), weight: 1, adjust: 1))
         // Frist: ekte frist, eller forfallsdagen for husarbeid.
         if let f = isChore(t) ? dueOf(t) : t.frist {
             let k = Day.diff(f, today)
-            let raw: Double = k <= 0 ? 25 : (k <= 2 ? 15 : (k <= 7 ? 8 : 0))
+            let raw: Double = k <= 0 ? 20 : (k <= 2 ? 14 : (k <= 7 ? 7 : 0))
             let txt = k < 0 ? "Fristen har gått ut." : (k == 0 ? "Frist i dag." : "Frist \(Day.label(f, today: today).lowercased()).")
             parts.append(ScorePart(key: "frist", title: "Frist", detail: txt, raw: raw,
                                    weight: settings.w("frist"), adjust: adj["frist"] ?? 1))
         }
         if !isChore(t) {
-            let raw: Double = t.i == 2 ? 15 : (t.i == 1 ? 5 : 0)
-            let txt = t.i == 2 ? "Jeg mener den haster." : (t.i == 1 ? "Jeg mener den haster litt." : "Jeg mener den ikke haster.")
+            let h = min(20, max(0, t.hast ?? (t.i == 2 ? 15 : (t.i == 1 ? 8 : 0))))
+            let raw = Double(h)
+            let txt = "\(h) av 20. " + (h >= 14 ? "Jeg mener den haster." : (h >= 7 ? "Jeg mener den haster litt." : "Jeg mener den ikke haster."))
             parts.append(ScorePart(key: "hast", title: "Claudes vurdering av hast", detail: txt, raw: raw,
                                    weight: settings.w("hast"), adjust: adj["hast"] ?? 1))
             let start = String((t.created_at ?? today).prefix(10))
             let days = max(0, Day.diff(today, start))
             parts.append(ScorePart(key: "venting", title: "Har ventet", detail: days == 1 ? "1 dag." : "\(days) dager.",
-                                   raw: min(20, Double(days) / 3), weight: settings.w("venting"), adjust: adj["venting"] ?? 1))
+                                   raw: min(10, Double(days) / 2), weight: settings.w("venting"), adjust: adj["venting"] ?? 1))
         }
         return parts
     }

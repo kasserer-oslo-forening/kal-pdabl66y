@@ -48,6 +48,7 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
   4. Var loket på stammen minst 40 min før avgangstiden: Ja/Nei
 
   Appen kontrollerer at alle fire felt stemmer, trykker Send og venter på bekreftelsen fra Forms. Raden viser «Sender …», deretter «✓ Sendt kl. 21:42: 29.11.2026 · 5811 · Lok til stamme · Ja». Går noe galt (for eksempel utlogget fra Microsoft), står det «✗ Ikke sendt: …» med knappen **Åpne**, som viser det utfylte skjemaet slik at du kan trykke Send selv. Bruker samme Microsoft-innlogging som SharePoint-fanen.
+- **Koder og telefonnumre per sted:** Under oppgavene som går til et sted (eller fra det, først i dagsverket), står kodene for stedet som svarte bokser, og telefonnumrene står som ringeknapper. Står ingenting utfylt, kommer lenken «Legg inn koder og telefonnumre for …». Du legger dem inn og endrer dem i arket «Koder og telefonnumre» (via Endre ved stedet, eller ⋯ → Koder og telefonnumre). Ferdige felt finnes for Ål (dørkode), Kongsvinger, Sørli og Hove (toalettkode) og Kristiansand (ekspedisjonsbygget og nøkkelskap; telefon til Skifteren, Ekspedisjonsbygget, indre port, ytre port og TXP Kristiansand). Du kan legge til flere steder og felt, og sveipe for å slette et felt. Alt lagres bare i nøkkelringen på telefonen, aldri i repoet.
 - **Lokboksen** viser når lokparkering sist ble lest («· lest 20:22»), og ↻ ved siden av henter på nytt.
 
 ## Prognose i Tog-fanen («Grønn bølge»)

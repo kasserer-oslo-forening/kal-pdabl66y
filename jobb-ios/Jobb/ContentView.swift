@@ -61,6 +61,9 @@ struct ContentView: View {
         .sheet(isPresented: $store.showAlarms, onDismiss: { store.pushAlarmState() }) { AlarmsSheet() }
         .sheet(item: $store.skjema) { SkjemaSheet(req: $0) }
         .sheet(item: $store.sporvalg) { v in SporSheet(valg: v) { store.setSpor(v, $0) } }
+        .sheet(isPresented: Binding(get: { store.stederFokus != nil }, set: { if !$0 { store.stederFokus = nil } })) {
+            StederSheet(store: store, fokus: store.stederFokus == "" ? nil : store.stederFokus)
+        }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10 * 60))
@@ -113,6 +116,7 @@ struct SitePage: View {
                                 Button { UIApplication.shared.open(url) } label: { Label("Åpne i Safari", systemImage: "safari") }
                             }
                             Button { store.showAlarms = true } label: { Label("Alarmer", systemImage: "alarm") }
+                            Button { store.stederFokus = "" } label: { Label("Koder og telefonnumre", systemImage: "key") }
                             if site == .vognopptak && store.spPdf != nil {
                                 Button { store.atcHidden = false } label: { Label("ATC-tabell", systemImage: "tablecells") }
                             }

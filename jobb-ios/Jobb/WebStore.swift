@@ -23,6 +23,9 @@ final class WebStore: NSObject, ObservableObject {
     var skjemaSender: SkjemaSender?
     @Published var skjemaResult = 0
     @Published var sporvalg: SporValg?
+    /// Koder og telefonnumre per sted (nøkkelringen). `stederFokus` != nil: arket er åpent.
+    @Published var steder: [Sted] = StedLager.load()
+    @Published var stederFokus: String?
     /// SharePoint-fanen viser en PDF (vognopptak): ATC-tabellen vises i et ark under
     @Published var spPdf: URL?
     @Published var atcHidden = false
@@ -224,6 +227,21 @@ final class WebStore: NSObject, ObservableObject {
         for site in [Site.dagsverk, .tog] { views[site]?.evaluateJavaScript(js, in: nil, in: .page, completionHandler: nil) }
     }
 
+    func saveSteder() {
+        StedLager.save(steder)
+        pushSteder()
+    }
+
+    /// Bare steder med noe utfylt sendes til Dagsverk; navnene på tomme steder sendes for «Legg inn»-lenken.
+    func pushSteder() {
+        let list: [[String: Any]] = steder.map { s in
+            ["navn": s.navn, "felt": s.felt.filter { !$0.verdi.trimmingCharacters(in: .whitespaces).isEmpty }.map { ["navn": $0.navn, "type": $0.type, "verdi": $0.verdi] }]
+        }
+        guard let d = try? JSONSerialization.data(withJSONObject: list), let json = String(data: d, encoding: .utf8) else { return }
+        let js = "window.__jobbSetSteder && window.__jobbSetSteder(\(json))"
+        for site in [Site.dagsverk, .tog] { views[site]?.evaluateJavaScript(js, in: nil, in: .page, completionHandler: nil) }
+    }
+
     /// Sporet du valgte i arket: tilbake til Dagsverk-siden.
     func setSpor(_ v: SporValg, _ spor: String) {
         guard let k = try? JSONSerialization.data(withJSONObject: [v.key, v.felt, spor]),
@@ -355,6 +373,7 @@ final class WebStore: NSObject, ObservableObject {
         }
         if let kart = msg["kart"] as? String { showOnMap(kart); return }
         if msg["alarmliste"] != nil { showAlarms = true; return }
+        if let sted = msg["steder"] as? String { stederFokus = sted; return }
         if let d = msg["sporvalg"] as? [String: Any], let key = d["key"] as? String, let felt = d["felt"] as? String {
             sporvalg = SporValg(key: key, felt: felt, valg: d["valg"] as? [String] ?? [], valgt: d["valgt"] as? String ?? "", tittel: d["tittel"] as? String ?? "Velg spor")
             return
@@ -457,6 +476,7 @@ extension WebStore: WKNavigationDelegate, WKUIDelegate {
                     try? await Task.sleep(for: .seconds(delay))
                     if !self.trainInfo.isEmpty { self.pushInfoToTopas() }
                     self.pushAlarmState()
+                    self.pushSteder()
                 }
             }
         }

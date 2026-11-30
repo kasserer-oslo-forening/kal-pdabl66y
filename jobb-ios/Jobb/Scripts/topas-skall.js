@@ -125,7 +125,7 @@
     circs: null, circQ: '', circFilter: 'naa',
     events: null, eventsAt: 0,
     err: '', loading: false,
-    prognose: (() => { try { return localStorage.getItem('jobb-prognose') || 'gronn'; } catch (e) { return 'gronn'; } })(), editTel: null, togMeny: false, togFane: 'sanntid', traffic: {}, // ansattnummer som får nytt telefonnummer nå
+    steder: [], prognose: (() => { try { return localStorage.getItem('jobb-prognose') || 'gronn'; } catch (e) { return 'gronn'; } })(), editTel: null, togMeny: false, togFane: 'sanntid', traffic: {}, // ansattnummer som får nytt telefonnummer nå
   };
 
   // Telefonnumre du selv legger inn. Lagres bare i Safari på denne telefonen.
@@ -258,6 +258,13 @@
   .c-sp { width: 22px; text-align: right; font-size: 13px; color: var(--mut); }
   .c-pl { width: 42px; text-align: right; font-size: 13px; color: var(--mut); }
   .c-ac { width: 42px; text-align: right; font-size: 14px; font-weight: 600; }
+  .stedinfo { margin: 2px 0 6px 60px; padding: 8px 10px; border-radius: 12px; background: var(--surf2); }
+  .sted-top { display: flex; align-items: center; gap: 8px; font-size: 14px; } .sted-top .tk { min-height: 36px; }
+  .sted-koder { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .sk { display: inline-flex; flex-direction: column; padding: 4px 10px; border-radius: 10px; background: #000; color: #fff; border: 1px solid rgba(127,127,127,.35); }
+  .sk span { font-size: 11px; opacity: .7; } .sk b { font-size: 22px; font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  .sted-tlf { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .sted-tlf .tk { min-height: 44px; }
+  .stedlegg { margin: 2px 0 6px 60px; min-height: 44px; padding: 0 10px; font-size: 14px; color: var(--acc); text-align: left; }
   .progbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 4px 8px; } .progbar .chips { margin: 0; }
   .c-dv { width: 28px; text-align: right; font-size: 13px; font-weight: 700; }
   .strike { text-decoration: line-through; }
@@ -686,6 +693,26 @@
   }
 
 
+  // Koder og telefonnumre for stedet (lagt inn av deg i appen, lagret i nøkkelringen på telefonen)
+  window.__jobbSetSteder = (list) => { S.steder = Array.isArray(list) ? list : []; if (host) render(); };
+  const stedNorm = (x) => String(x || '').toLowerCase().replace(/[^a-zæøå]/g, '');
+  function stedFor(name) {
+    const n = stedNorm(name);
+    if (!n) return null;
+    return (S.steder || []).find((s) => { const m = stedNorm(s.navn); return m && (n === m || n.startsWith(m)); }) || null;
+  }
+  function stedInfo(name) {
+    if (!APP) return '';
+    const st = stedFor(name);
+    if (!st) return '';
+    const felt = st.felt || [];
+    if (!felt.length) return `<li><button class="stedlegg" data-act="steder" data-v="${esc(st.navn)}">Legg inn koder og telefonnumre for ${esc(st.navn)} ›</button></li>`;
+    const koder = felt.filter((f) => f.type !== 'tlf').map((f) => `<span class="sk"><span>${esc(f.navn)}</span><b>${esc(f.verdi)}</b></span>`).join('');
+    const tlf = felt.filter((f) => f.type === 'tlf').map((f) => `<a class="tk sm" href="${esc(telHref(f.verdi))}">☎ ${esc(f.navn)}</a>`).join('');
+    return `<li><div class="stedinfo"><div class="sted-top"><b class="grow">${esc(st.navn)}</b><button class="tk sm" data-act="steder" data-v="${esc(st.navn)}" aria-label="Endre koder og telefonnumre for ${esc(st.navn)}">Endre</button></div>
+      ${koder ? `<div class="sted-koder">${koder}</div>` : ''}${tlf ? `<div class="sted-tlf">${tlf}</div>` : ''}</div></li>`;
+  }
+
   function renderTaskList(p, tasks) {
     if (!tasks.length) return '<div class="empty">Ingen oppgaver.</div>';
     let h = '';
@@ -697,6 +724,8 @@
       curIdx = tasks.findIndex((t) => t0 >= new Date(t.startTime).getTime() && t0 < new Date(t.endTime).getTime());
       if (curIdx < 0) curIdx = tasks.findIndex((t) => new Date(t.startTime).getTime() > t0);
     }
+    const stedSett = new Set();
+    const stedOnce = (name) => { const st = stedFor(name); if (!st || stedSett.has(st.navn)) return ''; stedSett.add(st.navn); return stedInfo(name); };
     h += '<ol class="list">' + tasks.map((t, ti) => {
       const st = new Date(t.startTime).getTime(), et = new Date(t.endTime).getTime();
       const isNow = t0 >= st && t0 < et;
@@ -718,10 +747,11 @@
       const after = mine.filter((c) => c.kind !== 'before').map((c) => c.kind === 'after'
         ? personLine(`${PERSON} tar over etter deg på ${esc(c.legEnd || '')}`, c)
         : personLine(`${PERSON}${c.role2 ? ' (' + esc(roleName(c.role2)) + ')' : ''} er også på toget`, c)).join('');
-      return (needsSkjema(t) ? skjemaRow(p, t) : '') + before + `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
+      const stedFør = ti === 0 ? stedOnce(t.startStationName || t.startStation) : '';
+      return stedFør + (needsSkjema(t) ? skjemaRow(p, t) : '') + before + `<li ${ti === curIdx && ti > 2 ? 'data-cur="1"' : ''}><button class="${cls}" ${attrs}>
         <div class="t-time"><b>${hm(t.startTime)}</b><span>${hm(t.endTime)}</span></div>
         <div class="t-main"><b class="${drive ? '' : 'light'}">${esc(taskTitle(t))}</b><span>${esc(taskSub(t))}</span></div>
-        ${live}${isNow ? `<span class="pill">NÅ · ${leftTxt(et - t0)}</span>` : drive ? '<span class="mut" aria-hidden="true">›</span>' : ''}</button></li>` + after;
+        ${live}${isNow ? `<span class="pill">NÅ · ${leftTxt(et - t0)}</span>` : drive ? '<span class="mut" aria-hidden="true">›</span>' : ''}</button></li>` + after + stedOnce(t.endStationName || t.endStation);
     }).join('') + '</ol>';
     // kollegaer som ikke hører til et av dine tog
     const loose = folk.filter((c) => !tasks.some((t) => t.type === 'DRIVING.TRAIN' && trainNo(t.display) === c.train));
@@ -1207,6 +1237,7 @@
     else if (a === 'atc') { S.showAtc = !S.showAtc; render(); }
     else if (a === 'kart') { toApp({ kart: v }); }
     else if (a === 'lokrefresh') { toApp({ lokRefresh: b.dataset.id ? { id: b.dataset.id, date: b.dataset.date } : true }); }
+    else if (a === 'steder') { toApp({ steder: v || '' }); }
     else if (a === 'prognose') { S.prognose = v; try { localStorage.setItem('jobb-prognose', v); } catch (e) { /* privat */ } render(); }
     else if (a === 'sporvalg') {
       toApp({ sporvalg: { key: b.dataset.key, felt: b.dataset.felt, valg: b.dataset.opts.split(','), valgt: b.dataset.val, tittel: b.dataset.title } });

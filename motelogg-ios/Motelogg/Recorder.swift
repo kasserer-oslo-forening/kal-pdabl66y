@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import Observation
+import ActivityKit
 
 // MARK: - Opptak: tar opp i biter (16 kHz mono WAV) og sender hver bit til transkripsjon
 
@@ -55,6 +56,23 @@ final class Recorder {
         clockTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
+        startAktivitet()
+    }
+
+    // MARK: Live Activity (Dynamic Island og låseskjermen)
+    private var aktivitet: Activity<ReferatAktivitet>?
+
+    private func startAktivitet() {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let state = ReferatAktivitet.ContentState(start: Date().addingTimeInterval(-accumulated),
+                                                  tittel: session.title.isEmpty ? "Opptak" : session.title)
+        aktivitet = try? Activity.request(attributes: ReferatAktivitet(), content: .init(state: state, staleDate: nil))
+    }
+
+    private func stoppAktivitet() {
+        guard let a = aktivitet else { return }
+        aktivitet = nil
+        Task { await a.end(nil, dismissalPolicy: .immediate) }
     }
 
     func stop() {
@@ -66,6 +84,7 @@ final class Recorder {
         accumulated = elapsed
         session.dur = elapsed
         runStart = nil
+        stoppAktivitet()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -314,5 +333,15 @@ enum Gemini {
             }
         }
         throw ServiceError(message: last)
+    }
+}
+
+// MARK: - Live Activity mens opptaket går (samme definisjon ligger i ReferatWidget/ReferatWidgets.swift – hold dem like)
+
+struct ReferatAktivitet: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        /// Tidspunktet opptaket ville startet hvis det aldri hadde vært pause, så klokka kan telle selv.
+        var start: Date
+        var tittel: String
     }
 }

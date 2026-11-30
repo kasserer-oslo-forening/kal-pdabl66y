@@ -61,6 +61,10 @@ struct CalEvent: Identifiable, Hashable, Sendable {
 }
 
 /// En hendelse som skal opprettes (fra «+» eller fra et forslag i en e-post).
+// Lagres på telefonen (CalendarStore-hurtigbufferen), så kalenderen vises uten nett
+extension GCalendar: Codable {}
+extension CalEvent: Codable {}
+
 struct EventDraft: Identifiable {
     let id = UUID()
     var title = ""

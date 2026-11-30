@@ -20,3 +20,8 @@ Henter rett fra Google-kalenderne til kontoene som er logget inn (flere Google-k
 | `Shared/` | Data som deles mellom app og widgets |
 
 Bundle-ID-er: `no.sparhell.almanakk` og `no.sparhell.almanakk.widgets`. Google-innloggingen bruker foreløpig Brevs OAuth-klient (Google Cloud-prosjektet brev-516113).
+
+## Uten nett (0.8.3)
+- Kalenderne og alle hendelser som er hentet, lagres på telefonen (`almanakk-cache.json`) og vises med en gang appen åpnes, også uten nett.
+- Når nettet er der, erstattes det lagrede for hver kalender og periode som hentes på nytt (slettede hendelser forsvinner). Dra ned for å oppdatere tømmer ikke kalenderen først.
+- Kalendere fra kontoer som er fjernet, ryddes bort.

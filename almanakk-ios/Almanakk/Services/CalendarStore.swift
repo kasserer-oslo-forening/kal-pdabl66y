@@ -40,6 +40,38 @@ final class CalendarStore: ObservableObject {
             }
             .store(in: &bag)
         WidgetBridge.shared.calendar = self
+        // Vis det som sist ble hentet med en gang, også uten nett (fra 30.11.2026)
+        if let c = Self.lesCache() {
+            calendars = c.calendars
+            for e in c.events { allEvents[e.id] = e }
+            rebuild()
+        }
+    }
+
+    // MARK: Hurtigbuffer på disk
+
+    private struct Cache: Codable, Sendable { var calendars: [GCalendar]; var events: [CalEvent]; var saved: Date }
+
+    nonisolated private static var cacheURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("almanakk-cache.json")
+    }
+
+    nonisolated private static func lesCache() -> Cache? {
+        guard let d = try? Data(contentsOf: cacheURL) else { return nil }
+        return try? JSONDecoder().decode(Cache.self, from: d)
+    }
+
+    private var lagreOppgave: Task<Void, Never>?
+    private func lagreCache() {
+        lagreOppgave?.cancel()
+        let c = Cache(calendars: calendars, events: Array(allEvents.values), saved: Date())
+        lagreOppgave = Task.detached(priority: .utility) {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, let d = try? JSONEncoder().encode(c) else { return }
+            try? d.write(to: Self.cacheURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
     }
 
     var googleAccounts: [Account] { accounts.accounts.filter(\.usesGoogleLogin) }
@@ -152,6 +184,7 @@ final class CalendarStore: ObservableObject {
 
     func loadCalendars() async {
         var result: [GCalendar] = []
+        var allOK = true
         for account in googleAccounts {
             do {
                 result += try await GoogleCalendarAPI.calendars(for: account.id)
@@ -159,11 +192,19 @@ final class CalendarStore: ObservableObject {
             } catch CalendarAPIError.needsCalendarAccess {
                 needsAccess.insert(account.id)
             } catch {
-                self.error = ErrorText.describe(error)
+                // Uten nett: behold kalenderne vi hadde for denne kontoen
+                result += calendars.filter { $0.accountID == account.id }
+                allOK = false
+                if !(error is URLError) { self.error = ErrorText.describe(error) }
             }
         }
         calendars = result
-        calendarsLoaded = true
+        calendarsLoaded = allOK
+        if allOK {
+            // Hendelser fra kalendere som ikke finnes lenger (konto fjernet), fjernes fra hurtigbufferen
+            let keys = Set(result.map(\.id))
+            allEvents = allEvents.filter { keys.contains($0.value.calendarKey) }
+        }
     }
 
     /// Sørger for at måneden før, denne og to fram er hentet.
@@ -186,12 +227,14 @@ final class CalendarStore: ObservableObject {
         let to = CalendarMath.add(.month, 1, to: last)
         let list = calendars
         var failed = false
-        await withTaskGroup(of: [CalEvent]?.self) { group in
+        await withTaskGroup(of: (String, [CalEvent]?).self) { group in
             for c in list {
-                group.addTask { try? await GoogleCalendarAPI.events(in: c, from: from, to: to) }
+                group.addTask { (c.id, try? await GoogleCalendarAPI.events(in: c, from: from, to: to)) }
             }
-            for await events in group {
+            for await (key, events) in group {
                 if let events {
+                    // Erstatt det som lå lagret for denne kalenderen i perioden (fjerner slettede hendelser)
+                    allEvents = allEvents.filter { $0.value.calendarKey != key || $0.value.end <= from || $0.value.start >= to }
                     for e in events { allEvents[e.id] = e }
                 } else {
                     failed = true
@@ -207,8 +250,8 @@ final class CalendarStore: ObservableObject {
 
     /// Hent alt på nytt (dra ned for å oppdatere)
     func reload(around month: Date) async {
+        // Det som vises, blir stående til det nye er hentet (og hvis det er uten nett)
         loadedMonths = []
-        allEvents = [:]
         masterCache = [:]
         calendarsLoaded = false
         await ensureLoaded(around: month)
@@ -217,7 +260,6 @@ final class CalendarStore: ObservableObject {
     /// Hent på nytt etter endringer i en serie (forekomstene kan ha endret seg)
     private func reloadEvents() async {
         loadedMonths = []
-        allEvents = [:]
         masterCache = [:]
         await ensureLoaded(around: lastMonth)
     }
@@ -396,6 +438,7 @@ final class CalendarStore: ObservableObject {
             map[key]?.sort { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
         }
         byDay = map
+        lagreCache()
         WidgetBridge.shared.scheduleWrite()
         if settings.eventAlerts { Task { await scheduleAlerts() } }
     }

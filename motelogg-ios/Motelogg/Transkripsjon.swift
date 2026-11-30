@@ -1,5 +1,7 @@
 import Foundation
 import Network
+import BackgroundTasks
+import UIKit
 import Observation
 import Security
 
@@ -87,6 +89,56 @@ final class Transkripsjon {
         jobber.append(Jobb(opptak: opptak, fil: relativ, at: at))
         lagre()
         start()
+        planleggBakgrunn()
+    }
+
+    // MARK: I bakgrunnen (BGProcessingTask, 01.12.2026)
+    // Opptaket går alltid i bakgrunnen (lydmodus). Når opptaket er stoppet og appen ikke er åpen, gjør iOS ferdig
+    // transkripsjonen med en bakgrunnsjobb så snart det er nett, også om appen er lukket.
+
+    static let bakgrunnsId = "no.sparhell.motelogg.transkriber"
+
+    /// Må kalles mens appen starter (før den er ferdig startet)
+    nonisolated static func registrerBakgrunn() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: bakgrunnsId, using: nil) { task in
+            guard let task = task as? BGProcessingTask else { return }
+            let arbeid = Task { @MainActor in
+                await Transkripsjon.shared.jobbIBakgrunn()
+                Transkripsjon.shared.planleggBakgrunn()
+                task.setTaskCompleted(success: Transkripsjon.shared.ventendeTotalt == 0)
+            }
+            task.expirationHandler = { arbeid.cancel() }
+        }
+    }
+
+    var ventendeTotalt: Int { jobber.filter { $0.stopp != true }.count }
+
+    /// Ber iOS om en bakgrunnsjobb når noe venter (krever nett, ikke strøm)
+    func planleggBakgrunn() {
+        guard ventendeTotalt > 0 else { return }
+        let r = BGProcessingTaskRequest(identifier: Self.bakgrunnsId)
+        r.requiresNetworkConnectivity = true
+        r.requiresExternalPower = false
+        try? BGTaskScheduler.shared.submit(r)
+    }
+
+    func jobbIBakgrunn() async {
+        start()
+        while ventendeTotalt > 0 && !Task.isCancelled {
+            if !arbeider { await jobb() } else { try? await Task.sleep(for: .seconds(1)) }
+        }
+    }
+
+    /// Når appen legges ned: be om litt ekstra tid til å gjøre ferdig, og planlegg resten
+    func iBakgrunnen() {
+        planleggBakgrunn()
+        guard ventendeTotalt > 0 else { return }
+        var id: UIBackgroundTaskIdentifier = .invalid
+        id = UIApplication.shared.beginBackgroundTask(withName: "Transkriber") { UIApplication.shared.endBackgroundTask(id) }
+        Task {
+            await jobbIBakgrunn()
+            UIApplication.shared.endBackgroundTask(id)
+        }
     }
 
     /// Transkriberer hele opptaket på nytt fra lyden som er lagret.
@@ -119,7 +171,7 @@ final class Transkripsjon {
         arbeider = true
         defer { arbeider = false }
         var pause: Double = 5
-        while let j = jobber.first(where: { $0.stopp != true }) {
+        while !Task.isCancelled, let j = jobber.first(where: { $0.stopp != true }) {
             let url = Self.lydmappe.appendingPathComponent(j.fil)
             guard let data = try? Data(contentsOf: url) else {
                 jobber.removeAll { $0.id == j.id }; lagre(); continue

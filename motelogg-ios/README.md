@@ -32,3 +32,8 @@ Med gratis Apple-ID må appen installeres på nytt fra Xcode hver 7. dag. Møten
 - Feil som ikke skyldes nett (f.eks. nøkkelen mangler) stopper ikke opptaket: biten merkes, lyden beholdes, og den prøves igjen når nøkkelen legges inn eller etter 10 minutter.
 - Lyden beholdes i 30 dager etter at den er transkribert. «Transkriber på nytt» i et lagret opptak sender hele lyden til Gemini igjen.
 - Gemini-nøkkelen ligger nå i nøkkelringen på telefonen (flyttes automatisk fra de gamle innstillingene). Den deles fortsatt via `referat_settings` når du er logget inn.
+
+## Transkripsjon i bakgrunnen (1.2)
+- Opptaket går alltid i bakgrunnen og med låst skjerm (lydmodus), og teksten kommer underveis.
+- Når opptaket er stoppet og appen legges ned eller lukkes, gjør iOS ferdig transkripsjonen med en bakgrunnsjobb (`BGProcessingTask`, `no.sparhell.motelogg.transkriber`) så snart det er nett. Appen ber også om litt ekstra tid rett etter at den legges ned.
+- iOS bestemmer selv når bakgrunnsjobben kjører (oftest innen noen minutter når telefonen har nett). Åpner du appen, fortsetter det med en gang.

@@ -4,6 +4,9 @@ import Observation
 @main
 struct MoteloggApp: App {
     @State private var store = SessionStore()
+    @Environment(\.scenePhase) private var fase
+
+    init() { Transkripsjon.registrerBakgrunn() }
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +18,7 @@ struct MoteloggApp: App {
                     Transkripsjon.shared.store = store
                     Transkripsjon.shared.start()
                 }
+                .onChange(of: fase) { _, ny in if ny == .background { Transkripsjon.shared.iBakgrunnen() } }
                 .onOpenURL { url in
                     if url.host == "record" { LaunchAction.shared.startRequested = true }
                 }

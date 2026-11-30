@@ -49,6 +49,13 @@ fun ListeRad(j: JSONObject) = ListeRad(
     createdAt = j.getString("created_at"),
 )
 
+fun ListeRad.tilJson(): JSONObject = JSONObject().put("id", id).put("liste", liste).put("tekst", tekst)
+    .put("frist", frist ?: JSONObject.NULL).put("done", done).put("done_at", doneAt ?: JSONObject.NULL).put("created_at", createdAt)
+
+fun Beskjed.tilJson(): JSONObject = JSONObject().put("id", id).put("fra", fra ?: JSONObject.NULL).put("til", til ?: JSONObject.NULL)
+    .put("tekst", tekst ?: JSONObject.NULL).put("tegning", tegning?.tilJson() ?: JSONObject.NULL)
+    .put("sett_at", settAt ?: JSONObject.NULL).put("arkivert", false).put("created_at", createdAt)
+
 fun Beskjed(j: JSONObject) = Beskjed(
     id = j.getString("id"),
     fra = j.str("fra"),

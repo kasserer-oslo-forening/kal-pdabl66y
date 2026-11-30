@@ -15,6 +15,7 @@ struct ListeRad: Codable, Identifiable, Equatable {
 }
 
 struct NyListeRad: Encodable {
+    var id: String = UUID().uuidString.lowercased()
     var liste: String
     var tekst: String
     var frist: String?
@@ -47,6 +48,7 @@ struct Beskjed: Codable, Identifiable, Equatable {
 }
 
 struct NyBeskjed: Encodable {
+    var id: String = UUID().uuidString.lowercased()
     var fra: String
     var til: String
     var tekst: String?
@@ -173,4 +175,41 @@ extension UIColor {
         let f = { (x: CGFloat) in Int((min(max(x, 0), 1) * 255).rounded()) }
         return String(format: "#%02x%02x%02x", f(r), f(g), f(b))
     }
+}
+
+
+// MARK: - Uten nett (30.11.2026)
+
+/// En endring som ikke har nådd databasen ennå. Lagres på enheten og sendes når nettet er tilbake.
+struct VentendeEndring: Codable, Identifiable {
+    enum Art: String, Codable { case settInn, oppdater, slett }
+    var id = UUID()
+    var art: Art
+    var tabell: String
+    var radId: String
+    /// JSON-felter (for settInn og oppdater)
+    var felter: Data?
+}
+
+/// Siste kjente data, så appen kan vises uten nett.
+struct HjemCache: Codable {
+    var liste: [ListeRad]
+    var beskjeder: [Beskjed]
+    var sted: Sted?
+    var oppdatert: Date
+    var ventende: [VentendeEndring]
+
+    private static var fil: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("hjem-cache.json")
+    }
+    static func les() -> HjemCache? {
+        guard let d = try? Data(contentsOf: fil) else { return nil }
+        return try? JSONDecoder().decode(HjemCache.self, from: d)
+    }
+    func skriv() {
+        if let d = try? JSONEncoder().encode(self) { try? d.write(to: Self.fil, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+    }
+    static func slett() { try? FileManager.default.removeItem(at: fil) }
 }

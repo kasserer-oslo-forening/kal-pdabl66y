@@ -13,6 +13,7 @@ struct HjemView: View {
                     // iPad: tre kolonner, hver sin liste
                     HStack(alignment: .top, spacing: 0) {
                         List {
+                            FrakobletSeksjon()
                             KlokkeSeksjon(stor: true)
                             VaerSeksjon()
                             HuskSeksjon()
@@ -23,6 +24,7 @@ struct HjemView: View {
                     .listStyle(.insetGrouped)
                 } else {
                     List {
+                        FrakobletSeksjon()
                         VaerSeksjon()
                         HuskSeksjon()
                         BeskjedSeksjon()
@@ -41,6 +43,40 @@ struct HjemView: View {
             }
             .sheet(isPresented: $visTegn) { TegneView().environmentObject(store) }
             .sheet(isPresented: $visInnst) { InnstillingerView().environmentObject(store) }
+        }
+    }
+}
+
+// MARK: - Uten nett
+
+/// Vises øverst når siste henting feilet: hvor gamle dataene er, og om noe venter på å bli sendt.
+struct FrakobletSeksjon: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        if let grunn = store.frakoblet {
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(grunn).font(.headline)
+                        Group {
+                            if let t = store.oppdatert {
+                                Text("Viser det som var oppdatert \(t.formatted(.relative(presentation: .named).locale(Dato.norsk))).")
+                            } else {
+                                Text("Har ikke hentet noe ennå.")
+                            }
+                            if !store.ventende.isEmpty {
+                                Text(store.ventende.count == 1 ? "1 endring sendes når nettet er tilbake." : "\(store.ventende.count) endringer sendes når nettet er tilbake.")
+                            }
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "wifi.slash").foregroundStyle(.orange)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
     }
 }

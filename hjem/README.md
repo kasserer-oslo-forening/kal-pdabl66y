@@ -15,3 +15,7 @@ Klokke, Været, Husk i dag, Handleliste, Huskeliste, Beskjeder (tekst og tegning
 - Sparing: RPC `hjem_sparing(uker)` – bare åpne sparekontoer fra budsjett-skjemaet, med ukentlig historikk.
 - Gjøremål: `tasks` med prosjekt `hjem` og frist i dag, pluss oppgaver festet i `festede_oppgaver.ids`. Avkrysning setter `done` i gjørelista.
 - Edge-funksjonen `hjem` (kode i `supabase/hjem-funksjon.ts`): Home Assistant (`HA_URL`, `HA_TOKEN`), julegavearket via Apps Script (`JULEGAVE_URL`, `JULEGAVE_TOKEN`) og iCloud-album. Nøklene ligger bare i Supabase-secrets.
+
+## Uten nett og sikkerhet (30.11.2026)
+- Siden kan åpnes uten nett (`sw.js` lagrer siste versjon av siden). Siste kjente data ligger i nettleseren og vises med «Uten nett – viser det som var oppdatert kl. …».
+- supabase-js ligger i `vendor/` med fast versjon og SRI-sjekk, i stedet for å hentes fra jsDelivr.

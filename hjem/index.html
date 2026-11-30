@@ -226,7 +226,7 @@ body.eink .flis.bilde img{filter:grayscale(1) contrast(1.2)}
 </div>
 <div class="status" id="status" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="vendor/supabase-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"></script>
 <script>
 const SB_URL="https://oqdjxiokzjepznvhbvkn.supabase.co", SB_KEY="sb_publishable_PxQBW9-6M1Xm3YKiSWI6ow_1XNsT0YH";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -278,6 +278,14 @@ const nyId=t=>t+"-"+Math.random().toString(36).slice(2,7);
 const lagFliser=std=>std.map(([t,w,h])=>({id:nyId(t),t,w,h,cfg:{}}));
 
 const D={liste:[],beskjed:[],innst:null,oppgaver:[],sparing:null,ha:null,jul:null,album:{}};
+/* Uten nett: siste kjente data ligger i nettleseren og vises med tidspunkt (30.11.2026). */
+let SIST_OK=0;
+function lagreCache(){SIST_OK=Date.now();LS.set("cache",{t:SIST_OK,d:{liste:D.liste,beskjed:D.beskjed,innst:D.innst,oppgaver:D.oppgaver,sparing:D.sparing,ha:D.ha&&!D.ha.feil?D.ha:null,jul:D.jul&&!D.jul.feil?D.jul:null}})}
+function lesCache(){const c=LS.get("cache",null);if(!c||!c.d)return false;Object.keys(c.d).forEach(k=>{if(c.d[k]!=null)D[k]=c.d[k]});SIST_OK=c.t||0;return true}
+function klokkeslett(t){const d=new Date(t);return d.toLocaleDateString("nb-NO")===new Date().toLocaleDateString("nb-NO")?d.toLocaleTimeString("nb-NO",{hour:"2-digit",minute:"2-digit"}):d.toLocaleString("nb-NO",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
+function utenNett(e){const m=navigator.onLine===false?"Uten nett":"Får ikke kontakt";status(m+(SIST_OK?" – viser det som var oppdatert kl. "+klokkeslett(SIST_OK):"")+(e&&navigator.onLine!==false?" ("+(e.message||e)+")":""))}
+window.addEventListener("online",()=>{status("Nettet er tilbake – henter …",3000);lastAlt()});
+window.addEventListener("offline",()=>utenNett());
 let STR="stor";   // "stor" (iPad, PC, vegg) eller "liten" (telefon)
 let KOL=6;
 let FLISER=[];
@@ -331,8 +339,9 @@ async function lastAlt(){
     await Promise.all(ekstra);
     if(harType("vaer")||harType("vaermal"))hentVaer();
     if(!redigerer)oppdaterAlle();
+    lagreCache();
     status();
-  }catch(e){status("Får ikke kontakt: "+(e.message||e))}
+  }catch(e){utenNett(e)}
 }
 const vent={};
 function lastSenere(t){clearTimeout(vent[t]);vent[t]=setTimeout(async()=>{try{
@@ -909,7 +918,7 @@ $("innstknapp").onclick=()=>{
     bg.querySelector("#ipos").onclick=()=>{settPosisjon();lukk()};
     bg.querySelector("#inull").onclick=()=>{FLISER=lagFliser(STR==="liten"?STANDARD_LITEN:STANDARD_STOR);lagreLayout();tegnRute();lastAlt();lukk()};
     sb.auth.getUser().then(({data})=>{const el=bg.querySelector("#ikonto");if(el&&data.user)el.textContent=data.user.email});
-    bg.querySelector("#iut").onclick=async()=>{await sb.auth.signOut();location.reload()};
+    bg.querySelector("#iut").onclick=async()=>{try{localStorage.removeItem("hjem-cache")}catch(e){}await sb.auth.signOut();location.reload()};
   });
 };
 
@@ -923,7 +932,9 @@ let startet=false;
 async function start(){
   $("loginform").hidden=true;$("app").hidden=false;
   brukModus();maal();tittel();
-  await Promise.all([lastListe(),lastBeskjed(),lastInnst()]).catch(e=>status("Får ikke kontakt: "+(e.message||e)));
+  const hadde=lesCache();
+  if(hadde){lesLayout();tegnRute()}
+  await Promise.all([lastListe(),lastBeskjed(),lastInnst()]).catch(e=>utenNett(e));
   lesLayout();tegnRute();
   await lastAlt();
   const ch=sb.channel("hjem");
@@ -934,6 +945,7 @@ async function start(){
   setInterval(async()=>{if(FLISER.some(f=>HA_TYPER.includes(f.t))&&!redigerer&&D.ha&&!D.ha.ikkeOppsatt){await lastHA();oppdater(HA_TYPER)}},15e3);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){holdVaaken();lastAlt()}});
 }
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 sb.auth.onAuthStateChange((ev,s)=>{if(s&&!startet){startet=true;start()}});
 sb.auth.getSession().then(({data})=>{if(data.session&&!startet){startet=true;start()}else if(!data.session)$("loginform").hidden=false});
 </script>

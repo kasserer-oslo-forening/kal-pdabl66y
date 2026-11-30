@@ -150,17 +150,18 @@ fun HovedSkjerm(m: HjemModell) {
             val innhold = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             if (maxWidth >= 840.dp) {
                 Row(Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.weight(1f), contentPadding = innhold) { klokke(m); vaer(m); husk(m) }
+                    LazyColumn(Modifier.weight(1f), contentPadding = innhold) { frakoblet(m); klokke(m); vaer(m); husk(m) }
                     LazyColumn(Modifier.weight(1f), contentPadding = innhold) { beskjeder(m) }
                     LazyColumn(Modifier.weight(1f).imePadding(), contentPadding = innhold) { lister(m) }
                 }
             } else if (maxWidth >= 600.dp) {
                 Row(Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.weight(1f), contentPadding = innhold) { if (m.erVegg) klokke(m); vaer(m); husk(m); beskjeder(m) }
+                    LazyColumn(Modifier.weight(1f), contentPadding = innhold) { frakoblet(m); if (m.erVegg) klokke(m); vaer(m); husk(m); beskjeder(m) }
                     LazyColumn(Modifier.weight(1f).imePadding(), contentPadding = innhold) { lister(m) }
                 }
             } else {
                 LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = innhold) {
+                    frakoblet(m)
                     if (m.erVegg) klokke(m)
                     vaer(m); husk(m); beskjeder(m); lister(m)
                 }
@@ -184,6 +185,25 @@ private fun LazyListScope.seksjon(tittel: String, m: HjemModell, innhold: @Compo
             border = if (m.erEink) CardDefaults.outlinedCardBorder() else null,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         ) { Column(Modifier.padding(vertical = 4.dp)) { innhold() } }
+    }
+}
+
+/** Vises øverst når siste henting feilet: hvor gamle dataene er, og om noe venter på å bli sendt. */
+private fun LazyListScope.frakoblet(m: HjemModell) {
+    val grunn = m.frakoblet ?: return
+    item(key = "frakoblet") {
+        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(grunn, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                val tid = if (m.oppdatert > 0) java.time.Instant.ofEpochMilli(m.oppdatert).atZone(ZoneId.systemDefault())
+                    .format(java.time.format.DateTimeFormatter.ofPattern("d. MMM 'kl.' HH:mm", java.util.Locale.forLanguageTag("nb"))) else null
+                Text(if (tid != null) "Viser det som var oppdatert $tid." else "Har ikke hentet noe ennå.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                if (m.antallVentende > 0) Text(
+                    if (m.antallVentende == 1) "1 endring sendes når nettet er tilbake." else "${m.antallVentende} endringer sendes når nettet er tilbake.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
     }
 }
 

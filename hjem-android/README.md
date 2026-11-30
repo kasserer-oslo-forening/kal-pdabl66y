@@ -11,3 +11,8 @@ Samme data og strekformat for tegninger som iPhone-appen og nettsiden.
   Samme nøkkel må brukes hver gang, ellers må appen avinstalleres før oppdatering. Nøkkelen ligger aldri i repoet.
 - Posisjonen for været settes fra iPhone-appen eller nettsiden.
 - Hemmelighetene ble lagt inn 29.11.2026.
+
+## Uten nett (0.2)
+- Siste lister, beskjeder og posisjon ligger på enheten. Endringer uten nett legges i en kø som sendes når nettet er tilbake.
+- Kortet «Uten nett» øverst viser hvor gamle dataene er og hvor mange endringer som venter.
+- `allowBackup` er slått av, så innloggingen ikke følger med i Androids sikkerhetskopi.

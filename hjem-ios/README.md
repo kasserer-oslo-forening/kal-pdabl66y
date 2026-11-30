@@ -10,3 +10,8 @@ Native SwiftUI-app for hjem-huben. Samme data som nettsiden `hjem/` (Supabase-ta
 - Henter nytt hvert 20. sekund mens appen er åpen
 
 Appen er laget i App Store Connect under navnet «bumhjem» (29.11.2026). På hjemskjermen heter den «Hjem».
+
+## Uten nett (0.2)
+- Siste lister, beskjeder og posisjon lagres på enheten (`hjem-cache.json`) og vises med en gang appen åpnes.
+- Nye ting, avkrysninger, sletting og beskjeder lagres først på enheten og legges i en kø som sendes når nettet er tilbake (hver gang appen henter, hvert 20. sekund).
+- Feiler hentingen, vises raden «Uten nett» / «Får ikke kontakt» øverst med hvor gamle dataene er og hvor mange endringer som venter.

@@ -86,6 +86,37 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
 
+      # Widgeten (no.sparhell.jobb.widgets) må finnes hos Apple før skysigneringen kan lage profil til den
+      - name: Registrer bundle-ID-en til widgeten hos Apple
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet --user pyjwt cryptography || true
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          nokkel = open(os.environ["KEY_PATH"]).read()
+          token = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600,
+                              "aud": "appstoreconnect-v1"}, nokkel, algorithm="ES256",
+                             headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+          def kall(metode, sti, data=None):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + sti, method=metode,
+                                           data=json.dumps(data).encode() if data else None,
+                                           headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+              with urllib.request.urlopen(req) as r:
+                  return json.load(r)
+          bid = "no.sparhell.jobb.widgets"
+          funnet = kall("GET", "/v1/bundleIds?filter[identifier]=" + bid)["data"]
+          if any(b["attributes"]["identifier"] == bid for b in funnet):
+              print("Finnes allerede:", bid)
+          else:
+              try:
+                  kall("POST", "/v1/bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": bid, "name": "Jobb Widgets", "platform": "IOS"}}})
+                  print("Registrerte:", bid)
+              except urllib.error.HTTPError as e:
+                  print("::warning::Klarte ikke å registrere:", e.code, e.read().decode()[:500])
+          PY
+
       - name: Rydd gamle utviklersertifikater (bare når det trengs)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -123,6 +154,10 @@ jobs:
       - name: Legg rettighetene (delt nøkkelring) inn i arkivet
         run: |
           APP="$ARCHIVE/Products/Applications/Jobb.app"
+          # Widgeten (JobbWidgets) leser fra den samme delte nøkkelringen, og signeres først
+          if [ -d "$APP/PlugIns/JobbWidgets.appex" ]; then
+            codesign --force --sign - --generate-entitlement-der --entitlements jobb-ios/JobbWidgets.entitlements "$APP/PlugIns/JobbWidgets.appex"
+          fi
           codesign --force --sign - --generate-entitlement-der --entitlements jobb-ios/Jobb.entitlements "$APP"
           codesign -d --entitlements - "$APP" 2>&1 | grep -A2 keychain-access-groups
 

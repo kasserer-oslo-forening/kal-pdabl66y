@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import Security
 
 // MARK: - Felles med appen (samme definisjon ligger i Jobb/Briefing.swift – hold dem like)
 
@@ -15,12 +16,33 @@ struct JobbWidgetTog: Codable, Equatable {
 
 struct JobbWidgetData: Codable, Equatable {
     var tog: [JobbWidgetTog] = []
-    static let gruppe = "group.no.sparhell.jobb"
-    static let nokkel = "widget"
     static func les() -> JobbWidgetData {
-        guard let d = UserDefaults(suiteName: gruppe)?.data(forKey: nokkel),
+        guard let d = JobbWidgetLager.les(),
               let v = try? JSONDecoder().decode(JobbWidgetData.self, from: d) else { return JobbWidgetData() }
         return v
+    }
+}
+
+/// Lagres i den delte nøkkelringen (samme gruppe som Almanakk bruker), ikke i en app-gruppe:
+/// Jobb signeres i skyen ved opplasting, og det tåler ikke app-grupper (Tor 1.12.2026).
+enum JobbWidgetLager {
+    static let gruppe = "58JTXHRBED.no.sparhell.almanakk.shared"
+    static let konto = "jobb.widget"
+    private static var sok: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "no.sparhell.jobb.widget",
+         kSecAttrAccount as String: konto, kSecAttrAccessGroup as String: gruppe]
+    }
+    static func les() -> Data? {
+        var q = sok; q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var r: AnyObject?
+        return SecItemCopyMatching(q as CFDictionary, &r) == errSecSuccess ? r as? Data : nil
+    }
+    static func skriv(_ d: Data) {
+        let st = SecItemUpdate(sok as CFDictionary, [kSecValueData as String: d] as CFDictionary)
+        if st == errSecItemNotFound {
+            var q = sok; q[kSecValueData as String] = d; q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            SecItemAdd(q as CFDictionary, nil)
+        }
     }
 }
 

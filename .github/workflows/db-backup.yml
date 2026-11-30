@@ -1,0 +1,86 @@
+# Kryptert sikkerhetskopi av databasen utenfor Supabase (Tor 01.12.2026).
+#
+# Hver natt kl. 04:23 (norsk vintertid) tas en pg_dump av skjemaene public, budsjett og auth i Supabase-prosjektet
+# «gjoreliste». Dumpen krypteres med AES-256 (gpg, passfrase) før den forlater byggemaskinen, og lagres som
+# artefakt i GitHub i 30 dager. Uten passfrasen kan ingen lese den, heller ikke GitHub.
+#
+# Hemmeligheter (Settings → Secrets and variables → Actions), lagt inn av Tor:
+#   SUPABASE_DB_URL     Tilkoblingsstrengen fra Supabase → Connect → «Session pooler» (med passordet til databasen)
+#   BACKUP_PASSPHRASE   En lang passfrase. Ta vare på den et annet sted (passordhåndtereren) – uten den kan ingen kopi leses
+# Senere, når serveren finnes (valgfritt):
+#   BACKUP_RCLONE_CONF  rclone-oppsett, og BACKUP_RCLONE_MAL (f.eks. «server:sikkerhetskopi/gjoreliste») – da lastes fila også opp dit
+#
+# Gjenopprette: last ned artefakten, så
+#   gpg --decrypt gjoreliste-<dato>.dump.gpg > gjoreliste.dump
+#   pg_restore --no-owner --dbname "<tilkoblingsstreng>" gjoreliste.dump
+
+name: Database → kryptert sikkerhetskopi
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PASSFRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      RCLONE_CONF: ${{ secrets.BACKUP_RCLONE_CONF }}
+      RCLONE_MAL: ${{ secrets.BACKUP_RCLONE_MAL }}
+    steps:
+      - name: Sjekk hemmelighetene
+        id: sjekk
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASSFRASE" ]; then
+            echo "::notice::SUPABASE_DB_URL eller BACKUP_PASSPHRASE mangler – ingen sikkerhetskopi ennå."
+            echo "klar=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "klar=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Installer pg_dump 17
+        if: steps.sjekk.outputs.klar == '1'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -sSfo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Ta kopi og krypter den
+        if: steps.sjekk.outputs.klar == '1'
+        run: |
+          set -euo pipefail
+          DATO=$(date -u +%Y-%m-%d)
+          mkdir -p ut
+          /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" --format=custom --no-owner --no-privileges \
+            --schema=public --schema=budsjett --schema=auth --file=gjoreliste.dump
+          ls -la gjoreliste.dump
+          gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$PASSFRASE" \
+            --output "ut/gjoreliste-$DATO.dump.gpg" gjoreliste.dump
+          shred -u gjoreliste.dump
+          ls -la ut
+
+      - uses: actions/upload-artifact@v4
+        if: steps.sjekk.outputs.klar == '1'
+        with:
+          name: db-backup-${{ github.run_number }}
+          path: ut/
+          retention-days: 30
+
+      - name: Last opp til egen server (når den finnes)
+        if: steps.sjekk.outputs.klar == '1' && env.RCLONE_CONF != '' && env.RCLONE_MAL != ''
+        run: |
+          curl -sSf https://rclone.org/install.sh | sudo bash >/dev/null
+          mkdir -p ~/.config/rclone && printf '%s' "$RCLONE_CONF" > ~/.config/rclone/rclone.conf
+          rclone copy ut/ "$RCLONE_MAL"

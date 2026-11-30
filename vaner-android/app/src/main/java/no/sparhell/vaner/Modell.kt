@@ -150,28 +150,48 @@ data class Data(
 
 /** Lagrer alt i én JSON-fil i appens private mappe. Brukes av både appen og varslene. */
 object Lager {
-    private const val FIL = "vaner.json"
     private val _data = MutableStateFlow<Data?>(null)
     val data: StateFlow<Data?> = _data
+
+    /** Én fil per konto. Uten innlogging finnes ingen vaner på telefonen. */
+    private fun fil(ctx: Context): File? = Konto.id(ctx)?.let { File(ctx.filesDir, "vaner-$it.json") }
+
+    @Synchronized
+    fun nullstill() { _data.value = null }
+
+    /** Vaner laget før kontoer fantes (vaner.json) flyttes til kontoen første gang hun logger inn. */
+    @Synchronized
+    fun flyttGammelFil(ctx: Context, id: String) {
+        val gammel = File(ctx.filesDir, "vaner.json")
+        val ny = File(ctx.filesDir, "vaner-$id.json")
+        if (gammel.exists() && !ny.exists()) gammel.renameTo(ny) else if (gammel.exists()) gammel.delete()
+    }
 
     @Synchronized
     fun last(ctx: Context): Data {
         _data.value?.let { return it }
-        val fil = File(ctx.filesDir, FIL)
-        val d = if (fil.exists()) runCatching { fraJson(JSONObject(fil.readText())) }.getOrElse { Data() } else Data()
+        val f = fil(ctx) ?: return Data()
+        val d = if (f.exists()) runCatching { fraJson(JSONObject(f.readText())) }.getOrElse { Data() } else Data()
         _data.value = d
         return d
     }
 
     @Synchronized
-    fun endre(ctx: Context, endring: (Data) -> Data) {
-        val ny = endring(last(ctx))
-        _data.value = ny
-        val fil = File(ctx.filesDir, FIL)
-        val tmp = File(ctx.filesDir, "$FIL.tmp")
-        tmp.writeText(tilJson(ny).toString())
-        tmp.renameTo(fil)
+    private fun skriv(ctx: Context, d: Data) {
+        _data.value = d
+        val f = fil(ctx) ?: return
+        val tmp = File(ctx.filesDir, f.name + ".tmp")
+        tmp.writeText(tilJson(d).toString())
+        tmp.renameTo(f)
     }
+
+    fun endre(ctx: Context, endring: (Data) -> Data) {
+        synchronized(this) { skriv(ctx, endring(last(ctx))) }
+        Sky.planleggPush(ctx)
+    }
+
+    /** Erstatter alt med det som ligger i kontoen (uten å sende det tilbake). */
+    fun erstatt(ctx: Context, d: Data) = skriv(ctx, d)
 
     fun settVerdi(ctx: Context, id: String, dato: LocalDate, verdi: Int) = endre(ctx) { d ->
         val dager = (d.logg[id] ?: emptyMap()).toMutableMap()
@@ -190,7 +210,7 @@ object Lager {
         d.copy(vaner = d.vaner.filterNot { it.id == id }, logg = d.logg - id)
     }
 
-    private fun tilJson(d: Data): JSONObject = JSONObject().apply {
+    fun tilJson(d: Data): JSONObject = JSONObject().apply {
         put("versjon", 1)
         put("vaner", JSONArray().apply {
             d.vaner.forEach { v ->
@@ -213,7 +233,7 @@ object Lager {
         })
     }
 
-    private fun fraJson(o: JSONObject): Data {
+    fun fraJson(o: JSONObject): Data {
         val vaner = mutableListOf<Vane>()
         val arr = o.optJSONArray("vaner") ?: JSONArray()
         for (i in 0 until arr.length()) {

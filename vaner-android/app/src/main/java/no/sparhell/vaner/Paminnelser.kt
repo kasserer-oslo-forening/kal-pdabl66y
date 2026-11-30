@@ -47,6 +47,11 @@ object Paminnelser {
         Lager.last(ctx).vaner.forEach { planlegg(ctx, it) }
     }
 
+    fun avbrytAlle(ctx: Context, ider: Collection<String>) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        ider.forEach { am.cancel(alarmIntent(ctx, it)); NotificationManagerCompat.from(ctx).cancel(it.hashCode()) }
+    }
+
     fun planlegg(ctx: Context, v: Vane) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val pi = alarmIntent(ctx, v.id)
@@ -93,6 +98,7 @@ object Paminnelser {
 class PaminnelseMottaker : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val id = intent.getStringExtra(Paminnelser.EKSTRA_ID) ?: return
+        if (Konto.id(ctx) == null) return
         val data = Lager.last(ctx)
         val v = data.vaner.firstOrNull { it.id == id } ?: return
         val idag = LocalDate.now()
@@ -109,6 +115,7 @@ class GjortMottaker : BroadcastReceiver() {
         val idag = LocalDate.now()
         val ny = (data.verdi(id, idag).coerceAtLeast(0) + 1).coerceAtMost(v.antallMaal)
         Lager.settVerdi(ctx, id, idag, ny)
+        Sky.pushNaa(ctx.applicationContext, goAsync())
         if (ny >= v.antallMaal) NotificationManagerCompat.from(ctx).cancel(id.hashCode())
         else Paminnelser.visVarsel(ctx, v)
     }

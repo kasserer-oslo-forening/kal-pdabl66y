@@ -10,7 +10,15 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
@@ -42,6 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Konto.init(applicationContext)
         Lager.last(applicationContext)
         Paminnelser.lagKanal(applicationContext)
         Paminnelser.planleggAlle(applicationContext)
@@ -72,9 +81,27 @@ object Innstillinger {
 @Composable
 fun VanerApp() {
     val ctx = LocalContext.current.applicationContext
+    val aktivitet = LocalContext.current as? android.app.Activity
+    val okt by Konto.innlogget.collectAsStateWithLifecycle()
+    val visKode by Konto.visKode.collectAsStateWithLifecycle()
     val data by Lager.data.collectAsStateWithLifecycle()
+    val onsker by Sky.onsker.collectAsStateWithLifecycle()
     var idag by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { idag = LocalDate.now().toString() }
+
+    visKode?.let { k -> KodeSkjerm(k) { Konto.visKode.value = null }; return }
+    val innlogget = okt ?: run { InnloggingSkjerm(); return }
+
+    // Henter vanene og svarene fra kontoen når appen åpnes og når hun kommer tilbake til den.
+    LaunchedEffect(innlogget.id) {
+        Lager.last(ctx)
+        Paminnelser.planleggAlle(ctx)
+        Sky.hent(ctx)
+        Sky.hentOnsker(ctx)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        idag = LocalDate.now().toString()
+        Sky.scope.launch { Sky.hent(ctx); Sky.hentOnsker(ctx) }
+    }
 
     var fane by rememberSaveable { mutableStateOf(Fane.IDAG) }
     var stabel by rememberSaveable(saver = SideSaver) { mutableStateOf(listOf<Side>(Side.Hoved)) }
@@ -85,9 +112,17 @@ fun VanerApp() {
     BackHandler(enabled = stabel.size > 1) { tilbake() }
     BackHandler(enabled = stabel.size == 1 && fane != Fane.IDAG) { fane = Fane.IDAG }
 
+    // Ønske-knappen: tar skjermbilde av der hun er, og åpner arket.
+    var onske by remember { mutableStateOf<Pair<android.graphics.Bitmap?, String>?>(null) }
+    val apneOnske: (String) -> Unit = { skjerm ->
+        if (aktivitet != null) taSkjermbilde(aktivitet) { bmp -> onske = bmp to skjerm } else onske = null to skjerm
+    }
+    val ulestSvar = onsker.firstOrNull { it.svar != null && !it.svarLest }
+
     val d = data ?: return
     val dagen = LocalDate.parse(idag)
 
+    CompositionLocalProvider(LocalOnske provides apneOnske) {
     AnimatedContent(targetState = side, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "side") { s ->
         when (s) {
             is Side.Hoved -> Scaffold(
@@ -105,11 +140,14 @@ fun VanerApp() {
                 },
             ) { innrykk ->
                 val m = Modifier.padding(innrykk)
-                when (fane) {
-                    Fane.IDAG -> IDagSkjerm(d, dagen, m, onApne = { apne(Side.Detalj(it)) }, onNy = { apne(Side.Rediger(null)) })
-                    Fane.VANER -> VanerSkjerm(d, dagen, m, onApne = { apne(Side.Detalj(it)) }, onNy = { apne(Side.Rediger(null)) })
-                    Fane.STATISTIKK -> StatistikkSkjerm(d, dagen, m)
-                    Fane.INNSTILLINGER -> InnstillingerSkjerm(m)
+                Box(Modifier.fillMaxSize()) {
+                    when (fane) {
+                        Fane.IDAG -> IDagSkjerm(d, dagen, m, onApne = { apne(Side.Detalj(it)) }, onNy = { apne(Side.Rediger(null)) })
+                        Fane.VANER -> VanerSkjerm(d, dagen, m, onApne = { apne(Side.Detalj(it)) }, onNy = { apne(Side.Rediger(null)) })
+                        Fane.STATISTIKK -> StatistikkSkjerm(d, dagen, m)
+                        Fane.INNSTILLINGER -> InnstillingerSkjerm(m, onsker)
+                    }
+                    OnskeKnapp(fane.tekst, Modifier.align(Alignment.TopEnd).padding(innrykk).padding(top = 16.dp, end = 16.dp))
                 }
             }
             is Side.Detalj -> {
@@ -134,6 +172,9 @@ fun VanerApp() {
                 },
             )
         }
+    }
+        onske?.let { (bmp, skjerm) -> OnskeArk(bmp, skjerm) { onske = null } }
+        ulestSvar?.let { o -> SvarDialog(o) { Sky.scope.launch { Sky.markerLest(ctx, o.id) } } }
     }
 }
 

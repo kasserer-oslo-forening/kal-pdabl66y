@@ -25,6 +25,25 @@ Skissene ligger i Claude Design: «Vaner – habittracker for Elisabeth (Android
 - **Statistikk:** uke, måned og år, og per vane.
 - **Påminnelser:** kommer bare hvis vanen ikke er gjort, med knappen «Gjort» (eller «+1») rett i varselet.
 
-## Data
-Alt lagres i `vaner.json` i appens private mappe på telefonen, uten innlogging og uten nett.
-Fila er med i Androids automatiske sikkerhetskopi til Google-kontoen.
+## Konto (fra 0.2)
+- Første gang lager hun en konto med e-post og passord (minst 8 tegn). Uten innlogging vises ingen vaner.
+- Kontoen lages av Edge-funksjonen `vaner-konto` (kode i `supabase/vaner-konto/`), som bekrefter e-posten automatisk
+  (Supabase sender ingen e-post). Høyst 10 Vaner-kontoer.
+- **Glemt passord:** Hun får en gjenopprettingskode (XXXX-XXXX-XXXX-XXXX) når kontoen lages, og en ny hver gang den brukes.
+  Med koden velger hun nytt passord i appen («Glemt passordet?»). Bare en SHA-256-hash lagres. 5 feil gir en times sperre.
+  Har hun mistet koden også, kan Claude sette nytt passord direkte i databasen (auth.users) når Tor ber om det.
+- Innstillinger viser «Logget inn som …», og har Bytt passord, Ny gjenopprettingskode og Logg ut.
+- Vanene lagres i tabellen `vaner_data` (én rad per bruker, hele JSON-en) med radtilgang låst til `auth.uid()`.
+  **Unntak fra `owner_all`:** heller ikke Tors innlogging kan lese den. Oppsettet står i `supabase/vaner.sql`.
+- Telefonen har en kopi (`vaner-<bruker-id>.json`), så appen virker uten nett. Endringer sendes opp 1,5 s etter siste trykk.
+  Ved oppstart hentes kontoens versjon hvis den er nyere. Ulagrede endringer på telefonen vinner.
+  Vaner laget før 0.2 (`vaner.json`) flyttes til kontoen ved første innlogging.
+- Ved utlogging slettes vanene fra telefonen (de ligger i kontoen). Androids sikkerhetskopi er slått av.
+
+## Ønsker (fra 0.2)
+- Knappen **«Ønske»** øverst på hovedskjermene (og ikonet i verktøylinja på vane- og redigeringsskjermen) tar skjermbilde av
+  der hun er, og åpner et ark der hun skriver ønsket. Skjermbildet kan slås av.
+- Lagres i `vaner_tilbakemeldinger` (tekst, skjermbilde som base64-JPEG, skjermnavn, appversjon, status, svar).
+- En planlagt Claude-kjøring behandler nye ønsker, bygger ny versjon og skriver `svar` + `status`
+  (`ny`, `under_arbeid`, `ferdig`, `spurt`, `avvist`). Svaret vises som dialog når hun åpner appen, og under Innstillinger → Dine ønsker.
+

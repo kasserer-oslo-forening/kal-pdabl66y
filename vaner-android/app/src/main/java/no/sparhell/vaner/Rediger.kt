@@ -73,6 +73,7 @@ fun RedigerSkjerm(eksisterende: Vane?, onAvbryt: () -> Unit, onLagre: (Vane) -> 
                 title = { Text(if (eksisterende == null) "Ny vane" else "Rediger vane") },
                 navigationIcon = { IconButton(onClick = onAvbryt) { Icon(Icons.Filled.Close, "Avbryt") } },
                 actions = {
+                    OnskeIkon(if (eksisterende == null) "Ny vane" else "Rediger vane")
                     Button(
                         enabled = kanLagre,
                         onClick = {

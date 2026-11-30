@@ -225,7 +225,7 @@ fun IDagSkjerm(d: Data, idag: LocalDate, modifier: Modifier, onApne: (String) ->
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item {
-                Column(Modifier.padding(top = 24.dp, start = 4.dp, bottom = 8.dp)) {
+                Column(Modifier.padding(top = 24.dp, start = 4.dp, bottom = 8.dp, end = 104.dp)) {
                     Text(valgt.format(DagFormat).stor(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val navn = remember { Innstillinger.navn(ctx) }
                     Text(

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package no.sparhell.vaner
 
@@ -7,7 +7,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Lock
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -183,10 +188,16 @@ private fun Stolper(stolper: List<Pair<String, Float?>>) {
 }
 
 @Composable
-fun InnstillingerSkjerm(modifier: Modifier) {
+fun InnstillingerSkjerm(modifier: Modifier, onsker: List<Onske>) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val okt by Konto.innlogget.collectAsStateWithLifecycle()
+    val synk by Sky.status.collectAsStateWithLifecycle()
     var navn by remember { mutableStateOf(Innstillinger.navn(ctx)) }
     var varslerPa by remember { mutableStateOf(true) }
+    var visPassord by remember { mutableStateOf(false) }
+    var sporUtlogging by remember { mutableStateOf(false) }
+    var melding by remember { mutableStateOf<String?>(null) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         varslerPa = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -194,6 +205,33 @@ fun InnstillingerSkjerm(modifier: Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Overskrift("Innstillinger")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Kontoen: tydelig hvem som er logget inn.
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                            Text((okt?.epost?.firstOrNull() ?: '?').uppercase(), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Logget inn som", style = MaterialTheme.typography.labelMedium)
+                            Text(okt?.epost ?: "", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Icon(Icons.Outlined.Lock, contentDescription = "Låst til kontoen din")
+                    }
+                    Text(
+                        "Vanene dine er låst til denne kontoen. De sendes kryptert og lagres slik at bare du, innlogget med passordet ditt, kan se dem i appen.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (synk.isNotBlank()) Text(synk, style = MaterialTheme.typography.bodySmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { visPassord = true }) { Text("Bytt passord") }
+                        OutlinedButton(onClick = { scope.launch { melding = Konto.nyKode(ctx) } }) { Text("Ny gjenopprettingskode") }
+                        OutlinedButton(onClick = { sporUtlogging = true }) { Text("Logg ut") }
+                    }
+                    melding?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+
             OutlinedTextField(
                 value = navn, onValueChange = { navn = it; Innstillinger.settNavn(ctx, it.trim()) },
                 label = { Text("Navnet ditt (brukes i hilsenen)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -210,17 +248,75 @@ fun InnstillingerSkjerm(modifier: Modifier) {
                     Icon(Icons.Filled.ChevronRight, null)
                 }
             }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Dine ønsker", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    OnskeKnapp("Innstillinger")
+                }
+                if (onsker.isEmpty()) Text(
+                    "Trykk på «Ønske» øverst på skjermen når du vil ha noe endret i appen. Svarene kommer her.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ) else OnskeListe(onsker)
+            }
+
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Om Vaner", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     Text(
-                        "Vanene dine lagres bare på telefonen. De blir med i Androids sikkerhetskopi til Google-kontoen, så de følger med til en ny telefon.",
+                        "Telefonen har en kopi av vanene, så appen virker også uten nett. Endringer lagres i kontoen din når du er på nett igjen.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     val versjon = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
                     Text("Versjon $versjon", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            Spacer(Modifier.height(24.dp))
         }
     }
+
+    if (visPassord) ByttPassordDialog { visPassord = false }
+    if (sporUtlogging) AlertDialog(
+        onDismissRequest = { sporUtlogging = false },
+        title = { Text("Logge ut?") },
+        text = { Text("Vanene fjernes fra telefonen, men ligger trygt i kontoen din. Du får dem tilbake når du logger inn igjen.") },
+        confirmButton = { TextButton(onClick = { sporUtlogging = false; Konto.loggUt(ctx.applicationContext) }) { Text("Logg ut") } },
+        dismissButton = { TextButton(onClick = { sporUtlogging = false }) { Text("Avbryt") } },
+    )
+}
+
+@Composable
+private fun ByttPassordDialog(onLukk: () -> Unit) {
+    val ctx = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var p1 by remember { mutableStateOf("") }
+    var p2 by remember { mutableStateOf("") }
+    var feil by remember { mutableStateOf<String?>(null) }
+    var ferdig by remember { mutableStateOf(false) }
+    var jobber by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onLukk,
+        title = { Text(if (ferdig) "Passordet er byttet" else "Bytt passord") },
+        text = {
+            if (ferdig) Text("Bruk det nye passordet neste gang du logger inn.")
+            else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PassordFelt(p1, { p1 = it }, "Nytt passord")
+                PassordFelt(p2, { p2 = it }, "Skriv det en gang til")
+                val hint = when {
+                    p1.isNotEmpty() && p1.length < 8 -> "Minst 8 tegn."
+                    p2.isNotEmpty() && p1 != p2 -> "Passordene er ikke like."
+                    else -> feil
+                }
+                hint?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            if (ferdig) TextButton(onClick = onLukk) { Text("OK") }
+            else TextButton(enabled = !jobber && p1.length >= 8 && p1 == p2, onClick = {
+                jobber = true
+                scope.launch { feil = Konto.byttPassord(ctx, p1); jobber = false; if (feil == null) ferdig = true }
+            }) { Text("Bytt") }
+        },
+        dismissButton = { if (!ferdig) TextButton(onClick = onLukk) { Text("Avbryt") } },
+    )
 }

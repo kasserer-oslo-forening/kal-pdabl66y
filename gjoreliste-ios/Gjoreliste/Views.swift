@@ -326,19 +326,21 @@ struct ImportanceMenu: View {
                 }
             }
         } label: {
+            // Lite og rolig: et mykt tall i en liten kapsel. Ingen rødfarge – lista skal være hyggelig å åpne.
             Text("\(v)")
-                .font(.callout.bold().monospacedDigit())
+                .font(.footnote.weight(.semibold).monospacedDigit())
                 .foregroundStyle(task.imp == nil ? Color.secondary : Self.color(v))
-                .frame(width: 32, height: 32)
-                .background(Circle().strokeBorder(Self.color(v).opacity(task.imp == nil ? 0.35 : 0.9), lineWidth: 1.5))
+                .frame(minWidth: 22, minHeight: 22)
+                .background(Capsule().fill(Self.color(v).opacity(task.imp == nil ? 0.08 : 0.16)))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("Viktighet \(v) av 5")
         .accessibilityHint("Trykk for å endre")
     }
+    /// Myke farger: grønn (appens farge) for de viktige, grått for resten.
     static func color(_ v: Int) -> Color {
-        switch v { case 5: return .red; case 4: return .orange; case 3: return accent; case 2: return .blue; default: return .gray }
+        switch v { case 5: return accent; case 4: return accent.opacity(0.8); case 3: return .secondary; default: return Color(.tertiaryLabel) }
     }
 }
 

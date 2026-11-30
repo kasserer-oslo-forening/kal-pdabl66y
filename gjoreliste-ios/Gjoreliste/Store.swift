@@ -152,6 +152,8 @@ enum LocalCache {
 
 @MainActor
 final class Store: ObservableObject {
+    /// Én felles Store for appen og Siri/Snarveier (så de ikke skriver over hverandres lokale kø).
+    static let shared = Store()
     @Published var tasks: [TaskRow] = []
     @Published var waiting: [WaitRow] = []
     @Published var wins: [Win] = []
@@ -863,6 +865,7 @@ extension Store {
             content.title = step.task
             content.body = "Neste steg i kjeden."
             content.sound = .default
+            content.categoryIdentifier = VarselKnapper.oppgave
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, at.timeIntervalSinceNow), repeats: false)
             try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: tid, content: content, trigger: trigger))
         }

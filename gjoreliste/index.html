@@ -96,6 +96,23 @@ li.card.leaving{opacity:0;transform:translateX(24px)}
 .th .due{font-family:var(--mono);font-weight:500;font-size:.82rem;color:var(--muted);white-space:nowrap}
 .th .due.today{color:var(--crit)}.th .due.soon{color:var(--warn)}
 .add.top{margin-bottom:14px}
+/* kompakt (forslag A): litt mindre skrift og maks to linjer, den store første viser alt */
+li.card .tt{font-size:.94rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+li.card.lead .tt,li.card [aria-expanded="true"] .tt{font-size:1.08rem;-webkit-line-clamp:unset;display:block}
+.nyknapp{align-self:flex-start}
+/* bred visning */
+#app.bred{max-width:1440px}
+#app.bred #view.tre{display:grid!important;grid-template-columns:300px minmax(0,1fr) minmax(320px,400px);gap:22px;align-items:start;flex-direction:unset!important}
+.wside{position:sticky;top:12px;display:flex;flex-direction:column;gap:14px}
+.wlists{display:flex;flex-direction:column;gap:2px}.wh{font-size:.8rem;font-weight:600;color:var(--muted);margin:10px 8px 4px}
+.wl{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:9px 10px;min-height:26px;border-radius:8px}
+.wl b{font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}.wl:hover{background:var(--accent-soft)}
+.wl.on{background:var(--accent);color:#fff}.wl.on b{color:#fff}.wl.drop{outline:2px dashed var(--accent)}
+.wl:focus-visible{outline:2px solid var(--accent)}
+.wmid,.wdet{display:flex;flex-direction:column;gap:10px;min-width:0}.wdet{position:sticky;top:12px}
+.wtitle{font-size:1.5rem;margin:0}.wmeta{display:flex;gap:10px;font-size:.78rem;color:var(--muted)}
+li.card[draggable="true"]{cursor:grab}
+ul.donelist li{display:flex;gap:10px;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:10px}.donelist .ok{color:var(--accent);font-weight:700}
 .impw{position:relative;flex:none;width:44px;height:44px;margin:-10px -6px -10px 0;display:grid;place-items:center}
 .impw .impn{min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:.78rem;color:var(--muted);background:color-mix(in srgb,var(--ic) 8%,transparent)}
 .impw .impn{color:var(--accent);background:var(--accent-soft);font-weight:700;padding:0 8px;height:24px;border-radius:12px}
@@ -476,6 +493,7 @@ function settingsBox(root){
   const row=(label,el)=>{const l=document.createElement("label");l.innerHTML="<span>"+esc(label)+"</span>";l.appendChild(el);f.appendChild(l)};
   const sel=(opts,val,on)=>{const s=document.createElement("select");opts.forEach(([v,t])=>{const op=document.createElement("option");op.value=v;op.textContent=t;if(String(v)===String(val))op.selected=true;s.appendChild(op)});s.onchange=()=>on(s.value);return s};
   const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!o.tody_samlet;cb.onchange=()=>{o.tody_samlet=cb.checked;saveSet(o)};row("Husarbeid i samme liste",cb);
+  const fs=document.createElement("input");fs.type="checkbox";fs.checked=!!o.forste_stor;fs.onchange=()=>{o.forste_stor=fs.checked;saveSet(o)};row("Første oppgave stor",fs);
   row("Toppen",sel([["tavle","Poengtavla"],["strekning","Dagens strekning"]],o.topp||"tavle",v=>{o.topp=v;saveSet(o)}));
   row("Vis om gangen",sel([3,4,5,6,7,8,10,12,15].map(n=>[n,n]),o.antall,v=>{o.antall=+v;saveSet(o)}));
   f.insertAdjacentHTML("beforeend",'<div class="lbl">Standard viktighet – hvor nye oppgaver starter</div>');
@@ -576,7 +594,8 @@ function swipeable(li,t){
       else{const to=add(TODAY,1);const p=t.purrDeleg?put(t.id,{delegPurr:to},true):put(t.id,{snooze:to},true);render();toast("Utsatt til i morgen.",()=>restore(t.id,p))}},200)};
   li.addEventListener("pointerup",end);li.addEventListener("pointercancel",()=>{on=false;reset()});
 }
-function card(t,lead){
+function card(t,lead,opt){
+  opt=opt||{};
   const s=st(t.id),d=dueOf(t);
   const li=document.createElement("li");li.className="card"+(lead?" lead":"");li.dataset.id=t.id;
   const chk=document.createElement("button");chk.className="chk";chk.setAttribute("aria-label",t.purr||t.purrDeleg?"Merk som purret":"Merk som gjort");
@@ -585,10 +604,11 @@ function card(t,lead){
   const main=document.createElement("div");main.className="main";main.tabIndex=0;main.setAttribute("role","button");main.setAttribute("aria-expanded",openId===t.id);
   let dueTxt="",dueCls="";
   if(d){const k=diff(d,TODAY);dueTxt=k<=0?"i dag":k===1?"i morgen":fmt(d);dueCls=k<=0?"today":k<=2?"soon":""}
-  main.innerHTML=(lead?'<span class="badge">Start her</span>':"")+'<div class="th"><div class="tt">'+esc(t.t)+'</div></div>'+
+  main.innerHTML=(lead?'<span class="badge">Neste</span>':"")+'<div class="th"><div class="tt">'+esc(t.t)+'</div></div>'+(opt.bred?metaLine(t):"")+
     (s.star===1?'<div class="meta"><span class="star">viktig</span></div>':"");
   main.querySelector(".th").appendChild(impPicker(t));
-  if(openId===t.id){
+  if(opt.bred){li.draggable=true;li.addEventListener("dragstart",ev=>{ev.dataTransfer.setData("text/plain",t.id);ev.dataTransfer.effectAllowed="move"})}
+  if(openId===t.id&&!opt.noMore){
     const more=document.createElement("div");more.className="more";
     if(t.w)more.insertAdjacentHTML("beforeend","<p>"+esc(t.w)+"</p>");
     // Det du gjør oftest, øverst – som i appen (1.12.2026)
@@ -744,16 +764,87 @@ function vNotat(root){
   root.appendChild(ul);
 }
 
+/* ---------- den brede visningen: lister | oppgaver | oppgaven, som iPhone-appens indre skjerm (Tor 1.12.2026) ---------- */
+let ADDOPEN=false,WLIST="idag",showMoreBred=0,showMoreChoresBred=0;
+const BRED=()=>view==="naa"&&innerWidth>=1100;
+const KORT={epost:"E-post",signal:"Signal",whatsapp:"WhatsApp",claude:"Claude",dokument:"Dokument",tody:"Tody",egen:"Deg"};
+function metaLine(t){const k=KORT[kilde(t)],r=ROWS.tasks[t.id]||{},f=r.frist;if(!k&&!f)return "";
+  return '<div class="meta wmeta">'+(k?"<span>"+esc(k)+"</span>":"")+(f?"<span>Frist "+(diff(f,TODAY)===0?"i dag":diff(f,TODAY)===1?"i morgen":fmt(f))+"</span>":"")+"</div>"}
+const projOf=t=>st(t.id).p||t.p||"inn";
+function tomorrowList(){const t1=add(TODAY,1);return allTasks().filter(t=>{const s=st(t.id);return !t.hist&&!s.done&&!s.drop&&s.snooze===t1})}
+function laterListW(){const t1=add(TODAY,1);return allTasks().filter(t=>{const s=st(t.id);if(t.hist||s.done||s.drop||s.deleg)return false;return (s.snooze&&s.snooze>t1)||(!s.snooze&&t.s&&t.s>TODAY)}).sort((a,b)=>dueOf(a)<dueOf(b)?-1:1)}
+function doneTodayW(){return allTasks().filter(t=>{const s=st(t.id);return s.done&&s.doneAt&&iso(new Date(s.doneAt))===TODAY}).sort((a,b)=>st(a.id).doneAt<st(b.id).doneAt?1:-1)}
+function projListW(k){return ranked(openList().filter(t=>projOf(t)===k&&!isChore(t)&&!t.purr&&!t.purrDeleg))}
+function laterTodayW(){return allTasks().filter(t=>isOpenRaw(t)&&notYet(t)).sort((a,b)=>st(a.id).kl<st(b.id).kl?-1:1)}
+function flyttTil(t,l){
+  if(l==="imorgen"){const p=put(t.id,{snooze:add(TODAY,1)},true);render();toast("Utsatt til i morgen.",()=>restore(t.id,p))}
+  else if(l==="senere"){const to=nextMonday();const p=put(t.id,{snooze:to},true);render();toast("Utsatt til "+fmt(to)+".",()=>restore(t.id,p))}
+  else if(l==="idag"||l==="gjoremal"){if(!st(t.id).snooze)return;const p=put(t.id,{snooze:null},true);render();toast("Tilbake i lista.",()=>restore(t.id,p))}
+  else if(l==="gjort")complete(t);
+  else if(l.startsWith("p:")){const k=l.slice(2);if(projOf(t)===k)return;const p=put(t.id,{p:k},true);render();toast("Flyttet til "+(PROJ[k]?PROJ[k].n:k)+".",()=>restore(t.id,p))}
+}
+function vNaaBred(root,a,ax,nb){
+  const pre=[...root.children];  // møteblokker som allerede er lagt inn, flyttes til midten
+  root.classList.add("tre");
+  const side=document.createElement("aside");side.className="wside";
+  const mid=document.createElement("section");mid.className="wmid";
+  const det=document.createElement("section");det.className="wdet";
+  // poengtoppen øverst i sidepanelet
+  const top=document.querySelector("header.top");if(top)side.appendChild(top);
+  const o=SET(),todo=todoList(),chores=choreList();
+  const lists=[["idag","I dag",todo.length+chores.length],["gjoremal","Gjøremål",todo.filter(t=>!isChore(t)).length],["husarbeid","Husarbeid",openList().filter(isChore).length]];
+  const lt=laterTodayW().length;if(lt)lists.push(["senereidag","Senere i dag",lt]);
+  lists.push(["imorgen","I morgen",tomorrowList().length],["senere","Senere",laterListW().length],["gjort","Gjort i dag",doneTodayW().length]);
+  const nav=document.createElement("nav");nav.className="wlists";nav.setAttribute("aria-label","Lister");
+  const item=(k,n,c)=>{const b=document.createElement("button");b.className="wl"+(WLIST===k?" on":"");b.innerHTML='<span>'+esc(n)+'</span><b>'+c+'</b>';
+    b.onclick=()=>{WLIST=k;openId=null;render()};
+    b.ondragover=ev=>{ev.preventDefault();b.classList.add("drop")};b.ondragleave=()=>b.classList.remove("drop");
+    b.ondrop=ev=>{ev.preventDefault();b.classList.remove("drop");const id=ev.dataTransfer.getData("text/plain");const t=allTasks().find(x=>x.id===id);if(t)flyttTil(t,k)};
+    return b};
+  nav.insertAdjacentHTML("beforeend",'<div class="wh">Lister</div>');lists.forEach(([k,n,c])=>nav.appendChild(item(k,n,c)));
+  const pr=Object.values(PROJ).map(p=>[p.k,p.n,projListW(p.k).length]).filter(x=>x[2]>0);
+  if(pr.length){nav.insertAdjacentHTML("beforeend",'<div class="wh">Prosjekter</div>');pr.forEach(([k,n,c])=>nav.appendChild(item("p:"+k,n,c)))}
+  side.appendChild(nav);
+  // midten: oppgavene i lista
+  const title={idag:"I dag",gjoremal:"Gjøremål",husarbeid:"Husarbeid",senereidag:"Senere i dag",imorgen:"I morgen",senere:"Senere",gjort:"Gjort i dag"}[WLIST]||(PROJ[WLIST.slice(2)]||{}).n||"";
+  mid.insertAdjacentHTML("beforeend",'<h2 class="wtitle">'+esc(title)+'</h2>');
+  if(WLIST==="idag")pre.forEach(x=>mid.appendChild(x));else pre.forEach(x=>x.remove());
+  mid.appendChild(nb);mid.appendChild(a);mid.appendChild(ax);
+  const N=Math.max(1,o.antall||5)+5;
+  const ul=(list,lead)=>{const u=document.createElement("ul");u.className="list";list.forEach((t,i)=>u.appendChild(card(t,lead&&i===0,{bred:true,noMore:true})));return u};
+  const sec=(h,list,more,setMore,empty,lead)=>{if(h)mid.insertAdjacentHTML("beforeend","<h2>"+esc(h)+"</h2>");
+    if(!list.length){mid.insertAdjacentHTML("beforeend",'<div class="empty">'+empty+'</div>');return}
+    const shown=Math.min(more,list.length-N),left=list.length-N-Math.max(0,shown);mid.appendChild(ul(list.slice(0,N+Math.max(0,shown)),lead));
+    if(left>0){const b=document.createElement("button");b.className="btn more-btn";b.textContent="Vis "+Math.min(5,left)+" til";b.onclick=()=>{setMore(Math.max(0,shown)+5);render()};mid.appendChild(b)}};
+  const all=(list,empty,lead)=>{if(!list.length){mid.insertAdjacentHTML("beforeend",'<div class="empty">'+empty+'</div>');return}mid.appendChild(ul(list,lead))};
+  if(WLIST==="idag"){sec(o.tody_samlet?"Gjøremål og husarbeid":"Gjøremål",todo,showMoreBred,v=>showMoreBred=v,"Alt er gjort. Ta fri.",!!o.forste_stor);
+    if(!o.tody_samlet)sec("Husarbeid",chores,showMoreChoresBred,v=>showMoreChoresBred=v,"Ikke noe husarbeid nå.")}
+  else if(WLIST==="gjoremal")all(todo.filter(t=>!isChore(t)),"Alt er gjort. Ta fri.",!!o.forste_stor);
+  else if(WLIST==="husarbeid")all(ranked(openList().filter(isChore)),"Ikke noe husarbeid nå.");
+  else if(WLIST==="senereidag")all(laterTodayW(),"Ingenting senere i dag.");
+  else if(WLIST==="imorgen")all(tomorrowList(),"Ingenting utsatt til i morgen.");
+  else if(WLIST==="senere")all(laterListW(),"Ingenting utsatt lenger.");
+  else if(WLIST==="gjort"){const d=doneTodayW();if(!d.length)mid.insertAdjacentHTML("beforeend",'<div class="empty">Ingenting gjort ennå i dag. Den første gir poeng.</div>');
+    else{const u=document.createElement("ul");u.className="list donelist";d.forEach(t=>{const li=document.createElement("li");li.innerHTML='<span class="ok" aria-hidden="true">✓</span>'+esc(t.t);u.appendChild(li)});mid.appendChild(u);mid.insertAdjacentHTML("beforeend",'<p class="spd">'+d.length+' gjort i dag. Godt jobbet.</p>')}}
+  else if(WLIST.startsWith("p:"))all(projListW(WLIST.slice(2)),"Ingen åpne oppgaver i prosjektet.");
+  // høyre: oppgaven
+  const t=openId&&allTasks().concat(purrTasks()).find(x=>x.id===openId);
+  if(t){const u=document.createElement("ul");u.className="list";u.appendChild(card(t));det.appendChild(u)}
+  else det.insertAdjacentHTML("beforeend",'<div class="empty"><b>Velg en oppgave</b>Trykk på en oppgave for å se den her. Dra oppgaver til listene til venstre for å flytte dem.</div>');
+  root.append(side,mid,det);
+  settingsBox(mid);
+}
+let resizeT=null;addEventListener("resize",()=>{clearTimeout(resizeT);resizeT=setTimeout(()=>{if(view==="naa")render()},150)});
 function vNaa(root){
   // legg til. Enter/«Legg til» lukker tastaturet. Mens du skriver: «Gjort med en gang» og «Neste».
-  const a=document.createElement("form");a.className="add top";a.innerHTML='<input id="newt" placeholder="Noe du må huske?" aria-label="Ny oppgave" maxlength="200" enterkeyhint="done"><button class="btn primary">Legg til</button>';
+  const a=document.createElement("form");a.className="add top";a.hidden=!ADDOPEN;a.innerHTML='<input id="newt" placeholder="Noe du må huske?" aria-label="Ny oppgave" maxlength="200" enterkeyhint="done"><button class="btn primary">Legg til</button>';
   const ax=document.createElement("div");ax.className="addx";ax.hidden=true;
   ax.innerHTML='<button type="button" class="btn" data-m="done">✓ Gjort med en gang</button><button type="button" class="btn" data-m="next">+ Neste</button>';
   const inp=a.querySelector("input");
   const addNew=async mode=>{const v=inp.value.trim();if(!v)return;const id="u"+Date.now().toString(36);
     const row={id,t:v,p:"inn",i:1,m:0,needs_triage:true,origin:"web"};
     inp.value="";
-    if(mode==="next")inp.focus();else inp.blur();
+    if(mode==="next")inp.focus();else{inp.blur();ADDOPEN=false}
     // Vises med en gang og lagres i nettleseren; sendes når det er nett (som i iPhone-appen)
     addRow("tasks",Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},row));
     koLegg({op:"insert",table:"tasks",id,row});
@@ -765,18 +856,23 @@ function vNaa(root){
   ax.querySelectorAll("button").forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onmousedown=e=>e.preventDefault();b.onclick=()=>addNew(b.dataset.m)});
   inp.onfocus=()=>{ax.hidden=false};inp.onblur=()=>{setTimeout(()=>{if(document.activeElement!==inp)ax.hidden=true},200)};
   (DATA.meetings||[]).filter(m=>diff(m.d,TODAY)>=0&&diff(m.d,TODAY)<=(m.brief?7:1)&&!meetOver(m)&&DATA.tasks.some(t=>t.mt===m.id&&!st(t.id).done&&!st(t.id).drop)).forEach(m=>meetBlock(root,m));
-  root.appendChild(a);root.appendChild(ax);
+  // Feltet vises bare når du trykker «Ny oppgave» (forslag A, Tor 1.12.2026)
+  const nb=document.createElement("button");nb.className="btn primary nyknapp";nb.innerHTML='<span aria-hidden="true">+</span> Ny oppgave';nb.hidden=ADDOPEN;
+  nb.onclick=()=>{ADDOPEN=true;a.hidden=false;nb.hidden=true;inp.focus()};
+  inp.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ADDOPEN=false;a.hidden=true;ax.hidden=true;nb.hidden=false}});
+  if(BRED()){vNaaBred(root,a,ax,nb);return}
+  root.appendChild(nb);root.appendChild(a);root.appendChild(ax);
   // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se innstillingene nederst).
   const o=SET(),N=Math.max(1,o.antall||5);
-  const section=(title,list,more,setMore,empty)=>{
+  const section=(title,list,more,setMore,empty,lead)=>{
     const h=document.createElement("h2");h.textContent=title;root.appendChild(h);
     if(!list.length){root.insertAdjacentHTML("beforeend",'<div class="empty">'+empty+'</div>');return}
     const shown=Math.min(more,list.length-N),left=list.length-N-Math.max(0,shown);
-    const ul=document.createElement("ul");ul.className="list";list.slice(0,N+Math.max(0,shown)).forEach(t=>ul.appendChild(card(t)));root.appendChild(ul);
+    const ul=document.createElement("ul");ul.className="list";list.slice(0,N+Math.max(0,shown)).forEach((t,i)=>ul.appendChild(card(t,lead&&i===0)));root.appendChild(ul);
     if(left>0){const b=document.createElement("button");b.className="btn more-btn";b.textContent="Vis "+Math.min(5,left)+" til";b.title=left+" til i lista";b.onclick=()=>{setMore(Math.max(0,shown)+5);render()};root.appendChild(b)}
     else if(shown>0){const b=document.createElement("button");b.className="btn more-btn";b.textContent="Vis færre";b.onclick=()=>{setMore(0);render()};root.appendChild(b)}
   };
-  section(o.tody_samlet?"Gjøremål og husarbeid":"Gjøremål",todoList(),showMore,v=>showMore=v,"Alt er gjort. Ta fri.");
+  section(o.tody_samlet?"Gjøremål og husarbeid":"Gjøremål",todoList(),showMore,v=>showMore=v,"Alt er gjort. Ta fri.",!!o.forste_stor);
   if(!o.tody_samlet)section("Husarbeid",choreList(),showMoreChores,v=>showMoreChores=v,"Ikke noe husarbeid nå.");
   {const later=allTasks().filter(t=>isOpenRaw(t)&&notYet(t)).sort((a,b)=>st(a.id).kl<st(b.id).kl?-1:1);
    if(later.length){root.insertAdjacentHTML("beforeend",'<div class="grp">Senere i dag</div>');const u=document.createElement("ul");u.className="list";u.style.opacity=".6";later.forEach(t=>u.appendChild(card(t)));root.appendChild(u)}}
@@ -856,9 +952,11 @@ function vGjort(root){
 /* Tegn på nytt når en oppgave med klokkeslett skal dukke opp. */
 let LATER_SIG="";setInterval(()=>{if(!DATA||!DATA.tasks)return;const sig=DATA.tasks.filter(notYet).map(t=>t.id).join();if(sig!==LATER_SIG){const first=LATER_SIG==="";LATER_SIG=sig;if(!first&&view==="naa"&&!document.activeElement.matches("input,textarea"))render()}},30000);
 function render(){
+  {const app=document.getElementById("app"),top=document.querySelector("header.top"),tabs=document.getElementById("tabs");
+   app.classList.toggle("bred",BRED());if(top&&top.parentNode!==app)app.insertBefore(top,tabs)}
   header();
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
-  const root=document.getElementById("view");root.innerHTML="";root.style.display="flex";root.style.flexDirection="column";root.style.gap="10px";
+  const root=document.getElementById("view");root.innerHTML="";root.className="";root.style.display="flex";root.style.flexDirection="column";root.style.gap="10px";
   ({notat:vNotat,naa:vNaa,proj:vProj,vent:vVent,dato:vDato,gjort:vGjort,bak:vBak})[view](root);
 }
 document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;openId=null;showMore=0;render();scrollTo(0,0)});
@@ -877,7 +975,7 @@ function vBak(root){const c=CONFIG.bakgrunn;if(!c||!c.tekst){root.insertAdjacent
 const SB_URL="https://oqdjxiokzjepznvhbvkn.supabase.co", SB_KEY="sb_publishable_PxQBW9-6M1Xm3YKiSWI6ow_1XNsT0YH";
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let CONFIG={};
-const TMAP={done:"done",doneAt:"done_at",drop:"dropped",snooze:"snooze",star:"star",deleg:"deleg",delegAt:"deleg_at",delegPurr:"deleg_purr",log:"log",next:"next",note:"note",kl:"kl",imp:"imp",juster:"score_juster"};
+const TMAP={done:"done",doneAt:"done_at",drop:"dropped",snooze:"snooze",star:"star",deleg:"deleg",delegAt:"deleg_at",delegPurr:"deleg_purr",log:"log",next:"next",note:"note",kl:"kl",imp:"imp",juster:"score_juster",p:"p"};
 const WMAP={answered:"answered",answeredAt:"answered_at",drop:"dropped",snooze:"snooze",purred:"purred",log:"log"};
 const STATE_KEYS=[...new Set(Object.keys(TMAP).concat(Object.keys(WMAP)))];
 const BOOL=new Set(["done","dropped","answered"]);

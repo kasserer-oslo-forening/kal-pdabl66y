@@ -681,6 +681,89 @@ final class MailStore: ObservableObject {
         #endif
     }
 
+    // MARK: Samme e-post i flere kontoer (Tor 1.12.2026)
+    // tor@sparhell.no videresender til Gmail, så samme e-post ligger i begge innboksene. Arkiverer eller
+    // sletter du den i Brev, arkiveres kopien i de andre kontoene også, så innboksen hos sparhell ikke
+    // flommer over når du bruker andre e-postprogrammer.
+
+    private func mirrorRemoval(_ messageID: String?, from accountID: UUID) {
+        guard settings.mirrorArchive, let mid = messageID, !mid.isEmpty else { return }
+        let others = accounts.active.filter { $0.id != accountID }
+        guard !others.isEmpty else { return }
+        Task {
+            for account in others {
+                let svc = service(for: account)
+                guard let uids = try? await svc.inboxUIDs(messageIDs: [mid]), !uids.isEmpty else { continue }
+                try? await svc.archive(uids: uids)
+                items.removeAll { $0.accountID == account.id && $0.folder == "INBOX" && uids.contains($0.uid) }
+            }
+        }
+    }
+
+    static func isGmail(_ account: Account) -> Bool {
+        account.kind == .gmail || account.imapHost.lowercased().contains("gmail")
+    }
+
+    @Published private(set) var mirrorStatus: String?
+    @Published private(set) var mirrorRunning = false
+    private static let mirrorDoneKey = "brev.speilarkiv.ferdig"
+
+    /// Én gang: rydd innboksen hos kontoene som videresender (sparhell) for e-post du allerede har
+    /// arkivert eller slettet i Gmail. E-post som ikke finnes i Gmail i det hele tatt, røres ikke.
+    func catchUpMirrorArchive(force: Bool = false) async {
+        guard settings.mirrorArchive, !mirrorRunning else { return }
+        guard force || !UserDefaults.standard.bool(forKey: Self.mirrorDoneKey) else { return }
+        let gmails = accounts.active.filter(Self.isGmail)
+        let sources = accounts.active.filter { !Self.isGmail($0) }
+        guard !gmails.isEmpty, !sources.isEmpty else {
+            mirrorStatus = "Fant ingen konto som videresender til Gmail."
+            return
+        }
+        mirrorRunning = true
+        defer { mirrorRunning = false }
+        var total = 0
+        do {
+            for source in sources {
+                mirrorStatus = "Leser innboksen til \(source.email) …"
+                let srcItems = try await service(for: source).fetchInbox(limit: 3000)
+                var remaining = srcItems
+                for gmail in gmails {
+                    let gs = service(for: gmail)
+                    let mids = remaining.compactMap { $0.info.messageId?.description }
+                    guard !mids.isEmpty else { break }
+                    mirrorStatus = "Sjekker \(mids.count) e-poster mot innboksen i \(gmail.email) …"
+                    let inInbox = try await gs.messageIDs(present: mids, in: "INBOX")
+                    let candidates = mids.filter { !inInbox.contains($0) }
+                    mirrorStatus = "Sjekker \(candidates.count) e-poster mot arkivet i \(gmail.email) …"
+                    let archiveName = (try? await gs.folderName(.archive)) ?? "[Gmail]/All Mail"
+                    var handled = try await gs.messageIDs(present: candidates, in: archiveName)
+                    if let trashName = try? await gs.folderName(.trash) {
+                        let left = candidates.filter { !handled.contains($0) }
+                        handled.formUnion((try? await gs.messageIDs(present: left, in: trashName)) ?? [])
+                    }
+                    let done = remaining.filter { handled.contains($0.info.messageId?.description ?? "") }
+                    if !done.isEmpty {
+                        mirrorStatus = "Arkiverer \(done.count) e-poster hos \(source.email) …"
+                        let uids = done.map(\.uid)
+                        var start = 0
+                        while start < uids.count {
+                            try await service(for: source).archive(uids: Array(uids[start..<min(start + 200, uids.count)]))
+                            start += 200
+                        }
+                        total += done.count
+                        let ids = Set(done.map(\.id))
+                        items.removeAll { ids.contains($0.id) }
+                        remaining.removeAll { ids.contains($0.id) }
+                    }
+                }
+            }
+            UserDefaults.standard.set(true, forKey: Self.mirrorDoneKey)
+            mirrorStatus = total == 0 ? "Ferdig. Ingenting å rydde." : "Ferdig: \(total) e-poster arkivert."
+        } catch {
+            mirrorStatus = "Stoppet: " + Self.describe(error) + ". Prøv igjen i Innstillinger."
+        }
+    }
+
     /// Ligger kopien til deg selv i en av innboksene (sparhell eller Gmail, som sparhell videresender til)?
     private func finnesIInnboks(_ mid: String) async -> Bool {
         for account in accounts.active {
@@ -1235,6 +1318,7 @@ final class MailStore: ObservableObject {
         guard let place, !pendingActions.contains(where: { $0.itemID == item.id }) else { return }
         var action = PendingAction(itemID: item.id, accountID: item.accountID, uid: item.uid,
                                    folder: item.folder, kind: kind, target: target)
+        action.messageID = item.info.messageId?.description
         action.notBefore = Date().addingTimeInterval(Self.undoSeconds)
         pendingActions.append(action)
         PendingAction.saveAll(pendingActions)
@@ -1289,8 +1373,10 @@ final class MailStore: ObservableObject {
 
     private func enqueue(_ item: MailItem, _ kind: PendingAction.Kind, target: String?) {
         guard !pendingActions.contains(where: { $0.itemID == item.id }) else { return }
-        pendingActions.append(PendingAction(itemID: item.id, accountID: item.accountID, uid: item.uid,
-                                            folder: item.folder, kind: kind, target: target))
+        var action = PendingAction(itemID: item.id, accountID: item.accountID, uid: item.uid,
+                                   folder: item.folder, kind: kind, target: target)
+        action.messageID = item.info.messageId?.description
+        pendingActions.append(action)
         PendingAction.saveAll(pendingActions)
         scheduleRetry()
     }
@@ -1306,6 +1392,7 @@ final class MailStore: ObservableObject {
                 case .move: try await svc.move(action.uid, to: action.target ?? "INBOX", in: action.folder)
                 }
                 pendingActions.removeAll { $0.id == action.id }
+                mirrorRemoval(action.messageID, from: action.accountID)
                 // En regel som var sen (uten nett): ta den ut av lista igjen når den er ferdig
                 if ruleFailures[action.itemID] != nil {
                     ruleFailures[action.itemID] = nil
@@ -1341,6 +1428,7 @@ final class MailStore: ObservableObject {
             let removed = items.remove(at: index)
             do {
                 try await action(svc)
+                mirrorRemoval(item.info.messageId?.description, from: item.accountID)
                 bodies[item.id] = nil
                 if snoozed[item.id] != nil { unsnooze(removed) }
             } catch where !Self.needsUser(error) {
@@ -1358,6 +1446,7 @@ final class MailStore: ObservableObject {
             let removed = folderItems[folder]!.remove(at: index)
             do {
                 try await action(svc)
+                mirrorRemoval(item.info.messageId?.description, from: item.accountID)
                 bodies[item.id] = nil
             } catch where !Self.needsUser(error) {
                 enqueue(removed, kind, target: target)

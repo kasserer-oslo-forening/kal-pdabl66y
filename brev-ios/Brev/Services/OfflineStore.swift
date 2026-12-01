@@ -196,6 +196,8 @@ struct PendingAction: Codable, Identifiable, Sendable {
     var attempts = 0
     /// Angre-fristen: utføres ikke før dette (lagret, så den utføres selv om appen drepes)
     var notBefore: Date?
+    /// Message-ID, så samme e-post kan arkiveres i de andre kontoene også
+    var messageID: String?
 
     var isReady: Bool { (notBefore ?? .distantPast) <= Date() }
 

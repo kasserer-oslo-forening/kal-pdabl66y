@@ -163,6 +163,8 @@ struct InboxView: View {
                         searchText = savedSearch
                     }
                     await refresh()
+                    // Én gang: rydd sparhell-innboksen for det du alt har arkivert i Gmail (Tor 1.12.2026)
+                    await mail.catchUpMirrorArchive()
                 }
             }
             .sheet(item: $taskCompose) { request in

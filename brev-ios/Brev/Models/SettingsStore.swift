@@ -59,6 +59,8 @@ final class SettingsStore: ObservableObject {
     @Published var undoSendSeconds: Int { didSet { save() } }
     /// Fiken: adressen fakturaer videresendes til (NLF Oslo). Tom = «Send til Fiken» er av.
     @Published var fikenAddress: String { didSet { save() } }
+    /// Arkiver/slett i én konto arkiverer samme e-post i innboksen til de andre (sparhell → Gmail). På som standard.
+    @Published var mirrorArchive: Bool { didSet { save() } }
     var fikenOn: Bool { fikenAddress.contains("@") }
 
     func notify(for accountID: UUID) -> AccountNotify {
@@ -97,6 +99,7 @@ final class SettingsStore: ObservableObject {
         var suggestTasks: Bool? = nil
         var undoSendSeconds: Int? = nil
         var fikenAddress: String? = nil
+        var mirrorArchive: Bool? = nil
     }
 
     private let key = "brev.settings"
@@ -131,6 +134,7 @@ final class SettingsStore: ObservableObject {
         suggestTasks = s.suggestTasks ?? false
         undoSendSeconds = s.undoSendSeconds ?? 5
         fikenAddress = s.fikenAddress ?? ""
+        mirrorArchive = s.mirrorArchive ?? true
         filters = s.filters
         loading = false
     }
@@ -159,7 +163,7 @@ final class SettingsStore: ObservableObject {
                        mailNotifications: mailNotifications, badgeUnread: badgeUnread,
                        eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes,
                        suggestTasks: suggestTasks, undoSendSeconds: undoSendSeconds,
-                       fikenAddress: fikenAddress)
+                       fikenAddress: fikenAddress, mirrorArchive: mirrorArchive)
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: key)
         }

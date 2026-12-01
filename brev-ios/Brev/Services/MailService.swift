@@ -325,6 +325,40 @@ actor MailService {
         }
     }
 
+    /// Hvilke av disse Message-ID-ene finnes i mappen? Spør 20 om gangen og leser svarenes Message-ID.
+    func messageIDs(present mids: [String], in mailbox: String) async throws -> Set<String> {
+        var found: Set<String> = []
+        var start = 0
+        while start < mids.count {
+            let part = Array(mids[start..<min(start + 20, mids.count)])
+            start += 20
+            var criteria = SearchCriteria.header("Message-ID", part[0])
+            for mid in part.dropFirst() { criteria = .or(criteria, .header("Message-ID", mid)) }
+            let ids: [String] = try await inMailbox(mailbox) { server, _ in
+                let uids: UIDSet = try await server.search(criteria: [criteria])
+                guard !uids.isEmpty else { return [] }
+                return try await server.fetchMessageInfosBulk(using: uids).compactMap { $0.messageId?.description }
+            }
+            found.formUnion(ids)
+        }
+        return found
+    }
+
+    /// Arkiverer flere e-poster i innboksen på én gang
+    func archive(uids: [UInt32]) async throws {
+        guard !uids.isEmpty else { return }
+        try await inInbox { server, _ in
+            let ids = UIDSet(uids.map { UID($0) })
+            do {
+                try await server.archive(messages: ids)
+            } catch is UndefinedFolderError {
+                try? await server.createMailbox("Archive")
+                try await server.store(flags: [.seen], on: ids, operation: .add)
+                _ = try await server.move(messages: ids, to: "Archive")
+            }
+        }
+    }
+
     /// Ligger en e-post med denne Message-ID-en i Sendt? Brukes før et nytt sendeforsøk.
     func sentContains(messageID: String) async throws -> Bool {
         let sent = try await folderName(.sent)

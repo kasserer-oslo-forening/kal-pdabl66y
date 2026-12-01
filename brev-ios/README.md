@@ -227,3 +227,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 1. Snarveier → Automasjon → Ny → Melding → «Melding inneholder»: `verifikasjonskode for Aritma`. Velg «Kjør umiddelbart».
 2. Handling «Finn treff i tekst» (Match Text): mønster `\d{6}` i «Snarveiinndata».
 3. Handling «Åpne URL-er»: `brev://kode?k=` + «Treff».
+
+## Arkiver i alle kontoene (0.35)
+- Innstillinger → «Samme e-post i flere kontoer» → **Arkiver i alle kontoene** (på som standard). Arkiverer, sletter eller flytter du en e-post, arkiveres samme e-post (samme Message-ID) i innboksen til de andre kontoene også. Det gjelder også regler.
+- **Rydd opp nå**: arkiverer det i sparhell-innboksen (de nyeste 3000) som du allerede har arkivert eller slettet i Gmail. E-post som ligger i Gmail-innboksen, eller som ikke finnes i Gmail i det hele tatt, røres ikke. Kjøres av seg selv én gang første gang Brev åpnes med 0.35; status står i Innstillinger.

@@ -202,6 +202,27 @@ struct SettingsView: View {
                     Text("Når adressen er fylt inn, får fakturaer med PDF en knapp «Send til Fiken» i innboksen og i e-posten. Brev videresender e-posten med vedleggene til denne adressen.")
                 }
 
+                Section {
+                    Toggle("Arkiver i alle kontoene", isOn: $settings.mirrorArchive)
+                    Button {
+                        Task { await mail.catchUpMirrorArchive(force: true) }
+                    } label: {
+                        HStack {
+                            Text("Rydd opp nå")
+                            Spacer()
+                            if mail.mirrorRunning { ProgressView() }
+                        }
+                    }
+                    .disabled(!settings.mirrorArchive || mail.mirrorRunning)
+                    if let status = mail.mirrorStatus {
+                        Text(status).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Samme e-post i flere kontoer")
+                } footer: {
+                    Text("tor@sparhell.no videresender til Gmail. Når du arkiverer eller sletter en e-post, arkiveres samme e-post i innboksen til de andre kontoene også. «Rydd opp nå» arkiverer det i sparhell-innboksen som du allerede har arkivert eller slettet i Gmail. E-post som ikke finnes i Gmail, røres ikke.")
+                }
+
                 Section("Sortering") {
                     NavigationLink {
                         RulesListView()

@@ -80,7 +80,12 @@ struct MessageDetailView: View {
             TaskComposerView(item: request.item, suggestion: request.suggestion)
         }
         .sheet(item: $makingRule) { target in
-            RuleBuilderView(item: target)
+            RuleBuilderView(item: target) { leaves in
+                // Regelen tar denne e-posten: rett tilbake til innboksen
+                if leaves {
+                    if !path.isEmpty { path = [] } else { dismiss() }
+                }
+            }
         }
         .sheet(isPresented: $showingCalendar) {
             // Med invitasjon: måneden med møtet, og forslaget i tydelig farge (Tor 1.12.2026)
@@ -184,11 +189,37 @@ struct MessageDetailView: View {
         return shown.invitation
     }
 
+
+    /// Arkiver (eller «Til innboks» for arkivert e-post) – øverst i søylen, rett under tilbake-pila (Tor 1.12.2026)
+    @ViewBuilder
+    private func archiveButton(_ item: MailItem) -> some View {
+        if MailStore.isArchived(item) {
+            // Arkivert: ta den ut av arkivet og tilbake til innboksen (Tor 30.11.2026)
+            Button {
+                act(on: item) { await mail.moveToInbox(item) }
+            } label: {
+                Label("Til innboks", systemImage: "tray.and.arrow.up")
+            }
+        } else {
+            Button {
+                // Hele samtalen arkiveres (som Spark), ikke bare e-posten du åpnet
+                let inInbox = thread.filter { $0.folder == "INBOX" }
+                let targets = inInbox.isEmpty ? [item] : inInbox
+                act(on: item, leaving: .archive, items: targets) {
+                    for t in targets { await mail.archive(t) }
+                }
+            } label: { Label("Arkiver", systemImage: "archivebox") }
+        }
+    }
+
     // MARK: Verktøylinje
 
-    /// Tilbake øverst (gir systemet); svar, arkiver og «…» samlet nederst, der tommelen er (som Spark).
+    /// Tilbake øverst (gir systemet) med Arkiver rett under; svar, videresend og «…» nederst, der tommelen er.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            if let item { archiveButton(item) }
+        }
         // Minimerte utkast: trykk for å åpne igjen med en gang (Tor 30.11.2026)
         if !mail.minimizedDrafts.isEmpty {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -227,25 +258,6 @@ struct MessageDetailView: View {
                 // Videresend som egen knapp ved siden av Svar (Tor 30.11.2026)
                 Button { compose = .forward(target, message) } label: {
                     Label("Videresend", systemImage: "arrowshape.turn.up.right")
-                }
-
-                if MailStore.isArchived(item) {
-                    // Arkivert: ta den ut av arkivet og tilbake til innboksen (Tor 30.11.2026)
-                    Button {
-                        act(on: item) { await mail.moveToInbox(item) }
-                    } label: {
-                        Label("Til innboks", systemImage: "tray.and.arrow.up")
-                    }
-                } else {
-                    Button {
-                        // Hele samtalen arkiveres (som Spark), ikke bare e-posten du åpnet
-                        let inInbox = thread.filter { $0.folder == "INBOX" }
-                        let targets = inInbox.isEmpty ? [item] : inInbox
-                        act(on: item, leaving: .archive, items: targets) {
-                            for t in targets { await mail.archive(t) }
-                        }
-                    } label: { Image(systemName: "archivebox") }
-                    .accessibilityLabel("Arkiver")
                 }
 
                 Menu {
@@ -310,6 +322,7 @@ private struct MessageCard: View {
     @Environment(\.colorScheme) private var scheme
     @State private var showDetails = false
     @State private var showHistory = false
+    @State private var showRelated = false
     @State private var webHeight: CGFloat = 120
 
     var body: some View {
@@ -455,7 +468,26 @@ private struct MessageCard: View {
                     }
                 }
 
-                if let html = message.htmlBody {
+                // Invitasjon: selve meldingen bak en knapp, som Spark (Tor 1.12.2026)
+                if invitation != nil && Self.hasText(message) {
+                    Button {
+                        withAnimation(.snappy) { showRelated.toggle() }
+                    } label: {
+                        Label(showRelated ? "Skjul tilhørende melding" : "Åpne tilhørende melding",
+                              systemImage: showRelated ? "envelope.open" : "envelope")
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 14)
+                }
+
+                if invitation != nil && !showRelated {
+                    EmptyView()
+                } else if let html = message.htmlBody {
                     HTMLView(html: Self.inlineImages(html, message), dark: scheme == .dark,
                              hideHistory: hideHistory && !showHistory, height: $webHeight)
                         .frame(height: webHeight)
@@ -469,7 +501,7 @@ private struct MessageCard: View {
                         .padding(.top, 4)
                 }
 
-                if hideHistory && !showHistory && hasHistory(message) {
+                if hideHistory && !showHistory && hasHistory(message) && (invitation == nil || showRelated) {
                     Button("Vis historikk") { withAnimation(.snappy) { showHistory = true } }
                         .font(.subheadline)
                         .padding(.horizontal, 14)
@@ -514,6 +546,17 @@ private struct MessageCard: View {
 
     private var hasAttachments: Bool {
         item.info.parts.contains { ($0.disposition?.lowercased() == "attachment") || ($0.filename != nil) }
+    }
+
+    /// Har meldingen tekst (ikke bare tomme linjer, som mange Outlook-invitasjoner)?
+    static func hasText(_ message: Message) -> Bool {
+        if let text = message.textBody, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        guard let html = message.htmlBody else { return false }
+        let stripped = html
+            .replacingOccurrences(of: "<style[^>]*>[\\s\\S]*?</style>", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+        return !stripped.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var invitation: Invitation? {
@@ -593,6 +636,8 @@ private struct InvitationCard: View {
     let onRespond: (Invitation.Response) async throws -> String?
     let onAdd: () -> Void
     @State private var calendarNote: String?
+    @State private var showAllGuests = false
+    @State private var showAllNotes = false
 
     @State private var response: Invitation.Response?
     @State private var sending: Invitation.Response?
@@ -605,10 +650,18 @@ private struct InvitationCard: View {
         let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "HH:mm"; return f
     }()
 
+    /// Dag (og år hvis det ikke er i år) og klokkeslett. Året manglet før, så et møte neste år så ut som i år.
     private var when: String {
-        let day = Self.day.string(from: invitation.start).capitalizedFirst
-        if invitation.allDay { return day + " (hele dagen)" }
-        return "\(day), \(Self.time.string(from: invitation.start))–\(Self.time.string(from: invitation.end))"
+        var day = Self.day.string(from: invitation.start).capitalizedFirst
+        if !CalendarMath.cal.isDate(invitation.start, equalTo: Date(), toGranularity: .year) {
+            day += " \(CalendarMath.cal.component(.year, from: invitation.start))"
+        }
+        if invitation.allDay {
+            let last = max(invitation.start, invitation.end.addingTimeInterval(-1))
+            if CalendarMath.cal.isDate(last, inSameDayAs: invitation.start) { return day + " · hele dagen" }
+            return day + " – " + Self.day.string(from: last) + " · hele dagen"
+        }
+        return "\(day) · \(Self.time.string(from: invitation.start))–\(Self.time.string(from: invitation.end))"
     }
 
     private func color(_ choice: Invitation.Response) -> Color {
@@ -639,26 +692,59 @@ private struct InvitationCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: invitation.isCancelled ? "calendar.badge.minus" : "calendar")
-                    .font(.title2)
-                    .foregroundStyle(invitation.isCancelled ? Color.red : Theme.accent)
-                    .frame(width: 40, height: 40)
-                    .background((invitation.isCancelled ? Color.red : Theme.accent).opacity(0.15),
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
+            // Som Spark: datoflis, tid, sted, arrangør og deltakere (Tor 1.12.2026)
+            HStack(alignment: .top, spacing: 14) {
+                InvitationDateTile(date: invitation.start, cancelled: invitation.isCancelled)
+                VStack(alignment: .leading, spacing: 4) {
                     Text(invitation.isCancelled ? "Avlyst: \(invitation.title)" : invitation.title)
                         .font(.headline)
                         .strikethrough(invitation.isCancelled)
-                    Text(when).font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(when).font(.subheadline.weight(.medium))
                     if let location = invitation.location {
                         Label(location, systemImage: "mappin.and.ellipse")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     if let organizer = invitation.organizer {
-                        Label(organizer, systemImage: "person")
+                        Label("Fra \(organizer)", systemImage: "person")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !invitation.attendeeNames.isEmpty {
+                // Deltakerne: de første, og «Vis alle» for resten
+                let names = invitation.attendeeNames
+                let shown = showAllGuests ? names : Array(names.prefix(5))
+                VStack(alignment: .leading, spacing: 4) {
+                    Label {
+                        Text(shown.joined(separator: ", ") + (names.count > shown.count ? " og \(names.count - shown.count) til" : ""))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "person.2")
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    if names.count > 5 {
+                        Button(showAllGuests ? "Vis færre" : "Vis alle \(names.count)") {
+                            withAnimation(.snappy) { showAllGuests.toggle() }
+                        }
+                        .font(.subheadline)
+                        .padding(.leading, 30)
+                    }
+                }
+            }
+            if let notes = invitation.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+                Text(notes)
+                    .font(.subheadline)
+                    .lineLimit(showAllNotes ? nil : 4)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if notes.count > 180 {
+                    Button(showAllNotes ? "Vis mindre" : "Vis mer") {
+                        withAnimation(.snappy) { showAllNotes.toggle() }
+                    }
+                    .font(.subheadline)
                 }
             }
             if invitation.canReply {
@@ -927,5 +1013,52 @@ struct HTMLView: UIViewRepresentable {
                 decisionHandler(.allow)
             }
         }
+    }
+}
+
+
+/// Datoflis som i Spark og Apples Kalender: ukedag i farget topp, måned og stort dagstall, året under når det ikke er i år
+struct InvitationDateTile: View {
+    let date: Date
+    var cancelled = false
+
+    private static func format(_ f: String) -> DateFormatter {
+        let d = DateFormatter(); d.locale = Locale(identifier: "nb_NO"); d.dateFormat = f; return d
+    }
+    private static let weekday = format("EEE")
+    private static let month = format("MMMM")
+
+    var body: some View {
+        let color = cancelled ? Color.red : Theme.accent
+        let otherYear = !CalendarMath.cal.isDate(date, equalTo: Date(), toGranularity: .year)
+        VStack(spacing: 0) {
+            Text(Self.weekday.string(from: date).replacingOccurrences(of: ".", with: "").uppercased())
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 3)
+                .background(color)
+            Text(Self.month.string(from: date))
+                .font(.caption.weight(.semibold))
+                .padding(.top, 3)
+            Text("\(CalendarMath.day(date))")
+                .font(.title.weight(.bold))
+                .monospacedDigit()
+            if otherYear {
+                Text(String(CalendarMath.cal.component(.year, from: date)))
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.red)
+                    .padding(.bottom, 3)
+            }
+        }
+        .frame(width: 72)
+        .padding(.bottom, otherYear ? 0 : 4)
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

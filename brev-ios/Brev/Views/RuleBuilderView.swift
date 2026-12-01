@@ -6,6 +6,8 @@ import SwiftMail
 /// foreslår et mer presist mønster («Claude undersøker …» → «Claude har et forslag»).
 struct RuleBuilderView: View {
     let item: MailItem
+    /// Kalles når regelen er lagret. true = e-posten du leser er tatt ut av innboksen (gå tilbake)
+    var onSaved: (Bool) -> Void = { _ in }
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var mail: MailStore
@@ -20,8 +22,9 @@ struct RuleBuilderView: View {
 
     enum AIState: Equatable { case working, ready, failed(String) }
 
-    init(item: MailItem) {
+    init(item: MailItem, onSaved: @escaping (Bool) -> Void = { _ in }) {
         self.item = item
+        self.onSaved = onSaved
         var r = MailRule()
         r.accountID = item.accountID
         r.conditions = [RuleCondition(field: .from, op: .contains, value: item.senderAddress.lowercased())]
@@ -211,8 +214,11 @@ struct RuleBuilderView: View {
         let toRun = applyToExisting ? hits : []
         let saved = rule
         settings.upsert(saved)
+        // Treffene skjules med en gang og tas i bakgrunnen; du er tilbake i innboksen før serveren er ferdig
+        mail.applyNewRule(saved, to: toRun)
+        let leaves = saved.effectiveActions.contains { $0.removesFromInbox } && toRun.contains { $0.id == item.id }
+        onSaved(leaves)
         Task {
-            for hit in toRun { await mail.runRule(saved, on: hit) }
             if EktePush.shared.aktiv {
                 await EktePush.shared.oppstart(accounts: accounts, settings: settings, tving: true)
             }

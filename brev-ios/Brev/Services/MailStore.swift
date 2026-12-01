@@ -1031,6 +1031,52 @@ final class MailStore: ObservableObject {
     /// Kjører én regel på én e-post (fra «Lag regel» → «Bruk også på disse nå»)
     func runRule(_ rule: MailRule, on item: MailItem) async { await run(rule, on: item) }
 
+    /// E-post en ny regel skal ta ut av innboksen: skjult med en gang mens serveren jobber (Tor 1.12.2026)
+    @Published private(set) var hiddenByRule: Set<String> = []
+    /// E-post regelen ikke fikk flyttet: vises igjen med rødt emne og denne teksten
+    @Published private(set) var ruleFailures: [String: String] = [:]
+    /// Feil fra serveren for e-post som en regel jobber med
+    private var ruleErrors: [String: String] = [:]
+
+    /// Ny regel brukt på e-post som ligger der nå. Det som skal ut av innboksen skjules med en gang
+    /// og tas én og én i bakgrunnen. Feiler noe, kommer det tilbake etter et minutt med rødt emne.
+    func applyNewRule(_ rule: MailRule, to hits: [MailItem]) {
+        guard !hits.isEmpty else { return }
+        let removes = rule.effectiveActions.contains { $0.removesFromInbox }
+        let ids = hits.map(\.id)
+        if removes {
+            hiddenByRule.formUnion(ids)
+            for id in ids { ruleFailures[id] = nil }
+        }
+        Task {
+            let started = Date()
+            for hit in hits { await run(rule, on: hit) }
+            guard removes else { return }
+            // Gi serveren (og køen uten nett) inntil et minutt før vi sier fra
+            let wait = 60 - Date().timeIntervalSince(started)
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            var failed: [String: String] = [:]
+            for hit in hits {
+                let stillHere = items.contains { $0.id == hit.id }
+                    || folderItems.values.contains { $0.contains { $0.id == hit.id } }
+                let queued = pendingActions.contains { $0.itemID == hit.id }
+                guard stillHere || queued else { continue }
+                if queued && !stillHere {
+                    // Ligger fortsatt i køen: vis den i lista igjen til køen får det til
+                    items.append(hit)
+                    items.sort { $0.date > $1.date }
+                }
+                let what = rule.effectiveActions.contains(.trash) ? "slettet"
+                    : rule.effectiveActions.contains(.move) ? "flyttet" : "arkivert"
+                failed[hit.id] = "Ble ikke \(what) av regelen «\(rule.name)»"
+                    + (ruleErrors[hit.id].map { ": \($0)" } ?? (queued ? " – venter på nett, prøver igjen." : "."))
+                ruleErrors[hit.id] = nil
+            }
+            hiddenByRule.subtract(ids)
+            ruleFailures.merge(failed) { $1 }
+        }
+    }
+
     /// Utfører alle handlingene i regelen. Det som tar e-posten ut av innboksen gjøres sist.
     private func run(_ rule: MailRule, on item: MailItem) async {
         let actions = rule.effectiveActions
@@ -1194,6 +1240,11 @@ final class MailStore: ObservableObject {
                 case .move: try await svc.move(action.uid, to: action.target ?? "INBOX", in: action.folder)
                 }
                 pendingActions.removeAll { $0.id == action.id }
+                // En regel som var sen (uten nett): ta den ut av lista igjen når den er ferdig
+                if ruleFailures[action.itemID] != nil {
+                    ruleFailures[action.itemID] = nil
+                    items.removeAll { $0.id == action.itemID }
+                }
             } catch {
                 guard let index = pendingActions.firstIndex(where: { $0.id == action.id }) else { continue }
                 pendingActions[index].attempts += 1
@@ -1231,7 +1282,7 @@ final class MailStore: ObservableObject {
                 enqueue(removed, kind, target: target)
             } catch {
                 items.insert(removed, at: min(index, items.count))
-                if !quiet { actionError = Self.describe(error) }
+                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
             }
             return
         }
@@ -1246,7 +1297,7 @@ final class MailStore: ObservableObject {
                 enqueue(removed, kind, target: target)
             } catch {
                 folderItems[folder]!.insert(removed, at: min(index, folderItems[folder]!.count))
-                if !quiet { actionError = Self.describe(error) }
+                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
             }
             return
         }
@@ -1259,7 +1310,7 @@ final class MailStore: ObservableObject {
             } catch {
                 searchResults.append(item)
                 searchResults.sort { $0.date > $1.date }
-                if !quiet { actionError = Self.describe(error) }
+                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
             }
         }
     }

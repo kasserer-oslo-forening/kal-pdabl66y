@@ -26,3 +26,10 @@
 - Varsler har bare «Arkiver» (ikke hurtigsvar).
 - Invitasjoner: uka fra kalenderen vises under invitasjonskortet, i samme stil som kalenderen. Invitasjonen vises i oransje med stiplet kant.
 - Kalenderknapp øverst i søylen i leseren. Med invitasjon åpner den måneden med møtet og viser forslaget i oransje.
+
+## Vedtatt (Tor 1.12.2026, morgen)
+- Arkiver står øverst i søylen i leseren, som første knapp under tilbake-pila.
+- Kalenderen i Brev følger Almanakk (bånd for flerdagshendelser med navnet én gang).
+- Invitasjoner som Spark: datoflis, tid, sted, arrangør, deltakere, beskrivelse og «Åpne tilhørende melding». Året vises når møtet ikke er i år.
+- Uka under invitasjonen: måned og år tydelig, ingen ukenummer, knapp for å vise uka før og etter.
+- Ny regel som arkiverer: tilbake til innboksen med en gang, treffene skjules mens de arkiveres. Feiler noe, kommer e-posten tilbake etter et minutt med rødt emne og forklaring.

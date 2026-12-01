@@ -353,7 +353,8 @@ struct InboxView: View {
                    showRecipient: showsRecipient,
                    snoozedUntil: mail.snoozeDate(for: item),
                    hasSuggestion: mail.suggestion(for: item.id) != nil,
-                   task: tasks.task(for: item))
+                   task: tasks.task(for: item),
+                   ruleFailure: mail.ruleFailures[item.id])
             .background {
                 if mail.scope != .folder(.drafts) && !deltVisning {
                     NavigationLink(value: item) { EmptyView() }.opacity(0)
@@ -407,7 +408,9 @@ struct InboxView: View {
     }
 
     private var listItems: [MailItem] {
-        isSearchActive ? mail.searchResults : mail.visibleItems
+        let list = isSearchActive ? mail.searchResults : mail.visibleItems
+        // E-post en ny regel holder på å arkivere, vises ikke
+        return mail.hiddenByRule.isEmpty ? list : list.filter { !mail.hiddenByRule.contains($0.id) }
     }
 
     private var isFolderScopeForSearch: Bool {
@@ -886,6 +889,8 @@ struct MessageRow: View {
     var snoozedUntil: Date?
     var hasSuggestion = false
     var task: GjorelisteAPI.LinkedTask?
+    /// En regel fikk ikke arkivert/slettet/flyttet denne: rødt emne og forklaring
+    var ruleFailure: String?
 
     private var personName: String { showRecipient ? item.recipientName : item.senderName }
     @AppStorage(Theme.fontStyleKey) private var fontStyle = Theme.FontStyle.spark.rawValue
@@ -922,9 +927,15 @@ struct MessageRow: View {
                     }
                 }
                 Text(item.subject)
-                    .font(.subheadline.weight(item.isSeen ? style.readWeight : style.subjectWeight))
-                    .foregroundStyle(item.isSeen ? Color.secondary : Color.primary)
+                    .font(.subheadline.weight(item.isSeen && ruleFailure == nil ? style.readWeight : style.subjectWeight))
+                    .foregroundStyle(ruleFailure != nil ? Color.red : item.isSeen ? Color.secondary : Color.primary)
                     .lineLimit(1)
+                if let ruleFailure {
+                    Label(ruleFailure, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .lineLimit(2)
+                }
                 Text(item.preview ?? " ")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

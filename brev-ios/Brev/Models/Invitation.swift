@@ -18,6 +18,8 @@ struct Invitation: Equatable, Sendable {
     /// Linjene akkurat slik de stod (DTSTART, DTEND, RECURRENCE-ID, ORGANIZER, SUMMARY)
     var rawLines: [String: String] = [:]
     var attendees: [String] = []
+    /// Navnene på deltakerne (CN), ellers e-postadressen – til visningen i invitasjonskortet
+    var attendeeNames: [String] = []
 
     var isCancelled: Bool { method?.uppercased() == "CANCEL" }
 
@@ -33,6 +35,7 @@ struct Invitation: Equatable, Sendable {
         var fields: [String: (params: [String: String], value: String)] = [:]
         var rawLines: [String: String] = [:]
         var attendees: [String] = []
+        var attendeeNames: [String] = []
         for line in unfolded.components(separatedBy: "\n") {
             if line.hasPrefix("METHOD:") { method = String(line.dropFirst(7)) }
             if line == "BEGIN:VEVENT" { inEvent = true; continue }
@@ -48,7 +51,10 @@ struct Invitation: Equatable, Sendable {
                 if kv.count == 2 { params[kv[0].uppercased()] = kv[1].trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }
             }
             if name == "ATTENDEE" {
-                attendees.append(value.replacingOccurrences(of: "mailto:", with: "", options: .caseInsensitive).lowercased())
+                let email = value.replacingOccurrences(of: "mailto:", with: "", options: .caseInsensitive).lowercased()
+                attendees.append(email)
+                let cn = params["CN"]?.trimmingCharacters(in: .whitespaces) ?? ""
+                attendeeNames.append(cn.isEmpty ? email : cn)
             }
             if fields[name] == nil { fields[name] = (params, value); rawLines[name] = line }
         }
@@ -71,7 +77,8 @@ struct Invitation: Equatable, Sendable {
                           organizerEmail: fields["ORGANIZER"]?.value
                               .replacingOccurrences(of: "mailto:", with: "", options: .caseInsensitive),
                           rawLines: rawLines,
-                          attendees: attendees)
+                          attendees: attendees,
+                          attendeeNames: attendeeNames)
     }
 
     /// Kolonet som skiller navn/parametre fra verdien (ikke et kolon inne i en parameter i hermetegn)

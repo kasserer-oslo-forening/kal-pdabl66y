@@ -196,3 +196,10 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Varsler: bare «Arkiver» når du holder inne.
 - Invitasjoner viser uka møtet er i, fra kalenderen din. Trykk på uka for hele kalenderen.
 - Kalenderknapp i leseren. Er det en invitasjon, åpnes måneden med møtet, og møtet står i oransje.
+
+## Regler i bakgrunnen, Arkiver øverst og rikere invitasjoner (0.31)
+- Lagrer du en regel som arkiverer/sletter/flytter, kommer du rett tilbake til innboksen. Alle treffene skjules med en gang og tas én og én i bakgrunnen. Det som ikke gikk, dukker opp igjen etter et minutt med rødt emne og en linje om hva som skjedde.
+- Arkiver er første knapp under tilbake-pila i leseren.
+- Kalenderen viser heldags- og flerdagshendelser som ett bånd, som i Almanakk.
+- Invitasjoner: datoflis med år når det ikke er i år, deltakere («Vis alle»), beskrivelse, og selve meldingen bak «Åpne tilhørende melding».
+- Uka under invitasjonen viser måned og år, og kan vise uka før og etter.

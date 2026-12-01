@@ -231,6 +231,8 @@ struct RecordView: View {
     @State private var summarizing = false
     @State private var summaryError: String?
     @State private var confirmStop = false
+    @State private var folger = true
+    @State private var nyTekst = false
     @AppStorage("geminiModel") private var model = "gemini-flash-latest"
     @FocusState private var noteFocused: Bool
 
@@ -283,8 +285,22 @@ struct RecordView: View {
                     }
                     .padding()
                 }
+                // Følg bunnen bare når du allerede er der; ellers «Ny tekst ↓» (Tor 30.11.2026)
+                .modifier(FolgBunn(folger: $folger))
                 .onChange(of: rec.session.segments.count) { _, _ in
-                    withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                    if folger { withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } } else { nyTekst = true }
+                }
+                .overlay(alignment: .bottom) {
+                    if nyTekst && !folger {
+                        Button {
+                            withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
+                            nyTekst = false
+                        } label: { Label("Ny tekst", systemImage: "arrow.down") }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .padding(.bottom, 8)
+                            .transition(.opacity)
+                    }
                 }
             }
             NoteComposer(text: $noteText, anchor: $anchor, focused: $noteFocused, isLive: rec.isRecording) {
@@ -696,6 +712,22 @@ struct SettingsView: View {
             }
             .navigationTitle("Innstillinger")
             .toolbar { Button("Ferdig") { Task { await store.pushSettings() }; dismiss() } }
+        }
+    }
+}
+
+/// Holder styr på om lista står nederst (iOS 18+). På eldre iOS følger den alltid bunnen, som før.
+struct FolgBunn: ViewModifier {
+    @Binding var folger: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: Bool.self) { g in
+                g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 60
+            } action: { _, nede in
+                folger = nede
+            }
+        } else {
+            content
         }
     }
 }

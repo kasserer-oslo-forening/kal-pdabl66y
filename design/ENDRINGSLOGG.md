@@ -49,3 +49,6 @@ Nyeste øverst.
 | 1.12.2026 | Almanakk | Langt trykk på hendelse: «Flytt til i morgen» (egne, enkle hendelser). Indre skjerm: måneden til venstre og dagen du trykker på til høyre. | `git revert` på commiten |
 | 1.12.2026 | Referat | Indre skjerm: opptakene til venstre og opptaket til høyre (NavigationSplitView). Mens et opptak går, kan du ikke bytte til et annet. | `git revert` på commiten |
 | 1.12.2026 | Gjøreliste | Husarbeid-knappene i søylen som SF Symbols med systemets merke (i stedet for tegnede bilder). «Ny oppgave» uthevet nederst i søylen. Avhuking: sirkelen fylles med hake, suksess-haptikk, raden står 0,8 s før den forsvinner. Indre skjerm: oppgaven åpnes i et panel til høyre. | `git revert` på commiten |
+| 1.12.2026 | Hjem | «Ny beskjed» uthevet nederst i søylen (Innstillinger øverst). | `git revert` på commiten |
+| 1.12.2026 | Almanakk | «I dag» nederst i søylen sammen med Kalendere og «+». Valg-haptikk når du trykker på en dag. | `git revert` på commiten |
+| 1.12.2026 | Referat | Under opptak følger transkripsjonen bunnen bare når du står nederst; ellers kommer knappen «Ny tekst ↓». | `git revert` på commiten |

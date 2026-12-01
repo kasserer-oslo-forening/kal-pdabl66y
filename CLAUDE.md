@@ -41,6 +41,11 @@ Tor bruker **iPhone Duo**. Før du endrer noe i en iOS-app, les:
 
 Viktigst: bruk systemets `NavigationStack`/`TabView`/`.toolbar` så knappene havner i søylen til høyre, lag aldri egne linjer øverst eller nederst, lag-ny-knappen nederst i søylen, og stopp/slett aldri der tommelen hviler.
 
+**Gjelder bare når du lager eller endrer apper** (ikke vanlige chatter om andre ting):
+- **Også når Tor ber om redesign**, skal du holde deg til designreglene og appens `DESIGN.md`. Redesign betyr å forbedre innenfor det etablerte designspråket, ikke å lage et nytt.
+- **Vil du bryte en regel**, må du spørre Tor først og forklare hvorfor det bryter med det etablerte designet, men likevel er bedre. Får du ja, oppdaterer du reglene (og `DESIGN.md`) i samme omgang, så neste chat følger det nye.
+- **Ny app:** lag `<app>-ios/DESIGN.md` med en gang, med Tors valg for appen, og følg `design/IOS-DESIGNREGLER.md` fra start.
+
 **Designsjekken** (`.github/scripts/design-sjekk.py`) kjøres først i hvert iOS-bygg og stopper bygget hvis kjente brudd øker. Kjør den lokalt før du pusher: `python3 .github/scripts/design-sjekk.py <app>-ios`. Øk aldri grunnlinja (`design/sjekk-grunnlinje.json`) for å få et bygg gjennom.
 
 **Alle designendringer føres i `design/ENDRINGSLOGG.md`**, så Tor kan gå tilbake. Utgangspunktet før redesignet ligger i grenen `design-for-2026-11-30`.

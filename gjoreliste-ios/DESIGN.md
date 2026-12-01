@@ -22,12 +22,7 @@
 - Ikke vis rødt, «forsinket i X dager» eller andre ting som lager dårlig samvittighet.
 - Ikke fjern poengtallet eller gjør det mindre fremtredende uten Tors OK.
 
-## Bestilt av Tor 1.12.2026 – ikke bygget ennå (Gjøreliste-chatten gjør det)
-**Den indre skjermen skal gi mer enn en bredere liste.** Tor: «Det er bare en lang versjon av den som finnes, den ser klønete ut, og jeg får for lite igjen for å brette ut – ikke mer informasjon og ikke mer funksjonalitet.» I dag viser den bred skjerm én lang liste og oppgaven i et panel til høyre.
-Forslag (følg designreglene; avvik spørres om først):
-1. **Tre kolonner som Påminnelser:** sidepanel til venstre med listene (Gjøremål, Husarbeid, Senere i dag, Venter på, prosjekter med antall), oppgavelista i midten, oppgaven til høyre (finnes).
-2. **Poengtoppen** (A/B) øverst i sidepanelet, så midten bare er oppgaver. Den skal fortsatt være stor og leken.
-3. **Mer informasjon per rad** når det er plass: kilde (e-post, Signal …), frist og bonuspoeng på samme linje. Flere oppgaver synlige før «Vis 5 til».
-4. **Mer funksjonalitet:** dra oppgaver mellom lister og til «I morgen», se husarbeid og gjøremål side om side, og dagens historikk (hva du har gjort i dag) i sidepanelet.
-5. Den ytre skjermen skal ikke endres. **Nettsiden skal få det samme** i et bredt vindu (regel: appen og nettsiden er like).
-6. Før endringene i `design/ENDRINGSLOGG.md`.
+## Bygget 1.12.2026
+- **Kompakt liste (Tor 1.12.2026, forslag A):** oppgavene i litt mindre skrift (`.subheadline`) og maks to linjer. Ingen fast tekstfelt i lista: «Ny oppgave» nederst i søylen åpner et lite ark (Retur = legg til, «Neste», «Gjort med en gang»). Toppen skal ikke endres.
+- **Innstillingen «Første oppgave stor»** (`forste_stor`, forslag C): den viktigste står øverst under «Neste» med hele teksten i `.headline`.
+- **Indre skjerm:** `NavigationSplitView` med tre kolonner som Påminnelser – sidepanel med poengtoppen og listene (I dag, Gjøremål, Husarbeid, Senere i dag, I morgen, Senere, Gjort i dag, prosjekter med antall), oppgavene i midten med kilde og frist på radene og 5 flere før «Vis 5 til», oppgaven til høyre. Dra en oppgave til en liste i sidepanelet: I morgen/Senere utsetter, I dag/Gjøremål henter tilbake, Gjort huker av, et prosjekt flytter den. Tre kolonner bryter «partall kolonner»-regelen, men er bestilt av Tor. Nettsiden har det samme i et bredt vindu (≥ 1100 px).

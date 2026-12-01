@@ -63,6 +63,7 @@ struct MainView: View {
     @State private var extra = 0   // hvor mange flere enn toppen som vises («Vis fem til»)
     @State private var extraChores = 0
     @State private var showSettings = false
+    @Environment(\.horizontalSizeClass) private var bredde
 
     /// Hurtigknapp i knapperaden på siden, med dagens antall tegnet inn i ikonet.
     @ToolbarContentBuilder
@@ -71,11 +72,9 @@ struct MainView: View {
         let info = Store.choreInfo[c]
         ToolbarItem(placement: .topBarTrailing) {
             Button { Task { await store.logChore(c) } } label: {
-                Label { Text(info?.name ?? c) } icon: {
-                    Image(uiImage: choreIcon(info?.symbol ?? "checkmark", count: n))
-                }
+                Label { Text(info?.name ?? c) } icon: { Image(systemName: info?.symbol ?? "checkmark") }
             }
-            .id("\(c)-\(n)")
+            .badge(n)
             .accessibilityValue("\(n) i dag")
         }
     }
@@ -158,14 +157,28 @@ struct MainView: View {
                         Label("Innstillinger og historikk", systemImage: "ellipsis.circle")
                     }
                 }
+                // «Ny oppgave» uthevet nederst i søylen, der tommelen hviler (Tor 30.11.2026)
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Spacer()
+                    Button { writing = true } label: { Label("Ny oppgave", systemImage: "plus") }
+                        .buttonStyle(.glassProminent)
+                        .accessibilityLabel("Ny oppgave")
+                }
             }
             .onChange(of: store.openTaskId) { _, _ in openRequested() }
             .onReceive(store.$tasks) { _ in openRequested() }
             .sheet(isPresented: $showSettings) {
                 SettingsView().environmentObject(store)
             }
-            .sheet(item: $selected) { t in
+            // Smal skjerm: oppgaven i et ark. Indre skjerm (bred): i et panel til høyre, som Påminnelser
+            .sheet(item: Binding(get: { bredde == .regular ? nil : selected }, set: { selected = $0 })) { t in
                 DetailView(taskId: t.id).environmentObject(store)
+            }
+            .inspector(isPresented: Binding(get: { bredde == .regular && selected != nil }, set: { if !$0 { selected = nil } })) {
+                if let t = selected {
+                    DetailView(taskId: t.id, iPanel: true).environmentObject(store).id(t.id)
+                        .inspectorColumnWidth(min: 300, ideal: 360, max: 440)
+                }
             }
             .overlay(alignment: .bottom) {
                 if let u = store.undoItem { UndoBanner(item: u) }
@@ -466,18 +479,32 @@ private struct Confetti: View {
 
 struct TaskRowView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: TaskRow
     let lead: Bool
     let open: () -> Void
+    @State private var huket = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
+            // Sirkelen fylles, telefonen gir et lite «suksess»-dunk, og raden står litt før den forsvinner,
+            // som i Påminnelser (Tor 30.11.2026)
             Button {
-                Task { await store.complete(task) }
+                guard !huket else { return }
+                withAnimation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.4)) { huket = true }
+                Task {
+                    try? await Task.sleep(for: .seconds(reduceMotion ? 0.2 : 0.8))
+                    await store.complete(task)
+                }
             } label: {
-                Image(systemName: "circle").font(.title2).foregroundStyle(.secondary)
+                Image(systemName: huket ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(huket ? AnyShapeStyle(accent) : AnyShapeStyle(.secondary))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(minWidth: 44, minHeight: 44, alignment: .topLeading)
             }
             .buttonStyle(.plain)
+            .sensoryFeedback(.success, trigger: huket) { _, ny in ny }
             .accessibilityLabel("Merk som gjort")
 
             VStack(alignment: .leading, spacing: 3) {
@@ -567,6 +594,8 @@ struct DetailView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     let taskId: String
+    /// I panelet på den indre skjermen: ingen egen «Ferdig»-knapp
+    var iPanel = false
     @State private var date = Date().addingTimeInterval(86_400)
 
     var body: some View {
@@ -583,7 +612,9 @@ struct DetailView: View {
             }
             .animation(.spring(duration: 0.3), value: store.undoItem?.id)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } }
+                if !iPanel {
+                    ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } }
+                }
             }
         }
     }
@@ -1185,8 +1216,10 @@ struct ChainToolbarButton: View {
         Button { open = true } label: {
             // Bare ikonet får ny id når tallet endres. Får selve knappen ny id mens menyen er åpen,
             // blir menyen hengende usynlig, og da virker ingen av knappene i sidemenyen.
-            Label { Text(group.name) } icon: { Image(uiImage: choreIcon(group.symbol, count: n)).id(n) }
+            // SF Symbol med systemets merke (badge) for antallet i dag (Tor 30.11.2026, se DESIGN.md)
+            Label { Text(group.name) } icon: { Image(systemName: group.symbol) }
         }
+        .badge(n)
         .accessibilityValue(store.groupHasOpenRun(group.id) ? "ikke ferdig" : "\(n) i dag")
         .popover(isPresented: $open, arrowEdge: .top) {
             VStack(alignment: .leading, spacing: 8) {

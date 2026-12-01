@@ -102,7 +102,7 @@ jobs:
           if any(d["attributes"]["identifier"] == "no.sparhell.mote" for d in r["data"]):
               print("Bundle-ID-en finnes allerede")
           else:
-              body = {"data": {"type": "bundleIds", "attributes": {"identifier": "no.sparhell.mote", "name": "Møter", "platform": "IOS"}}}
+              body = {"data": {"type": "bundleIds", "attributes": {"identifier": "no.sparhell.mote", "name": "Moter", "platform": "IOS"}}}
               try:
                   urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(body).encode(), headers=h, method="POST"))
                   print("Registrerte no.sparhell.mote")

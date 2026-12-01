@@ -489,13 +489,28 @@ struct TaskRowView: View {
                     Spacer(minLength: 0)
                 }
                 if task.star == 1 {
-                    Text("★ viktig").font(.caption).foregroundStyle(.orange)
+                    Label("viktig", systemImage: "star.fill").font(.caption).foregroundStyle(.orange)
                 }
             }
             .contentShape(Rectangle())
             .onTapGesture(perform: open)
             Spacer(minLength: 0)
             ImportanceMenu(task: task)
+        }
+        // Langt trykk: de samme handlingene som sveipene, og viktighet (design-review 1.12.2026)
+        .contextMenu {
+            Button { Task { await store.complete(task) } } label: { Label("Gjort", systemImage: "checkmark.circle") }
+            Button { Task { await store.snooze(task, to: Day.add(store.today, 1)) } } label: { Label("I morgen", systemImage: "arrow.turn.up.right") }
+            Menu {
+                ForEach([5, 4, 3, 2, 1], id: \.self) { n in
+                    Button { Task { await store.setImp(task, n) } } label: {
+                        if store.imp(task) == n { Label("\(n)", systemImage: "checkmark") } else { Text("\(n)") }
+                    }
+                }
+            } label: { Label("Viktighet", systemImage: "flag") }
+            Button(action: open) { Label("Åpne", systemImage: "info.circle") }
+            Divider()
+            Button(role: .destructive) { Task { await store.drop(task) } } label: { Label("Stryk", systemImage: "xmark") }
         }
         // Sveip til venstre: stryk. Sveip til høyre: utsett til i morgen.
         // Én handling per side, så et langt sveip utfører den med en gang uten trykk (som i Mail).
@@ -586,6 +601,20 @@ struct DetailView: View {
                 if let w = t.w, !w.isEmpty {
                     Text(w).font(.callout).foregroundStyle(.secondary)
                 }
+                // Det du gjør oftest, øverst (design-review 1.12.2026)
+                HStack(spacing: 10) {
+                    Button { Task { await store.complete(t); dismiss() } } label: {
+                        Label("Gjort", systemImage: "checkmark.circle.fill").frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(accent)
+                    Button { snooze(Day.add(store.today, 1)) } label: {
+                        Label("I morgen", systemImage: "arrow.turn.up.right").frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                }
+                .listRowSeparator(.hidden)
             }
             Section {
                 Picker("Viktighet", selection: Binding(get: { store.imp(t) },
@@ -593,6 +622,12 @@ struct DetailView: View {
                     ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .pickerStyle(.segmented)
+                HStack {
+                    Text("Score").bold()
+                    Spacer()
+                    Text("\(store.score(t)) av 100").bold().monospacedDigit()
+                }
+                DisclosureGroup("Vis hvorfor") {
                 ForEach(store.scoreParts(t)) { part in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
@@ -615,10 +650,6 @@ struct DetailView: View {
                     }
                     .padding(.vertical, 2)
                 }
-                HStack {
-                    Text("Score").bold()
-                    Spacer()
-                    Text("\(store.score(t)) av 100").bold().monospacedDigit()
                 }
             } header: {
                 Text("Viktighet og score")
@@ -672,8 +703,12 @@ struct DetailView: View {
                 Text("Oppgaven dukker ikke opp i lista før dette klokkeslettet den dagen den skal gjøres.")
             }
             Section {
-                Button(t.star == 1 ? "★ Viktig" : "☆ Viktig for meg") { Task { await store.star(t, 1) } }
-                Button(t.star == -1 ? "↓ Kan vente (valgt)" : "↓ Kan vente") { Task { await store.star(t, -1) } }
+                Button { Task { await store.star(t, 1) } } label: {
+                    Label(t.star == 1 ? "Viktig for meg (valgt)" : "Viktig for meg", systemImage: t.star == 1 ? "star.fill" : "star")
+                }
+                Button { Task { await store.star(t, -1) } } label: {
+                    Label(t.star == -1 ? "Kan vente (valgt)" : "Kan vente", systemImage: "tortoise")
+                }
             }
             Section("Utsett til") {
                 Button("I morgen") { snooze(Day.add(store.today, 1)) }
@@ -802,6 +837,11 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                // Lista og toppen først, historikken for husarbeid lenger ned (design-review 1.12.2026)
+                ListSettingsSections()
+                Section {
+                    Toggle("Synk med Påminnelser", isOn: $store.syncReminders)
+                }
                 Section {
                     if store.chores.isEmpty {
                         Text("Ingen trykk ennå.").foregroundStyle(.secondary)
@@ -824,10 +864,6 @@ struct SettingsView: View {
                     Text("Historikk – oppvask \(store.choreCount("oppvask")), søppel \(store.choreCount("soppel")), klesvask \(store.choreCount("vask"))")
                 } footer: {
                     Text("Sveip mot venstre for å fjerne et feiltrykk.")
-                }
-                ListSettingsSections()
-                Section {
-                    Toggle("Synk med Påminnelser", isOn: $store.syncReminders)
                 }
                 Section {
                     ForEach(API.shared.accounts, id: \.self) { mail in

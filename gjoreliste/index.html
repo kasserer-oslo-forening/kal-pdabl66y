@@ -251,6 +251,8 @@ section .scroll{background:var(--surface);border:1px solid var(--line);border-ra
 .login input{font:16px var(--body);padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
 .login p{margin:0;color:var(--muted);font-size:.92rem}
 .sync{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.score details.why summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:6px 0}
+.acts.topacts{margin:0 0 10px}.acts.topacts .btn{flex:1;min-height:40px}
 </style>
 <script src="vendor/supabase-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"></script>
 </head><body>
@@ -454,13 +456,16 @@ function scoreBox(t){
   const seg=document.createElement("div");seg.className="seg";
   [1,2,3,4,5].forEach(n=>{const b=document.createElement("button");b.className="btn"+(impOf(t)===n?" on":"");b.textContent=n;b.onclick=()=>setImp(t,n);seg.appendChild(b)});
   d.appendChild(seg);
+  d.insertAdjacentHTML("beforeend",'<div class="spt tot"><span>Score</span><b>'+score(t)+' av 100</b></div>');
+  // Delene bak «Vis hvorfor», som i appen (1.12.2026)
+  const why=document.createElement("details");why.className="why";why.innerHTML="<summary>Vis hvorfor</summary>";d.appendChild(why);
   scoreParts(t).forEach(x=>{
     const row=document.createElement("div");row.className="sp";
     row.innerHTML='<div class="spt"><span>'+esc(x.title)+'</span><b>'+(x.points>0?"+":"")+x.points+'</b></div><div class="spd">'+esc(x.detail)+(x.weight!==1&&x.raw>0?" Teller ×"+String(x.weight).replace(".",",")+" i innstillingene.":"")+'</div>';
     if(x.key!=="viktighet"&&x.raw>0){const sg=document.createElement("div");sg.className="seg";
       [["Full",1],["Halv",.5],["Av",0]].forEach(([l,v])=>{const b=document.createElement("button");b.className="btn"+(x.adjust===v?" on":"");b.textContent=l;b.onclick=()=>setAdjust(t,x.key,v);sg.appendChild(b)});row.appendChild(sg)}
-    d.appendChild(row)});
-  d.insertAdjacentHTML("beforeend",'<div class="spt tot"><span>Score</span><b>'+score(t)+' av 100</b></div><div class="spd">Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.</div>');
+    why.appendChild(row)});
+  why.insertAdjacentHTML("beforeend",'<div class="spd">Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.</div>');
   return d;
 }
 function settingsBox(root){
@@ -579,11 +584,18 @@ function card(t,lead){
   let dueTxt="",dueCls="";
   if(d){const k=diff(d,TODAY);dueTxt=k<=0?"i dag":k===1?"i morgen":fmt(d);dueCls=k<=0?"today":k<=2?"soon":""}
   main.innerHTML=(lead?'<span class="badge">Start her</span>':"")+'<div class="th"><div class="tt">'+esc(t.t)+'</div></div>'+
-    (s.star===1?'<div class="meta"><span class="star">★ viktig</span></div>':"");
+    (s.star===1?'<div class="meta"><span class="star">viktig</span></div>':"");
   main.querySelector(".th").appendChild(impPicker(t));
   if(openId===t.id){
     const more=document.createElement("div");more.className="more";
     if(t.w)more.insertAdjacentHTML("beforeend","<p>"+esc(t.w)+"</p>");
+    // Det du gjør oftest, øverst – som i appen (1.12.2026)
+    if(!t.purr&&!t.purrDeleg){
+      const top=document.createElement("div");top.className="acts topacts";
+      const g=document.createElement("button");g.className="btn primary";g.textContent="Gjort";g.onclick=e=>{e.stopPropagation();openId=null;complete(t,li)};
+      const m=document.createElement("button");m.className="btn";m.textContent="I morgen";m.onclick=e=>{e.stopPropagation();const to=add(TODAY,1);const p=put(t.id,{snooze:to});openId=null;render();toast("Utsatt til "+fmt(to)+".",()=>restore(t.id,p))};
+      top.append(g,m);more.appendChild(top);
+    }
     more.appendChild(scoreBox(t));
     {const wb=weekBox(t);if(wb)more.appendChild(wb)}
     {const sb=srcBox(t);if(sb)more.appendChild(sb)}
@@ -601,8 +613,8 @@ function card(t,lead){
       B("Tilbake til meg",()=>put(t.id,{deleg:null,delegAt:null,delegPurr:null}));
     }
     if(!t.purr&&!t.purrDeleg){
-      B(s.star===1?"★ Viktig":"☆ Viktig for meg",()=>put(t.id,{star:s.star===1?0:1}),s.star===1?"on":"");
-      B("↓ Kan vente",()=>put(t.id,{star:s.star===-1?0:-1}),s.star===-1?"on":"");
+      B(s.star===1?"Viktig for meg (valgt)":"Viktig for meg",()=>put(t.id,{star:s.star===1?0:1}),s.star===1?"on":"");
+      B(s.star===-1?"Kan vente (valgt)":"Kan vente",()=>put(t.id,{star:s.star===-1?0:-1}),s.star===-1?"on":"");
     }
     a.insertAdjacentHTML("beforeend",'<span class="lbl">Utsett til</span>');
     const sn=(n,label)=>B(label,()=>{const to=typeof n==="string"?n:add(TODAY,n);const p=t.purr?put(t.id,{snooze:to}):t.purrDeleg?put(t.id,{delegPurr:to}):put(t.id,{snooze:to});openId=null;render();toast("Utsatt til "+fmt(to)+".",()=>restore(t.id,p))});
@@ -620,6 +632,7 @@ function card(t,lead){
   const toggle=()=>{openId=openId===t.id?null:t.id;render()};
   main.onclick=e=>{if(e.target.closest(".more"))return;toggle()};
   main.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&e.target===main){e.preventDefault();toggle()}};
+  li.oncontextmenu=e=>{e.preventDefault();openId=t.id;render()};
   li.append(chk,main);
   return li;
 }

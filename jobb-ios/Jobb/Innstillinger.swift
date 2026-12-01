@@ -36,6 +36,7 @@ struct InnstillingerPage: View {
     @ObservedObject var innst = Innstillinger.shared
     @State private var lagrede = Innlogginger.alle()
     @State private var bekreftSlett = false
+    @State private var visAdresser = false
 
     var body: some View {
         NavigationStack {
@@ -76,10 +77,14 @@ struct InnstillingerPage: View {
                 }
 
                 Section {
-                    NavigationLink { InterneAdresser(store: store) } label: {
-                        LabeledContent {
+                    // Knapp (ikke NavigationLink): lista står i redigeringsmodus, og da er lenker slått av
+                    Button { visAdresser = true } label: {
+                        HStack {
+                            Label("Interne adresser", systemImage: "link")
+                            Spacer()
                             Text(Oppsett.komplett ? "Lagt inn" : "Mangler").foregroundStyle(Oppsett.komplett ? Color.secondary : Color.orange)
-                        } label: { Label("Interne adresser", systemImage: "link") }
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
                     }
                 }
 
@@ -122,6 +127,7 @@ struct InnstillingerPage: View {
             .listStyle(.insetGrouped)
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Innstillinger")
+            .navigationDestination(isPresented: $visAdresser) { InterneAdresser(store: store) }
             .onAppear { lagrede = Innlogginger.alle() }
         }
     }

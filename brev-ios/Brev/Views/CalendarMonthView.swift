@@ -678,7 +678,8 @@ struct ProposedEvent: Equatable {
         let last = cal.startOfDay(for: max(start, allDay ? end.addingTimeInterval(-1) : end))
         var best: (CalEvent, Int)?
         while day <= last {
-            for e in calendar.events(on: day) {
+            // Bare dine egne kalendere teller – ikke kalendere andre har delt med deg (Tor 2.12.2026)
+            for e in calendar.events(on: day) where calendar.isOwn(e.calendarKey) {
                 let overlaps = allDay || e.allDay ? cal.isDate(e.start, inSameDayAs: start) || (e.start < end && e.end > start)
                                                   : (e.start < end && e.end > start)
                 guard overlaps else { continue }

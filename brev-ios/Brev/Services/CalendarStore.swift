@@ -37,6 +37,11 @@ final class CalendarStore: ObservableObject {
 
     var writableCalendars: [GCalendar] { calendars.filter(\.writable) }
 
+    /// Dine egne kalendere: hovedkalenderen i hver av kontoene dine. Kalendere andre har delt med deg
+    /// (for eksempel «Leder Foreningen») er ikke dine, selv om du ser dem (Tor 2.12.2026).
+    var ownCalendarIDs: Set<String> { Set(calendars.filter(\.primary).map(\.id)) }
+    func isOwn(_ calendarKey: String) -> Bool { ownCalendarIDs.contains(calendarKey) }
+
     var defaultCalendar: GCalendar? {
         if let key = settings.defaultCalendar, let c = calendar(key), c.writable { return c }
         return writableCalendars.first(where: \.primary) ?? writableCalendars.first
@@ -348,13 +353,15 @@ final class CalendarStore: ObservableObject {
             return .removed(target.name)
         }
 
-        if let stored, let target = calendar(stored.components(separatedBy: "||").first ?? "") {
+        if let stored, let target = calendar(stored.components(separatedBy: "||").first ?? ""), isOwn(target.id) {
             return .alreadyThere(target.name)
         }
         await loadCalendarsIfNeeded()
         // Står møtet der allerede (samme start og tittel)? Gmail legger ofte invitasjoner inn selv.
+        // Bare i dine egne kalendere – ikke i kalendere andre har delt med deg
         if let existing = allEvents.values.first(where: {
-            abs($0.start.timeIntervalSince(inv.start)) < 60
+            isOwn($0.calendarKey)
+                && abs($0.start.timeIntervalSince(inv.start)) < 60
                 && $0.title.trimmingCharacters(in: .whitespaces).lowercased() == inv.title.trimmingCharacters(in: .whitespaces).lowercased()
         }) {
             return .alreadyThere(calendar(existing.calendarKey)?.name ?? "kalenderen")
@@ -363,7 +370,7 @@ final class CalendarStore: ObservableObject {
         // (Googles hovedkalender heter det samme som e-postadressen), ellers hovedkalenderen til
         // kontoen e-posten kom til, og først til sist standardkalenderen.
         let address = attendee.lowercased()
-        let target = writableCalendars.first { $0.calendarID.lowercased() == address }
+        let target = writableCalendars.first { isOwn($0.id) && $0.calendarID.lowercased() == address }
             ?? writableCalendars.first { $0.accountID == accountID && $0.primary }
             ?? writableCalendars.first { $0.accountID == accountID }
             ?? defaultCalendar

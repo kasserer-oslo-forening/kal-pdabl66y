@@ -77,3 +77,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev | 0.41: «Send senere» flyttet fra å holde inne Send til egen klokkeknapp i søylen rett under Send (Tors valg). | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.42: Samtaler samlet i lista (antall ved datoen, sveip på hele samtalen, kan slås av). Invitasjon: deltakere bak én linje, «Åpne tilhørende melding» skjult når teksten alt står i kortet, «NYTT»/«Står alt i kalenderen»-linje over uka, andre hendelser dempet, eksisterende hendelse i oransje med hake. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.42: «Legg i kalender» på invitasjoner legger møtet rett inn uten skjema. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.42: Invitasjon: «Legg i kalender» vises også etter Ja/Kanskje når møtet ikke står i din egen kalender. | `git revert` på commiten |

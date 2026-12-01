@@ -867,7 +867,8 @@ private struct InvitationCard: View {
                         .foregroundStyle(.red)
                 }
             }
-            if !invitation.isCancelled && (!invitation.canReply || response == nil) {
+            // Også etter at du har svart Ja/Kanskje: står møtet ikke i din egen kalender, kan du legge det inn
+            if !invitation.isCancelled && response != .declined {
                 // Står møtet alt i kalenderen (ordrett eller lagt inn for hånd), sier knappen det (Tor 2.12.2026)
                 let existing = invitation.proposal.checked(against: calendar)
                 if existing.existingID != nil {

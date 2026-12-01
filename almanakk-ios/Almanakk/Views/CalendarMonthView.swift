@@ -207,9 +207,13 @@ enum CellMetrics {
 
     static func lines(for height: CGFloat) -> Int { max(1, Int((height - header - 1) / line)) }
 
-    /// Heldags- og flerdagshendelser tegnes som bånd over dagene
+    /// Heldags- og flerdagshendelser tegnes som bånd over dagene. Det samme gjør hendelser med
+    /// klokkeslett som går over midnatt, som nattevakter (Tor 1.12.2026, som i Fantastical).
+    /// En hendelse som slutter nøyaktig ved midnatt, regnes ikke som at den går over.
     static func isSpanning(_ e: CalEvent) -> Bool {
-        e.allDay || e.end.timeIntervalSince(e.start) >= 20 * 3600
+        if e.allDay || e.end.timeIntervalSince(e.start) >= 20 * 3600 { return true }
+        let lastMoment = e.end.addingTimeInterval(-1)
+        return lastMoment > e.start && !CalendarMath.cal.isDate(e.start, inSameDayAs: lastMoment)
     }
 }
 

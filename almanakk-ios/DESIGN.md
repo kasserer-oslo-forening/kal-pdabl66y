@@ -13,3 +13,5 @@
 - Indre skjerm: måned på venstre halvdel og dagen på høyre, delt ved bretten.
 - Trykk på dag gir trykkmarkering og valg-haptikk. Ny hendelse åpnes direkte, uten fast pause mellom ark.
 - Kalendermodulen er delt med Brev; endringer der gjøres i begge (helst som felles pakke).
+
+- **Bånd** (Tor 1.12.2026): heldags, flerdags og hendelser med klokkeslett som går over midnatt (nattevakter) vises som ett bånd med navnet én gang. Hendelser innen én dag er prikk + tekst.

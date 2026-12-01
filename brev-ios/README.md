@@ -269,3 +269,4 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Forhåndsvisning**: tas fra e-post som er lagret på telefonen; de øverste som mangler hentes samtidig (ikke én og én) og lagres.
 - **Søkefeltet** får egen linje i full bredde mens du søker. Resultatene er delt inn i I dag, I går, Denne uken … og eldre år under årstallet.
 - **Send senere sendes av serveren** (brev-push, hvert minutt), også når telefonen sover. E-posten legges i tabellen `brev_planlagt` i Supabase til den er sendt, og selve innholdet slettes der når den er sendt. Du får et varsel «Sendt». Send nå / Rediger / Slett i Utboks tar den tilbake fra serveren først. Går opplastingen ikke (uten nett eller ikke innlogget i gjørelista), sender telefonen selv som før.
+- **Send senere** ligger nå bak klokkeknappen rett under Send (ikke lenger «hold inne Send»).

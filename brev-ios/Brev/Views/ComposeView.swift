@@ -218,7 +218,15 @@ struct ComposeView: View {
                 }
                 // Send står først, så den aldri havner i «…» når det blir trangt
                 // (innkommende samtale gjorde verktøylinjen lavere og skjøv Send ut, Tor 1.12.2026)
-                // Trykk = send, hold inne = Send senere (som Spark og Mail, Tor 1.12.2026)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { send() } label: {
+                        Image(systemName: "arrow.up.circle.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canSend)
+                    .accessibilityLabel("Send")
+                }
+                // Send senere: egen klokkeknapp rett under Send, som i Spark (Tor 2.12.2026)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Section("Send senere") {
@@ -232,14 +240,9 @@ struct ComposeView: View {
                             }
                         }
                     } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                    } primaryAction: {
-                        send()
+                        Label("Send senere", systemImage: "clock")
                     }
-                    .buttonStyle(.borderedProminent)
                     .disabled(!canSend)
-                    .accessibilityLabel("Send")
-                    .accessibilityHint("Hold inne for å sende senere")
                 }
                 // Ved Send-knappen: legg ved og minimer (Tor 30.11.2026)
                 ToolbarItemGroup(placement: .topBarTrailing) {

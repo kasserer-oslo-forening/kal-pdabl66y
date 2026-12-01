@@ -46,3 +46,4 @@
 ## Vedtatt (Tor 2.12.2026, natt) – søk
 - Mens du søker, står søkefeltet på egen linje i full bredde øverst i lista (Tor: «da må det dette ned på ny linje så jeg faktisk ser hva jeg skriver»). I topplinjen står «Søk» som et felt du trykker på; «Innboks ⌄» står alltid.
 - Søkeresultatene er delt inn som innboksen (I dag, I går, Denne uken, Forrige uke, månedene i år) og eldre år under årstallet.
+- Send senere: klokkeknapp i søylen rett under Send (Tor 2.12.2026, valgt framfor å holde inne Send).

@@ -74,3 +74,4 @@ Nyeste øverst.
 ## 1.12.2026 – Møter (ny app, 0.1)
 - Ny app `mote-ios` bygget etter designreglene fra start, se `mote-ios/DESIGN.md`. Ingen endringer i andre apper. Tilbakestilles ved å slette mappa og `.github/workflows/mote-ios.yml`.
 | 2.12.2026 | Brev | 0.41: Søkefeltet på egen linje i full bredde øverst i lista mens du søker («Søk»-felt i topplinjen åpner det). Søkeresultater delt inn som innboksen og eldre år under årstallet. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.41: «Send senere» flyttet fra å holde inne Send til egen klokkeknapp i søylen rett under Send (Tors valg). | `git revert` på commiten |

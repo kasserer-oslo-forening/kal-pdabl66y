@@ -89,15 +89,18 @@ extension ConditionSet {
 // MARK: Regler – gjør noe automatisk med e-post som kommer inn
 
 enum RuleAction: String, Codable, CaseIterable, Identifiable, Sendable {
-    case markRead, flag, archive, trash, move
+    // De fem første fantes før 1.12.2026; de nye kommer etter (som Gmails filtre)
+    case markRead, flag, archive, trash, move, forward, silence
     var id: String { rawValue }
     var title: String {
         switch self {
         case .markRead: return "Merk som lest"
         case .flag: return "Fest"
-        case .archive: return "Arkiver"
+        case .archive: return "Arkiver (hopp over innboksen)"
         case .trash: return "Slett"
         case .move: return "Flytt til mappe"
+        case .forward: return "Videresend til"
+        case .silence: return "Ikke varsle meg"
         }
     }
     var icon: String {
@@ -107,8 +110,12 @@ enum RuleAction: String, Codable, CaseIterable, Identifiable, Sendable {
         case .archive: return "archivebox"
         case .trash: return "trash"
         case .move: return "folder"
+        case .forward: return "arrowshape.turn.up.right"
+        case .silence: return "bell.slash"
         }
     }
+    /// Tar e-posten ut av innboksen (bare én av disse kan gjelde)
+    var removesFromInbox: Bool { self == .archive || self == .trash || self == .move }
 }
 
 struct MailRule: Codable, Identifiable, Hashable, Sendable, ConditionSet {
@@ -118,22 +125,51 @@ struct MailRule: Codable, Identifiable, Hashable, Sendable, ConditionSet {
     var accountID: UUID?
     var match: RuleMatch = .all
     var conditions: [RuleCondition] = [RuleCondition()]
+    /// Første/viktigste handling (fra før flere handlinger fantes; leses av eldre versjoner og push-serveren)
     var action: RuleAction = .archive
     var folder = ""
+    /// Flere handlinger på én gang, som i Gmail (nil = bare `action`)
+    var actions: [RuleAction]?
+    /// Videresend til denne adressen
+    var forwardTo: String?
+    /// Bare e-post med vedlegg
+    var hasAttachment: Bool?
+    /// Hvorfor regelen finnes (f.eks. forklaringen fra Claude)
+    var note: String?
+
+    var effectiveActions: [RuleAction] {
+        let list = actions ?? [action]
+        return list.isEmpty ? [action] : list
+    }
+
+    /// Skal ikke gi varsel: alt som stilner, arkiverer, sletter, flytter eller merker som lest
+    var silences: Bool {
+        effectiveActions.contains { $0 == .silence || $0 == .markRead || $0.removesFromInbox }
+    }
 
     func applies(to item: MailItem) -> Bool {
-        enabled
+        let acts = effectiveActions
+        return enabled
             && conditions.contains { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
-            && (action != .move || !folder.isEmpty)
+            && (!acts.contains(.move) || !folder.isEmpty)
+            && (!acts.contains(.forward) || (forwardTo ?? "").contains("@"))
+            && (hasAttachment != true || item.hasAttachments)
             && conditionsMatch(item)
     }
 
     var summary: String {
-        let cond = conditions.filter { !$0.value.isEmpty }
+        var cond = conditions.filter { !$0.value.isEmpty }
             .map { "\($0.field.title) \($0.op.title) «\($0.value)»" }
-            .joined(separator: match == .all ? " og " : " eller ")
-        let act = action == .move ? "Flytt til \(folder)" : action.title
-        return cond.isEmpty ? act : "\(cond) → \(act)"
+        if hasAttachment == true { cond.append("har vedlegg") }
+        let act = effectiveActions.map { a -> String in
+            switch a {
+            case .move: return "Flytt til \(folder)"
+            case .forward: return "Videresend til \(forwardTo ?? "")"
+            default: return a.title
+            }
+        }.joined(separator: ", ")
+        let joined = cond.joined(separator: match == .all ? " og " : " eller ")
+        return cond.isEmpty ? act : "\(joined) → \(act)"
     }
 }
 
@@ -195,4 +231,14 @@ enum SpecialFolder: String, CaseIterable, Hashable, Sendable, Codable {
 
     /// Mappe der lista skal vise mottaker i stedet for avsender
     var showsRecipient: Bool { self == .sent || self == .drafts }
+}
+
+extension MailItem {
+    /// Har e-posten vedlegg (ut fra strukturen serveren oppgir, uten å hente innholdet)
+    var hasAttachments: Bool {
+        info.parts.contains { part in
+            part.disposition?.lowercased() == "attachment"
+                || (part.filename != nil && part.disposition?.lowercased() != "inline")
+        }
+    }
 }

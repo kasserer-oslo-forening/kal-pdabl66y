@@ -24,6 +24,7 @@ struct MessageDetailView: View {
     @State private var addingEvent: EventDraft?
     @State private var previewURL: URL?
     @State private var composingTask: TaskComposeRequest?
+    @State private var makingRule: MailItem?
 
     /// Den nyeste e-posten i samtalen (svar går til den)
     private var latest: MailItem? { thread.last ?? item }
@@ -76,6 +77,9 @@ struct MessageDetailView: View {
         .quickLookPreview($previewURL)
         .sheet(item: $composingTask) { request in
             TaskComposerView(item: request.item, suggestion: request.suggestion)
+        }
+        .sheet(item: $makingRule) { target in
+            RuleBuilderView(item: target)
         }
         .sheet(item: $addingEvent) { draft in
             EventEditorView(draft: draft)
@@ -165,6 +169,14 @@ struct MessageDetailView: View {
                     }
                     .tint(Theme.accent)
                     .accessibilityLabel("Fortsett utkastet \(draft.subject)")
+                }
+            }
+        }
+        // Lag regel fra denne e-posten (som «Filtrer meldinger som dette» i Gmail), Claude foreslår mønster
+        ToolbarItem(placement: .topBarTrailing) {
+            if let item {
+                Button { makingRule = item } label: {
+                    Label("Lag regel", systemImage: "line.3.horizontal.decrease.circle")
                 }
             }
         }

@@ -112,30 +112,11 @@ struct RuleEditView: View {
 
             ConditionsSection(match: $rule.match, conditions: $rule.conditions)
 
-            Section("Gjør dette") {
-                Picker("Handling", selection: $rule.action) {
-                    ForEach(RuleAction.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
-                }
-                if rule.action == .move {
-                    TextField("Mappe", text: $rule.folder)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    if let accountID = rule.accountID {
-                        if folders.isEmpty {
-                            Button("Hent mappene fra serveren") {
-                                Task { folders = await mail.folders(for: accountID) }
-                            }
-                        } else {
-                            Picker("Velg mappe", selection: $rule.folder) {
-                                Text("–").tag("")
-                                ForEach(folders, id: \.self) { Text($0).tag($0) }
-                            }
-                        }
-                    } else {
-                        Text("Velg én konto over for å flytte – mappene er forskjellige på hver konto.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
+            RuleActionsSection(rule: $rule, folders: folders) {
+                if let accountID = rule.accountID { folders = await mail.folders(for: accountID) }
+            }
+            if let note = rule.note, !note.isEmpty {
+                Section("Hvorfor") { Text(note).foregroundStyle(.secondary) }
             }
 
             Section {

@@ -173,3 +173,11 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Edge-funksjonen `brev-push` (kode i `supabase/functions/brev-push/`) kjøres hvert minutt av cron-jobben `brev-push` når minst én konto er slått på. Den sjekker innboksene med IMAP, hopper over e-post som en regel rydder bort, sender varselet med APNs (nøklene `APNS_KEY_ID` og `APNS_KEY_P8`) og rydder kopien til deg selv.
 - Med ekte push på varsler ikke Brev selv fra bakgrunnssjekken (unngår doble varsler). Varselet har emnet, ikke teksten fra e-posten, og knappene Arkiver og Svar virker som før.
 - Slå av: bryteren av sletter innlogginger og push-token på serveren. Tabeller: `brev_push_kontoer`, `brev_push_enheter`, `brev_push_oppsett`.
+
+## Regler som Gmails filtre, med forslag fra Claude (0.28)
+- **Lag regel** (øverst i søylen når du leser en e-post): et ark forhåndsutfylt med avsenderen. Samtidig ser Claude på e-posten og lignende e-poster fra samme avsender/domene («Claude undersøker …»). Når «Claude har et forslag» vises, trykker du for å fylle ut regelen. Claude prøver å finne et mønster som tar støyen (reklame, kundeklubb, automatiske varsler) uten å ta viktig e-post (kvitteringer, fakturaer, ordre) fra samme avsender.
+- Betingelser: fra, til/kopi, emne, hvor som helst (inneholder, inneholder ikke, er nøyaktig, begynner/slutter med), bare med vedlegg. Raske knapper: hele domenet, emnet, sendt til.
+- Handlinger (flere samtidig, som Gmail): Arkiver (hopp over innboksen), Merk som lest, Ikke varsle meg, Fest, Flytt til mappe, Videresend til, Slett.
+- «Treffer nå» viser hvilke e-poster som passer, og «Bruk også på disse nå» kjører regelen på dem med en gang.
+- Med ekte push slipper du varsel for alt en regel stilner, arkiverer, sletter, flytter eller merker som lest (push-serveren er oppdatert). Regler som krever vedlegg varsler likevel, siden serveren ikke ser vedlegg.
+- Claude-forslaget går via Edge-funksjonen `brev-regelforslag` (kildekode i `supabase/functions/brev-regelforslag/`), med nøkkelen `ANTHROPIC_API_KEY` på serveren. Det krever innlogging i gjørelista (samme som ekte push). Uten innlogging lager du regelen selv som før.

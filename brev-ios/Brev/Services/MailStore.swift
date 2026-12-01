@@ -1011,25 +1011,64 @@ final class MailStore: ObservableObject {
         var quiet = Set<String>()
         for item in fresh {
             guard let rule = rules.first(where: { $0.applies(to: item) }) else { continue }
-            if rule.action != .flag { quiet.insert(item.id) }
+            if rule.silences { quiet.insert(item.id) }
             await run(rule, on: item)
         }
         return quiet
     }
 
+    /// Kjører én regel på én e-post (fra «Lag regel» → «Bruk også på disse nå»)
+    func runRule(_ rule: MailRule, on item: MailItem) async { await run(rule, on: item) }
+
+    /// Utfører alle handlingene i regelen. Det som tar e-posten ut av innboksen gjøres sist.
     private func run(_ rule: MailRule, on item: MailItem) async {
-        switch rule.action {
-        case .markRead:
-            if !item.isSeen { await setSeen(item, true) }
-        case .flag:
-            if !item.isFlagged { await toggleFlag(item) }
-        case .archive:
-            await archive(item, quiet: true)
-        case .trash:
-            await trash(item, quiet: true)
-        case .move:
-            await move(item, to: rule.folder, quiet: true)
+        let actions = rule.effectiveActions
+        for action in actions where !action.removesFromInbox {
+            switch action {
+            case .markRead:
+                if !item.isSeen { await setSeen(item, true) }
+            case .flag:
+                if !item.isFlagged { await toggleFlag(item) }
+            case .forward:
+                await forwardByRule(item, to: rule.forwardTo ?? "")
+            default:
+                break   // .silence: bare ingen varsel
+            }
         }
+        if actions.contains(.trash) {
+            await trash(item, quiet: true)
+        } else if actions.contains(.move), !rule.folder.isEmpty {
+            await move(item, to: rule.folder, quiet: true)
+        } else if actions.contains(.archive) {
+            await archive(item, quiet: true)
+        }
+    }
+
+    /// Videresender én gang per e-post (husker hva som er sendt, så det ikke sendes på nytt)
+    private func forwardByRule(_ item: MailItem, to address: String) async {
+        let target = address.trimmingCharacters(in: .whitespaces)
+        guard target.contains("@") else { return }
+        let key = "brev.regel.videresendt"
+        var done = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+        guard !done.contains(item.id), let account = accounts.account(item.accountID) else { return }
+        let sending = accounts.sendingAccount(for: account.id) ?? account
+        let message = try? await message(for: item)
+        let context = ComposeContext.forward(item, message)
+        var email = Email(
+            sender: EmailAddress(name: sending.displayName.isEmpty ? nil : sending.displayName, address: sending.email),
+            recipients: [EmailAddress(address: target)],
+            subject: context.subject,
+            textBody: context.body,
+            attachments: context.attachments.isEmpty ? nil : context.attachments
+        )
+        email.additionalHeaders = ["X-Brev-Regel": "videresend"]
+        var entry = OutboxEntry(email, accountID: sending.id, draft: nil)
+        entry.sendAfter = nil
+        outbox.append(entry)
+        OutboxEntry.saveAll(outbox)
+        done.insert(item.id)
+        UserDefaults.standard.set(Array(done.suffix(2000)), forKey: key)
+        await flushOutbox()
     }
 
     // MARK: Kø for arkiver/slett/flytt uten nett

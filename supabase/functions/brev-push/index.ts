@@ -128,7 +128,8 @@ function adresser(felt: string | undefined): { navn: string; adresse: string }[]
 
 // ---------- Regler (samme betingelser som i Brev; uten forhåndsvisningen) ----------
 type Betingelse = { field: string; op: string; value: string };
-type Regel = { enabled: boolean; accountID?: string | null; match: string; conditions: Betingelse[]; action: string; folder?: string };
+type Regel = { enabled: boolean; accountID?: string | null; match: string; conditions: Betingelse[]; action: string; folder?: string;
+  actions?: string[] | null; forwardTo?: string | null; hasAttachment?: boolean | null };
 type Epost = { fraNavn: string; fraAdresse: string; emne: string; mottakere: string[] };
 
 function treffer(b: Betingelse, e: Epost): boolean {
@@ -148,16 +149,19 @@ function treffer(b: Betingelse, e: Epost): boolean {
   return false;
 }
 
+// Ingen varsel når en regel som passer stilner, arkiverer, sletter, flytter eller merker som lest.
+// Regler som krever vedlegg hoppes over her (serveren ser ikke vedleggene), så de varsler heller.
 function stille(regler: Regel[], konto: string, e: Epost): boolean {
-  const r = regler.find((r) => {
-    if (!r.enabled) return false;
+  return regler.some((r) => {
+    if (!r.enabled || r.hasAttachment) return false;
     if (r.accountID && r.accountID.toLowerCase() !== konto.toLowerCase()) return false;
     const aktive = (r.conditions ?? []).filter((c) => (c.value ?? "").trim());
     if (!aktive.length) return false;
-    if (r.action === "move" && !r.folder) return false;
-    return r.match === "any" ? aktive.some((c) => treffer(c, e)) : aktive.every((c) => treffer(c, e));
+    const handlinger = r.actions && r.actions.length ? r.actions : [r.action];
+    if (handlinger.includes("move") && !r.folder) return false;
+    const treff = r.match === "any" ? aktive.some((c) => treffer(c, e)) : aktive.every((c) => treffer(c, e));
+    return treff && handlinger.some((h) => ["silence", "markRead", "archive", "trash", "move"].includes(h));
   });
-  return !!r && r.action !== "flag";
 }
 
 // ---------- APNs ----------

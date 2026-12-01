@@ -27,9 +27,14 @@ struct HjemView: View {
             .refreshable { await store.last() }
             .navigationTitle(bredde == .regular ? "" : Dato.overskrift())
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { visTegn = true } label: { Label("Ny beskjed", systemImage: "pencil.and.scribble") }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { visInnst = true } label: { Label("Innstillinger", systemImage: "gearshape") }
+                }
+                // «Ny beskjed» uthevet nederst i søylen, der tommelen hviler (Tor 30.11.2026, se DESIGN.md)
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Spacer()
+                    Button { visTegn = true } label: { Label("Ny beskjed", systemImage: "pencil.and.scribble") }
+                        .buttonStyle(.glassProminent)
                 }
             }
             .overlay(alignment: .bottom) {

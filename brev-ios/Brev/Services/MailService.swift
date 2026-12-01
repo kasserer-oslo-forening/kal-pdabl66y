@@ -269,6 +269,28 @@ actor MailService {
         }
     }
 
+    /// Overskriftene til all e-post i en mappe siden en dato (til søkeindeksen på telefonen)
+    func recent(in mailbox: String, since: Date, limit: Int = 4000) async throws -> [MailItem] {
+        let id = account.id
+        return try await inMailbox(mailbox) { server, _ in
+            let found: UIDSet = try await server.search(criteria: [.since(since)])
+            let newest = Array(found.toArray().suffix(limit))
+            guard !newest.isEmpty else { return [] }
+            var out: [MailItem] = []
+            // I biter, så én stor mappe ikke gir ett enormt svar
+            for start in stride(from: 0, to: newest.count, by: 400) {
+                let chunk = Array(newest[start..<min(start + 400, newest.count)])
+                let infos = try await server.fetchMessageInfosBulk(using: UIDSet(chunk))
+                out += infos.compactMap { info -> MailItem? in
+                    var item = MailItem(accountID: id, info: info)
+                    item?.folder = mailbox
+                    return item
+                }
+            }
+            return out
+        }
+    }
+
     /// Mappene et søk i «alle mapper» går gjennom (Gmail: «Alle e-poster» dekker alt)
     func allSearchMailboxes() async -> [String] {
         if account.kind == .gmail, let all = try? await folderName(.archive) { return [all] }

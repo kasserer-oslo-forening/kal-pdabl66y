@@ -1,0 +1,40 @@
+import Foundation
+
+/// Søkeindeks på telefonen (Tor 1.12.2026: «cache siste måneden av mail emner osv og søke i det med en gang»).
+/// Overskriftene (emne, fra, til, dato) for all e-post de siste 31 dagene i innboks, arkiv, sendt og kladd
+/// i alle kontoene. Søket viser treff herfra med en gang, og serveren fyller på etterpå.
+struct SearchIndexEntry: Codable, Sendable {
+    var item: MailItem
+    /// Hvilken mappe e-posten ligger i: "inbox", "archive", "sent", "drafts"
+    var role: String
+}
+
+struct SearchIndexFile: Codable, Sendable {
+    var built: Date
+    var entries: [SearchIndexEntry]
+}
+
+enum SearchIndexDisk {
+    static let days = 31
+
+    private static var url: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("brev-sokeindeks.json")
+    }
+
+    static func load() async -> SearchIndexFile? {
+        await Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return try? JSONDecoder().decode(SearchIndexFile.self, from: data)
+        }.value
+    }
+
+    static func save(_ file: SearchIndexFile) {
+        Task.detached(priority: .utility) {
+            if let data = try? JSONEncoder().encode(file) {
+                try? data.write(to: url, options: .atomic)
+            }
+        }
+    }
+}

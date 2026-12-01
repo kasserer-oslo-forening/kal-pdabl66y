@@ -337,12 +337,14 @@ struct InboxView: View {
             if didInitialRefresh { savedSearch = text.trimmingCharacters(in: .whitespaces).isEmpty ? "" : text }
         }
         .onChange(of: searchScope) { _, scope in savedSearchScope = scope.rawValue }
+        // Ny indeks når du begynner å søke, hvis den er eldre enn 20 minutter
+        .onChange(of: searchFocused) { _, focused in if focused { Task { await mail.updateSearchIndex() } } }
         .task(id: "\(searchText)|\(searchScope.rawValue)|\(title)") {
             guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
                 if path.isEmpty { mail.clearSearch() }
                 return
             }
-            try? await Task.sleep(for: .milliseconds(350))
+            try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             await mail.search(searchText, scope: searchScope)
             // Et søk som får stå i fred en liten stund, huskes under «Nylige søk»

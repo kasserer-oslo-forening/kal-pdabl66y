@@ -243,3 +243,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Innstillinger → Søk**: søkefeltet i topplinjen, som søkeknapp øverst i menyen til høyre, eller begge deler.
 - Mens du skriver, får søkefeltet hele linjen (mappen står i «Innboks | Alle mapper» rett under).
 - «Ingen treff» legger seg ikke lenger oppå forslagene mens du skriver.
+
+## Raskt søk (0.38)
+- Brev har en søkeindeks på telefonen med emne, avsender, mottakere og dato for all e-post de siste 31 dagene (innboks, arkiv, sendt og kladd; Gmail: «Alle e-poster»). Treffene derfra vises med en gang du skriver.
+- Serveren spørres når du har sluttet å skrive i et lite øyeblikk, og fyller på med eldre treff og treff i selve teksten.
+- Indeksen hentes på nytt i bakgrunnen høyst hvert 20. minutt (ved oppdatering og når du begynner å søke). Slettet e-post tas ut med en gang.

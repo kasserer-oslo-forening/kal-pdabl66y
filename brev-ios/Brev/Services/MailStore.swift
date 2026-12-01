@@ -181,14 +181,23 @@ final class MailStore: ObservableObject {
             isSearching = false
             return
         }
-        // 1. Med en gang: det som allerede er lastet
-        let localPool: [MailItem] = scope == .current
+        // 1. Med en gang: det som allerede er lastet, og søkeindeksen for siste måned
+        if searchIndex == nil { await loadSearchIndex() }
+        let localPool: [MailItem] = (scope == .current
             ? items(in: self.scope)
-            : items + folderItems.values.flatMap { $0 }
+            : items + folderItems.values.flatMap { $0 }) + indexPool(scope)
         let local = localPool.filter { query.matches($0) }
         searchResults = Self.merge(local, [])
         isSearching = true
         defer { if searchedText == text { isSearching = false } }
+        // Lokale treff vises med en gang; serveren spørres først når du har sluttet å skrive litt
+        if !force {
+            try? await Task.sleep(for: .milliseconds(350))
+            if Task.isCancelled || searchedText != text {
+                if searchedText == text { searchKey = "" }   // samme søk igjen skal spørre serveren
+                return
+            }
+        }
 
         // 2. Serveren: hvilke mapper i hvilke kontoer
         let wanted = accounts.active.filter { accountFilter == nil || $0.id == accountFilter }
@@ -236,6 +245,96 @@ final class MailStore: ObservableObject {
                 searchResults[i].preview = Self.preview(of: message)
             }
         }
+    }
+
+    // MARK: Søkeindeks (siste måned, på telefonen)
+
+    private var searchIndex: SearchIndexFile?
+    private var indexBuilding = false
+
+    private func loadSearchIndex() async {
+        guard searchIndex == nil else { return }
+        searchIndex = await SearchIndexDisk.load() ?? SearchIndexFile(built: .distantPast, entries: [])
+    }
+
+    /// Indekstreffene som hører til søket: mappen du står i, eller alt
+    private func indexPool(_ searchScope: SearchScope) -> [MailItem] {
+        guard let entries = searchIndex?.entries, !entries.isEmpty else { return [] }
+        let active = Set(accounts.active.map(\.id))
+        var roles: Set<String>? = nil
+        var account: UUID? = accountFilter
+        if searchScope == .current {
+            switch self.scope {
+            case .folder(let f): roles = [f.rawValue]
+            case .filter, .snoozed: return []
+            case .account(let id): roles = ["inbox", "archive"]; account = id
+            default: roles = ["inbox", "archive"]
+            }
+        }
+        var pool = entries.filter { e in
+            active.contains(e.item.accountID)
+                && (account == nil || e.item.accountID == account)
+                && (roles == nil || roles!.contains(e.role))
+        }.map(\.item)
+        if searchScope == .current {
+            if case .unread = self.scope { pool = pool.filter { !$0.isSeen } }
+            if case .flagged = self.scope { pool = pool.filter(\.isFlagged) }
+        }
+        return pool
+    }
+
+    /// Henter overskriftene for de siste 31 dagene på nytt (høyst hvert 20. minutt)
+    func updateSearchIndex(force: Bool = false) async {
+        await loadSearchIndex()
+        guard !indexBuilding else { return }
+        if !force, let built = searchIndex?.built, Date().timeIntervalSince(built) < 20 * 60 { return }
+        indexBuilding = true
+        defer { indexBuilding = false }
+        let since = Calendar.current.date(byAdding: .day, value: -SearchIndexDisk.days, to: Date()) ?? Date()
+        let jobs = accounts.active.map { ($0, service(for: $0)) }
+        var entries: [SearchIndexEntry] = []
+        var failed = false
+        await withTaskGroup(of: ([SearchIndexEntry], Bool).self) { group in
+            for (acc, svc) in jobs {
+                group.addTask {
+                    var boxes: [(String, String)] = []
+                    if acc.kind == .gmail {
+                        // «Alle e-poster» har både innboks, arkiv og sendt
+                        if let all = try? await svc.folderName(.archive) { boxes = [(all, "archive")] }
+                    } else {
+                        boxes = [("INBOX", "inbox")]
+                        for f in [SpecialFolder.archive, .sent, .drafts] {
+                            if let name = try? await svc.folderName(f), !boxes.contains(where: { $0.0 == name }) {
+                                boxes.append((name, f.rawValue))
+                            }
+                        }
+                    }
+                    var out: [SearchIndexEntry] = []
+                    var bad = false
+                    for (box, role) in boxes {
+                        do {
+                            out += try await svc.recent(in: box, since: since).map { SearchIndexEntry(item: $0, role: role) }
+                        } catch { bad = true }
+                    }
+                    return (out, bad)
+                }
+            }
+            for await (found, bad) in group { entries += found; failed = failed || bad }
+        }
+        // Mislyktes en konto (dårlig dekning), beholdes den gamle indeksen for den
+        if failed, let old = searchIndex?.entries {
+            let got = Set(entries.map(\.item.accountID))
+            entries += old.filter { !got.contains($0.item.accountID) }
+        }
+        let file = SearchIndexFile(built: failed ? (searchIndex?.built ?? .distantPast) : Date(), entries: entries)
+        searchIndex = file
+        SearchIndexDisk.save(file)
+    }
+
+    /// Slettet e-post skal ikke dukke opp i søket fra indeksen
+    private func dropFromIndex(_ item: MailItem) {
+        guard let mid = item.info.messageId?.description else { return }
+        searchIndex?.entries.removeAll { $0.item.info.messageId?.description == mid }
     }
 
     // MARK: Nylige søk
@@ -883,6 +982,8 @@ final class MailStore: ObservableObject {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
+        // Søkeindeksen for siste måned holdes fersk i bakgrunnen
+        Task { await updateSearchIndex() }
 
         var fetched: [MailItem] = []
         var failed: Set<UUID> = []
@@ -1042,6 +1143,7 @@ final class MailStore: ObservableObject {
     }
 
     func trash(_ item: MailItem, quiet: Bool = false) async {
+        dropFromIndex(item)
         await remove(item, quiet: quiet, kind: .trash) { try await $0.trash(item.uid, in: item.folder) }
     }
 

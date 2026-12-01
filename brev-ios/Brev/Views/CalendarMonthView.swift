@@ -231,6 +231,8 @@ struct WeekRow: View {
     var proposal: ProposedEvent? = nil
     var showsMonthBorder = true
     var showsWeekNumber = true
+    /// Under en invitasjon: alt annet dempes, så møtet skiller seg ut (Tor 2.12.2026)
+    var dimOthers = false
     @EnvironmentObject var calendar: CalendarStore
     @Environment(\.colorScheme) private var scheme
 
@@ -243,8 +245,14 @@ struct WeekRow: View {
         let days = (0..<7).map { CalendarMath.add(.day, $0, to: monday) }
         let dayEvents = days.map { day -> [CalEvent] in
             var list = calendar.events(on: day)
-            if let proposal, proposal.covers(day), !list.contains(where: { $0.title == proposal.title }) {
-                list.insert(proposal.asEvent(), at: 0)
+            if let proposal {
+                if let id = proposal.existingID, let i = list.firstIndex(where: { $0.id == id }) {
+                    // Står alt i kalenderen: den hendelsen vises i oransje med hake, først på dagen
+                    let e = list.remove(at: i)
+                    list.insert(e.markedAsInvitation(), at: 0)
+                } else if proposal.existingID == nil, proposal.covers(day) {
+                    list.insert(proposal.asEvent(), at: 0)
+                }
             }
             return list
         }
@@ -268,7 +276,8 @@ struct WeekRow: View {
                             totalLines: totalLines,
                             border: showsMonthBorder ? monthBorder(day, index: i) : [],
                             onEventTap: tapped,
-                            highlighted: proposal?.covers(day) == true)
+                            highlighted: proposal?.covers(day) == true,
+                            dimOthers: dimOthers)
                         .frame(width: cellWidth, height: height, alignment: .topLeading)
                         .clipped()
                         .contentShape(Rectangle())
@@ -300,6 +309,7 @@ struct WeekRow: View {
                     .clipped()
                     .background(color.opacity(scheme == .dark ? 0.30 : 0.22),
                                 in: RoundedRectangle(cornerRadius: 3))
+                    .opacity(dimOthers ? 0.35 : 1)
                     .contentShape(Rectangle())
               }
               }
@@ -393,6 +403,8 @@ struct DayCell: View {
     var onEventTap: (CalEvent) -> Void = { _ in }
     /// Dagen invitasjonen gjelder: oransje ramme
     var highlighted = false
+    /// Demp alt annet enn invitasjonen
+    var dimOthers = false
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var weather: WeatherStore
 
@@ -426,6 +438,7 @@ struct DayCell: View {
                 Button { onEventTap(event) } label: {
                     EventLine(event: event, calendar: calendar.calendar(event.calendarKey))
                         .frame(height: CellMetrics.line)
+                        .opacity(dimOthers && !event.isProposal ? 0.35 : 1)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -644,10 +657,59 @@ struct DayEventsView: View {
 /// Et møte du er invitert til, men som ikke står i kalenderen ennå
 struct ProposedEvent: Equatable {
     static let key = "__brev_invitasjon"
+    /// Hendelsen som allerede ligger i kalenderen (samme møte): vises i oransje med hake, ikke som ny
+    static let existingKey = "__brev_invitasjon_finnes"
     var title: String
     var start: Date
     var end: Date
     var allDay: Bool
+    var existingID: String? = nil
+    var existingTitle: String? = nil
+
+    /// Finnes møtet alt i kalenderen – ordrett, eller lagt inn for hånd med et litt annet navn? (Tor 2.12.2026)
+    /// Samme dag og tid som overlapper, og navnet likt, det ene inneholder det andre eller de deler de fleste ordene.
+    /// Samme start og slutt regnes også som samme møte.
+    func checked(against calendar: CalendarStore) -> ProposedEvent {
+        var p = self
+        p.existingID = nil
+        p.existingTitle = nil
+        let cal = CalendarMath.cal
+        var day = cal.startOfDay(for: start)
+        let last = cal.startOfDay(for: max(start, allDay ? end.addingTimeInterval(-1) : end))
+        var best: (CalEvent, Int)?
+        while day <= last {
+            for e in calendar.events(on: day) {
+                let overlaps = allDay || e.allDay ? cal.isDate(e.start, inSameDayAs: start) || (e.start < end && e.end > start)
+                                                  : (e.start < end && e.end > start)
+                guard overlaps else { continue }
+                let score = Self.similarity(title, e.title)
+                    + (abs(e.start.timeIntervalSince(start)) < 60 && abs(e.end.timeIntervalSince(end)) < 60 ? 2 : 0)
+                if score >= 2, score > (best?.1 ?? 0) { best = (e, score) }
+            }
+            day = cal.date(byAdding: .day, value: 1, to: day) ?? last.addingTimeInterval(1)
+        }
+        if let (e, _) = best {
+            p.existingID = e.id
+            p.existingTitle = e.title
+        }
+        return p
+    }
+
+    /// 3 = samme navn, 2 = det ene inneholder det andre eller de fleste ordene er like, 0 = ulike
+    static func similarity(_ a: String, _ b: String) -> Int {
+        func words(_ s: String) -> [String] {
+            s.lowercased().folding(options: .diacriticInsensitive, locale: Locale(identifier: "nb_NO"))
+                .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 1 }
+        }
+        let wa = words(a), wb = words(b)
+        guard !wa.isEmpty, !wb.isEmpty else { return 0 }
+        let ja = wa.joined(separator: " "), jb = wb.joined(separator: " ")
+        if ja == jb { return 3 }
+        if (ja.count >= 4 && jb.contains(ja)) || (jb.count >= 4 && ja.contains(jb)) { return 2 }
+        let sa = Set(wa), sb = Set(wb)
+        let common = Double(sa.intersection(sb).count)
+        return common / Double(min(sa.count, sb.count)) >= 0.6 ? 2 : 0
+    }
 
     func covers(_ day: Date) -> Bool {
         let cal = CalendarMath.cal
@@ -664,7 +726,14 @@ struct ProposedEvent: Equatable {
 }
 
 extension CalEvent {
-    var isProposal: Bool { calendarKey == ProposedEvent.key }
+    var isProposal: Bool { calendarKey == ProposedEvent.key || calendarKey == ProposedEvent.existingKey }
+    /// Møtet fra invitasjonen ligger alt i kalenderen
+    var isExistingProposal: Bool { calendarKey == ProposedEvent.existingKey }
+
+    func markedAsInvitation() -> CalEvent {
+        CalEvent(id: id, calendarKey: ProposedEvent.existingKey, eventID: eventID, title: title,
+                 start: start, end: end, allDay: allDay, location: location, notes: notes, recurringEventID: recurringEventID)
+    }
 }
 
 extension Invitation {
@@ -681,7 +750,7 @@ struct ProposalLine: View {
     }()
 
     var body: some View {
-        Text(CellMetrics.isSpanning(event) ? event.title : "\(Self.time.string(from: event.start)) \(event.title)")
+        Text((event.isExistingProposal ? "✓ " : "") + (CellMetrics.isSpanning(event) ? event.title : "\(Self.time.string(from: event.start)) \(event.title)"))
             .font(.caption2.weight(.bold))
             .foregroundStyle(.black)
             .lineLimit(1)
@@ -693,7 +762,7 @@ struct ProposalLine: View {
                     .strokeBorder(.white.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
             }
             .padding(.horizontal, 1)
-            .accessibilityLabel("Invitasjon: \(event.title)")
+            .accessibilityLabel(event.isExistingProposal ? "Står i kalenderen: \(event.title)" : "Invitasjon: \(event.title)")
     }
 }
 
@@ -713,10 +782,45 @@ struct InvitationWeek: View {
         let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "EEEE d."; return f
     }()
 
+    private static let time: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "HH:mm"; return f
+    }()
+
+    /// Linja som sier rett ut hva og når – og om det alt står i kalenderen
+    @ViewBuilder
+    private func summary(_ p: ProposedEvent) -> some View {
+        let when = Self.day.string(from: p.start) + (p.allDay ? "" : " kl. \(Self.time.string(from: p.start))–\(Self.time.string(from: p.end))")
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if p.existingID != nil {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Står alt i kalenderen").font(.subheadline.weight(.semibold))
+                    Text((p.existingTitle.map { $0 == p.title ? "" : "som «\($0)» · " } ?? "") + when)
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("NYTT")
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(ProposalLine.color, in: Capsule())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    Text(when).font(.footnote).foregroundStyle(ProposalLine.color)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
         let month = CalendarMath.startOfMonth(invitation.start)
         let monday = CalendarMath.monday(of: invitation.start)
         let weeks = expanded ? [-1, 0, 1] : [0]
+        let proposal = invitation.proposal.checked(against: calendar)
         VStack(spacing: 0) {
             // Måned og år tydelig øverst, og dagen møtet er i oransje
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -737,6 +841,7 @@ struct InvitationWeek: View {
                 .frame(minHeight: 44)
             }
             .padding(.horizontal, 10)
+            summary(proposal)
             HStack(spacing: 0) {
                 ForEach(Array(["M", "T", "O", "T", "F", "L", "S"].enumerated()), id: \.offset) { _, name in
                     Text(name)
@@ -749,7 +854,7 @@ struct InvitationWeek: View {
             ForEach(weeks, id: \.self) { offset in
                 WeekRow(monday: CalendarMath.add(.weekOfYear, offset, to: monday), displayedMonth: month, height: 116,
                         onTap: { _ in open = true }, onEventTap: { _ in open = true },
-                        proposal: invitation.proposal, showsMonthBorder: false, showsWeekNumber: false)
+                        proposal: proposal, showsMonthBorder: false, showsWeekNumber: false, dimOthers: true)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -759,7 +864,7 @@ struct InvitationWeek: View {
         }
         .task { await calendar.ensureLoaded(around: month) }
         .sheet(isPresented: $open) {
-            CalendarSheet(focus: invitation.start, proposal: invitation.proposal)
+            CalendarSheet(focus: invitation.start, proposal: proposal)
         }
     }
 }

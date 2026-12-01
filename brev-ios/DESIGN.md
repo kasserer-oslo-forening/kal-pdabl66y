@@ -47,3 +47,6 @@
 - Mens du søker, står søkefeltet på egen linje i full bredde øverst i lista (Tor: «da må det dette ned på ny linje så jeg faktisk ser hva jeg skriver»). I topplinjen står «Søk» som et felt du trykker på; «Innboks ⌄» står alltid.
 - Søkeresultatene er delt inn som innboksen (I dag, I går, Denne uken, Forrige uke, månedene i år) og eldre år under årstallet.
 - Send senere: klokkeknapp i søylen rett under Send (Tor 2.12.2026, valgt framfor å holde inne Send).
+- Lista samler samtaler: én rad per samtale (nyeste e-post) med antallet ved datoen; sveip gjelder hele samtalen. Kan slås av i Innstillinger («Samle samtaler»).
+- Invitasjoner: deltakerne skjult bak «44 deltakere ⌄». «Åpne tilhørende melding» vises ikke når e-posten bare inneholder beskrivelsen som alt står i kortet.
+- Uka under invitasjonen: linje øverst med «NYTT» + tittel og tid i oransje, eller «Står alt i kalenderen» i grønt. Andre hendelser i uka dempes. Ligger møtet alt i kalenderen (samme navn, lignende navn eller samme tid), vises den hendelsen i oransje med hake, og «Legg i kalender» blir «Står i kalenderen».

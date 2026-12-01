@@ -563,6 +563,55 @@ final class MailStore: ObservableObject {
         folderItems[.sent] = fetched.sorted { $0.date > $1.date }
     }
 
+    /// Lista med én rad per samtale (Tor 2.12.2026): nyeste e-post vises, med alle i samtalen bak.
+    /// Samme regler som `thread(for:)`: Message-ID/References/In-Reply-To, eller samme emne når én av dem er et svar.
+    static func collapseThreads(_ list: [MailItem]) -> (rows: [MailItem], members: [String: [MailItem]]) {
+        guard list.count > 1 else { return (list, [:]) }
+        var parent = Array(0..<list.count)
+        func find(_ i: Int) -> Int {
+            var i = i
+            while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }
+            return i
+        }
+        func union(_ a: Int, _ b: Int) { let ra = find(a), rb = find(b); if ra != rb { parent[rb] = ra } }
+        var owner: [String: Int] = [:]
+        var bySubject: [String: [Int]] = [:]
+        for (i, item) in list.enumerated() {
+            let acct = item.accountID.uuidString
+            for id in threadIDs(item) {
+                let key = acct + "|" + id
+                if let j = owner[key] { union(i, j) } else { owner[key] = i }
+            }
+            let subject = threadSubject(item.subject)
+            if subject.count > 3 { bySubject[acct + "|" + subject, default: []].append(i) }
+        }
+        for (_, idx) in bySubject where idx.count > 1 && idx.contains(where: { isReply(list[$0].subject) }) {
+            for i in idx.dropFirst() { union(idx[0], i) }
+        }
+        var groups: [Int: [MailItem]] = [:]
+        var order: [Int] = []
+        for (i, item) in list.enumerated() {
+            let r = find(i)
+            if groups[r] == nil { order.append(r) }
+            groups[r, default: []].append(item)
+        }
+        var rows: [MailItem] = []
+        var members: [String: [MailItem]] = [:]
+        for r in order {
+            var group = groups[r]!.sorted { $0.date > $1.date }
+            // Samme e-post i flere mapper (Gmail) teller én gang
+            var seen = Set<String>()
+            group = group.filter { seen.insert($0.info.messageId?.description ?? $0.id).inserted }
+            var top = group[0]
+            // Ulest hvis noe i samtalen er ulest, festet hvis noe er festet
+            top.isSeen = group.allSatisfy(\.isSeen)
+            top.isFlagged = group.contains(where: \.isFlagged)
+            rows.append(top)
+            if group.count > 1 { members[top.id] = group }
+        }
+        return (rows.sorted { $0.date > $1.date }, members)
+    }
+
     private static func threadIDs(_ item: MailItem) -> Set<String> {
         var ids = Set((item.info.references ?? []).map(\.description))
         if let id = item.info.messageId?.description { ids.insert(id) }

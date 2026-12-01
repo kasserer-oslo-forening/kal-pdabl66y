@@ -500,7 +500,8 @@ private struct MessageCard: View {
                 }
 
                 // Invitasjon: selve meldingen bak en knapp, som Spark (Tor 1.12.2026)
-                if invitation != nil && Self.hasText(message) {
+                // Står teksten i e-posten allerede i invitasjonskortet, trengs ikke knappen (Tor 2.12.2026)
+                if let invitation, Self.hasText(message), !Self.textIsInInvitation(message, invitation) {
                     Button {
                         withAnimation(.snappy) { showRelated.toggle() }
                     } label: {
@@ -591,6 +592,17 @@ private struct MessageCard: View {
     }
 
     /// Har meldingen tekst (ikke bare tomme linjer, som mange Outlook-invitasjoner)?
+    /// E-posten sier ikke mer enn beskrivelsen som alt vises i invitasjonskortet
+    static func textIsInInvitation(_ message: Message, _ invitation: Invitation) -> Bool {
+        func norm(_ s: String) -> String {
+            s.lowercased().components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        let notes = norm(invitation.notes ?? "")
+        guard notes.count >= 3 else { return false }
+        let body = norm(message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? "")
+        return body.contains(notes)
+    }
+
     static func hasText(_ message: Message) -> Bool {
         if let text = message.textBody, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
         guard let html = message.htmlBody else { return false }
@@ -679,6 +691,7 @@ private struct InvitationCard: View {
     let onAdd: () -> Void
     @State private var calendarNote: String?
     @State private var showAllGuests = false
+    @EnvironmentObject var calendar: CalendarStore
     @State private var showAllNotes = false
 
     @State private var response: Invitation.Response?
@@ -755,25 +768,30 @@ private struct InvitationCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !invitation.attendeeNames.isEmpty {
-                // Deltakerne: de første, og «Vis alle» for resten
+                // Deltakerne er skjult bak én linje til du trykker (Tor 2.12.2026)
                 let names = invitation.attendeeNames
-                let shown = showAllGuests ? names : Array(names.prefix(5))
-                VStack(alignment: .leading, spacing: 4) {
-                    Label {
-                        Text(shown.joined(separator: ", ") + (names.count > shown.count ? " og \(names.count - shown.count) til" : ""))
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "person.2")
+                Button {
+                    withAnimation(.snappy) { showAllGuests.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Label(names.count == 1 ? "1 deltaker" : "\(names.count) deltakere", systemImage: "person.2")
+                        Image(systemName: showAllGuests ? "chevron.up" : "chevron.down").font(.caption)
+                        Spacer(minLength: 0)
                     }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    if names.count > 5 {
-                        Button(showAllGuests ? "Vis færre" : "Vis alle \(names.count)") {
-                            withAnimation(.snappy) { showAllGuests.toggle() }
-                        }
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showAllGuests ? "Skjul deltakerne" : "Vis \(names.count) deltakere")
+                if showAllGuests {
+                    Text(names.joined(separator: ", "))
                         .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, 30)
-                    }
                 }
             }
             if let notes = invitation.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
@@ -840,12 +858,23 @@ private struct InvitationCard: View {
                 }
             }
             if !invitation.isCancelled && (!invitation.canReply || response == nil) {
-                Button(action: onAdd) {
-                    Label("Legg i kalender", systemImage: "calendar.badge.plus")
-                        .frame(maxWidth: .infinity)
+                // Står møtet alt i kalenderen (ordrett eller lagt inn for hånd), sier knappen det (Tor 2.12.2026)
+                let existing = invitation.proposal.checked(against: calendar)
+                if existing.existingID != nil {
+                    Label("Står i kalenderen" + (existing.existingTitle.map { $0 == invitation.title ? "" : " som «\($0)»" } ?? ""),
+                          systemImage: "calendar.badge.checkmark")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                } else {
+                    Button(action: onAdd) {
+                        Label("Legg i kalender", systemImage: "calendar.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
             }
         }
         .onAppear { response = invitation.savedResponse }

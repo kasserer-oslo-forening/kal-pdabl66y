@@ -270,3 +270,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Søkefeltet** får egen linje i full bredde mens du søker. Resultatene er delt inn i I dag, I går, Denne uken … og eldre år under årstallet.
 - **Send senere sendes av serveren** (brev-push, hvert minutt), også når telefonen sover. E-posten legges i tabellen `brev_planlagt` i Supabase til den er sendt, og selve innholdet slettes der når den er sendt. Du får et varsel «Sendt». Send nå / Rediger / Slett i Utboks tar den tilbake fra serveren først. Går opplastingen ikke (uten nett eller ikke innlogget i gjørelista), sender telefonen selv som før.
 - **Send senere** ligger nå bak klokkeknappen rett under Send (ikke lenger «hold inne Send»).
+
+## Samtaler, invitasjoner og dobbeltsjekk mot kalenderen (0.42)
+- **Samtaler i lista**: svar på samme e-post vises som én rad med antallet ved datoen. Sveip arkiverer/sletter hele samtalen. Innstillinger → «Samle samtaler».
+- **Invitasjoner**: deltakerlista er skjult bak «N deltakere» til du trykker. «Åpne tilhørende melding» vises bare når e-posten har mer enn beskrivelsen i kortet.
+- **Står møtet alt i kalenderen?** Brev ser etter en hendelse samme dag med overlappende tid og likt eller lignende navn (eller nøyaktig samme tid). Da står det «Står alt i kalenderen» (og «som «…»» hvis du kalte den noe annet), hendelsen vises i oransje med hake, og «Legg i kalender» blir «Står i kalenderen».
+- **Lettere å se forslaget**: linje over uka med «NYTT», tittel og klokkeslett, og resten av uka dempes.

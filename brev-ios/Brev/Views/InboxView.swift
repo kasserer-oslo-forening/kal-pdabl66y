@@ -391,6 +391,7 @@ struct InboxView: View {
     private func messageRow(_ item: MailItem) -> some View {
         // Usynlig lenke under raden: ingen pil til høyre, som i Mail
         MessageRow(item: item, account: accounts.account(item.accountID),
+                   threadCount: members(of: item).count,
                    showAccount: showAccountDots,
                    showRecipient: showsRecipient,
                    snoozedUntil: mail.snoozeDate(for: item),
@@ -451,10 +452,22 @@ struct InboxView: View {
         !searchText.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    private var listItems: [MailItem] {
-        let list = isSearchActive ? mail.searchResults : mail.visibleItems
+    private var listItems: [MailItem] { threaded.rows }
+
+    /// Én rad per samtale (Innstillinger → Samle samtaler). Ikke i Kladd og Utsatt.
+    private var threaded: (rows: [MailItem], members: [String: [MailItem]]) {
+        var list = isSearchActive ? mail.searchResults : mail.visibleItems
         // E-post en ny regel holder på å arkivere, vises ikke
-        return mail.hiddenByRule.isEmpty ? list : list.filter { !mail.hiddenByRule.contains($0.id) }
+        if !mail.hiddenByRule.isEmpty { list = list.filter { !mail.hiddenByRule.contains($0.id) } }
+        guard settings.groupThreads, mail.scope != .snoozed, mail.scope != .folder(.drafts) else { return (list, [:]) }
+        return threadCache.collapse(list)
+    }
+    /// Samtalene regnes ut én gang per endring i lista, ikke for hver rad
+    @State private var threadCache = ThreadCache()
+
+    /// Alle e-postene raden står for (hele samtalen), til sveip og handlinger
+    private func members(of item: MailItem) -> [MailItem] {
+        threaded.members[item.id] ?? [item]
     }
 
     private var isFolderScopeForSearch: Bool {
@@ -587,11 +600,15 @@ struct InboxView: View {
     // MARK: Sveip
 
     private func perform(_ action: SwipeAction, on item: MailItem) {
+        // Sveip på en samtale gjelder hele samtalen (som i Mail)
+        let all = members(of: item)
         switch action {
         case .none: break
-        case .archive: Task { await mail.archive(item) }
-        case .trash: Task { await mail.trash(item) }
-        case .toggleRead: Task { await mail.toggleSeen(item) }
+        case .archive: Task { for m in all { await mail.archive(m) } }
+        case .trash: Task { for m in all { await mail.trash(m) } }
+        case .toggleRead:
+            let makeSeen = !item.isSeen
+            Task { for m in all where m.isSeen != makeSeen { await mail.toggleSeen(m) } }
         case .flag: Task { await mail.toggleFlag(item) }
         case .move: moving = item
         case .task: taskCompose = TaskComposeRequest(item: item, suggestion: tasks.suggestion(for: item))
@@ -606,15 +623,15 @@ struct InboxView: View {
         case .none:
             EmptyView()
         case .archive:
-            Button { Task { await mail.archive(item) } } label: {
+            Button { perform(.archive, on: item) } label: {
                 Label("Arkiver", systemImage: "archivebox.fill")
             }.tint(Theme.archive)
         case .trash:
-            Button { Task { await mail.trash(item) } } label: {
+            Button { perform(.trash, on: item) } label: {
                 Label("Slett", systemImage: "trash.fill")
             }.tint(.red)
         case .toggleRead:
-            Button { Task { await mail.toggleSeen(item) } } label: {
+            Button { perform(.toggleRead, on: item) } label: {
                 Label(item.isSeen ? "Ulest" : "Lest",
                       systemImage: item.isSeen ? "envelope.badge.fill" : "envelope.open.fill")
             }.tint(Theme.accent)
@@ -957,6 +974,8 @@ struct CalendarButtonIcon: View {
 struct MessageRow: View {
     let item: MailItem
     let account: Account?
+    /// Antall e-poster i samtalen raden står for
+    var threadCount: Int = 1
     var showAccount: Bool
     /// Sendt/Kladd: vis mottaker i stedet for avsender
     var showRecipient = false
@@ -992,6 +1011,15 @@ struct MessageRow: View {
                     }
                     if item.isFlagged {
                         Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.flag)
+                    }
+                    if threadCount > 1 {
+                        Text("\(threadCount)")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color(.tertiarySystemFill), in: Capsule())
+                            .accessibilityLabel("\(threadCount) e-poster i samtalen")
                     }
                     if let snoozedUntil {
                         Label(SnoozeOption.describe(snoozedUntil), systemImage: "clock")
@@ -1253,5 +1281,23 @@ private extension View {
         Button { complete(text) } label: { self.contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .foregroundStyle(.primary)
+    }
+}
+
+
+/// Husker sist utregnede samtaler, så lista ikke regnes ut på nytt for hver rad
+final class ThreadCache {
+    private var key = ""
+    private var value: (rows: [MailItem], members: [String: [MailItem]]) = ([], [:])
+
+    func collapse(_ list: [MailItem]) -> (rows: [MailItem], members: [String: [MailItem]]) {
+        var hasher = Hasher()
+        for item in list { hasher.combine(item.id); hasher.combine(item.isSeen); hasher.combine(item.isFlagged); hasher.combine(item.preview) }
+        let k = "\(list.count)-\(hasher.finalize())"
+        if k != key {
+            key = k
+            value = MailStore.collapseThreads(list)
+        }
+        return value
     }
 }

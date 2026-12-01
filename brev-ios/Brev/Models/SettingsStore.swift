@@ -63,6 +63,8 @@ final class SettingsStore: ObservableObject {
     @Published var mirrorArchive: Bool { didSet { save() } }
     /// Hvor søket står: i topplinjen, som knapp i søylen, eller begge (Tor 1.12.2026)
     @Published var searchPlacement: SearchPlacement { didSet { save() } }
+    /// Én rad per samtale i lista (Tor 2.12.2026)
+    @Published var groupThreads: Bool { didSet { save() } }
     var fikenOn: Bool { fikenAddress.contains("@") }
 
     func notify(for accountID: UUID) -> AccountNotify {
@@ -103,6 +105,7 @@ final class SettingsStore: ObservableObject {
         var fikenAddress: String? = nil
         var mirrorArchive: Bool? = nil
         var searchPlacement: SearchPlacement? = nil
+        var groupThreads: Bool? = nil
     }
 
     private let key = "brev.settings"
@@ -139,6 +142,7 @@ final class SettingsStore: ObservableObject {
         fikenAddress = s.fikenAddress ?? ""
         mirrorArchive = s.mirrorArchive ?? true
         searchPlacement = s.searchPlacement ?? .title
+        groupThreads = s.groupThreads ?? true
         filters = s.filters
         loading = false
     }
@@ -168,7 +172,7 @@ final class SettingsStore: ObservableObject {
                        eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes,
                        suggestTasks: suggestTasks, undoSendSeconds: undoSendSeconds,
                        fikenAddress: fikenAddress, mirrorArchive: mirrorArchive,
-                       searchPlacement: searchPlacement)
+                       searchPlacement: searchPlacement, groupThreads: groupThreads)
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: key)
         }

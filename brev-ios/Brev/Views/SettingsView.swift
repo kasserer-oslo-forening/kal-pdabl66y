@@ -203,6 +203,12 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Samle samtaler", isOn: $settings.groupThreads)
+                } footer: {
+                    Text("Svar på samme e-post vises som én rad i lista, med antallet ved datoen. Sveip arkiverer eller sletter hele samtalen.")
+                }
+
+                Section {
                     Picker("Søk", selection: $settings.searchPlacement) {
                         ForEach(SearchPlacement.allCases) { Text($0.label).tag($0) }
                     }

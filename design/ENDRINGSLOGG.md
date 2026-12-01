@@ -47,3 +47,4 @@ Nyeste øverst.
 | 1.12.2026 | Jobb | TPO-varsler har knappen «Åpne TPO». Langt trykk på et tog i Dagsverk: meny med Vis toget, Vognopptak, Hent lokparkering på nytt. | `git revert` på commiten |
 | 1.12.2026 | Hjem | Sletting på handlelista/huskelista: angre-boble i 6 s. Langt trykk på en rad: Ferdig, Slett. Innstillinger → Kalendere på veggen: velg hvilke kalendere iPaden viser. | `git revert` på commiten |
 | 1.12.2026 | Almanakk | Langt trykk på hendelse: «Flytt til i morgen» (egne, enkle hendelser). Indre skjerm: måneden til venstre og dagen du trykker på til høyre. | `git revert` på commiten |
+| 1.12.2026 | Referat | Indre skjerm: opptakene til venstre og opptaket til høyre (NavigationSplitView). Mens et opptak går, kan du ikke bytte til et annet. | `git revert` på commiten |

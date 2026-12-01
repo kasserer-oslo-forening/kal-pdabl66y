@@ -72,6 +72,9 @@ struct ContentView: View {
     @State private var slettes: RecSession?
     @State private var angre: RecSession?
     @State private var skjult: Set<String> = []
+    @Environment(\.horizontalSizeClass) private var bredde
+    /// Det som vises til høyre på den indre skjermen (Tor 30.11.2026: opptakene til venstre, opptaket til høyre)
+    @State private var valgt: Route?
     private let launch = LaunchAction.shared
 
     private var filtered: [RecSession] {
@@ -99,14 +102,65 @@ struct ContentView: View {
     private func handleLaunch() {
         guard launch.startRequested else { return }
         launch.startRequested = false
-        path = [.record(auto: true)]
+        if bredde == .regular { valgt = .record(auto: true) } else { path = [.record(auto: true)] }
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        Group {
+            if bredde == .regular {
+                NavigationSplitView {
+                    liste
+                } detail: {
+                    NavigationStack {
+                        if let r = valgt { mal(r).id(r) } else {
+                            ContentUnavailableView("Velg et opptak", systemImage: "waveform", description: Text("Eller start et nytt."))
+                        }
+                    }
+                }
+            } else {
+                NavigationStack(path: $path) {
+                    liste.navigationDestination(for: Route.self) { mal($0) }
+                }
+            }
+        }
+        .sheet(isPresented: $showSettings) { SettingsView() }
+        .onAppear { handleLaunch() }
+        .onChange(of: launch.startRequested) { _, _ in handleLaunch() }
+        .task {
+            await store.pullSettings()
+            // Hent endringer fra de andre enhetene jevnlig mens appen er åpen
+            while !Task.isCancelled {
+                if phase == .active { Transkripsjon.shared.start(); await store.pull() }
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
+    @ViewBuilder private func mal(_ route: Route) -> some View {
+        switch route {
+        case .record(let auto): RecordView(autostart: auto)
+        case .session(let id): SessionDetail(id: id)
+        }
+    }
+
+    /// Smal skjerm: vanlig lenke. Bred skjerm: velger det som vises til høyre (ikke mens et opptak går).
+    @ViewBuilder private func lenke<L: View>(_ route: Route, @ViewBuilder label: () -> L) -> some View {
+        if bredde == .regular {
+            Button {
+                guard store.activeRecordingId == nil else { return }
+                valgt = route
+            } label: { label() }
+            .tint(.primary)
+            .listRowBackground(valgt == route ? Color.accentColor.opacity(0.15) : nil)
+        } else {
+            NavigationLink(value: route) { label() }
+        }
+    }
+
+    private var liste: some View {
             List {
                 Section {
-                    NavigationLink(value: Route.record(auto: false)) {
+                    lenke(.record(auto: false)) {
                         Label("Nytt opptak", systemImage: "record.circle")
                             .font(.headline)
                             .foregroundStyle(.red)
@@ -117,7 +171,7 @@ struct ContentView: View {
                         Text(search.isEmpty ? "Ingen opptak ennå" : "Ingen treff").foregroundStyle(.secondary)
                     }
                     ForEach(filtered) { s in
-                        NavigationLink(value: Route.session(s.id)) {
+                        lenke(.session(s.id)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.title.isEmpty ? "Uten tittel" : s.title).font(.headline)
                                 Text("\(s.date.formatted(date: .abbreviated, time: .shortened)) · \(stamp(s.dur))")
@@ -157,27 +211,10 @@ struct ContentView: View {
             .searchable(text: $search, prompt: "Søk i opptak og notater")
             .refreshable { await store.pull() }
             .navigationTitle("Referat")
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .record(let auto): RecordView(autostart: auto)
-                case .session(let id): SessionDetail(id: id)
-                }
-            }
             .toolbar {
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Innstillinger")
             }
-            .sheet(isPresented: $showSettings) { SettingsView() }
-            .onAppear { handleLaunch() }
-            .onChange(of: launch.startRequested) { _, _ in handleLaunch() }
-            .task {
-                await store.pullSettings()
-                // Hent endringer fra de andre enhetene jevnlig mens appen er åpen
-                while !Task.isCancelled {
-                    if phase == .active { Transkripsjon.shared.start(); await store.pull() }
-                    try? await Task.sleep(for: .seconds(10))
-                }
-            }
-        }
     }
 }
 

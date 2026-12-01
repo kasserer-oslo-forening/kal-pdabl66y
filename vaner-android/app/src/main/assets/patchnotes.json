@@ -1,10 +1,39 @@
 [
   {
+    "versjon": "0.6.4",
+    "dato": "2026-12-01",
+    "punkter": [
+      "«Hva er nytt» forteller nå bare om ting du kan se og bruke med en gang."
+    ]
+  },
+  {
+    "versjon": "0.6.3",
+    "dato": "2026-12-01",
+    "punkter": [
+      "Krasjer appen, får Claude beskjed automatisk og kan rette feilen."
+    ]
+  },
+  {
+    "versjon": "0.6.2",
+    "dato": "2026-12-01",
+    "punkter": [
+      "Bruker du Vaner på to telefoner, vinner den nyeste endringen."
+    ]
+  },
+  {
+    "versjon": "0.6.1",
+    "dato": "2026-11-30",
+    "punkter": [
+      "Vanene dine lagres i skyen også når appen ligger i bakgrunnen."
+    ]
+  },
+  {
     "versjon": "0.6",
     "dato": "2026-11-30",
     "punkter": [
-      "Når en ny versjon av Vaner er klar, får Claude-knappen en rød prikk. Trykk på den for å laste ned.",
-      "Etter en oppdatering ser du hva som er nytt her. Lukk eller sveip bort boblen, eller slå det av helt."
+      "Denne boblen: etter hver oppdatering ser du her hva som er nytt. Lukk den med krysset, sveip den bort, eller slå den av i Innstillinger.",
+      "Under Innstillinger → «Hva er nytt i Vaner» finner du alle endringene.",
+      "Fra neste gang en ny versjon er klar, får Claude-knappen en rød prikk. Trykk på den for å laste ned med en gang, uten å vente på Play Butikk."
     ]
   },
   {

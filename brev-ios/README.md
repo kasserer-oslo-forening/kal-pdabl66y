@@ -225,4 +225,5 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 
 ### Snarvei for koden fra Aritma
 1. Snarveier → Automasjon → Ny → Melding → «Melding inneholder»: `verifikasjonskode for Aritma`. Velg «Kjør umiddelbart».
-2. Handling «Åpne URL-er» med `brev://kode?k=` + «Snarveiinndata» (hele meldingen; Brev plukker ut de seks sifrene).
+2. Handling «Finn treff i tekst» (Match Text): mønster `\d{6}` i «Snarveiinndata».
+3. Handling «Åpne URL-er»: `brev://kode?k=` + «Treff».

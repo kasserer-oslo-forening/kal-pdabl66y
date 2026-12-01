@@ -12,6 +12,9 @@ struct CalendarMonthView: View {
     /// Styres fra sidemenyen («+»)
     @Binding var newEvent: EventDraft?
     @State private var openEvent: EventRef?
+    @Environment(\.horizontalSizeClass) private var bredde
+    /// Dagen som vises til høyre på den indre skjermen
+    @State private var valgtDag = CalendarMath.cal.startOfDay(for: Date())
 
     /// Mandager fra et halvt år tilbake til ett år fram
     private let weeks: [Date] = {
@@ -20,6 +23,20 @@ struct CalendarMonthView: View {
     }()
 
     var body: some View {
+        // Indre skjerm (bred): måneden til venstre og dagen til høyre, delt ved bretten (Tor 30.11.2026)
+        if bredde == .regular {
+            HStack(spacing: 0) {
+                maned.frame(maxWidth: .infinity)
+                Divider()
+                DayEventsView(day: valgtDag, iPanel: true) { newEvent = EventDraft.at(valgtDag) }
+                    .frame(maxWidth: .infinity)
+            }
+        } else {
+            maned
+        }
+    }
+
+    private var maned: some View {
         VStack(spacing: 0) {
             header
             weekdayRow
@@ -31,7 +48,9 @@ struct CalendarMonthView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(weeks, id: \.self) { monday in
                         WeekRow(monday: monday, displayedMonth: visibleMonth, height: rowHeight,
-                                onTap: { selectedDay = DayItem(date: $0) },
+                                onTap: { dag in
+                                    if bredde == .regular { valgtDag = dag } else { selectedDay = DayItem(date: dag) }
+                                },
                                 onEventTap: { openEvent = EventRef(id: $0.id) })
                         .id(monday)
                     }
@@ -66,7 +85,7 @@ struct CalendarMonthView: View {
         .sheet(item: $selectedDay) { day in
             DayEventsView(day: day.date) {
                 // Vent til dagslista er lukket før skjemaet åpnes
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { newEvent = EventDraft.at(day.date) }
+                Task { try? await Task.sleep(for: .seconds(0.45)); newEvent = EventDraft.at(day.date) }
             }
                 .presentationDetents([.medium, .large])
         }
@@ -336,6 +355,14 @@ struct DayCell: View {
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var weather: WeatherStore
 
+    /// Samme klokkeslett dagen etter (design-review 1.12.2026)
+    private func flyttTilIMorgen(_ event: CalEvent, _ cal: GCalendar) {
+        var d = EventDraft.editing(event)
+        d.start = CalendarMath.add(.day, 1, to: d.start)
+        d.end = CalendarMath.add(.day, 1, to: d.end)
+        Task { _ = try? await calendar.save(d, in: cal, scope: .this, send: false) }
+    }
+
     var body: some View {
         let free = max(0, totalLines - reservedLanes)
         let fits = timedEvents.count + hiddenSpans <= free
@@ -363,6 +390,11 @@ struct DayCell: View {
                     .contextMenu {
                         Button { onEventTap(event) } label: { Label("Åpne", systemImage: "info.circle") }
                         ShareLink(item: "\(event.title)\n\(event.whenText)") { Label("Del", systemImage: "square.and.arrow.up") }
+                        // Bare egne, enkle hendelser (ikke serier, ikke møter med andre)
+                        if !event.recurring && !event.attendees.contains(where: { !$0.isSelf }),
+                           let cal = calendar.calendar(event.calendarKey) {
+                            Button { flyttTilIMorgen(event, cal) } label: { Label("Flytt til i morgen", systemImage: "arrow.turn.up.right") }
+                        }
                     }
             }
             if hidden > 0 {
@@ -474,6 +506,8 @@ struct EventLine: View {
 
 struct DayEventsView: View {
     let day: Date
+    /// I panelet på den indre skjermen (ikke et ark): ingen lukking ved «+»
+    var iPanel = false
     let onNew: () -> Void
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var settings: SettingsStore
@@ -528,9 +562,10 @@ struct DayEventsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
-                        dismiss()
+                        if !iPanel { dismiss() }
                         onNew()
                     } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Ny hendelse")
                 }
             }
         }

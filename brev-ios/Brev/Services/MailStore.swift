@@ -1644,9 +1644,16 @@ final class MailStore: ObservableObject {
     @Published private(set) var fikenSent: Set<String> = []
 
     /// «Send til Fiken»: videresender e-posten med vedleggene til Fiken-adressen (Tor 1.12.2026)
+    /// «Send til Fiken» uten Fiken-adresse: spør om adressen først, så sendes e-posten (Tor 2.12.2026)
+    @Published var fikenAddressPrompt: MailItem?
+
     func sendToFiken(_ item: MailItem) async {
         let target = settings.fikenAddress.trimmingCharacters(in: .whitespaces)
-        guard target.contains("@"), let account = accounts.account(item.accountID) else { return }
+        guard target.contains("@") else {
+            fikenAddressPrompt = item
+            return
+        }
+        guard let account = accounts.account(item.accountID) else { return }
         let sending = accounts.sendingAccount(for: account.id) ?? account
         do {
             let message = try await message(for: item)

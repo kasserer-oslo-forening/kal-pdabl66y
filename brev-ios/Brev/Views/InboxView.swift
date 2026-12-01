@@ -7,6 +7,7 @@ struct InboxView: View {
     @State private var compose: ComposeContext?
     @State private var showSettings = false
     @State private var showOutbox = false
+    @State private var fikenAddressDraft = ""
     /// Bredden på lista, til søkefeltet i topplinja (i stedet for UIScreen.main, som ikke vet hvilken skjerm på Duo)
     @State private var listeBredde: CGFloat = 0
     @State private var newFilter: SmartFilter?
@@ -221,6 +222,23 @@ struct InboxView: View {
                     UndoSendBar()
                 }
             }
+            // Fiken-adressen mangler: skriv den inn én gang, så sendes fakturaen (Tor 2.12.2026)
+            .alert("Fiken-adressen", isPresented: Binding(get: { mail.fikenAddressPrompt != nil },
+                                                           set: { if !$0 { mail.fikenAddressPrompt = nil } })) {
+                TextField("navn@fiken.no", text: $fikenAddressDraft)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Lagre og send") {
+                    let item = mail.fikenAddressPrompt
+                    settings.fikenAddress = fikenAddressDraft.trimmingCharacters(in: .whitespaces)
+                    mail.fikenAddressPrompt = nil
+                    if let item, settings.fikenOn { Task { await mail.sendToFiken(item) } }
+                }
+                Button("Avbryt", role: .cancel) {}
+            } message: {
+                Text("Adressen i NLF Oslo sin Fiken som fakturaer skal videresendes til. Den lagres i Innstillinger → Fiken.")
+            }
             .alert("Det gikk ikke", isPresented: Binding(
                 get: { mail.actionError != nil },
                 set: { if !$0 { mail.actionError = nil } })
@@ -385,7 +403,7 @@ struct InboxView: View {
     private func fikenState(_ item: MailItem) -> MessageRow.FikenState {
         _ = mail.fikenSent
         if let sent = Fiken.sentDate(item) { return .sent(sent) }
-        return settings.fikenOn && Fiken.looksLikeInvoice(item) ? .available : .none
+        return Fiken.looksLikeInvoice(item) ? .available : .none
     }
 
     private func messageRow(_ item: MailItem) -> some View {
@@ -878,7 +896,7 @@ struct MessageActions: View {
         } label: {
             Label(mail.snoozeDate(for: item) == nil ? "Utsett" : "Utsatt", systemImage: "clock")
         }
-        if settings.fikenOn && Fiken.sentDate(item) == nil && item.hasAttachments {
+        if Fiken.sentDate(item) == nil && item.hasAttachments {
             Button { Task { await mail.sendToFiken(item) } } label: { Label("Send til Fiken", systemImage: "doc.text") }
         }
         Button { moving = item } label: { Label("Flytt til …", systemImage: "folder") }

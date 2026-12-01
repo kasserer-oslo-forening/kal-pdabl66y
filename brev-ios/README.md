@@ -279,3 +279,4 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Legg i kalender** på en invitasjon legger møtet rett inn i riktig kalender (samme som Ja gjør), uten skjema.
 - **Bare dine egne kalendere** (hovedkalenderen i hver konto) brukes når Brev sjekker om et møte alt står i kalenderen, og når møtet legges inn. Delte kalendere som «Leder Foreningen» vises, men regnes ikke med. Etter at du har svart Ja/Kanskje står «Legg i kalender» der hvis møtet ikke er i din egen kalender.
 - Invitasjoner: «Ja» legger møtet i kalenderen. Vil du ha det inn uten å svare, trykker du den lille kalender+-knappen til høyre i «NYTT»-linja over uka.
+- **Fiken**: «Send til Fiken» og «Betal via Fiken» vises på fakturaer også før Fiken-adressen er lagt inn. Første gang du trykker «Send til Fiken» spør Brev om adressen, lagrer den og sender.

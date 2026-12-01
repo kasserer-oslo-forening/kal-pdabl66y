@@ -463,7 +463,8 @@ private struct MessageCard: View {
         if let message {
             VStack(alignment: .leading, spacing: 10) {
                 UnsubscribeStatusRow(item: item)
-                if settings.fikenOn, Fiken.sentDate(item) != nil || Fiken.looksLikeInvoice(item) {
+                // Vises også før Fiken-adressen er lagt inn; «Send til Fiken» spør da om den (Tor 2.12.2026)
+                if Fiken.sentDate(item) != nil || Fiken.looksLikeInvoice(item) {
                     FikenCard(item: item, files: attachments(message))
                         .padding(.horizontal, 14)
                 }

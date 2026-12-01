@@ -359,6 +359,11 @@ struct DayCell: View {
                     .frame(height: CellMetrics.line)
                     .contentShape(Rectangle())
                     .onTapGesture { onEventTap(event) }
+                    // Langt trykk på en hendelse: Åpne og Del (design-review 1.12.2026)
+                    .contextMenu {
+                        Button { onEventTap(event) } label: { Label("Åpne", systemImage: "info.circle") }
+                        ShareLink(item: "\(event.title)\n\(event.whenText)") { Label("Del", systemImage: "square.and.arrow.up") }
+                    }
             }
             if hidden > 0 {
                 Text("\(hidden) til …")

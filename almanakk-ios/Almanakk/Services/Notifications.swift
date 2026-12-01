@@ -13,6 +13,15 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     override init() {
         super.init()
         center.delegate = self
+        // Knapper i varselet (design-review 1.12.2026): utsett 10 min, og vis veien når hendelsen har sted
+        let utsett = UNNotificationAction(identifier: "utsett", title: "Om 10 min", options: [],
+                                          icon: UNNotificationActionIcon(systemImageName: "clock.arrow.circlepath"))
+        let veien = UNNotificationAction(identifier: "veien", title: "Vis veien", options: [.foreground],
+                                         icon: UNNotificationActionIcon(systemImageName: "map"))
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: "hendelse", actions: [utsett], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "hendelse-sted", actions: [utsett, veien], intentIdentifiers: []),
+        ])
     }
 
     func refreshStatus() async {
@@ -48,6 +57,12 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             content.body = event.allDay ? "I dag" : "\(f.string(from: event.start))–\(f.string(from: event.end))"
                 + ((event.location?.isEmpty == false) ? " · \(event.location!)" : "")
             content.sound = .default
+            if let sted = event.location, !sted.isEmpty {
+                content.categoryIdentifier = "hendelse-sted"
+                content.userInfo = ["sted": sted]
+            } else {
+                content.categoryIdentifier = "hendelse"
+            }
             let comps = CalendarMath.cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             let request = UNNotificationRequest(identifier: "event-" + event.id, content: content,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
@@ -59,5 +74,23 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let req = response.notification.request
+        switch response.actionIdentifier {
+        case "utsett":
+            // Samme varsel igjen om 10 minutter
+            let ny = UNNotificationRequest(identifier: req.identifier + "-utsatt", content: req.content,
+                                           trigger: UNTimeIntervalNotificationTrigger(timeInterval: 600, repeats: false))
+            try? await center.add(ny)
+        case "veien":
+            if let sted = req.content.userInfo["sted"] as? String,
+               let q = sted.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+               let url = URL(string: "maps://?daddr=" + q) {
+                await MainActor.run { UIApplication.shared.open(url) }
+            }
+        default: break
+        }
     }
 }

@@ -64,6 +64,27 @@ struct EventDetailView: View {
         let guests = event.attendees
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // Trykk rett på et felt for å endre det (som før). I tillegg en liten Rediger-knapp og
+                // en meny med Slett, så du slipper å rulle ned (Tor 1.12.2026)
+                HStack(spacing: 8) {
+                    Spacer()
+                    Button("Rediger") { edit(event, .title) }
+                        .font(.subheadline.weight(.medium))
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    Menu {
+                        ShareLink(item: "\(event.title)\n\(event.whenText)" + ((event.location?.isEmpty == false) ? "\n\(event.location!)" : "")) {
+                            Label("Del", systemImage: "square.and.arrow.up")
+                        }
+                        Button(role: .destructive) { askDelete = true } label: { Label("Slett hendelse", systemImage: "trash") }
+                    } label: {
+                        Image(systemName: "ellipsis").frame(width: 32, height: 28)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .accessibilityLabel("Mer")
+                }
+                .padding(.bottom, 2)
                 row(event, .title) {
                     Text(event.title)
                         .font(.title3.weight(.bold))

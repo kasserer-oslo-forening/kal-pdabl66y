@@ -8,7 +8,9 @@ import ActivityKit
 @MainActor
 @Observable
 final class Recorder {
-    var session = RecSession()
+    var session = RecSession() { didSet { onSessionChange?(session) } }
+    /// Lagrer endringene i opptaket, også når opptaksskjermen ikke vises
+    var onSessionChange: ((RecSession) -> Void)?
     var isRecording = false
     var elapsed: TimeInterval = 0
     /// Biter som venter på tekst (ligger trygt på disk i Transkripsjon-køen)

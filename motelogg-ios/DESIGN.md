@@ -13,7 +13,7 @@
 - Tilbake skal alltid virke; opptaket fortsetter i bakgrunnen.
 - Indre skjerm: opptakene til venstre, opptaket til høyre med sammendraget øverst.
 
-## Bestilt av Tor 1.12.2026 – ikke bygget ennå (Referat-chatten gjør det)
+## Bestilt av Tor 1.12.2026 – bygget 1.12.2026
 **Les tidligere referater mens du tar opp.** Tor vil kunne gå tilbake til lista og lese referater fra tidligere møter mens et opptak går.
 1. Flytt opptakeren (`Recorder`) ut av `RecordView` og opp på appnivå (eies av appen/`SessionStore`, ikke av skjermen), så opptaket lever videre når du forlater opptaksskjermen.
 2. Fjern `navigationBarBackButtonHidden(rec.isRecording)`: tilbake og sveip fra venstre kant skal alltid virke, som i Taleopptak.

@@ -155,6 +155,14 @@ final class SessionStore {
     var loggedIn = API.shared.isLoggedIn
     var activeRecordingId: String?
 
+    // Opptakeren lever på appnivå, så opptaket går videre når du går tilbake til lista (Tor 1.12.2026).
+    /// Opptaket som vises når du trykker «Nytt opptak» eller den røde raden
+    var opptaker: Recorder?
+    /// Stoppede opptak som venter på siste bit og referatet
+    var ferdigstilles: [String: Recorder] = [:]
+    var oppsummerer: Set<String> = []
+    var oppsummeringsfeil: [String: String] = [:]
+
     private let url = URL.documentsDirectory.appending(path: "referat.json")
     private var pushTasks: [String: Task<Void, Never>] = [:]
 
@@ -215,7 +223,7 @@ final class SessionStore {
             var deletedIds = Set<String>()
             for row in rows {
                 if row.deleted { deletedIds.insert(row.id) }
-                if row.id == activeRecordingId { continue }   // opptaket pågår her
+                if row.id == activeRecordingId || ferdigstilles[row.id] != nil { continue }   // opptaket pågår her
                 let i = sessions.firstIndex { $0.id == row.id }
                 if row.deleted { if let i { sessions.remove(at: i) }; continue }
                 guard var r = row.data else { continue }

@@ -143,11 +143,11 @@ struct ContentView: View {
         }
     }
 
-    /// Smal skjerm: vanlig lenke. Bred skjerm: velger det som vises til høyre (ikke mens et opptak går).
+    /// Smal skjerm: vanlig lenke. Bred skjerm: velger det som vises til høyre.
+    /// Opptaket går videre om du velger et annet; den røde raden tar deg tilbake (Tor 1.12.2026).
     @ViewBuilder private func lenke<L: View>(_ route: Route, @ViewBuilder label: () -> L) -> some View {
         if bredde == .regular {
             Button {
-                guard store.activeRecordingId == nil else { return }
                 valgt = route
             } label: { label() }
             .tint(.primary)
@@ -159,6 +159,23 @@ struct ContentView: View {
 
     private var liste: some View {
             List {
+                // Mens et opptak går: rød rad øverst som tar deg tilbake til opptaket, som i Taleopptak (Tor 1.12.2026)
+                if let r = store.opptaker, r.isRecording {
+                    Section {
+                        lenke(.record(auto: false)) {
+                            HStack {
+                                Image(systemName: "record.circle.fill")
+                                    .symbolEffect(.pulse, isActive: true)
+                                Text(r.session.title.isEmpty ? "Opptak pågår" : r.session.title).lineLimit(1)
+                                Spacer()
+                                Text(stamp(r.elapsed)).monospacedDigit()
+                            }
+                            .font(.headline)
+                            .foregroundStyle(.red)
+                        }
+                        .accessibilityLabel("Opptak pågår, \(stamp(r.elapsed)). Gå til opptaket")
+                    }
+                }
                 Section {
                     lenke(.record(auto: false)) {
                         Label("Nytt opptak", systemImage: "record.circle")
@@ -171,7 +188,7 @@ struct ContentView: View {
                         Text(search.isEmpty ? "Ingen opptak ennå" : "Ingen treff").foregroundStyle(.secondary)
                     }
                     ForEach(filtered) { s in
-                        lenke(.session(s.id)) {
+                        lenke(store.opptakPagar && store.opptaker?.session.id == s.id ? .record(auto: false) : .session(s.id)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.title.isEmpty ? "Uten tittel" : s.title).font(.headline)
                                 Text("\(s.date.formatted(date: .abbreviated, time: .shortened)) · \(stamp(s.dur))")
@@ -220,16 +237,27 @@ struct ContentView: View {
 
 // MARK: - Opptak
 
+/// Henter opptakeren fra appen (SessionStore), så opptaket lever videre når du forlater skjermen.
 struct RecordView: View {
     var autostart = false
     @Environment(SessionStore.self) private var store
+    @State private var rec: Recorder?
+
+    var body: some View {
+        Group {
+            if let rec { OpptakSkjerm(rec: rec, autostart: autostart) } else { ProgressView() }
+        }
+        .onAppear { if rec == nil { rec = store.hentOpptaker() } }
+    }
+}
+
+struct OpptakSkjerm: View {
+    @Bindable var rec: Recorder
+    var autostart = false
+    @Environment(SessionStore.self) private var store
     @AppStorage("chunkSeconds") private var chunkSeconds = 60.0
-    @State private var rec = Recorder()
     @State private var noteText = ""
     @State private var anchor: Int?
-    @State private var needsSummary = false
-    @State private var summarizing = false
-    @State private var summaryError: String?
     @State private var confirmStop = false
     @State private var folger = true
     @State private var nyTekst = false
@@ -308,11 +336,9 @@ struct RecordView: View {
                 noteText = ""; anchor = nil
             }
         }
-        .onChange(of: rec.session) { _, s in if s.hasContent { store.upsert(s) } }
-        .onChange(of: rec.pending) { _, _ in trySummary() }
+        // Tilbake og sveip fra venstre kant virker alltid; opptaket fortsetter (Tor 1.12.2026)
         .navigationTitle("Opptak")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(rec.isRecording)
         .toolbar {
             // Øverst i søylen: Stopp (med bekreftelse) og rask velger for språkmodell, som på nettappen.
             if rec.isRecording {
@@ -332,55 +358,18 @@ struct RecordView: View {
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: rec.isRecording)
         .task {
-            if autostart && !rec.isRecording { await startRecording() }
-        }
-        .onAppear { rec.koble() }
-        .onDisappear {
-            if !rec.isRecording { store.activeRecordingId = nil }
-            // Teksten som kommer senere, går rett i det lagrede opptaket
-            if !rec.isRecording { rec.frakoble() }
+            if autostart && !rec.isRecording && !rec.session.hasContent { await startRecording() }
         }
     }
 
-    private func startRecording() async {
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-        rec.chunkSeconds = chunkSeconds
-        store.activeRecordingId = rec.session.id
-        await rec.start()
-    }
+    private var summarizing: Bool { store.oppsummerer.contains(rec.session.id) }
+    private var summaryError: String? { store.oppsummeringsfeil[rec.session.id] }
 
-    private func stopRecording() {
-        rec.stop()
-        needsSummary = true
-        trySummary()
-    }
+    private func startRecording() async { await store.startOpptak(rec, chunk: chunkSeconds) }
 
-    /// Oppsummer automatisk når opptaket er stoppet og siste bit er transkribert.
-    private func trySummary() {
-        guard needsSummary, !rec.isRecording, rec.pending == 0 else { return }
-        needsSummary = false
-        store.activeRecordingId = nil
-        Task { await summarize() }
-    }
+    private func stopRecording() { store.stoppOpptak(rec) }
 
-    private func summarize() async {
-        guard rec.session.hasContent else { return }
-        summarizing = true; summaryError = nil
-        do {
-            let m = try await Gemini.summarize(rec.session)
-            rec.session.summary = m
-            if rec.session.title.isEmpty, let t = m.title { rec.session.title = t }
-            // Varsel når referatet blir klart mens appen ligger i bakgrunnen (design-review 1.12.2026)
-            if UIApplication.shared.applicationState != .active {
-                let c = UNMutableNotificationContent()
-                c.title = "Referatet er klart"
-                c.body = rec.session.title.isEmpty ? "Sammendraget er laget." : rec.session.title
-                c.sound = .default
-                try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "referat-" + rec.session.id, content: c, trigger: nil))
-            }
-        } catch { summaryError = error.localizedDescription }
-        summarizing = false
-    }
+    private func summarize() async { await store.oppsummer(rec) }
 }
 
 // MARK: - Et lagret opptak (oppdateres når det endres på en annen enhet)

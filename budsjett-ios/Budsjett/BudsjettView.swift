@@ -79,9 +79,9 @@ struct BudsjettView: View {
             Button { visInnboks = true } label: {
                 Image(systemName: utlopt ? "exclamationmark.triangle" : "tray")
             }
+            .badge(tilGjennomgang)
             .accessibilityLabel("Til gjennomgang, \(tilGjennomgang)")
         }
-        .badge(tilGjennomgang)
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button(role: .destructive) { Task { await store.autoFordel("null") } } label: { Label("Nullstill fordelingen", systemImage: "arrow.counterclockwise") }

@@ -483,26 +483,26 @@ private struct MessageCard: View {
                         } catch {
                             return "Svaret er sendt, men møtet kom ikke i kalenderen: " + MailStore.describe(error)
                         }
-                    }) {
-                        // «Legg i kalender» legger møtet rett inn, uten skjema (Tor 2.12.2026)
-                        do {
-                            switch try await calendar.applyInvitation(invitation, response: .accepted, sourceItemID: item.id,
-                                                                  accountID: item.accountID,
-                                                                  attendee: InvitationReply.attendee(for: invitation, item: item, accounts: accounts)) {
-                            case .added(let name): return "Lagt i kalenderen «\(name)»."
-                            case .alreadyThere(let name): return "Står allerede i kalenderen «\(name)»."
-                            default: return nil
-                            }
-                        } catch {
-                            return "Kom ikke i kalenderen: " + MailStore.describe(error)
-                        }
-                    }
+                    })
                     .padding(.horizontal, 14)
                     .onAppear { mail.shownInvitation = (item.id, invitation) }
 
                     // Uka møtet er i, fra kalenderen din, så du ser om du er ledig (Tor 1.12.2026)
                     if !invitation.isCancelled {
-                        InvitationWeek(invitation: invitation)
+                        InvitationWeek(invitation: invitation) {
+                            // Liten «Legg til» ved uka: legger møtet rett inn, uten skjema (Tor 2.12.2026)
+                            do {
+                                switch try await calendar.applyInvitation(invitation, response: .accepted, sourceItemID: item.id,
+                                                                      accountID: item.accountID,
+                                                                      attendee: InvitationReply.attendee(for: invitation, item: item, accounts: accounts)) {
+                                case .added(let name): return "Lagt i «\(name)»"
+                                case .alreadyThere(let name): return "Står alt i «\(name)»"
+                                default: return nil
+                                }
+                            } catch {
+                                return "Kom ikke i kalenderen: " + MailStore.describe(error)
+                            }
+                        }
                             .padding(.horizontal, 14)
                     }
                 }
@@ -696,10 +696,7 @@ private struct InvitationCard: View {
     let invitation: Invitation
     /// Sender svaret og legger møtet i kalenderen; gir tilbake en melding om hva som skjedde med kalenderen
     let onRespond: (Invitation.Response) async throws -> String?
-    let onAdd: () async -> String?
     @State private var calendarNote: String?
-    @State private var adding = false
-    @State private var addNote: String?
     @State private var showAllGuests = false
     @EnvironmentObject var calendar: CalendarStore
     @State private var showAllNotes = false
@@ -867,43 +864,9 @@ private struct InvitationCard: View {
                         .foregroundStyle(.red)
                 }
             }
-            // Også etter at du har svart Ja/Kanskje: står møtet ikke i din egen kalender, kan du legge det inn
-            if !invitation.isCancelled && response != .declined {
-                // Står møtet alt i kalenderen (ordrett eller lagt inn for hånd), sier knappen det (Tor 2.12.2026)
-                let existing = invitation.proposal.checked(against: calendar)
-                if existing.existingID != nil {
-                    Label("Står i kalenderen" + (existing.existingTitle.map { $0 == invitation.title ? "" : " som «\($0)»" } ?? ""),
-                          systemImage: "calendar.badge.checkmark")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.green)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                } else {
-                    Button {
-                        adding = true
-                        Task {
-                            addNote = await onAdd()
-                            adding = false
-                        }
-                    } label: {
-                        HStack {
-                            if adding { ProgressView().tint(.white) }
-                            Label("Legg i kalender", systemImage: "calendar.badge.plus")
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(adding)
-                }
-                if let addNote {
-                    Text(addNote).font(.footnote).foregroundStyle(.secondary)
-                }
-            }
         }
         .onAppear { response = invitation.savedResponse }
         .sensoryFeedback(.success, trigger: response)
-        .sensoryFeedback(.success, trigger: addNote)
         .padding(12)
         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }

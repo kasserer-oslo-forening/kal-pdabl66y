@@ -278,3 +278,4 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Lettere å se forslaget**: linje over uka med «NYTT», tittel og klokkeslett, og resten av uka dempes.
 - **Legg i kalender** på en invitasjon legger møtet rett inn i riktig kalender (samme som Ja gjør), uten skjema.
 - **Bare dine egne kalendere** (hovedkalenderen i hver konto) brukes når Brev sjekker om et møte alt står i kalenderen, og når møtet legges inn. Delte kalendere som «Leder Foreningen» vises, men regnes ikke med. Etter at du har svart Ja/Kanskje står «Legg i kalender» der hvis møtet ikke er i din egen kalender.
+- Invitasjoner: «Ja» legger møtet i kalenderen. Vil du ha det inn uten å svare, trykker du den lille kalender+-knappen til høyre i «NYTT»-linja over uka.

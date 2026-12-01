@@ -771,6 +771,10 @@ struct ProposalLine: View {
 /// og du kan vise uka før og etter. Trykk på en dag åpner hele kalenderen der.
 struct InvitationWeek: View {
     let invitation: Invitation
+    /// «Legg til»: legger møtet i din egen kalender (Ja gjør det samme av seg selv)
+    var onAdd: () async -> String? = { nil }
+    @State private var adding = false
+    @State private var addNote: String?
     @EnvironmentObject var calendar: CalendarStore
     @State private var open = false
     @State private var expanded = false
@@ -807,11 +811,30 @@ struct InvitationWeek: View {
                     .background(ProposalLine.color, in: Capsule())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(p.title).font(.subheadline.weight(.semibold)).lineLimit(2)
-                    Text(when).font(.footnote).foregroundStyle(ProposalLine.color)
+                    Text(addNote ?? when).font(.footnote).foregroundStyle(addNote == nil ? ProposalLine.color : .secondary)
                 }
             }
             Spacer(minLength: 0)
+            if p.existingID == nil && !invitation.isCancelled {
+                // Liten knapp (Tor 2.12.2026): «Ja» legger møtet inn av seg selv, så dette er bare for når du vil ha det uten å svare
+                Button {
+                    adding = true
+                    Task {
+                        addNote = await onAdd()
+                        adding = false
+                    }
+                } label: {
+                    if adding { ProgressView().controlSize(.small) }
+                    else { Label("Legg til", systemImage: "calendar.badge.plus").labelStyle(.iconOnly) }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .frame(minWidth: 44, minHeight: 44)
+                .disabled(adding)
+                .accessibilityLabel("Legg i kalenderen")
+            }
         }
+        .sensoryFeedback(.success, trigger: addNote)
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
         .accessibilityElement(children: .combine)

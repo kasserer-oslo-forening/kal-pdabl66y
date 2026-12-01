@@ -59,6 +59,15 @@ Systemet flytter verktøylinja, navigasjonen og fanelinja til en søyle langs h�
 
 - **Widgetdata (1.12.2026):** Appen skriver et lite øyeblikksbilde som widgeten leser. De fleste appene signeres i skyen ved opplasting (usignert arkiv), og det tåler **ikke app-grupper**. Bruk derfor en delt nøkkelring-gruppe `58JTXHRBED.no.sparhell.<app>.widget` med «bare denne enheten» (Jobb bruker Almanakks gruppe). Appens egen gruppe `58JTXHRBED.no.sparhell.<app>` står først i `keychain-access-groups`, så innlogginger lagres der som før. Workflowen må signere `.appex` og appen med rettighetene før opplasting (steget «Legg rettighetene inn i arkivet»). Beløp, avsendere og emner merkes `.privacySensitive()`. Gjøreliste og Referat signeres fortsatt vanlig og kan bruke app-grupper.
 
+## 7b. Bruk, redigering og sletting (Tor 1.12.2026, fra rapporten «bruk, redigering, varsler og innstillinger»)
+- **Hovedhandlingen øverst i arket** når du trykker på en ting (Gjort, Svar, Del). Detaljer og forklaringer under, gjerne bak «Vis hvorfor».
+- **Langt trykk på alle rader** med 3–5 handlinger, Slett sist i rødt. Samme handlinger som sveipene.
+- **Angre-boble nederst** (som Mail) etter sletting, arkivering og avkryssing – ikke risting. Det som er verdifullt og ikke kan hentes tilbake (et opptak, en hendelse, nullstilling av budsjettet), spør i tillegg først.
+- **Redigering:** trykk rett på feltet for å endre (Tor er vant til det). I tillegg en liten «Rediger»-knapp, ikke stor.
+- **Varsler med knapper** når du kan gjøre noe uten å åpne appen.
+- **Innstillinger ligger alltid i appen**, aldri i iPhones Innstillinger-app. Det du endrer ofte, i menyer; resten i et ark med få grupper på første side.
+- **SF Symbols, aldri tegn** (☆, ↓, ★) på knapper. **Ark med felt**, ikke varselbokser, når du fyller inn mer enn ett felt.
+
 ## 8. Endringer skal kunne angres
 - Alle designendringer etter reviewen føres i `design/ENDRINGSLOGG.md`: hva, hvorfor, commit, og hvordan det tilbakestilles.
 - Utgangspunktet før redesignet ligger i grenen `design-for-2026-11-30`. Ber Tor om å gå tilbake, hent filene derfra (`git checkout design-for-2026-11-30 -- <sti>`) eller reverter commitene i loggen.

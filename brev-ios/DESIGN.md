@@ -7,7 +7,7 @@
 ## Vedtatt (Tor 30.11.2026)
 - **Ny e-post nederst i søylen**, der tommelen hviler.
 - Innboks-menyen som tittel med `toolbarTitleMenu`, ikke egen tekstmeny i verktøylinja.
-- Søkefeltet ligger i innholdet under tittelen (som Filer på Duo), ikke i verktøylinja.
+- **Søkefeltet blir i topplinja** (Tor 1.12.2026: «Jeg trenger ikke at søkefeltet tar opp en egen linje hele tiden når jeg har så lite vertikal plass»). Det skal ikke flyttes inn i innholdet.
 - Innstillinger flyttes ut av verktøylinja (inn i postkasselista).
 - Søkefeltets bredde skal ikke regnes ut fra `UIScreen.main`.
 - Sveipet (DirectSwipe) beholdes, men skal ha VoiceOver-handlinger og respektere «Reduser bevegelse».

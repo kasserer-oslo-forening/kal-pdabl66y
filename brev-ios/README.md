@@ -167,3 +167,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## Krasj i Kopi-feltet og vedlegg ved videresending (0.27)
 - Rettet krasj: når adresseforslag dukket opp under Kopi, ble feltet flyttet i visningen mens du skrev i det. Tastaturet lukket seg og appen hang seg opp. Feltene står nå alltid på samme plass.
 - **Videresend tar med vedleggene** fra den opprinnelige e-posten. Var e-posten ikke hentet ennå, hentes vedleggene når skrivevinduet åpnes. De kan fjernes med ⓧ.
+
+## Ekte push (0.27, 01.12.2026)
+- Innstillinger → Varsler → «Ekte push». Krever innloggingen i gjørelista. Brev sender varselvalg, regler og innlogginger (sparhell-passordet og Google-tokenet, kryptert i Supabase Vault) til serveren.
+- Edge-funksjonen `brev-push` (kode i `supabase/functions/brev-push/`) kjøres hvert minutt av cron-jobben `brev-push` når minst én konto er slått på. Den sjekker innboksene med IMAP, hopper over e-post som en regel rydder bort, sender varselet med APNs (nøklene `APNS_KEY_ID` og `APNS_KEY_P8`) og rydder kopien til deg selv.
+- Med ekte push på varsler ikke Brev selv fra bakgrunnssjekken (unngår doble varsler). Varselet har emnet, ikke teksten fra e-posten, og knappene Arkiver og Svar virker som før.
+- Slå av: bryteren av sletter innlogginger og push-token på serveren. Tabeller: `brev_push_kontoer`, `brev_push_enheter`, `brev_push_oppsett`.

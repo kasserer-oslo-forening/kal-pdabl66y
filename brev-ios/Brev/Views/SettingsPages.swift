@@ -76,6 +76,7 @@ struct NotificationSettingsView: View {
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var mail: MailStore
     @ObservedObject private var manager = NotificationManager.shared
+    @ObservedObject private var push = EktePush.shared
 
     var body: some View {
         Form {
@@ -97,6 +98,25 @@ struct NotificationSettingsView: View {
                         Toggle("Vis emne og innhold", isOn: binding(account, \.showPreview))
                     }
                 }
+            }
+
+            Section {
+                Toggle("Ekte push", isOn: Binding(
+                    get: { push.aktiv },
+                    set: { på in Task { if på { await push.slaPa(accounts: accounts, settings: settings) } else { await push.slaAv() } } }
+                ))
+                .disabled(push.arbeider)
+                ForEach(push.status.filter { $0.feil != nil }) { konto in
+                    Label("\(konto.etikett): \(konto.feil ?? "")", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.red)
+                }
+                if let feil = push.feil {
+                    Text(feil).foregroundStyle(.red)
+                }
+            } header: {
+                Text("Varsel med en gang")
+            } footer: {
+                Text("En server sjekker innboksene hvert minutt og varsler selv om Brev er lukket. Passordet og Google-innloggingen lagres kryptert i Supabase. E-post som en regel rydder bort, varsles ikke.")
             }
 
             Section {
@@ -137,7 +157,14 @@ struct NotificationSettingsView: View {
         }
         .navigationTitle("Varsler")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await manager.refreshStatus() }
+        .task {
+            await manager.refreshStatus()
+            await push.hentStatus()
+        }
+        .onDisappear {
+            // Endrede varselvalg gjelder også push-serveren
+            Task { await push.oppstart(accounts: accounts, settings: settings, tving: true) }
+        }
     }
 
     private func binding(_ account: Account, _ key: WritableKeyPath<AccountNotify, Bool>) -> Binding<Bool> {

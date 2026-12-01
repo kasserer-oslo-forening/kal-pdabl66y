@@ -29,6 +29,8 @@ enum EgenKopi {
         var liste = alle().filter { $0.mid != mid }
         liste.append(Post(mid: mid, dato: Date()))
         lagre(liste)
+        // Push-serveren rydder også kopien, så den er borte før Brev åpnes
+        if PushAPI.aktiv { Task { try? await PushAPI.rpc("brev_push_egenkopi", ["p_mid": mid]) } }
     }
 
     private static func lagre(_ liste: [Post]) {

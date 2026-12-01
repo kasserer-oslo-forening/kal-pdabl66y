@@ -89,7 +89,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             if let maxUID = mails.map(\.uid).max() { Self.setLastSeenUID(maxUID, for: account.id) }
             // Reglene kjøres også når appen ikke er åpen, og det de rydder bort (spam o.l.) varsles ikke (fra 0.24)
             let quiet = await self.mail?.applyRulesInBackground(fresh) ?? []
-            guard prefs.enabled, lastSeen > 0 else { continue }
+            // Med ekte push varsler serveren (brev-push), så Brev ikke varsler to ganger
+            guard prefs.enabled, lastSeen > 0, !PushAPI.aktiv else { continue }
             let service = MailService(account: account)
             for mail in fresh.filter({ !quiet.contains($0.id) }).suffix(5) {
                 // Hent teksten før varselet vises (som Spark): da står forhåndsvisningen der fra start

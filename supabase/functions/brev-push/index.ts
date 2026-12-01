@@ -1,0 +1,344 @@
+// brev-push: ekte push for Brev. Kjøres hvert minutt av pg_cron (jobben brev-push).
+// Sjekker innboksene med IMAP, sender varsel med APNs for ny, ulest e-post som ikke
+// fanges av en regel, og rydder bort kopien til deg selv (EgenKopi i Brev).
+// Hemmeligheter: APNS_KEY_ID, APNS_KEY_P8 (Edge-funksjonen), passord/Google-token (Vault).
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const TEAM_ID = "58JTXHRBED";
+const TOPIC = "no.sparhell.brev";
+const GOOGLE_CLIENT_ID = "519873067283-3ncrts506266do5o4nvgafrrvbj5a5ne.apps.googleusercontent.com";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+// ---------- IMAP (bare det som trengs) ----------
+type Svar = { tekst: string; literaler: string[] };
+
+class Imap {
+  private conn!: Deno.TlsConn;
+  private buf = new Uint8Array(0);
+  private tag = 0;
+  private dec = new TextDecoder("utf-8", { fatal: false });
+  private enc = new TextEncoder();
+  kapabiliteter = "";
+
+  async koble(host: string, port: number) {
+    this.conn = await Deno.connectTls({ hostname: host, port });
+    await this.linje(); // hilsen
+  }
+
+  private async fyll(): Promise<boolean> {
+    const chunk = new Uint8Array(16384);
+    const n = await this.conn.read(chunk);
+    if (n === null) return false;
+    const ny = new Uint8Array(this.buf.length + n);
+    ny.set(this.buf);
+    ny.set(chunk.subarray(0, n), this.buf.length);
+    this.buf = ny;
+    return true;
+  }
+
+  private async linje(): Promise<string> {
+    while (true) {
+      const i = this.buf.indexOf(10);
+      if (i >= 0) {
+        const l = this.dec.decode(this.buf.subarray(0, i)).replace(/\r$/, "");
+        this.buf = this.buf.subarray(i + 1);
+        return l;
+      }
+      if (!(await this.fyll())) throw new Error("IMAP-forbindelsen ble brutt");
+    }
+  }
+
+  private async bytes(n: number): Promise<string> {
+    while (this.buf.length < n) if (!(await this.fyll())) throw new Error("IMAP-forbindelsen ble brutt");
+    const s = this.dec.decode(this.buf.subarray(0, n));
+    this.buf = this.buf.subarray(n);
+    return s;
+  }
+
+  /** Sender en kommando og returnerer de utaggede svarene. Kaster ved NO/BAD. */
+  async cmd(kommando: string, skjul = false): Promise<Svar[]> {
+    const t = "A" + (++this.tag);
+    await this.conn.write(this.enc.encode(`${t} ${kommando}\r\n`));
+    const svar: Svar[] = [];
+    while (true) {
+      let l = await this.linje();
+      if (l.startsWith(t + " ")) {
+        if (!/^\S+ OK/i.test(l)) throw new Error(skjul ? "Innloggingen ble avvist" : l.slice(t.length + 1, 200));
+        return svar;
+      }
+      const s: Svar = { tekst: "", literaler: [] };
+      while (true) {
+        const m = l.match(/\{(\d+)\}$/);
+        if (!m) { s.tekst += l; break; }
+        s.tekst += l.slice(0, -m[0].length) + `\u0000${s.literaler.length}\u0000`;
+        s.literaler.push(await this.bytes(Number(m[1])));
+        l = await this.linje();
+      }
+      if (s.tekst.startsWith("+")) continue;
+      svar.push(s);
+    }
+  }
+
+  async logout() { try { await this.cmd("LOGOUT"); } catch { /* */ } try { this.conn.close(); } catch { /* */ } }
+}
+
+const q = (s: string) => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+
+// ---------- Overskrifter ----------
+function dekodOrd(s: string): string {
+  return s.replace(/(=\?[^?]+\?[bqBQ]\?[^?]*\?=)\s+(?==\?)/g, "$1").replace(/=\?([^?]+)\?([bqBQ])\?([^?]*)\?=/g, (_, cs, enc, tekst) => {
+    try {
+      let bytes: Uint8Array;
+      if (enc.toUpperCase() === "B") bytes = Uint8Array.from(atob(tekst), (c) => c.charCodeAt(0));
+      else {
+        const t = tekst.replace(/_/g, " ");
+        const arr: number[] = [];
+        for (let i = 0; i < t.length; i++) {
+          if (t[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(t.slice(i + 1, i + 3))) { arr.push(parseInt(t.slice(i + 1, i + 3), 16)); i += 2; }
+          else arr.push(t.charCodeAt(i));
+        }
+        bytes = new Uint8Array(arr);
+      }
+      return new TextDecoder(cs.toLowerCase() === "latin1" ? "iso-8859-1" : cs).decode(bytes);
+    } catch { return tekst; }
+  });
+}
+
+function overskrifter(rå: string): Record<string, string> {
+  const ut: Record<string, string> = {};
+  for (const l of rå.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/)) {
+    const i = l.indexOf(":");
+    if (i > 0) ut[l.slice(0, i).trim().toLowerCase()] = dekodOrd(l.slice(i + 1).trim());
+  }
+  return ut;
+}
+
+function adresser(felt: string | undefined): { navn: string; adresse: string }[] {
+  if (!felt) return [];
+  const deler = felt.match(/("[^"]*"|[^,])+/g) ?? [];
+  return deler.map((d) => {
+    const m = d.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/);
+    if (m) return { navn: m[1].trim(), adresse: m[2].trim() };
+    return { navn: "", adresse: d.trim() };
+  }).filter((a) => a.adresse);
+}
+
+// ---------- Regler (samme betingelser som i Brev; uten forhåndsvisningen) ----------
+type Betingelse = { field: string; op: string; value: string };
+type Regel = { enabled: boolean; accountID?: string | null; match: string; conditions: Betingelse[]; action: string; folder?: string };
+type Epost = { fraNavn: string; fraAdresse: string; emne: string; mottakere: string[] };
+
+function treffer(b: Betingelse, e: Epost): boolean {
+  const nål = (b.value ?? "").trim().toLowerCase();
+  if (!nål) return false;
+  const høy = (b.field === "from" ? [e.fraNavn, e.fraAdresse]
+    : b.field === "to" ? e.mottakere
+    : b.field === "subject" ? [e.emne]
+    : [e.fraNavn, e.fraAdresse, e.emne, ...e.mottakere]).map((s) => s.toLowerCase());
+  switch (b.op) {
+    case "contains": return høy.some((h) => h.includes(nål));
+    case "notContains": return !høy.some((h) => h.includes(nål));
+    case "equals": return høy.some((h) => h === nål);
+    case "startsWith": return høy.some((h) => h.startsWith(nål));
+    case "endsWith": return høy.some((h) => h.endsWith(nål));
+  }
+  return false;
+}
+
+function stille(regler: Regel[], konto: string, e: Epost): boolean {
+  const r = regler.find((r) => {
+    if (!r.enabled) return false;
+    if (r.accountID && r.accountID.toLowerCase() !== konto.toLowerCase()) return false;
+    const aktive = (r.conditions ?? []).filter((c) => (c.value ?? "").trim());
+    if (!aktive.length) return false;
+    if (r.action === "move" && !r.folder) return false;
+    return r.match === "any" ? aktive.some((c) => treffer(c, e)) : aktive.every((c) => treffer(c, e));
+  });
+  return !!r && r.action !== "flag";
+}
+
+// ---------- APNs ----------
+let apnsJwt: { jwt: string; laget: number } | null = null;
+const b64url = (b: Uint8Array | string) =>
+  btoa(typeof b === "string" ? b : String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function jwt(): Promise<string> {
+  if (apnsJwt && Date.now() - apnsJwt.laget < 40 * 60 * 1000) return apnsJwt.jwt;
+  const pem = (Deno.env.get("APNS_KEY_P8") ?? "").replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const nøkkel = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(pem), (c) => c.charCodeAt(0)),
+    { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const hode = b64url(JSON.stringify({ alg: "ES256", kid: (Deno.env.get("APNS_KEY_ID") ?? "").trim() }));
+  const krav = b64url(JSON.stringify({ iss: TEAM_ID, iat: Math.floor(Date.now() / 1000) }));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, nøkkel, new TextEncoder().encode(`${hode}.${krav}`)));
+  apnsJwt = { jwt: `${hode}.${krav}.${b64url(sig)}`, laget: Date.now() };
+  return apnsJwt.jwt;
+}
+
+async function push(token: string, payload: unknown, samle: string): Promise<{ ok: boolean; død: boolean; grunn?: string }> {
+  const r = await fetch(`https://api.push.apple.com/3/device/${token}`, {
+    method: "POST",
+    headers: {
+      authorization: `bearer ${await jwt()}`,
+      "apns-topic": TOPIC, "apns-push-type": "alert", "apns-priority": "10",
+      "apns-collapse-id": samle.slice(0, 64),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (r.ok) return { ok: true, død: false };
+  const tekst = await r.text();
+  return { ok: false, død: r.status === 410 || /BadDeviceToken|Unregistered|DeviceTokenNotForTopic/.test(tekst), grunn: `${r.status} ${tekst}` };
+}
+
+// ---------- Google ----------
+async function googleTilgang(refresh: string): Promise<string> {
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, refresh_token: refresh, grant_type: "refresh_token" }),
+  });
+  const j = await r.json();
+  if (!j.access_token) throw new Error("Google-innloggingen må fornyes i Brev (" + (j.error ?? r.status) + ")");
+  return j.access_token;
+}
+
+// ---------- Én konto ----------
+type Konto = {
+  konto_id: string; etikett: string; epost: string; type: "imap" | "gmail"; imap_host: string; imap_port: number;
+  brukernavn: string; varsle: boolean; lyd: boolean; forhandsvisning: boolean;
+  siste_uid: number | null; uidvalidity: number | null; hemmelighet: string | null;
+};
+
+async function papirkurv(imap: Imap): Promise<string | null> {
+  const liste = await imap.cmd('LIST "" "*"');
+  let reserve: string | null = null;
+  for (const s of liste) {
+    const m = s.tekst.match(/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (.+)$/i);
+    if (!m) continue;
+    let navn = m[2].trim();
+    if (navn.startsWith("\u0000")) navn = s.literaler[Number(navn.split("\u0000")[1])];
+    navn = navn.replace(/^"(.*)"$/, "$1").replace(/\\(.)/g, "$1");
+    if (/\\Trash/i.test(m[1])) return navn;
+    if (/^(INBOX[./])?(Trash|Papirkurv|Deleted Items|Deleted Messages|Slettede elementer)$/i.test(navn)) reserve = navn;
+  }
+  return reserve;
+}
+
+async function sjekk(k: Konto, enheter: string[], regler: Regel[], egenkopi: string[], nøkkel: string, logg: string[]) {
+  const imap = new Imap();
+  let siste: number | null = k.siste_uid, validitet: number | null = k.uidvalidity;
+  try {
+    if (!k.hemmelighet) throw new Error("Mangler innlogging – slå Ekte push av og på i Brev");
+    await imap.koble(k.imap_host, k.imap_port);
+    if (k.type === "gmail") {
+      const tilgang = await googleTilgang(k.hemmelighet);
+      await imap.cmd("AUTHENTICATE XOAUTH2 " + btoa(`user=${k.brukernavn}\x01auth=Bearer ${tilgang}\x01\x01`), true);
+    } else {
+      await imap.cmd(`LOGIN ${q(k.brukernavn)} ${q(k.hemmelighet)}`, true);
+    }
+    const valg = await imap.cmd("SELECT INBOX");
+    const tekst = valg.map((s) => s.tekst).join("\n");
+    const v = Number(tekst.match(/UIDVALIDITY (\d+)/i)?.[1] ?? 0);
+    const neste = Number(tekst.match(/UIDNEXT (\d+)/i)?.[1] ?? 0);
+
+    // Kopien til deg selv: flytt til papirkurven
+    if (egenkopi.length) {
+      const kriterier = egenkopi.map((m) => `HEADER Message-ID ${q(m)}`)
+        .reduce((a, b) => `OR ${a} ${b}`);
+      const funnet = (await imap.cmd(`UID SEARCH ${egenkopi.length === 1 ? kriterier : kriterier}`))
+        .flatMap((s) => s.tekst.match(/^\* SEARCH(.*)$/i)?.[1].trim().split(/\s+/).filter(Boolean) ?? []);
+      if (funnet.length) {
+        const kurv = await papirkurv(imap);
+        if (kurv) {
+          try { await imap.cmd(`UID MOVE ${funnet.join(",")} ${q(kurv)}`); }
+          catch {
+            await imap.cmd(`UID COPY ${funnet.join(",")} ${q(kurv)}`);
+            await imap.cmd(`UID STORE ${funnet.join(",")} +FLAGS.SILENT (\\Deleted)`);
+            try { await imap.cmd(`UID EXPUNGE ${funnet.join(",")}`); } catch { /* serveren mangler UIDPLUS */ }
+          }
+          logg.push(`${k.etikett}: ryddet ${funnet.length} kopi(er)`);
+        }
+      }
+    }
+
+    if (siste === null || validitet !== v) {
+      // Første gang (eller innboksen er bygget på nytt): start fra nå, ingen varsler for gammel e-post
+      siste = Math.max(0, neste - 1);
+      validitet = v;
+    } else if (k.varsle && neste - 1 > siste) {
+      const svar = await imap.cmd(`UID FETCH ${siste + 1}:* (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM REPLY-TO TO CC SUBJECT MESSAGE-ID REFERENCES IN-REPLY-TO DATE)])`);
+      const nye: { uid: number; h: Record<string, string> }[] = [];
+      let høyest = siste;
+      for (const s of svar) {
+        const uid = Number(s.tekst.match(/UID (\d+)/i)?.[1] ?? 0);
+        if (!uid || uid <= siste) continue;
+        høyest = Math.max(høyest, uid);
+        if (/\\Seen/i.test(s.tekst.match(/FLAGS \(([^)]*)\)/i)?.[1] ?? "")) continue;
+        nye.push({ uid, h: overskrifter(s.literaler[0] ?? "") });
+      }
+      siste = høyest;
+      for (const { uid, h } of nye.slice(-5)) {
+        const fra = adresser(h["from"])[0] ?? { navn: "", adresse: "" };
+        const svarTil = adresser(h["reply-to"])[0]?.adresse ?? fra.adresse;
+        const mid = (h["message-id"] ?? "").trim();
+        if (mid && egenkopi.includes(mid)) continue;
+        const emne = (h["subject"] ?? "").trim() || "(Uten emne)";
+        const e: Epost = {
+          fraNavn: fra.navn, fraAdresse: fra.adresse, emne,
+          mottakere: [...adresser(h["to"]), ...adresser(h["cc"])].flatMap((a) => [a.adresse, a.navn]),
+        };
+        if (stille(regler, k.konto_id, e)) { logg.push(`${k.etikett}: regel – ingen varsel`); continue; }
+        const navn = fra.navn || fra.adresse;
+        const id = `${k.konto_id.toUpperCase()}-${uid}`;
+        const refs = (h["references"] ?? "").split(/\s+/).filter(Boolean);
+        if (mid) refs.push(mid);
+        const payload = {
+          aps: {
+            alert: k.forhandsvisning ? { title: navn, body: emne } : { title: navn, body: `Ny e-post til ${k.etikett}` },
+            ...(k.lyd ? { sound: "default" } : {}),
+            "thread-id": k.konto_id.toUpperCase(),
+            category: "brev.mail",
+          },
+          itemID: id, accountID: k.konto_id.toUpperCase(), uid, folder: "INBOX",
+          replyTo: svarTil, senderName: navn, subject: emne,
+          date: (Date.parse(h["date"] ?? "") || Date.now()) / 1000,
+          ...(mid ? { messageID: mid } : {}), references: refs, push: true,
+        };
+        for (const t of enheter) {
+          const r = await push(t, payload, "mail-" + id);
+          if (r.død) await db.rpc("brev_push_fjern_enhet", { p_nokkel: nøkkel, p_token: t });
+          else if (!r.ok) logg.push(`${k.etikett}: APNs ${r.grunn}`);
+        }
+        logg.push(`${k.etikett}: varsel for uid ${uid}`);
+      }
+    } else if (neste - 1 > siste) {
+      siste = neste - 1;
+    }
+    await db.rpc("brev_push_lagre", { p_nokkel: nøkkel, p_konto: k.konto_id, p_siste_uid: siste, p_uidvalidity: validitet, p_feil: null });
+  } catch (err) {
+    const melding = String((err as Error)?.message ?? err).slice(0, 300);
+    logg.push(`${k.etikett}: ${melding}`);
+    await db.rpc("brev_push_lagre", { p_nokkel: nøkkel, p_konto: k.konto_id, p_siste_uid: null, p_uidvalidity: null, p_feil: melding });
+  } finally {
+    await imap.logout();
+  }
+}
+
+Deno.serve(async (req) => {
+  const nøkkel = (req.headers.get("x-brev-push") ?? "").trim();
+  const { data, error } = await db.rpc("brev_push_hent", { p_nokkel: nøkkel });
+  if (error) return new Response("nei", { status: 401 });
+  if (new URL(req.url).searchParams.get("test") === "apns") {
+    // Sjekker at APNs-nøkkelen virker: et gyldig nøkkelpar gir «BadDeviceToken» for et oppdiktet token
+    const r = await push("0".repeat(64), { aps: { alert: "test" } }, "test");
+    return new Response(JSON.stringify(r), { headers: { "content-type": "application/json" } });
+  }
+  const enheter: string[] = data.enheter ?? [];
+  const regler: Regel[] = data.regler ?? [];
+  const egenkopi: string[] = (data.egenkopi ?? []).map((e: { mid: string }) => e.mid);
+  const logg: string[] = [];
+  await Promise.all((data.kontoer as Konto[]).map((k) => sjekk(k, enheter, regler, egenkopi, nøkkel, logg)));
+  return new Response(JSON.stringify({ enheter: enheter.length, logg }), { headers: { "content-type": "application/json" } });
+});

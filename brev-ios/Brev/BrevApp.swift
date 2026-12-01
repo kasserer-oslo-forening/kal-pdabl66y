@@ -4,6 +4,7 @@ import WidgetKit
 
 @main
 struct BrevApp: App {
+    @UIApplicationDelegateAdaptor(BrevAppDelegate.self) private var appDelegate
     @StateObject private var accounts: AccountStore
     @StateObject private var settings: SettingsStore
     @StateObject private var mail: MailStore
@@ -51,7 +52,10 @@ struct BrevApp: App {
                 mail.finishBeforeSuspend()
                 Task { await mail.dropConnections() }
             }
-            if phase == .active { accounts.syncFromCloud() }
+            if phase == .active {
+                accounts.syncFromCloud()
+                Task { await EktePush.shared.oppstart(accounts: accounts, settings: settings) }
+            }
             if phase == .active, !mail.outbox.isEmpty || !mail.pendingActions.isEmpty {
                 Task { await mail.flushOutbox() }
             }

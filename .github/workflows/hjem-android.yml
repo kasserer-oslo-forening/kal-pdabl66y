@@ -16,6 +16,7 @@ on:
     paths:
       - "hjem-android/**"
       - ".github/workflows/hjem-android.yml"
+      - "!**/*.md"
   workflow_dispatch:
 
 concurrency:

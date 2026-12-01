@@ -18,6 +18,7 @@ on:
       - "!vaner-android/supabase/**"
       - "!vaner-android/app/src/test/**"
       - ".github/workflows/vaner-android.yml"
+      - "!**/*.md"
   workflow_dispatch:
 
 concurrency:

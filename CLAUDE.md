@@ -78,13 +78,31 @@ Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det g
 
 ## Bygg og TestFlight
 - Hver app har en workflow som bygger og sender til TestFlight når noe i appens mappe endres på `main`. Den kan også kjøres manuelt (Actions → Run workflow).
-- Workflowene bruker `runs-on: xcode-27`. Apple krever iOS 27 SDK fra april 2027, og `macos-26` har bare Xcode 26.6.
+- **Byggemaskin:** Hver Apple-workflow starter med jobben `velg-maskin` (på `ubuntu-latest`), som bruker MacBooken (se under) hvis den er på og ledig, ellers GitHub sin `xcode-27`. Apple krever iOS 27 SDK fra april 2027, og `macos-26` har bare Xcode 26.6.
+- **Xcode-versjon (Tor 2.12.2026):** Xcode 27.1 eller nyere, aldri beta. Steget «Velg Xcode» velger den nyeste ikke-beta Xcode på maskinen som er 27.1 eller høyere (via `DEVELOPER_DIR`, ikke `sudo xcode-select`, så det virker på Macen), skriver valgt Xcode- og SDK-versjon i loggen, og stopper bare hvis ingen slik finnes eller iOS SDK er under 27.1.
 - Signering skjer automatisk med App Store Connect-nøkkelen. Hemmelighetene er felles: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`.
 - Byggnummeret settes fra `github.run_number`. Endre `MARKETING_VERSION` ved en ny versjon.
 - Legg `ITSAppUsesNonExemptEncryption = NO` i Info.plist (appene bruker bare HTTPS).
-- **Ny app:** kopier en eksisterende workflow og bytt navn, `paths`, `concurrency.group`, `PROJECT` og `SCHEME`. Første bygg registrerer bundle-ID-en, men opplastingen feiler med «Error Downloading App Information» til Tor har laget appen i App Store Connect med nøyaktig samme bundle-ID. Bekreft bundle-ID-en med Tor før han lager den.
+- **Ny app:** kopier en eksisterende Apple-workflow (med `velg-maskin`, «Velg Xcode» og mellomlagringen) og bytt navn, `paths`, `concurrency.group`, `PROJECT`, `SCHEME` og mappenavnet i cache-nøkkelen. Første bygg registrerer bundle-ID-en, men opplastingen feiler med «Error Downloading App Information» til Tor har laget appen i App Store Connect med nøyaktig samme bundle-ID. Bekreft bundle-ID-en med Tor før han lager den.
 - **Gamle utviklersertifikater ryddes automatisk** (Tor 29.11.2026). Alle Apple-bygg kjører `.github/scripts/rydd-sertifikater.py` før arkivet bygges. Det trekker bare tilbake utviklersertifikater (aldri Distribution), bare når det er 3 eller flere, og lar sertifikater fra den siste timen stå (Tor 1.12.2026, var 2 timer). Nye workflows skal ha samme steg.
 - **Følge med på bygg uten token** (repoet er offentlig): `https://api.github.com/repos/torsparhell/kal-pdabl66y/actions/runs?per_page=10`, og `…/actions/jobs/<job-id>/logs` for logger.
+
+## Bygg smartere, og ikke vent på bygget (Tor 1.12.2026, gjelder alle app-chatter)
+1. **Mellomlagring:** Apple-workflowene bruker `actions/cache` for Swift-pakker (`~/Library/Caches/org.swift.swiftpm`) og DerivedData (med `SourcePackages`), med nøkkel ut fra appens mappe, `Package.resolved` og Xcode-versjonen. Bare på GitHub-maskiner; Macen beholder DerivedData lokalt. Mellomlagre aldri arkiv, profiler eller signerte filer (`ArchiveIntermediates` er utelatt).
+2. **Bygg bare det som er endret:** `paths` dekker bare appens egne mapper, delte mapper den faktisk bruker, og sin egen workflow-fil. `"!**/*.md"` gjør at endringer bare i dokumentasjon ikke bygger, og `design/` er ikke med. Brev: endringer i de delte mappene (`brev-ios/Brev/Models`, `Services`, `Theme.swift`) bygger både iOS og Mac; ellers bygger `brev-ios/` bare iOS og `brev-mac/` bare Mac.
+3. **Samtidig, og bare siste push:** iOS og Mac er egne workflows som kjører samtidig. `concurrency` med `cancel-in-progress: true` gjør at et nytt push avbryter et eldre bygg av samme app. Et avbrutt bygg er ikke en feil.
+4. **Ikke vent på bygget:** Push og avslutt svaret, så chatten er ledig for Tor. Sett en påminnelse til chatten selv med `send_later` (ca. 12 minutter, 5 når Macen bygger) som sjekker byggstatus via API-et. Feilet det: hent loggen, rett, push og sett ny påminnelse. Vent aldri med `sleep`-løkker. Etter tre mislykkede forsøk på samme feil: stopp og si fra til Tor.
+   - Nye ønsker mens et bygg går: begynn med en gang, og ta med flere ønsker i samme push når de kommer tett.
+   - Påminnelser sjekker alltid **siste** bygg for appen. Er det ikke ferdig, sett én ny. Aldri flere påminnelser for samme app samtidig: slett den gamle (`delete_trigger`) når du setter en ny etter et nytt push.
+   - Si fra til Tor bare når en versjon er i TestFlight eller noe trenger ham, kort, med versjonsnummer.
+
+## MacBooken som byggemaskin (fra 2.12.2026)
+- Self-hosted runner **`torsmbp`** (etiketter `self-hosted`, `macOS`, `ARM64`) på Tors M5 MacBook Pro, installert som tjeneste (starter når Tor logger inn).
+- `velg-maskin` spør GitHub-API-et med hemmeligheten `RUNNER_TOKEN` (fine-grained token, «Administration: read» på repoet) om `torsmbp` er `online` og ikke `busy`. Mangler tokenet eller feiler sjekken, brukes GitHub – bygget stopper aldri av den grunn.
+- **Sikkerhet (repoet er offentlig):** Workflowene starter bare på `push` og `workflow_dispatch`, aldri på `pull_request` eller `pull_request_target`. Legg aldri inn en jobb som kan kjøre fremmed kode på Macen.
+- Rydd ikke DerivedData på Macen mellom bygg; det er det som gjør den rask. Steget «Rydd arkiv og eksport» sletter arkiv og eksport etter hvert bygg.
+- Bruk aldri `sudo` i Apple-workflowene (Macen har ikke passordløs sudo).
+- Sover Macen midt i et bygg, feiler det: kjør det på nytt (går til GitHub hvis Macen er borte).
 
 ## Supabase
 - Alle appene bruker prosjektet `gjoreliste` (`oqdjxiokzjepznvhbvkn`, eu-north-1).

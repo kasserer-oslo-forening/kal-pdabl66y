@@ -12,6 +12,7 @@ on:
     paths:
       - "vaner-android/app/**"
       - ".github/workflows/vaner-skjermbilder.yml"
+      - "!**/*.md"
   workflow_dispatch:
 
 concurrency:

@@ -17,6 +17,7 @@ on:
       - "jobb-android/**"
       - "jobb-ios/Jobb/Scripts/**"
       - ".github/workflows/jobb-android.yml"
+      - "!**/*.md"
   workflow_dispatch:
 
 concurrency:

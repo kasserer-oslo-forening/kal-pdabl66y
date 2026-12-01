@@ -15,6 +15,7 @@ on:
     paths:
       - "jobb-ios/**"
       - ".github/workflows/jobb-ios.yml"
+      - "!**/*.md"
   workflow_dispatch:
 
 concurrency:
@@ -22,8 +23,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  velg-maskin:
+    # Macen (runneren torsmbp) hvis den er på og ledig, ellers GitHub (xcode-27).
+    # Feiler sjekken eller mangler RUNNER_TOKEN, brukes GitHub – bygget stopper aldri av den grunn.
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      runs_on: ${{ steps.v.outputs.runs_on }}
+      mac: ${{ steps.v.outputs.mac }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_TOKEN }}
+        run: |
+          set +e +o pipefail
+          valg='"xcode-27"'; mac=false; status=""
+          if [ -n "$GH_TOKEN" ]; then
+            svar=$(curl -fsS --max-time 15 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/runners?per_page=100")
+            status=$(printf '%s' "$svar" | jq -r '.runners[]? | select(.name=="torsmbp") | "\(.status) \(.busy)"' | head -1)
+            [ "$status" = "online false" ] && { valg='["self-hosted","macOS","ARM64"]'; mac=true; }
+          else
+            echo "::notice::Hemmeligheten RUNNER_TOKEN mangler – bygger på GitHub."
+          fi
+          echo "torsmbp: ${status:-ukjent} → mac=$mac"
+          echo "runs_on=$valg" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          if [ "$mac" = true ]; then echo "Byggemaskin: MacBooken (torsmbp)" >> "$GITHUB_STEP_SUMMARY"; else echo "Byggemaskin: GitHub (xcode-27)" >> "$GITHUB_STEP_SUMMARY"; fi
+          exit 0
+
   testflight:
-    runs-on: xcode-27
+    needs: velg-maskin
+    runs-on: ${{ fromJSON(needs.velg-maskin.outputs.runs_on) }}
     timeout-minutes: 45
     env:
       PROJECT: jobb-ios/Jobb.xcodeproj
@@ -56,21 +87,46 @@ jobs:
             exit 1
           fi
 
-      - name: Velg Xcode 27.1 (iOS SDK 27.1)
+      - name: Velg Xcode (27.1 eller nyere, aldri beta)
         run: |
-          XC=$(ls -d /Applications/Xcode_27.1*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          # Nyeste ikke-beta Xcode som er 27.1 eller høyere (GitHub: /Applications/Xcode_27.*.app, Macen: /Applications/Xcode.app).
+          XC=""; BEST=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app" ] || continue
+            case "$app" in *[Bb]eta*) continue;; esac
+            v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist" 2>/dev/null) || continue
+            [ "$(printf '%s\n27.1\n' "$v" | sort -V | head -1)" = "27.1" ] || continue
+            if [ -z "$BEST" ] || [ "$(printf '%s\n%s\n' "$v" "$BEST" | sort -V | tail -1)" = "$v" ]; then XC="$app"; BEST="$v"; fi
+          done
           if [ -z "$XC" ]; then
-            echo "::error::Xcode 27.1 finnes ikke på byggemaskinen. Tilgjengelig:"; ls -d /Applications/Xcode*.app
+            echo "::error::Ingen Xcode 27.1 eller nyere (ikke beta) på byggemaskinen. Tilgjengelig:"; ls -d /Applications/Xcode*.app
+            [ "$RUNNER_ENVIRONMENT" = self-hosted ] && echo "::error::På MacBooken: oppdater Xcode i App Store."
             exit 1
           fi
-          sudo xcode-select -s "$XC/Contents/Developer"
+          export DEVELOPER_DIR="$XC/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
           XV=$(xcodebuild -version | head -1 | awk '{print $2}')
-          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
-          echo "Xcode $XV, iOS SDK $SDK"
-          case "$XV" in 27.1|27.1.*) ;; *) echo "::error::Feil Xcode ($XV), krever 27.1"; exit 1;; esac
-          case "$SDK" in 27.1|27.1.*) ;; *) echo "::error::Feil iOS SDK ($SDK), krever 27.1"; exit 1;; esac
+          echo "XCODE_VERSION=$XV" >> "$GITHUB_ENV"
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || echo mangler)
+          echo "Valgt $XC – Xcode $XV, iOS SDK $SDK"
+          echo "Xcode $XV, iOS SDK $SDK ($XC)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$SDK" = mangler ] || [ "$(printf '%s\n27.1\n' "$SDK" | sort -V | head -1)" != "27.1" ]; then
+            echo "::error::iOS SDK ($SDK) mangler eller er under 27.1. På MacBooken: Xcode → Settings → Components → last ned iOS-plattformen."
+            exit 1
+          fi
 
+      - name: Mellomlagring (Swift-pakker og DerivedData, bare på GitHub)
+        if: needs.velg-maskin.outputs.mac != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/Developer/Xcode/DerivedData
+            !~/Library/Developer/Xcode/DerivedData/**/ArchiveIntermediates
+          key: jobb-ios-xc${{ env.XCODE_VERSION }}-${{ hashFiles('jobb-ios/**/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            jobb-ios-xc${{ env.XCODE_VERSION }}-${{ hashFiles('jobb-ios/**/Package.resolved') }}-
       - name: Kompiler uten signering (fanger kodefeil før signeringen)
         run: |
           set -o pipefail
@@ -206,6 +262,10 @@ jobs:
             ${{ runner.temp }}/archive.log
             ${{ runner.temp }}/export.log
           if-no-files-found: ignore
+
+      - name: Rydd arkiv og eksport (Macen beholder bare DerivedData)
+        if: always()
+        run: rm -rf "$ARCHIVE" "$EXPORT_DIR" "$RUNNER_TEMP"/*.xcarchive "$RUNNER_TEMP/export"
 
       - name: Slett API-nøkkelen
         if: always()

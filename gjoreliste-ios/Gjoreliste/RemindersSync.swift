@@ -1,5 +1,6 @@
 import Foundation
 import EventKit
+import CoreLocation
 
 /// Holder listen «Gjøreliste» i Påminnelser lik toppen av «Nå» (det du bør gjøre først), begge veier:
 /// - Oppgavene øverst i lista ligger som påminnelser. Resten holdes utenfor, så listen aldri blir lang.
@@ -55,7 +56,34 @@ final class RemindersSync {
         if isNew, let w = t.w, !w.isEmpty { r.notes = w; changed = true }
         let prio = t.star == 1 ? 1 : (t.i == 2 ? 5 : 0)   // 1 = høy, 5 = middels
         if r.priority != prio { r.priority = prio; changed = true }
+        if stedAlarm(r, t.sted) { changed = true }
         return changed
+    }
+
+    /// Steds-påminnelse (Tor 1.12.2026): har oppgaven et sted, får påminnelsen et varsel når Tor kommer fram
+    /// (geofence i Påminnelser, som «Når jeg kommer fram» i Apples app). Fjernes når stedet tas bort.
+    private func stedAlarm(_ r: EKReminder, _ sted: Sted?) -> Bool {
+        let lok = (r.alarms ?? []).filter { $0.structuredLocation != nil }
+        guard let st = sted else {
+            lok.forEach { r.removeAlarm($0) }
+            return !lok.isEmpty
+        }
+        let radius = st.radius ?? 150
+        let finnes = lok.count == 1 && lok.contains { a in
+            guard let s = a.structuredLocation, let g = s.geoLocation else { return false }
+            return a.proximity == .enter && abs(s.radius - radius) < 1
+                && abs(g.coordinate.latitude - st.lat) < 0.00005 && abs(g.coordinate.longitude - st.lon) < 0.00005
+        }
+        if finnes { return false }
+        lok.forEach { r.removeAlarm($0) }
+        let sl = EKStructuredLocation(title: st.navn ?? "Hjemme")
+        sl.geoLocation = CLLocation(latitude: st.lat, longitude: st.lon)
+        sl.radius = radius
+        let a = EKAlarm()
+        a.structuredLocation = sl
+        a.proximity = .enter
+        r.addAlarm(a)
+        return true
     }
 
     /// Den eksterne id-en overlever iCloud-synk bedre enn den interne.
@@ -74,7 +102,11 @@ final class RemindersSync {
             byId[r.calendarItemIdentifier] = r
             if let ext = r.calendarItemExternalIdentifier { byId[ext] = r }
         }
-        let top = s.topList()
+        // Oppgaver med sted synkes alltid, selv om de ikke er øverst – ellers kommer stedsvarselet aldri.
+        let medSted = s.tasks.filter { $0.sted != nil && $0.done != true && $0.dropped != true && !s.isHist($0) }
+        let forst = s.topList()
+        let forstIds = Set(forst.map(\.id))
+        let top = forst + medSted.filter { !forstIds.contains($0.id) }
         let topIds = Set(top.map(\.id))
         var linked = Set<String>()
 

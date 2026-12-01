@@ -49,7 +49,9 @@ struct TaskRow: Codable, Identifiable, Hashable {
     var frist: String?       // ekte frist (ikke planlagt dag)
     var score_juster: [String: Double]?   // Tors justering av scoredelene: 1, 0.5 eller 0
     var hast: Int?           // Claudes vurdering av hast 0–20
+    var sted: Sted?          // steds-påminnelse: varsler i Påminnelser når Tor kommer fram (Tor 1.12.2026)
 }
+struct Sted: Codable, Hashable { var navn: String?; var lat: Double; var lon: Double; var radius: Double? }
 struct WaitRow: Codable, Identifiable { var id: String; var log: [String]? }
 struct Win: Codable, Identifiable { var id: String; var d: String; var pts: Int? }
 struct Meeting: Codable, Identifiable { var id: String; var d: String; var time: String?; var end: String?; var brief: Bool? }

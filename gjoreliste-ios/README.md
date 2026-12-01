@@ -55,6 +55,7 @@ Appen lager listen **«Gjøreliste»** i Påminnelser og synker begge veier:
 - Lager du en ny påminnelse i listen («Hei Siri, legg til … i Gjøreliste»), blir den en ny oppgave Claude sorterer.
 - Utsetter eller stryker du en oppgave, forsvinner påminnelsen.
 - Sletter du en påminnelse, kommer den tilbake. Bruk «Stryk» i appen i stedet.
+- **Steds-påminnelser (1.2):** Har en oppgave et sted i kolonnen `sted` (jsonb `{navn, lat, lon, radius}`, f.eks. Hjemme fra `hjem_innstillinger` id `sted`), legges den alltid i Påminnelser – også når den ikke er øverst – med varselet «Når jeg kommer fram» til stedet. Påminnelser varsler da når telefonen kommer innenfor radiusen (standard 150 m). Påminnelser-appen må ha tilgang til posisjon. Claude setter `sted` når Tor ber om «minn meg på når jeg kommer hjem».
 
 Synkingen skjer når appen er åpen eller kommer fram på skjermen. Den kan slås av i menyen øverst til høyre. Koblingen lagres i kolonnen `reminder_id` i tabellen `tasks`.
 

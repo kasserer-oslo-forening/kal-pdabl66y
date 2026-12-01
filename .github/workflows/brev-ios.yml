@@ -136,6 +136,16 @@ jobs:
       # Arkivet bygges uten signering, og signeres ved opplasting med det skyadministrerte
       # distribusjonssertifikatet. Da lages det ikke et nytt utviklersertifikat for hvert bygg
       # (Apple har et tak, og hvert bygg på en ny maskin laget et nytt).
+      # Widgeten og appen deler data via nøkkelringen; rettighetene må ligge i arkivet før skysigneringen (1.12.2026)
+      - name: Legg rettighetene (delt nøkkelring) inn i arkivet
+        run: |
+          APP="$ARCHIVE/Products/Applications/Brev.app"
+          if [ -d "$APP/PlugIns/BrevWidgets.appex" ]; then
+            codesign --force --sign - --generate-entitlement-der --entitlements brev-ios/BrevWidgets.entitlements "$APP/PlugIns/BrevWidgets.appex"
+          fi
+          codesign --force --sign - --generate-entitlement-der --entitlements brev-ios/Brev.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | grep -A3 keychain-access-groups
+
       - name: Last opp til TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

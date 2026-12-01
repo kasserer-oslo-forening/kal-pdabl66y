@@ -17,6 +17,8 @@ enum RuleAI {
         let mappe: String?
         let har_vedlegg: Bool?
         let treffer_av_lignende: Int?
+        /// Satt når Claude heller vil utvide en regel du har, enn å lage en ny
+        let utvid_regel_id: String?
     }
 
     enum Feil: LocalizedError {
@@ -30,7 +32,8 @@ enum RuleAI {
     }
 
     @MainActor
-    static func suggest(for item: MailItem, text: String, similar: [MailItem], folders: [String]) async throws -> Forslag {
+    static func suggest(for item: MailItem, text: String, similar: [MailItem], folders: [String],
+                        rules: [(rule: MailRule, examples: [String])]) async throws -> Forslag {
         guard let tilgang = await GjorelisteInnlogging.tilgang() else { throw Feil.ikkeInnlogget }
         guard let url = URL(string: Secrets.supabaseURL + "/functions/v1/brev-regelforslag") else {
             throw Feil.server("ugyldig adresse")
@@ -48,6 +51,19 @@ enum RuleAI {
                 ["fra": "\($0.senderName) <\($0.senderAddress)>", "emne": $0.subject, "dato": dato.string(from: $0.date)]
             },
             "mapper": folders,
+            // Reglene du har, så Claude kan utvide en av dem i stedet for å lage en ny
+            "regler": rules.map { entry -> [String: Any] in
+                let r = entry.rule
+                return [
+                    "id": r.id.uuidString,
+                    "navn": r.name,
+                    "match": r.match == .any ? "any" : "all",
+                    "betingelser": r.conditions.map { ["felt": $0.field.rawValue, "op": $0.op.rawValue, "verdi": $0.value] },
+                    "handlinger": r.effectiveActions.map(\.rawValue),
+                    "mappe": r.folder,
+                    "eksempler": entry.examples,
+                ]
+            },
         ]
         var request = URLRequest(url: url, timeoutInterval: 25)
         request.httpMethod = "POST"

@@ -203,3 +203,10 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Kalenderen viser heldags- og flerdagshendelser som ett bånd, som i Almanakk.
 - Invitasjoner: datoflis med år når det ikke er i år, deltakere («Vis alle»), beskrivelse, og selve meldingen bak «Åpne tilhørende melding».
 - Uka under invitasjonen viser måned og år, og kan vise uka før og etter.
+
+## Claude utvider regler du har (0.32)
+- Når du trykker «Lag regel», ser Claude også på reglene du har (og noen e-poster hver av dem fanger).
+- Er e-posten samme slags som en regel du har (for eksempel «bygg feilet» fra GitHub, bare for Referat i stedet for Brev), foreslår Claude å utvide den regelen i stedet for å lage en ny: «Claude vil utvide «…»».
+- Trykker du på forslaget, endres betingelsene på den regelen. Handlingene beholdes. Arket heter da «Utvid regel», og lagring oppdaterer regelen du har.
+- Tar den utvidede regelen ikke lenger noe den tok før, står det en advarsel. «Lag heller en ny regel» går tilbake til en ny regel.
+- Handler e-posten om noe annet, blir det en ny regel som før.

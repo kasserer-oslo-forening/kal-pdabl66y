@@ -33,3 +33,4 @@
 - Invitasjoner som Spark: datoflis, tid, sted, arrangør, deltakere, beskrivelse og «Åpne tilhørende melding». Året vises når møtet ikke er i år.
 - Uka under invitasjonen: måned og år tydelig, ingen ukenummer, knapp for å vise uka før og etter.
 - Ny regel som arkiverer: tilbake til innboksen med en gang, treffene skjules mens de arkiveres. Feiler noe, kommer e-posten tilbake etter et minutt med rødt emne og forklaring.
+- Regelforslag fra Claude ser på reglene du har og foreslår å utvide en av dem når e-posten er samme slags (Tor 1.12.2026).

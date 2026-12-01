@@ -6,6 +6,9 @@
 // støy, reklame, varsler han ikke trenger) og foreslår et presist mønster som tar støyen uten å
 // ta viktig e-post (kvitteringer, fakturaer, ordre, sikkerhet) fra samme avsender.
 // Svaret er strukturert (verktøyet «forslag»), så appen kan fylle ut regelen direkte.
+// Claude ser også Tors eksisterende regler. Er e-posten samme slags støy som en av dem
+// (for eksempel «bygg feilet» fra GitHub for en annen app), foreslås det å utvide den regelen
+// (utvid_regel_id) i stedet for å lage en ny (Tor 1.12.2026).
 // Nøkkelen ligger i hemmeligheten ANTHROPIC_API_KEY (samme som Vaner). Aldri i appen.
 // Bare Tor (is_owner()) kan bruke den.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -39,6 +42,20 @@ Feltene: from (avsendernavn og adresse), to (mottakere), subject (emne), anywher
 mottakere og starten av teksten). Operatorer: contains, notContains, equals, startsWith, endsWith.
 Verdiene sammenlignes uten forskjell på store og små bokstaver.
 
+Tors eksisterende regler står nederst i meldingen, med noen eksempler på e-post hver av dem fanger.
+Se alltid på dem først:
+- Hvis e-posten er samme slags som det en regel allerede fanger (samme hensikt: samme type varsel
+  eller støy fra samme tjeneste, bare for en annen app, et annet prosjekt eller en annen variant),
+  skal du UTVIDE den regelen i stedet for å lage en ny: sett utvid_regel_id til regelens id.
+  Da er betingelser og match det NYE, komplette settet for den regelen. Det må fortsatt fange alt
+  regelen fanget før (se eksemplene) og i tillegg den nye e-posten. Betingelsene er flate (alle må
+  stemme, eller minst én må stemme), så utvid ved å gjøre mønsteret mer generelt (for eksempel ta bort
+  appnavnet og bruke det felles ordet i emnet), ikke ved å blande «og» og «eller».
+  Behold regelens handlinger og mappe. navn kan justeres så det dekker begge (for eksempel
+  «GitHub: bygg som feilet»). forklaring: si kort at du utvider regelen og hvorfor.
+- Hvis e-posten handler om noe annet enn alle reglene, lag en ny regel og la utvid_regel_id stå tom.
+- Utvid bare når det er logisk. Er du i tvil, lag en ny regel.
+
 Svar alltid med verktøyet «forslag». forklaring: én kort setning på norsk (maks ca. 20 ord) til Tor om
 hvorfor mønsteret er valgt, gjerne hva som slipper gjennom. navn: et kort navn på regelen.`;
 
@@ -70,12 +87,15 @@ const VERKTOY = {
       mappe: { type: "string" },
       har_vedlegg: { type: "boolean" },
       treffer_av_lignende: { type: "integer", description: "Hvor mange av de lignende e-postene mønsteret fanger" },
+      utvid_regel_id: { type: "string", description: "id til en eksisterende regel som skal utvides. Tom = ny regel." },
     },
     required: ["navn", "forklaring", "match", "betingelser", "handlinger"],
   },
 };
 
 type Lignende = { fra: string; emne: string; dato?: string };
+type Betingelse = { felt: string; op: string; verdi: string };
+type Regel = { id: string; navn: string; match: string; betingelser: Betingelse[]; handlinger: string[]; mappe?: string; eksempler?: string[] };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -93,6 +113,7 @@ Deno.serve(async (req) => {
     const inn = await req.json();
     const lignende: Lignende[] = (inn.lignende ?? []).slice(0, 40);
     const tekst = String(inn.tekst ?? "").slice(0, 2500);
+    const regler: Regel[] = (inn.regler ?? []).slice(0, 80);
     const melding = `E-posten Tor har åpnet:
 Fra: ${inn.fra_navn ?? ""} <${inn.fra_adresse ?? ""}>
 Til: ${(inn.til ?? []).join(", ")}
@@ -104,14 +125,20 @@ ${tekst}
 Lignende e-poster fra samme avsender eller domene (${lignende.length}):
 ${lignende.map((l) => `- ${l.dato ?? ""} | ${l.fra} | ${l.emne}`).join("\n") || "(ingen)"}
 
-Mapper som finnes: ${(inn.mapper ?? []).slice(0, 60).join(", ") || "(ukjent)"}`;
+Mapper som finnes: ${(inn.mapper ?? []).slice(0, 60).join(", ") || "(ukjent)"}
+
+Tors eksisterende regler (${regler.length}):
+${regler.map((g) => `- id ${g.id} | «${g.navn}» | ${g.match === "any" ? "minst én" : "alle"}: ` +
+      (g.betingelser ?? []).map((b) => `${b.felt} ${b.op} «${b.verdi}»`).join("; ") +
+      ` | handlinger: ${(g.handlinger ?? []).join(", ")}${g.mappe ? ` (mappe ${g.mappe})` : ""}` +
+      ((g.eksempler ?? []).length ? `\n    fanger f.eks.: ${(g.eksempler ?? []).slice(0, 5).join(" / ")}` : "")).join("\n") || "(ingen)"}`;
 
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": nokkel, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
         model: MODELL,
-        max_tokens: 700,
+        max_tokens: 900,
         system: SYSTEM,
         tools: [VERKTOY],
         tool_choice: { type: "tool", name: "forslag" },

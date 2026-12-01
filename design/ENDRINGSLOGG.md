@@ -53,3 +53,4 @@ Nyeste øverst.
 | 1.12.2026 | Hjem | «Ny beskjed» uthevet nederst i søylen (Innstillinger øverst). | `git revert` på commiten |
 | 1.12.2026 | Almanakk | «I dag» nederst i søylen sammen med Kalendere og «+». Valg-haptikk når du trykker på en dag. | `git revert` på commiten |
 | 1.12.2026 | Referat | Under opptak følger transkripsjonen bunnen bare når du står nederst; ellers kommer knappen «Ny tekst ↓». | `git revert` på commiten |
+| 1.12.2026 | Brev | Angre-boble nederst («Arkivert · Angre», 5,5 s) etter arkivering, sletting og flytting fra sveip, leseren og menyen. Handlingen sendes til serveren først når boblen er borte, og overlever at appen lukkes. Sveipene har VoiceOver-handlinger og hopper over utglidingen med «Reduser bevegelse». Systemlyd når e-posten faktisk er sendt (følger lydbryteren). | `git revert` på commiten |

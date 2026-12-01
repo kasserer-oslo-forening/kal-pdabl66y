@@ -181,3 +181,10 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - «Treffer nå» viser hvilke e-poster som passer, og «Bruk også på disse nå» kjører regelen på dem med en gang.
 - Med ekte push slipper du varsel for alt en regel stilner, arkiverer, sletter, flytter eller merker som lest (push-serveren er oppdatert). Regler som krever vedlegg varsler likevel, siden serveren ikke ser vedlegg.
 - Claude-forslaget går via Edge-funksjonen `brev-regelforslag` (kildekode i `supabase/functions/brev-regelforslag/`), med nøkkelen `ANTHROPIC_API_KEY` på serveren. Det krever innlogging i gjørelista (samme som ekte push). Uten innlogging lager du regelen selv som før.
+
+## Angre-boble, sendelyd og VoiceOver på sveip (0.29)
+- Etter Arkiver, Slett og Flytt kommer en liten boble nederst: «Arkivert · Angre» i ca. 5,5 sekunder. Flere på rad slås sammen («Arkivert (3)»). Trykker du Angre, kommer e-postene tilbake på samme plass.
+- Selve handlingen ligger i køen på disk og sendes til serveren først når boblen er borte. Den blir gjort selv om du legger ned appen, og etter force-kill neste gang appen åpnes.
+- «Til innboks» (fra arkivet) har ingen boble.
+- En kort systemlyd spilles når e-posten faktisk er levert (ikke for videresending fra regler). Lydbryteren på telefonen styrer den.
+- Sveipene i lista finnes som VoiceOver-handlinger (sveip opp/ned på raden). Med «Reduser bevegelse» glir ikke raden ut; handlingen skjer med en gang.

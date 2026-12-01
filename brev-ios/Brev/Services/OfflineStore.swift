@@ -192,6 +192,10 @@ struct PendingAction: Codable, Identifiable, Sendable {
     var target: String?
     var created = Date()
     var attempts = 0
+    /// Angre-fristen: utføres ikke før dette (lagret, så den utføres selv om appen drepes)
+    var notBefore: Date?
+
+    var isReady: Bool { (notBefore ?? .distantPast) <= Date() }
 
     private static var fileURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

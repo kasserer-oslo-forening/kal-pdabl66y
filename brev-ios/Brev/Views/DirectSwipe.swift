@@ -48,6 +48,7 @@ struct DirectSwipe: ViewModifier {
     let perform: (SwipeAction) -> Void
 
     @State private var offset: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var armed = false
     @State private var width: CGFloat = 390
     @State private var committed = false
@@ -71,6 +72,11 @@ struct DirectSwipe: ViewModifier {
                     changed: { dx in changed(dx) },
                     ended: { dx, vx in ended(dx, vx) }))
                 .listRowInsets(EdgeInsets())
+                // VoiceOver: sveipene som egne handlinger (sveip opp/ned med én finger på raden)
+                .accessibilityActions {
+                    if left != .none { Button(left.title) { perform(left) } }
+                    if right != .none && right != left { Button(right.title) { perform(right) } }
+                }
         } else {
             content.listRowInsets(insets)
         }
@@ -114,6 +120,14 @@ struct DirectSwipe: ViewModifier {
             return
         }
         if !armed { haptic.impactOccurred() }
+        // «Reduser bevegelse»: ingen utgliding, raden settes tilbake og handlingen gjøres med en gang
+        if reduceMotion {
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { offset = 0; armed = false }
+            perform(chosen)
+            return
+        }
         if chosen.removesRow {
             committed = true
             let target = (dx < 0 ? -1 : 1) * (width + 40)
@@ -126,7 +140,8 @@ struct DirectSwipe: ViewModifier {
             } completion: {
                 perform(chosen)
                 // Feilet handlingen og raden står igjen, kommer den tilbake
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.2))
                     committed = false
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { offset = 0; armed = false }
                 }

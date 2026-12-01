@@ -2,6 +2,7 @@ import Foundation
 import Network
 #if os(iOS)
 import UIKit
+import AudioToolbox
 #endif
 import SwiftMail
 import Combine
@@ -566,7 +567,7 @@ final class MailStore: ObservableObject {
             UIApplication.shared.endBackgroundTask(task)
         }
         Task {
-            let last = outbox.compactMap(\.sendAfter).max() ?? Date()
+            let last = (outbox.compactMap(\.sendAfter) + pendingActions.compactMap(\.notBefore)).max() ?? Date()
             let wait = min(25, max(0, last.timeIntervalSinceNow + 0.3))
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             if let pending = pendingSend, pending.deadline <= Date() { pendingSend = nil }
@@ -631,6 +632,7 @@ final class MailStore: ObservableObject {
                     }
                 }
                 markDelivered(entry.id)
+                playSentSound(entry)
             }
             if !account.serverSavesSent {
                 // Kopien i Sendt prøves på nytt fra utboksen til den er lagret (e-posten er allerede sendt)
@@ -652,6 +654,15 @@ final class MailStore: ObservableObject {
             }
             scheduleRetry()
         }
+    }
+
+    /// «Sendt»-lyden fra Mail når e-posten faktisk er levert (systemlyder følger lydbryteren).
+    /// Ikke for e-post en regel videresender i bakgrunnen.
+    private func playSentSound(_ entry: OutboxEntry) {
+        #if os(iOS)
+        guard entry.headers?["X-Brev-Regel"] == nil else { return }
+        AudioServicesPlaySystemSound(1001)
+        #endif
     }
 
     /// Ligger kopien til deg selv i en av innboksene (sparhell eller Gmail, som sparhell videresender til)?
@@ -900,7 +911,7 @@ final class MailStore: ObservableObject {
 
     /// Arkivert e-post tilbake til innboksen
     func moveToInbox(_ item: MailItem) async {
-        await remove(item, quiet: false, kind: .move, target: "INBOX") {
+        await remove(item, quiet: false, undoable: false, kind: .move, target: "INBOX") {
             try await $0.unarchive(item.uid, in: item.folder)
         }
         await refresh()
@@ -1071,6 +1082,85 @@ final class MailStore: ObservableObject {
         await flushOutbox()
     }
 
+    // MARK: Angre-boble etter arkiver/slett/flytt
+
+    struct UndoBubble: Identifiable, Equatable {
+        enum Place: Equatable { case inbox(Int), folder(SpecialFolder, Int), search }
+        struct Entry: Equatable { let actionID: UUID; let item: MailItem; let place: Place }
+        let id = UUID()
+        var text: String
+        var entries: [Entry]
+        let created = Date()
+        static func == (a: UndoBubble, b: UndoBubble) -> Bool { a.id == b.id && a.entries.count == b.entries.count }
+    }
+
+    /// «Arkivert · Angre» nederst i ca. 5 sekunder
+    @Published private(set) var undoBubble: UndoBubble?
+    static let undoSeconds: Double = 5.5
+
+    private func removeWithUndo(_ item: MailItem, kind: PendingAction.Kind, target: String?) {
+        var place: UndoBubble.Place?
+        if let i = items.firstIndex(where: { $0.id == item.id }) {
+            items.remove(at: i); place = .inbox(i)
+        } else if let (folder, i) = folderItems.lazy.compactMap({ f, list in
+            list.firstIndex(where: { $0.id == item.id }).map { (f, $0) } }).first {
+            folderItems[folder]!.remove(at: i); place = .folder(folder, i)
+        }
+        if searchResults.contains(where: { $0.id == item.id }) {
+            searchResults.removeAll { $0.id == item.id }
+            if place == nil { place = .search }
+        }
+        guard let place, !pendingActions.contains(where: { $0.itemID == item.id }) else { return }
+        var action = PendingAction(itemID: item.id, accountID: item.accountID, uid: item.uid,
+                                   folder: item.folder, kind: kind, target: target)
+        action.notBefore = Date().addingTimeInterval(Self.undoSeconds)
+        pendingActions.append(action)
+        PendingAction.saveAll(pendingActions)
+        if snoozed[item.id] != nil { unsnooze(item) }
+
+        let text: String
+        switch kind {
+        case .archive: text = "Arkivert"
+        case .trash: text = "Slettet"
+        case .move: text = "Flyttet til \((target ?? "").split(separator: "/").last.map(String.init) ?? "mappe")"
+        }
+        let entry = UndoBubble.Entry(actionID: action.id, item: item, place: place)
+        // Flere på rad (f.eks. en hel samtale) samles i én boble
+        if var bubble = undoBubble, Date().timeIntervalSince(bubble.created) < 1 {
+            bubble.entries.append(entry)
+            if bubble.entries.count > 1 { bubble.text = "\(text) (\(bubble.entries.count))" }
+            undoBubble = bubble
+        } else {
+            undoBubble = UndoBubble(text: text, entries: [entry])
+        }
+        let bubbleID = undoBubble?.id
+        Task {
+            try? await Task.sleep(for: .seconds(Self.undoSeconds + 0.1))
+            if undoBubble?.id == bubbleID { undoBubble = nil }
+            await flushActions()
+        }
+    }
+
+    /// Angre: ta handlingene ut av køen og legg e-postene tilbake der de var
+    func undoRemoval() {
+        guard let bubble = undoBubble else { return }
+        undoBubble = nil
+        let ids = Set(bubble.entries.map(\.actionID))
+        pendingActions.removeAll { ids.contains($0.id) }
+        PendingAction.saveAll(pendingActions)
+        for entry in bubble.entries.reversed() {
+            switch entry.place {
+            case .inbox(let i):
+                items.insert(entry.item, at: min(i, items.count))
+            case .folder(let f, let i):
+                folderItems[f, default: []].insert(entry.item, at: min(i, folderItems[f]?.count ?? 0))
+            case .search:
+                searchResults.append(entry.item)
+                searchResults.sort { $0.date > $1.date }
+            }
+        }
+    }
+
     // MARK: Kø for arkiver/slett/flytt uten nett
 
     @Published private(set) var pendingActions: [PendingAction] = PendingAction.loadAll()
@@ -1084,8 +1174,9 @@ final class MailStore: ObservableObject {
     }
 
     private func flushActions() async {
-        for action in pendingActions {
-            guard let svc = service(action.accountID) else { continue }
+        for action in pendingActions where action.isReady {
+            guard pendingActions.contains(where: { $0.id == action.id }),   // kan være angret i mellomtiden
+                  let svc = service(action.accountID) else { continue }
             do {
                 switch action.kind {
                 case .archive: try await svc.archive(action.uid, in: action.folder)
@@ -1107,8 +1198,15 @@ final class MailStore: ObservableObject {
     /// E-post som venter på å bli arkivert/slettet/flyttet skal ikke dukke opp igjen ved oppdatering
     private var queuedItemIDs: Set<String> { Set(pendingActions.map(\.itemID)) }
 
-    private func remove(_ item: MailItem, quiet: Bool = false, kind: PendingAction.Kind, target: String? = nil,
+    private func remove(_ item: MailItem, quiet: Bool = false, undoable: Bool? = nil,
+                        kind: PendingAction.Kind, target: String? = nil,
                         _ action: (MailService) async throws -> Void) async {
+        // Det du gjør selv kan angres i 5 sekunder (boble nederst, som Mail/Gmail). Handlingen legges i
+        // køen med «ikke før»-tid, så den utføres selv om appen legges ned eller drepes. Regler: med en gang.
+        if undoable ?? !quiet {
+            removeWithUndo(item, kind: kind, target: target)
+            return
+        }
         guard let svc = service(item.accountID) else { return }
         let wasSearchHit = searchResults.contains { $0.id == item.id }
         searchResults.removeAll { $0.id == item.id }

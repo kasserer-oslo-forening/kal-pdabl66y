@@ -160,7 +160,12 @@ struct InboxView: View {
                     mail.reopenCompose = nil
                 }
             }
-            .overlay(alignment: .bottom) { UndoSendBar() }
+            .overlay(alignment: .bottom) {
+                VStack(spacing: 8) {
+                    UndoRemovalBar()
+                    UndoSendBar()
+                }
+            }
             .alert("Det gikk ikke", isPresented: Binding(
                 get: { mail.actionError != nil },
                 set: { if !$0 { mail.actionError = nil } })
@@ -932,6 +937,42 @@ struct WelcomeView: View {
     }
 }
 
+
+/// «Arkivert · Angre» nederst etter arkiver/slett/flytt, som i Mail og Gmail (Tor 1.12.2026).
+/// Kort tekst og Angre i ca. 5 sekunder – ikke en snackbar med annen informasjon.
+struct UndoRemovalBar: View {
+    @EnvironmentObject var mail: MailStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if let bubble = mail.undoBubble {
+                HStack(spacing: 14) {
+                    Text(bubble.text)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 12)
+                    Button("Angre") {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        withAnimation(reduceMotion ? nil : .snappy) { mail.undoRemoval() }
+                    }
+                    .fontWeight(.semibold)
+                    .accessibilityHint("Angrer \(bubble.text.lowercased())")
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                .onAppear {
+                    UIAccessibility.post(notification: .announcement, argument: "\(bubble.text). Angre er tilgjengelig.")
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy, value: mail.undoBubble)
+    }
+}
 
 /// «Sender … Angre» nederst, som «Angre sending» i Apple Mail
 struct UndoSendBar: View {

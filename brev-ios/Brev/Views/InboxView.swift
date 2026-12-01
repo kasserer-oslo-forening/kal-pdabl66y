@@ -770,6 +770,7 @@ struct MessageActions: View {
     @Binding var taskCompose: TaskComposeRequest?
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var tasks: TaskStore
+    @EnvironmentObject var settings: SettingsStore
 
     var body: some View {
         Button {

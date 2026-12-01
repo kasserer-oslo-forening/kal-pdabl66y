@@ -44,6 +44,8 @@ struct BrevApp: App {
                 .background(Theme.background.ignoresSafeArea())
                 .fontDesign((Theme.FontStyle(rawValue: fontStyle) ?? .spark).design)
                 .id(darkStyle)   // tegner på nytt med den valgte mørke bakgrunnen
+                // brev://kode?k=123456 fra Snarveier: koden fra Aritma rett inn i Fiken-skallet
+                .onOpenURL { url in FikenKode.shared.ta(imot: url) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {

@@ -190,6 +190,12 @@ struct SettingsView: View {
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    NavigationLink {
+                        FikenInnloggingView()
+                    } label: {
+                        LabeledContent("Innlogging til Fiken og Aritma",
+                                       value: FikenInnlogging.hent(.fiken) == nil ? "Ikke satt" : "Lagret")
+                    }
                 } header: {
                     Text("Fiken")
                 } footer: {

@@ -215,3 +215,14 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Brev finner nå gjøremålene den daglige kjøringen lager fra e-post (via Gmail-tråden i lenken), ikke bare de som er laget i Brev. Funksjonen `brev_oppgaver_for_epost` hadde en feil som gjorde at koblingen via Message-ID aldri traff; den er rettet.
 - Svarer du på en e-post med et åpent «Svar …»-gjøremål, står det «Huk av gjøremålet når du sender» under emnet (på som standard). Når svaret er levert, hukes gjøremålet av, og boblen nederst har «Angre». Gjentakende gjøremål røres ikke.
 - **Send til Fiken:** Fyll inn NLF Oslo sin Fiken-adresse i Innstillinger → Fiken. Da får e-post med PDF og ord som faktura/KID/forfall en grønn «Send til Fiken» på raden og et kort øverst i e-posten (med «Ikke faktura»). Brev videresender e-posten med vedleggene. Etterpå står det «Sendt til Fiken» med tidspunkt. Også i menyen ved langt trykk.
+
+## Fiken-skall, del 1 (0.34)
+- Legg inn brukernavn og passord til Fiken og Aritma under Innstillinger → Fiken → «Innlogging til Fiken og Aritma». De ligger i nøkkelringen.
+- På en faktura: «Betal via Fiken». Claude leser PDF-en og viser leverandør, beløp, forfall, KID og kontonummer, som du kan rette. Er kontonummeret endret siden forrige faktura fra samme leverandør, kommer et oransje varsel.
+- «Betal via Fiken» i arket åpner Fiken i skallet og logger inn (koden Fiken ber om hver 90. dag, taster du selv). Over Fiken står verdiene fra fakturaen: trykk på et felt i Fiken, så på verdien, så fylles den inn.
+- Hos Aritma kommer et kodefelt. Koden kan komme fra forslaget over tastaturet eller fra Snarveier (`brev://kode?k=123456`). «Godkjenn» legger koden inn og sender.
+- **Kartlegg siden** (øverst i søylen): sender feltnavn, etiketter og knapper på siden du står på (aldri verdier) til tabellen `brev_sidekart`, så Claude kan lage automatisk utfylling av hele kjøpet og betalingen.
+
+### Snarvei for koden fra Aritma
+1. Snarveier → Automasjon → Ny → Melding → «Melding inneholder»: `verifikasjonskode for Aritma`. Velg «Kjør umiddelbart».
+2. Handling «Åpne URL-er» med `brev://kode?k=` + «Snarveiinndata» (hele meldingen; Brev plukker ut de seks sifrene).

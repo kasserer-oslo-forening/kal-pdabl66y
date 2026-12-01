@@ -14,6 +14,17 @@
 	<string>Brev foreslår adresser fra kontaktene dine når du skriver e-post.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Brev bruker posisjonen din til å vise været fra Yr i kalenderen.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>no.sparhell.brev</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>brev</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

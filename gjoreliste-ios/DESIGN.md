@@ -9,9 +9,9 @@
 - Den skal være **hyggelig å åpne, ikke stressende**. Ingen store røde tall, ingen skremmende lister over alt som ikke er gjort.
 
 ## Vedtatt
+- **Brikkene under poengtallet** (dager på rad, gjort, ukas beste) står alltid på én lav linje og ruller sideveis – aldri stablet (Tor 1.12.2026).
 - **Toppen (Tor 30.11 kl. 22:48):** Variant **A «Poengtavla»** er standard: hilsen, stort poengtall, «+N» som spretter opp ved avkryssing, tykk fremdriftsstripe, brikker for streak, antall gjort og rekord. Variant **B «Dagens strekning»** (tog som kjører mot dagsmålet, stasjon hver 25. poeng) skal kunne velges i Innstillinger. Når dagsmålet nås, blir toppen grønn med konfetti i begge variantene («alt etter målet er bonus»). Utkastene ligger i design-rapporten. Ikke gjør toppen mindre, og ikke slå den sammen med tittelen.
-- Poeng per oppgave vises som «+25» i en rolig grønn kapsel, og den viktigste har fylt kapsel (forslag, ikke godkjent ennå).
-- Viktighet vises som et lite, rolig tall i myk kapsel. Ingen rødt eller oransje. 5 og 4 i appens grønne, 3 og lavere grått (Tor 30.11 kl. 19:41).
+- **Radene viser bonuspoengene (+25), ikke 1–5-tallet** (Tor 1.12.2026: det mest dopaminvennlige). Viktighet 4–5 har fylt grønn kapsel, resten lys grønn. Trykk på kapselen for å endre viktigheten. Ingen rødt eller oransje.
 - Gjøremål og husarbeid kan vises i hver sin liste eller samlet (innstilling `tody_samlet`). **Standard er hver sin seksjon på samme skjerm**: gjøremålene først, så husarbeid fra Tody under. Husarbeid må aldri fortrenge viktige gjøremål som e-poster som skal besvares. Husarbeid gir poeng til det store tallet.
 - Husarbeid-knappene (oppvask, klesvask, søppel) ligger i verktøylinja og havner i søylen på Duo. De skal være SF Symbols med systemets `.badge()`, ikke bilder tegnet med `UIGraphicsImageRenderer`.
 - «Ny oppgave» er uthevet nederst i søylen.

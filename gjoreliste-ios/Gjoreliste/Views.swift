@@ -392,16 +392,17 @@ struct HeroView: View {
     private func chips(_ st: (n: Int, p: Int)) -> some View {
         let streak = store.streak()
         let best = store.weekBest()
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { chipItems(st, streak: streak, best: best) }
-            VStack(alignment: .leading, spacing: 6) { chipItems(st, streak: streak, best: best) }
+        // Alltid én lav linje (Tor 1.12.2026: brikkene tok for mye høyde stablet)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) { chipItems(st, streak: streak, best: best) }
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     @ViewBuilder private func chipItems(_ st: (n: Int, p: Int), streak: Int, best: Int) -> some View {
-        if streak > 0 { Chip(symbol: "flame.fill", tint: .orange, text: streak == 1 ? "1 dag" : "\(streak) dager på rad") }
+        if streak > 0 { Chip(symbol: "flame.fill", tint: .orange, text: "\(streak) d") .accessibilityLabel("\(streak) dager på rad") }
         Chip(symbol: "checkmark.circle.fill", tint: accent, text: "\(st.n) gjort")
-        if best > 0 { Chip(symbol: "trophy.fill", tint: .yellow, text: "Ukas beste \(best)") }
+        if best > 0 { Chip(symbol: "trophy.fill", tint: .yellow, text: "\(best)").accessibilityLabel("Ukas beste \(best)") }
     }
 
     @ViewBuilder private var syncNote: some View {
@@ -415,10 +416,18 @@ private struct Chip: View {
     let text: String
     var body: some View {
         Label { Text(text).fixedSize() } icon: { Image(systemName: symbol).foregroundStyle(tint) }
-            .font(.footnote.weight(.semibold))
+            .labelStyle(TettLabel())
+            .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.vertical, 5)
             .background(Color(.secondarySystemGroupedBackground), in: .capsule)
+    }
+}
+
+/// Symbol og tekst tett sammen (systemets Label har stor luke i store skriftstørrelser)
+private struct TettLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) { configuration.icon; configuration.title }
     }
 }
 
@@ -501,9 +510,12 @@ struct TaskRowView: View {
                     .font(.title2)
                     .foregroundStyle(huket ? AnyShapeStyle(accent) : AnyShapeStyle(.secondary))
                     .contentTransition(.symbolEffect(.replace))
-                    .frame(minWidth: 44, minHeight: 44, alignment: .topLeading)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.leading, -8)
+            .padding(.vertical, -10)
             .sensoryFeedback(.success, trigger: huket) { _, ny in ny }
             .accessibilityLabel("Merk som gjort")
 
@@ -572,17 +584,21 @@ struct ImportanceMenu: View {
                 }
             }
         } label: {
-            // Lite og rolig: et mykt tall i en liten kapsel. Ingen rødfarge – lista skal være hyggelig å åpne.
-            Text("\(v)")
-                .font(.footnote.weight(.semibold).monospacedDigit())
-                .foregroundStyle(task.imp == nil ? Color.secondary : Self.color(v))
-                .frame(minWidth: 22, minHeight: 22)
-                .background(Capsule().fill(Self.color(v).opacity(task.imp == nil ? 0.08 : 0.16)))
-                .frame(width: 44, height: 44)
+            // Bonuspoengene for å fullføre, ikke 1–5-tallet (Tor 1.12.2026: mest dopaminvennlig).
+            // De viktigste (4–5) har fylt grønn kapsel. Trykk for å endre viktigheten.
+            let p = store.pts(task)
+            let topp = v >= 4
+            Text("+\(p)")
+                .font(.footnote.weight(.bold).monospacedDigit())
+                .foregroundStyle(topp ? Color.white : accent)
+                .padding(.horizontal, 8)
+                .frame(minHeight: 24)
+                .background(Capsule().fill(topp ? accent : accent.opacity(0.12)))
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Viktighet \(v) av 5")
-        .accessibilityHint("Trykk for å endre")
+        .accessibilityLabel("\(store.pts(task)) poeng. Viktighet \(v) av 5")
+        .accessibilityHint("Trykk for å endre viktigheten")
     }
     /// Myke farger: grønn (appens farge) for de viktige, grått for resten.
     static func color(_ v: Int) -> Color {

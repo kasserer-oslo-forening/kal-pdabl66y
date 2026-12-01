@@ -35,7 +35,7 @@ h2{font-size:1.05rem}
 .bigrow .av{font-size:1.15rem;font-weight:600;color:var(--muted);padding-bottom:8px}
 .goal{width:100%;height:10px;background:var(--accent-soft);border-radius:5px;overflow:hidden;margin-top:10px}
 .goal i{display:block;height:100%;width:0;background:var(--accent);border-radius:5px;transition:width .7s ease}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;margin-top:12px;scrollbar-width:none}
 .chips span{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--surface);font-size:.82rem;font-weight:600;box-shadow:0 0 0 1px var(--line)}
 .track{position:relative;height:56px;margin:4px 8px 0}
 .track .r1,.track .r2{position:absolute;left:0;top:30px;height:4px;border-radius:2px}
@@ -98,7 +98,8 @@ li.card.leaving{opacity:0;transform:translateX(24px)}
 .add.top{margin-bottom:14px}
 .impw{position:relative;flex:none;width:44px;height:44px;margin:-10px -6px -10px 0;display:grid;place-items:center}
 .impw .impn{min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:.78rem;color:var(--muted);background:color-mix(in srgb,var(--ic) 8%,transparent)}
-.impw.own .impn{color:var(--ic);background:color-mix(in srgb,var(--ic) 16%,transparent)}
+.impw .impn{color:var(--accent);background:var(--accent-soft);font-weight:700;padding:0 8px;height:24px;border-radius:12px}
+.impw .impn.topp{color:#fff;background:var(--accent)}
 .impw select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
 .th{align-items:center}
 .score{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
@@ -443,8 +444,9 @@ const impColor=v=>({5:"var(--accent)",4:"color-mix(in srgb,var(--accent) 80%,tra
 function impPicker(t){
   const v=impOf(t),own=!!st(t.id).imp;
   const w=document.createElement("span");w.className="impw"+(own?" own":"");w.style.setProperty("--ic",impColor(v));
-  w.innerHTML='<span class="impn">'+v+'</span>';
-  const sel=document.createElement("select");sel.setAttribute("aria-label","Viktighet "+v+" av 5. Velg for å endre");
+  // Bonuspoengene for å fullføre, ikke 1–5-tallet (Tor 1.12.2026), som i appen. 4–5 har fylt grønn kapsel.
+  w.innerHTML='<span class="impn'+(v>=4?' topp':'')+'">+'+ptsTask(t)+'</span>';
+  const sel=document.createElement("select");sel.setAttribute("aria-label",ptsTask(t)+" poeng. Viktighet "+v+" av 5. Velg for å endre");
   [5,4,3,2,1].forEach(n=>{const op=document.createElement("option");op.value=n;op.textContent=n+" – "+IMPNAVN[n];if(n===v)op.selected=true;sel.appendChild(op)});
   sel.onclick=e=>e.stopPropagation();sel.onchange=()=>setImp(t,+sel.value);
   w.onclick=e=>e.stopPropagation();w.appendChild(sel);
@@ -512,7 +514,7 @@ function header(){
   }else{
     el.innerHTML='<div class="hi">'+greeting()+'</div><div class="bigrow">'+big+'<div class="lab"><b>poeng i dag</b><span>'+(GOAL-ds.p)+' til dagsmålet</span></div></div>'+
       '<div class="goal" aria-hidden="true"><i style="width:'+f*100+'%"></i></div>'+
-      '<div class="chips">'+(st>0?'<span>🔥 '+(st===1?"1 dag":st+" dager på rad")+'</span>':'')+'<span>✅ '+ds.n+' gjort</span>'+(best>0?'<span>🏆 Ukas beste '+best+'</span>':'')+'</div>';
+      '<div class="chips">'+(st>0?'<span title="'+st+' dager på rad">🔥 '+st+' d</span>':'')+'<span>✅ '+ds.n+' gjort</span>'+(best>0?'<span title="Ukas beste">🏆 '+best+'</span>':'')+'</div>';
   }
   showPts(ds.p);
   const due=purrTasks().length;

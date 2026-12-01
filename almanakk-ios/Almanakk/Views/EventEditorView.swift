@@ -98,6 +98,11 @@ struct EventEditorView: View {
 
                 }
                 .onAppear {
+                    // Ny hendelse: tastaturet kommer med en gang, med markøren i tittelen (Tor 1.12.2026)
+                    if !isEditing && initialFocus == nil {
+                        focused = .title
+                        return
+                    }
                     guard let field = initialFocus else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                         withAnimation { proxy.scrollTo(field, anchor: .top) }

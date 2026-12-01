@@ -36,7 +36,8 @@ jobs:
       runs_on: ${{ steps.v.outputs.runs_on }}
       mac: ${{ steps.v.outputs.mac }}
     steps:
-      - id: v
+      - name: Velg Mac eller GitHub
+        id: v
         env:
           GH_TOKEN: ${{ secrets.RUNNER_TOKEN }}
         run: |

@@ -38,7 +38,8 @@ async function claude(system: string, melding: string, verktoy?: unknown, maks =
   };
   if (verktoy) {
     body.tools = [verktoy];
-    body.tool_choice = { type: "tool", name: (verktoy as { name: string }).name };
+    // Sonnet 5.5 støtter ikke tvunget verktøyvalg; «auto» + systemprompten gir verktøykallet.
+    body.tool_choice = { type: "auto" };
   }
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -47,7 +48,11 @@ async function claude(system: string, melding: string, verktoy?: unknown, maks =
   });
   const j = await r.json();
   if (!r.ok) throw new Error(`Claude ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
-  if (verktoy) return j.content.find((c: { type: string }) => c.type === "tool_use")?.input;
+  if (verktoy) {
+    const inn = j.content.find((c: { type: string }) => c.type === "tool_use")?.input;
+    if (!inn) throw new Error("Claude svarte uten verktøyet");
+    return inn;
+  }
   return j.content.filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("\n");
 }
 
@@ -325,7 +330,7 @@ async function oppsummer(db: SupabaseClient, moteId: string) {
   if (!m || !ss?.length) return;
   const melding = `Møte: ${m.tittel} (${m.organ}) ${m.start ?? ""} – status ${m.status}\n\n` + ss.map((s) =>
     `SAK id=${s.id}: ${s.nr ?? ""} ${s.tittel}\nForslag: ${s.forslag ?? "–"}\nVedtak: ${s.vedtak ?? "–"}\n${(s.tekst_md ?? "").slice(0, 4000)}`).join("\n\n---\n\n");
-  const r = await claude(`Du er sekretæren til Tor Sparhell. Lag korte, presise sammendrag på norsk av møtet og hver sak, for mobilskjerm.
+  const r = await claude(`Du er sekretæren til Tor Sparhell. Lag korte, presise sammendrag på norsk av møtet og hver sak, for mobilskjerm. Svar bare med verktøyet «oppsummering».
 Skriv i fortid når møtet er avholdt (hva ble vedtatt), ellers hva Tor skal ta stilling til. Ikke gjenta tittelen. Ikke finn på noe.
 Sett type: vedtak (det fattes/ble fattet et realt vedtak), orientering, diskusjon, valg, eventuelt eller annet.`, melding, OPPSUM_VERKTOY, 8000);
   await db.from("mote_moter").update({ sammendrag: r.mote_sammendrag }).eq("id", moteId);
@@ -455,11 +460,13 @@ Deno.serve(async (req) => {
           const { data } = await db.from("mote_moter").select("id").is("sammendrag", null).order("start", { ascending: false }).limit(60);
           ids = (data ?? []).map((d) => d.id);
         }
+        const feil: string[] = [];
         for (const id of ids) {
-          try { await oppsummer(db, id); } catch (e) { console.error("oppsummer", id, e); }
+          try { await oppsummer(db, id); } catch (e) { console.error("oppsummer", id, e); feil.push(String((e as Error).message ?? e)); }
         }
+        return feil;
       };
-      if (inn.vent) { await jobb(); return svar(200, { ok: true }); }
+      if (inn.vent) { const feil = await jobb(); return svar(feil.length ? 500 : 200, { ok: !feil.length, feil }); }
       iBakgrunnen(jobb());
       return svar(202, { ok: true });
     }

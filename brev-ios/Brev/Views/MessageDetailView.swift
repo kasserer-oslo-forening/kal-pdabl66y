@@ -117,6 +117,9 @@ struct MessageDetailView: View {
         await loadMessage(current)
         if newest.id != current.id { await loadMessage(newest) }
         if thread.count > 1 { proxy.scrollTo(newest.id, anchor: .top) }
+        // De andre e-postene i samtalen hentes også (fra telefonen hvis de er lagret), så de
+        // sammenfoldede kortene kan si hva de er (Tor 2.12.2026)
+        for t in thread where messages[t.id] == nil { await loadMessage(t) }
 
         if settings.markReadOnOpen {
             for t in thread where !t.isSeen && t.folder == "INBOX" { await mail.markSeen(t) }
@@ -396,7 +399,9 @@ private struct MessageCard: View {
                     }
                 } else {
                     HStack(alignment: .top, spacing: 4) {
-                        Text(item.preview ?? " ")
+                        // Sammenfoldet: si rett ut hva e-posten er – ditt svar på invitasjonen, en videresending,
+                        // eller begynnelsen av teksten (Tor 2.12.2026)
+                        collapsedSummary
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
@@ -410,6 +415,47 @@ private struct MessageCard: View {
         .padding(.horizontal, 14)
         .padding(.top, 14)
         .padding(.bottom, isExpanded ? 6 : 14)
+    }
+
+    private var isFromMe: Bool {
+        let mine = Set(accounts.accounts.map { $0.email.lowercased() })
+        return mine.contains(item.senderAddress.lowercased())
+    }
+
+    private var firstRecipient: String {
+        guard let first = (MailItem.all(item.info.toAddresses) + MailItem.all(item.info.ccAddresses)).first else { return "" }
+        return NameBook.display(first)
+    }
+
+    @ViewBuilder
+    private var collapsedSummary: some View {
+        let subject = item.subject.trimmingCharacters(in: .whitespaces)
+        let lower = subject.lowercased()
+        let rsvp: (String, String, Color)? = {
+            if ["godtatt:", "accepted:", "akseptert:"].contains(where: lower.hasPrefix) { return ("Svar på invitasjonen: Ja", "checkmark.circle.fill", .green) }
+            if ["avslått:", "declined:", "avslo:"].contains(where: lower.hasPrefix) { return ("Svar på invitasjonen: Nei", "xmark.circle.fill", .red) }
+            if ["kanskje:", "tentative:", "foreløpig godtatt:", "tentatively accepted:"].contains(where: lower.hasPrefix) {
+                return ("Svar på invitasjonen: Kanskje", "questionmark.circle.fill", .orange)
+            }
+            if ["oppdatert invitasjon", "updated invitation"].contains(where: lower.hasPrefix) { return ("Invitasjonen er endret", "calendar.badge.exclamationmark", .orange) }
+            if ["invitasjon:", "invitation:"].contains(where: lower.hasPrefix) { return ("Invitasjon", "calendar", Theme.accent) }
+            return nil
+        }()
+        let who = isFromMe ? "Du" : item.senderName
+        let text = message.map(MailStore.preview(of:)) ?? item.preview ?? ""
+        if let rsvp {
+            Label {
+                Text(isFromMe ? "Ditt " + rsvp.0.prefix(1).lowercased() + rsvp.0.dropFirst() : "\(who): " + rsvp.0.lowercased())
+            } icon: {
+                Image(systemName: rsvp.1).foregroundStyle(rsvp.2)
+            }
+        } else if MailStore.isForward(subject) {
+            Label(isFromMe ? "Du videresendte til \(firstRecipient)" : "Videresendt", systemImage: "arrow.right")
+        } else if isFromMe, !firstRecipient.isEmpty {
+            Text("Du til \(firstRecipient): ").fontWeight(.medium) + Text(text)
+        } else {
+            Text(text.isEmpty ? " " : text)
+        }
     }
 
     private var recipientsLine: String {

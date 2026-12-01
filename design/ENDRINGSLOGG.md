@@ -80,3 +80,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev | 0.42: Invitasjon: «Legg i kalender» vises også etter Ja/Kanskje når møtet ikke står i din egen kalender. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.42: Stor «Legg i kalender»-knapp fjernet fra invitasjonskortet; liten kalender+-knapp i «NYTT»-linja over uka i stedet. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.42: Fiken-kortet og Fiken-knappen i lista vises på fakturaer selv om Fiken-adressen ikke er satt; første «Send til Fiken» spør om adressen. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.42: Sammenfoldede e-poster i en samtale viser hva de er (ditt svar på invitasjonen, videresending, «Du til …») i stedet for tom linje. | `git revert` på commiten |

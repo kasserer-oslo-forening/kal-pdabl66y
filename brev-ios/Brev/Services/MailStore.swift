@@ -621,6 +621,11 @@ final class MailStore: ObservableObject {
 
     private static let replyPrefix = try! NSRegularExpression(pattern: "^\\s*((re|sv|svar|aw|vs|fw|fwd|wg)\\s*(\\[\\d+\\])?\\s*:\\s*)+", options: .caseInsensitive)
 
+    static func isForward(_ subject: String) -> Bool {
+        let s = subject.trimmingCharacters(in: .whitespaces).lowercased()
+        return ["vs:", "fw:", "fwd:", "wg:", "videresend:"].contains { s.hasPrefix($0) }
+    }
+
     static func isReply(_ subject: String) -> Bool {
         replyPrefix.firstMatch(in: subject, range: NSRange(subject.startIndex..., in: subject)) != nil
     }

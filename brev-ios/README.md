@@ -276,3 +276,4 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Invitasjoner**: deltakerlista er skjult bak «N deltakere» til du trykker. «Åpne tilhørende melding» vises bare når e-posten har mer enn beskrivelsen i kortet.
 - **Står møtet alt i kalenderen?** Brev ser etter en hendelse samme dag med overlappende tid og likt eller lignende navn (eller nøyaktig samme tid). Da står det «Står alt i kalenderen» (og «som «…»» hvis du kalte den noe annet), hendelsen vises i oransje med hake, og «Legg i kalender» blir «Står i kalenderen».
 - **Lettere å se forslaget**: linje over uka med «NYTT», tittel og klokkeslett, og resten av uka dempes.
+- **Legg i kalender** på en invitasjon legger møtet rett inn i riktig kalender (samme som Ja gjør), uten skjema.

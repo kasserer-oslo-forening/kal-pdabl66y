@@ -484,10 +484,18 @@ private struct MessageCard: View {
                             return "Svaret er sendt, men møtet kom ikke i kalenderen: " + MailStore.describe(error)
                         }
                     }) {
-                        addingEvent = EventDraft(title: invitation.title, start: invitation.start,
-                                                 end: invitation.allDay ? max(invitation.start, invitation.end.addingTimeInterval(-86400)) : invitation.end,
-                                                 allDay: invitation.allDay, location: invitation.location ?? "",
-                                                 notes: invitation.notes ?? "", sourceItemID: item.id)
+                        // «Legg i kalender» legger møtet rett inn, uten skjema (Tor 2.12.2026)
+                        do {
+                            switch try await calendar.applyInvitation(invitation, response: .accepted, sourceItemID: item.id,
+                                                                  accountID: item.accountID,
+                                                                  attendee: InvitationReply.attendee(for: invitation, item: item, accounts: accounts)) {
+                            case .added(let name): return "Lagt i kalenderen «\(name)»."
+                            case .alreadyThere(let name): return "Står allerede i kalenderen «\(name)»."
+                            default: return nil
+                            }
+                        } catch {
+                            return "Kom ikke i kalenderen: " + MailStore.describe(error)
+                        }
                     }
                     .padding(.horizontal, 14)
                     .onAppear { mail.shownInvitation = (item.id, invitation) }
@@ -688,8 +696,10 @@ private struct InvitationCard: View {
     let invitation: Invitation
     /// Sender svaret og legger møtet i kalenderen; gir tilbake en melding om hva som skjedde med kalenderen
     let onRespond: (Invitation.Response) async throws -> String?
-    let onAdd: () -> Void
+    let onAdd: () async -> String?
     @State private var calendarNote: String?
+    @State private var adding = false
+    @State private var addNote: String?
     @State private var showAllGuests = false
     @EnvironmentObject var calendar: CalendarStore
     @State private var showAllNotes = false
@@ -868,17 +878,31 @@ private struct InvitationCard: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Color.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 } else {
-                    Button(action: onAdd) {
-                        Label("Legg i kalender", systemImage: "calendar.badge.plus")
-                            .frame(maxWidth: .infinity)
+                    Button {
+                        adding = true
+                        Task {
+                            addNote = await onAdd()
+                            adding = false
+                        }
+                    } label: {
+                        HStack {
+                            if adding { ProgressView().tint(.white) }
+                            Label("Legg i kalender", systemImage: "calendar.badge.plus")
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
+                    .disabled(adding)
+                }
+                if let addNote {
+                    Text(addNote).font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }
         .onAppear { response = invitation.savedResponse }
         .sensoryFeedback(.success, trigger: response)
+        .sensoryFeedback(.success, trigger: addNote)
         .padding(12)
         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }

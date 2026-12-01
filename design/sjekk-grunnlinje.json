@@ -15,10 +15,10 @@
     ".monospaced()": 0,
     "ToolbarSpacer(.fixed)": 1,
     "UIScreen.main": 1,
-    "asyncAfter": 3,
+    "asyncAfter": 2,
     "egen linje øverst/nederst": 0,
     "font(.system(size:))": 13,
-    "onTapGesture": 6,
+    "onTapGesture": 5,
     "skjult navigasjonslinje": 0,
     "skjult tilbake-knapp": 0,
     "tabBarMinimizeBehavior(.never)": 0

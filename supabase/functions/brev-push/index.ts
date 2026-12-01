@@ -304,6 +304,8 @@ async function sjekk(k: Konto, enheter: string[], regler: Regel[], egenkopi: str
             ...(k.lyd ? { sound: "default" } : {}),
             "thread-id": k.konto_id.toUpperCase(),
             category: "brev.mail",
+            // Vekker Brev i bakgrunnen, så e-posten (med bildene) lastes ned før du åpner den (Tor 1.12.2026)
+            "content-available": 1,
           },
           itemID: id, accountID: k.konto_id.toUpperCase(), uid, folder: "INBOX",
           replyTo: svarTil, senderName: navn, subject: emne,

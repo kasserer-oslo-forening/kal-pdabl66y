@@ -16,6 +16,7 @@ struct ComposeView: View {
     /// «Lagre kladd» er trykket: kladden på telefonen skal ikke slettes når vinduet lukkes
     @State private var keepLocal = false
     @FocusState private var focus: Field?
+    @State private var bodySelection: TextSelection?
 
     private enum Field { case to, cc, subject, body }
     @ObservedObject private var directory = ContactDirectory.shared
@@ -103,7 +104,7 @@ struct ComposeView: View {
                         }
                     }
                     if !context.attachments.isEmpty { attachmentStrip }
-                    TextEditor(text: $context.body)
+                    TextEditor(text: $context.body, selection: $bodySelection)
                         .focused($focus, equals: .body)
                         .padding(.horizontal, 12)
                         .scrollContentBackground(.hidden)
@@ -186,6 +187,10 @@ struct ComposeView: View {
                 }
                 if context.insertedSignature == nil { applySignature() }
                 focus = context.to.isEmpty ? .to : .body
+                // Svar og videresending: markøren øverst, over sitatet (Tor 1.12.2026)
+                if context.draft == nil, !context.body.isEmpty {
+                    bodySelection = TextSelection(insertionPoint: context.body.startIndex)
+                }
             }
             .onChange(of: context.accountID) { _, _ in applySignature() }
             .onChange(of: focus) { _, new in if new != .body { headerOpen = false } }

@@ -31,6 +31,11 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         registerCategories()
     }
 
+    /// Fra push i bakgrunnen: hent e-posten (og bildene) før du åpner den
+    func prefetch(accountID: UUID, uid: UInt32) async {
+        await mail?.prefetchFromPush(accountID: accountID, uid: uid)
+    }
+
     func configure(accounts: AccountStore, mail: MailStore) {
         self.accounts = accounts
         self.mail = mail

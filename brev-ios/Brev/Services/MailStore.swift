@@ -950,8 +950,39 @@ final class MailStore: ObservableObject {
             guard let svc = service(item.accountID),
                   let message = try? await svc.fetchMessage(item) else { continue }
             BodyDisk.save(message, id: item.id)
+            await Self.storeImages(message, id: item.id)
             if item.preview == nil { update(item.id) { $0.preview = Self.preview(of: message) } }
         }
+        // Lagrede e-poster fra før 0.36 mangler bildene: hent dem for de nyeste
+        for item in items.prefix(40) where BodyDisk.has(item.id) && !BodyDisk.hasInlinedHTML(item.id) {
+            if let message = BodyDisk.load(item.id) { await Self.storeImages(message, id: item.id) }
+        }
+    }
+
+    /// Bildene i HTML-en lastes ned og legges inn, så e-posten aldri vises uten bilder
+    nonisolated static func storeImages(_ message: Message, id: String) async {
+        guard let html = message.htmlBody, !BodyDisk.hasInlinedHTML(id) else { return }
+        if let inlined = await ImageInliner.inline(html) {
+            BodyDisk.saveInlinedHTML(inlined, id: id)
+        } else {
+            BodyDisk.saveInlinedHTML(html, id: id)   // ingen bilder fra nettet: lagre som den er
+        }
+    }
+
+    /// Varsel om ny e-post: hent hele e-posten med bildene i bakgrunnen med en gang (Tor 1.12.2026)
+    func prefetchFromPush(accountID: UUID, uid: UInt32) async {
+        guard let account = accounts.account(accountID) else { return }
+        let svc = service(for: account)
+        guard let item = try? await svc.fetchInboxItem(uid: uid), !BodyDisk.hasInlinedHTML(item.id) else { return }
+        let message: Message
+        if let stored = BodyDisk.load(item.id) {
+            message = stored
+        } else {
+            guard let fetched = try? await svc.fetchMessage(item) else { return }
+            BodyDisk.save(fetched, id: item.id)
+            message = fetched
+        }
+        await Self.storeImages(message, id: item.id)
     }
 
     func message(for item: MailItem) async throws -> Message {
@@ -965,6 +996,7 @@ final class MailStore: ObservableObject {
         let message = try await svc.fetchMessage(item)
         bodies[item.id] = message
         BodyDisk.save(message, id: item.id)
+        Task { await Self.storeImages(message, id: item.id) }
         return message
     }
 

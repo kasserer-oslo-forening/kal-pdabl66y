@@ -131,6 +131,15 @@ actor MailService {
         }
     }
 
+    /// Én e-post i innboksen (fra et push-varsel)
+    func fetchInboxItem(uid: UInt32) async throws -> MailItem? {
+        let id = account.id
+        return try await inInbox { server, _ in
+            let infos = try await server.fetchMessageInfosBulk(using: UIDSet(UID(uid)))
+            return infos.first.flatMap { MailItem(accountID: id, info: $0) }
+        }
+    }
+
     /// Navnet på en spesialmappe hos denne kontoen (Gmail: «[Gmail]/Sent Mail» osv.)
     private var specialNames: [SpecialFolder: String] = [:]
     private var listedAll = false

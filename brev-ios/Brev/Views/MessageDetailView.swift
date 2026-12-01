@@ -250,10 +250,9 @@ struct MessageDetailView: View {
         }
         ToolbarItemGroup(placement: .bottomBar) {
             if let item, let target = latest {
-                Button { compose = .reply(target, message, all: false) } label: {
+                ReplyButton(item: target, message: message, compose: $compose) {
                     Image(systemName: "arrowshape.turn.up.left")
                 }
-                .accessibilityLabel("Svar")
 
                 // Videresend som egen knapp ved siden av Svar (Tor 30.11.2026)
                 Button { compose = .forward(target, message) } label: {
@@ -325,6 +324,9 @@ private struct MessageCard: View {
     @State private var showHistory = false
     @State private var showRelated = false
     @State private var webHeight: CGFloat = 120
+    @State private var heightRestored = false
+    @State private var editingName: EmailAddress?
+    @State private var namesVersion = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -339,6 +341,8 @@ private struct MessageCard: View {
             }
         }
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .id(namesVersion)   // tegnes på nytt når du gir en adresse nytt navn
+        .onReceive(NotificationCenter.default.publisher(for: .brevNavnEndret)) { _ in namesVersion += 1 }
     }
 
     // MARK: Topp: avsender, dato, «Til:» i blått (som Spark)
@@ -411,24 +415,45 @@ private struct MessageCard: View {
     private var recipientsLine: String {
         let to = MailItem.all(item.info.toAddresses) + MailItem.all(item.info.ccAddresses)
         guard let first = to.first else { return "Til: (ingen)" }
-        let name = first.name?.trimmingCharacters(in: CharacterSet(charactersIn: "\"' ")).nilIfEmpty ?? first.address
+        let name = NameBook.display(first)
         return to.count > 1 ? "Til: \(name) +\(to.count - 1)" : "Til: \(name)"
     }
 
+    /// Hver person er en knapp: trykk for å se hvor navnet kommer fra og gi adressen ditt eget navn (Tor 1.12.2026)
     private var details: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("Fra: \(item.senderName) <\(item.senderAddress)>")
-            let to = MailItem.all(item.info.toAddresses).map(\.address)
-            if !to.isEmpty { Text("Til: " + to.joined(separator: ", ")) }
-            let cc = MailItem.all(item.info.ccAddresses).map(\.address)
-            if !cc.isEmpty { Text("Kopi: " + cc.joined(separator: ", ")) }
-            if let acc = accounts.account(item.accountID) { Text("Konto: \(acc.label)") }
+        VStack(alignment: .leading, spacing: 2) {
+            if let from = item.sender { personRow("Fra", from) }
+            ForEach(Array(MailItem.all(item.info.toAddresses).enumerated()), id: \.offset) { _, a in personRow("Til", a) }
+            ForEach(Array(MailItem.all(item.info.ccAddresses).enumerated()), id: \.offset) { _, a in personRow("Kopi", a) }
+            if let acc = accounts.account(item.accountID) {
+                Text("Konto: \(acc.label)").frame(minHeight: 28)
+            }
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
-        .textSelection(.enabled)
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
+        .sheet(item: $editingName) { a in
+            NameSourceSheet(address: a)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func personRow(_ label: String, _ a: EmailAddress) -> some View {
+        Button { editingName = a } label: {
+            HStack(spacing: 4) {
+                Text("\(label):")
+                Text(NameBook.display(a)).foregroundStyle(Theme.accent)
+                if NameBook.display(a) != a.address {
+                    Text("<\(a.address)>").lineLimit(1).truncationMode(.middle)
+                }
+            }
+            .frame(minHeight: 28, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Viser hvor navnet kommer fra")
     }
 
     // MARK: Innhold
@@ -437,6 +462,7 @@ private struct MessageCard: View {
     private var expandedBody: some View {
         if let message {
             VStack(alignment: .leading, spacing: 10) {
+                UnsubscribeStatusRow(item: item)
                 if settings.fikenOn, Fiken.sentDate(item) != nil || Fiken.looksLikeInvoice(item) {
                     FikenCard(item: item, files: attachments(message))
                         .padding(.horizontal, 14)
@@ -493,9 +519,21 @@ private struct MessageCard: View {
                 if invitation != nil && !showRelated {
                     EmptyView()
                 } else if let html = message.htmlBody {
-                    HTMLView(html: Self.inlineImages(html, message), dark: scheme == .dark,
-                             hideHistory: hideHistory && !showHistory, height: $webHeight)
+                    // Lagret versjon med bildene inni brukes når den finnes (ser riktig ut uten dekning)
+                    HTMLView(html: Self.inlineImages(BodyDisk.inlinedHTML(item.id) ?? html, message), dark: scheme == .dark,
+                             hideHistory: hideHistory && !showHistory, cacheKey: item.id,
+                             onLink: { url in
+                                 // Avmeldingslenker gjøres i bakgrunnen i stedet for i Safari (Tor 1.12.2026)
+                                 guard Unsubscriber.isUnsubscribe(url, info: message.header) else { return false }
+                                 Task { await Unsubscriber.shared.unsubscribe(item, info: message.header, clicked: url) }
+                                 return true
+                             },
+                             height: $webHeight)
                         .frame(height: webHeight)
+                        .onAppear {
+                            if !heightRestored, let h = HTMLHeightCache.get(item.id) { webHeight = h }
+                            heightRestored = true
+                        }
                 } else {
                     let parts = Self.splitQuote(message.textBody ?? "")
                     Text(hideHistory && !showHistory ? parts.main : (message.textBody ?? ""))
@@ -524,10 +562,9 @@ private struct MessageCard: View {
 
                 HStack(spacing: 4) {
                     Spacer()
-                    Button { compose = .reply(item, message, all: false) } label: {
+                    ReplyButton(item: item, message: message, compose: $compose) {
                         Image(systemName: "arrowshape.turn.up.left").frame(width: 44, height: 44)
                     }
-                    .accessibilityLabel("Svar")
                     Button { compose = .forward(item, message) } label: {
                         Image(systemName: "arrow.right").frame(width: 44, height: 44)
                     }
@@ -892,17 +929,58 @@ private struct AttachmentRow: View {
 /// Viser HTML-e-post i full høyde inne i kortet. Lenker åpnes i Safari.
 /// I mørk modus snus fargene (som Spark): hvit bakgrunn blir kortets grå og svart tekst blir lys,
 /// mens bilder snus tilbake så de ser normale ut. E-poster som allerede er mørke, vises som de er.
+/// Siste målte høyde per e-post, så kortet åpnes i full høyde neste gang (ingen «lavt kort» som vokser)
+enum HTMLHeightCache {
+    private static let key = "brev.html.hoyde"
+    private static var memory: [String: Double] = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]
+
+    static func get(_ id: String) -> CGFloat? { memory[id].map { CGFloat($0) } }
+
+    static func set(_ id: String, _ h: CGFloat) {
+        memory[id] = Double(h)
+        if memory.count > 800 { memory = Dictionary(uniqueKeysWithValues: memory.suffix(600).map { ($0.key, $0.value) }) }
+        UserDefaults.standard.set(memory, forKey: key)
+    }
+}
+
 struct HTMLView: UIViewRepresentable {
     let html: String
     var dark: Bool = false
     var hideHistory: Bool = false
+    /// E-postens id: høyden huskes til neste gang
+    var cacheKey: String? = nil
+    /// Lenker du trykker på; svarer true når appen tar seg av lenken selv (avmelding)
+    var onLink: ((URL) -> Bool)? = nil
     @Binding var height: CGFloat
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
+    /// Kjøres i appens egen JS-verden (skript i selve e-posten er fortsatt av): sender ny høyde hver gang
+    /// e-posten endrer størrelse, også når bilder lastes sent på dårlig dekning (Tor 1.12.2026).
+    private static let observer = """
+    (function () {
+      var last = 0, queued = false;
+      function send() {
+        queued = false;
+        var h = Math.ceil(document.documentElement.scrollHeight);
+        if (Math.abs(h - last) > 1) { last = h; window.webkit.messageHandlers.brevHoyde.postMessage(h); }
+      }
+      function soon() { if (!queued) { queued = true; requestAnimationFrame(send); } }
+      if (window.ResizeObserver) { new ResizeObserver(soon).observe(document.documentElement); }
+      document.addEventListener('load', soon, true);
+      window.addEventListener('load', soon);
+      soon();
+    })();
+    """
+
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
+        let controller = WKUserContentController()
+        controller.addUserScript(WKUserScript(source: Self.observer, injectionTime: .atDocumentEnd,
+                                              forMainFrameOnly: true, in: .defaultClient))
+        controller.add(WeakScriptHandler(context.coordinator), contentWorld: .defaultClient, name: "brevHoyde")
+        config.userContentController = controller
         config.dataDetectorTypes = [.link, .phoneNumber, .address, .calendarEvent]
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 100), configuration: config)
         view.navigationDelegate = context.coordinator
@@ -956,9 +1034,22 @@ struct HTMLView: UIViewRepresentable {
         """
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var parent: HTMLView
         var loaded: String?
+        private var zoomTimer: Task<Void, Never>?
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let number = message.body as? NSNumber, let web = message.webView else { return }
+            // Ny høyde: skaler brede nyhetsbrev på nytt (bildene kan ha gjort dem bredere) og mål igjen
+            zoomTimer?.cancel()
+            zoomTimer = Task { @MainActor [weak self, weak web] in
+                try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled, let web else { return }
+                web.evaluateJavaScript(Self.script, in: nil, in: .defaultClient) { result in self?.apply(result) }
+            }
+            _ = number
+        }
 
         init(_ parent: HTMLView) { self.parent = parent }
 
@@ -1007,12 +1098,13 @@ struct HTMLView: UIViewRepresentable {
             guard case .success(let value) = result, let number = value as? NSNumber else { return }
             let h = max(40, CGFloat(truncating: number))
             if abs(h - parent.height) > 1 { parent.height = h }
+            if let key = parent.cacheKey { HTMLHeightCache.set(key, h) }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let url = action.request.url {
-                UIApplication.shared.open(url)
+                if parent.onLink?(url) != true { UIApplication.shared.open(url) }
                 decisionHandler(.cancel)
             } else {
                 decisionHandler(.allow)
@@ -1147,6 +1239,51 @@ struct FikenCard: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.green.opacity(0.4), lineWidth: 0.5)
             }
             .sensoryFeedback(.success, trigger: Fiken.sentDate(item) != nil)
+        }
+    }
+}
+
+
+/// WKUserContentController holder på håndtereren; denne hindrer at web-visningen aldri frigjøres
+final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ target: WKScriptMessageHandler) { self.target = target }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(controller, didReceive: message)
+    }
+}
+
+/// Svar-knappen: er e-posten sendt til flere, spør den om Svar eller Svar alle (Tor 1.12.2026)
+struct ReplyButton<Label: View>: View {
+    let item: MailItem
+    let message: Message?
+    @Binding var compose: ComposeContext?
+    @ViewBuilder let label: () -> Label
+    @EnvironmentObject var accounts: AccountStore
+
+    /// Andre mottakere enn avsenderen og deg selv
+    private var others: [String] {
+        let mine = Set(accounts.accounts.map { $0.email.lowercased() })
+        let sender = (item.replyAddress?.address ?? item.senderAddress).lowercased()
+        return (MailItem.all(item.info.toAddresses) + MailItem.all(item.info.ccAddresses))
+            .map { $0.address.lowercased() }
+            .filter { $0 != sender && !mine.contains($0) }
+    }
+
+    var body: some View {
+        if others.isEmpty {
+            Button { compose = .reply(item, message, all: false) } label: { label() }
+                .accessibilityLabel("Svar")
+        } else {
+            Menu {
+                Button { compose = .reply(item, message, all: true) } label: {
+                    SwiftUI.Label("Svar alle (\(others.count + 1))", systemImage: "arrowshape.turn.up.left.2")
+                }
+                Button { compose = .reply(item, message, all: false) } label: {
+                    SwiftUI.Label("Svar \(item.senderName)", systemImage: "arrowshape.turn.up.left")
+                }
+            } label: { label() }
+            .accessibilityLabel("Svar eller svar alle")
         }
     }
 }

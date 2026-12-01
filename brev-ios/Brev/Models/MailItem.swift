@@ -21,8 +21,7 @@ struct MailItem: Identifiable, Hashable, Sendable {
     var recipientName: String {
         let list = Self.all(info.toAddresses)
         guard let first = list.first else { return "(Ingen mottaker)" }
-        let name = first.name?.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) ?? ""
-        let shown = name.isEmpty ? first.address : name
+        let shown = NameBook.display(first)
         return list.count > 1 ? "\(shown) +\(list.count - 1)" : shown
     }
 
@@ -46,6 +45,7 @@ struct MailItem: Identifiable, Hashable, Sendable {
 
     var senderName: String {
         guard let s = sender else { return Self.describe(info.fromAddresses.first) ?? "Ukjent" }
+        if let own = NameBook.name(for: s.address) { return own }
         if let n = s.name?.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")), !n.isEmpty { return n }
         return s.address
     }

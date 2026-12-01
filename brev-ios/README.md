@@ -231,3 +231,10 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## Arkiver i alle kontoene (0.35)
 - Innstillinger → «Samme e-post i flere kontoer» → **Arkiver i alle kontoene** (på som standard). Arkiverer, sletter eller flytter du en e-post, arkiveres samme e-post (samme Message-ID) i innboksen til de andre kontoene også. Det gjelder også regler.
 - **Rydd opp nå**: arkiverer det i sparhell-innboksen (de nyeste 3000) som du allerede har arkivert eller slettet i Gmail. E-post som ligger i Gmail-innboksen, eller som ikke finnes i Gmail i det hele tatt, røres ikke. Kjøres av seg selv én gang første gang Brev åpnes med 0.35; status står i Innstillinger.
+
+## E-posten ferdig lastet, avmelding, navn og svar (0.36)
+- **Hele e-posten lastes ned med en gang varselet kommer** (push vekker Brev i bakgrunnen), også bildene. Bildene lagres inni e-posten på telefonen, så den ser riktig ut uten dekning. Høyden huskes, og e-posten måles på nytt hver gang noe endrer størrelse.
+- **Avmelding i bakgrunnen**: trykker du på en avmeldingslenke, åpnes ikke Safari. Brev bruker ett-trykks avmelding fra e-posten (List-Unsubscribe) når den finnes, ellers åpner den lenken usynlig og trykker bekreft-knappen. Status vises øverst i e-posten; må siden bekreftes for hånd, får du «Åpne siden».
+- **Hvor kommer navnet fra?** Trykk på «Til: …» og så på et navn: du ser navnet som står i e-posten (skrevet av avsenderen) og kan gi adressen ditt eget navn, som brukes overalt i Brev.
+- **Svar eller Svar alle**: er e-posten sendt til flere, spør Svar-knappen hvilken du vil ha.
+- **Du skriver øverst**: i svar og videresending står markøren over sitatet.

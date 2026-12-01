@@ -56,6 +56,20 @@ enum BodyDisk {
         }
     }
 
+    // MARK: E-posten med bildene lagret inni (Tor 1.12.2026: «den bør aldri se sånn ut»)
+    private static func htmlURL(_ id: String) -> URL { folder.appendingPathComponent(hash(id) + "-bilder.html") }
+
+    /// HTML-en med bildene lagt inn (data:), så e-posten ser riktig ut uten dekning
+    static func inlinedHTML(_ id: String) -> String? {
+        try? String(contentsOf: htmlURL(id), encoding: .utf8)
+    }
+
+    static func hasInlinedHTML(_ id: String) -> Bool { FileManager.default.fileExists(atPath: htmlURL(id).path) }
+
+    static func saveInlinedHTML(_ html: String, id: String) {
+        try? Data(html.utf8).write(to: htmlURL(id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
     /// Du har åpnet et vedlegg: behold e-posten (og vedleggene) på telefonen i ett år.
     static func keep(_ id: String) {
         FileManager.default.createFile(atPath: keepURL(id).path, contents: Data(),

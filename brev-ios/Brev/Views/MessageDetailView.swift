@@ -265,7 +265,9 @@ private struct MessageCard: View {
         VStack(alignment: .leading, spacing: 0) {
             header
                 .contentShape(Rectangle())
-                .onTapGesture(perform: onToggle)
+                .onTapGesture(perform: onToggle)  // overskriften har egne knapper inni, så den kan ikke være én Button
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(named: isExpanded ? "Lukk" : "Åpne", onToggle)
             if isExpanded {
                 if showDetails { details }
                 expandedBody
@@ -839,8 +841,9 @@ struct HTMLView: UIViewRepresentable {
                 self?.apply(result)
             }
             // Bilder som lastes sent kan gjøre e-posten høyere
-            for delay in [0.4, 1.2, 3.0] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
+            Task { @MainActor [weak self, weak webView] in
+                for delay in [0.4, 0.8, 1.8] {
+                    try? await Task.sleep(for: .seconds(delay))
                     webView?.evaluateJavaScript(Self.script, in: nil, in: .defaultClient) { result in
                         self?.apply(result)
                     }

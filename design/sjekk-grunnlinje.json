@@ -13,9 +13,9 @@
   },
   "brev-ios": {
     ".monospaced()": 0,
-    "ToolbarSpacer(.fixed)": 3,
+    "ToolbarSpacer(.fixed)": 1,
     "UIScreen.main": 1,
-    "asyncAfter": 5,
+    "asyncAfter": 4,
     "egen linje øverst/nederst": 0,
     "font(.system(size:))": 13,
     "onTapGesture": 6,

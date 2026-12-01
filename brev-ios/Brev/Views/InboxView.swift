@@ -6,6 +6,8 @@ struct InboxView: View {
     @EnvironmentObject var settings: SettingsStore
     @State private var compose: ComposeContext?
     @State private var showSettings = false
+    /// Bredden på lista, til søkefeltet i topplinja (i stedet for UIScreen.main, som ikke vet hvilken skjerm på Duo)
+    @State private var listeBredde: CGFloat = 0
     @State private var newFilter: SmartFilter?
     @State private var moving: MailItem?
     @State private var path: [MailItem] = []
@@ -34,6 +36,7 @@ struct InboxView: View {
                     mailList
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listeBredde = $0 }
             .navigationTitle(showCalendar ? "" : title)
             .navigationBarTitleDisplayMode(.inline)
             // Tittelen vises som meny øverst til venstre (som i Spark), ikke midt på
@@ -71,7 +74,6 @@ struct InboxView: View {
                         .tint(.primary)
                         .accessibilityLabel("Avslutt søket")
                     }
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 }
                 // Rekkefølge i sidemenyen, ovenfra: e-post/kalender, (kalendersett), innstillinger, ny.
                 // Hvite symboler på grått glass og blå «skriv ny», som Spark – lett å se i mørk modus.
@@ -87,12 +89,6 @@ struct InboxView: View {
                 if showCalendar {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     ToolbarItem(placement: .topBarTrailing) { calendarSetMenu.tint(.primary) }
-                }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                        .tint(.primary)
-                        .accessibilityLabel("Innstillinger")
                 }
                 // Minimerte utkast: én knapp per utkast i søylen, trykk for å åpne igjen (Tor 30.11.2026)
                 if !mail.minimizedDrafts.isEmpty {
@@ -465,7 +461,7 @@ struct InboxView: View {
 
     /// Plassen som er igjen til høyre for «Innboks ⌄» i topplinjen
     private var searchFieldWidth: CGFloat {
-        let screen = UIScreen.main.bounds.width
+        let screen = listeBredde > 0 ? listeBredde : 400
         let titleWidth = CGFloat(title.count) * 11 + 30
         return max(110, min(260, screen - 44 - titleWidth - 110))
     }
@@ -582,6 +578,10 @@ struct InboxView: View {
                         Text(acc.label)
                     }
                 }
+            }
+            // Innstillinger ligger her, ikke som egen knapp i søylen (Tor 30.11.2026)
+            Section {
+                Button { showSettings = true } label: { Label("Innstillinger", systemImage: "gearshape") }
             }
         } label: {
             Image(systemName: "line.3.horizontal")

@@ -1282,7 +1282,7 @@ final class MailStore: ObservableObject {
                 enqueue(removed, kind, target: target)
             } catch {
                 items.insert(removed, at: min(index, items.count))
-                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
+                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
             }
             return
         }
@@ -1297,7 +1297,7 @@ final class MailStore: ObservableObject {
                 enqueue(removed, kind, target: target)
             } catch {
                 folderItems[folder]!.insert(removed, at: min(index, folderItems[folder]!.count))
-                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
+                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
             }
             return
         }
@@ -1310,7 +1310,7 @@ final class MailStore: ObservableObject {
             } catch {
                 searchResults.append(item)
                 searchResults.sort { $0.date > $1.date }
-                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
+                if !quiet { actionError = Self.describe(error) } else { ruleErrors[item.id] = Self.describe(error) }
             }
         }
     }

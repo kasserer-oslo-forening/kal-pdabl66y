@@ -773,7 +773,7 @@ struct MessageActions: View {
                 let message = try? await mail.message(for: item)
                 compose = .forward(item, message)
             }
-        } label: { Label("Videresend", systemImage: "arrowshape.turn.up.right") }
+        } label: { Label("Videresend", systemImage: "arrow.right") }
         Divider()
         Button { Task { await mail.toggleSeen(item) } } label: {
             Label(item.isSeen ? "Merk som ulest" : "Merk som lest",

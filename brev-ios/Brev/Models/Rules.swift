@@ -110,7 +110,7 @@ enum RuleAction: String, Codable, CaseIterable, Identifiable, Sendable {
         case .archive: return "archivebox"
         case .trash: return "trash"
         case .move: return "folder"
-        case .forward: return "arrowshape.turn.up.right"
+        case .forward: return "arrow.right"
         case .silence: return "bell.slash"
         }
     }

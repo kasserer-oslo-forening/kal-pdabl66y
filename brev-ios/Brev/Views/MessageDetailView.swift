@@ -238,7 +238,7 @@ struct MessageDetailView: View {
         ToolbarItem(placement: .topBarTrailing) {
             if let item {
                 Button { makingRule = item } label: {
-                    Label("Lag regel", systemImage: "line.3.horizontal.decrease.circle")
+                    Label("Lag regel", systemImage: "line.3.horizontal.decrease.circle.fill")
                 }
             }
         }
@@ -257,7 +257,7 @@ struct MessageDetailView: View {
 
                 // Videresend som egen knapp ved siden av Svar (Tor 30.11.2026)
                 Button { compose = .forward(target, message) } label: {
-                    Label("Videresend", systemImage: "arrowshape.turn.up.right")
+                    Label("Videresend", systemImage: "arrow.right")
                 }
 
                 Menu {
@@ -380,7 +380,7 @@ private struct MessageCard: View {
                                 Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
                             }
                             Button { compose = .forward(item, message) } label: {
-                                Label("Videresend", systemImage: "arrowshape.turn.up.right")
+                                Label("Videresend", systemImage: "arrow.right")
                             }
                         } label: {
                             Image(systemName: "ellipsis")
@@ -524,7 +524,7 @@ private struct MessageCard: View {
                     }
                     .accessibilityLabel("Svar")
                     Button { compose = .forward(item, message) } label: {
-                        Image(systemName: "arrowshape.turn.up.right").frame(width: 44, height: 44)
+                        Image(systemName: "arrow.right").frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Videresend")
                 }

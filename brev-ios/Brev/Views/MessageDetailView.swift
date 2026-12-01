@@ -319,6 +319,7 @@ private struct MessageCard: View {
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var settings: SettingsStore
     @Environment(\.colorScheme) private var scheme
     @State private var showDetails = false
     @State private var showHistory = false
@@ -436,6 +437,10 @@ private struct MessageCard: View {
     private var expandedBody: some View {
         if let message {
             VStack(alignment: .leading, spacing: 10) {
+                if settings.fikenOn, Fiken.sentDate(item) != nil || Fiken.looksLikeInvoice(item) {
+                    FikenCard(item: item, files: attachments(message))
+                        .padding(.horizontal, 14)
+                }
                 if let invitation {
                     InvitationCard(invitation: invitation, onRespond: { response in
                         try await InvitationReply.send(invitation, response: response, item: item, accounts: accounts)
@@ -1060,5 +1065,67 @@ struct InvitationDateTile: View {
                 .strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+/// «Dette ser ut som en faktura · Send til Fiken» øverst i e-posten (Tor 1.12.2026)
+struct FikenCard: View {
+    let item: MailItem
+    let files: [MessagePart]
+    @EnvironmentObject var mail: MailStore
+    @State private var sending = false
+
+    private static let time: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "d. MMM 'kl.' HH:mm"; return f
+    }()
+
+    var body: some View {
+        let _ = mail.fikenSent
+        if let sent = Fiken.sentDate(item) {
+            Label("Sendt til Fiken \(Self.time.string(from: sent))", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.green)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 12)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        } else if !Fiken.isDismissed(item) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Dette ser ut som en faktura", systemImage: "doc.text")
+                    .font(.subheadline.weight(.semibold))
+                let names = files.map(\.suggestedFilename)
+                if !names.isEmpty {
+                    Text("Sendes: " + names.joined(separator: ", "))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                HStack(spacing: 8) {
+                    Button {
+                        sending = true
+                        Task {
+                            await mail.sendToFiken(item)
+                            sending = false
+                        }
+                    } label: {
+                        Label(sending ? "Sender …" : "Send til Fiken", systemImage: "arrow.right")
+                            .frame(maxWidth: .infinity, minHeight: 30)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(.green)
+                    .disabled(sending)
+                    Button("Ikke faktura") { mail.dismissFiken(item) }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                }
+            }
+            .padding(12)
+            .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.green.opacity(0.4), lineWidth: 0.5)
+            }
+            .sensoryFeedback(.success, trigger: Fiken.sentDate(item) != nil)
+        }
     }
 }

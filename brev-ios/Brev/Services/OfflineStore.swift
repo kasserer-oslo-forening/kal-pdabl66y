@@ -113,6 +113,8 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
     /// Kladden som skal slettes når e-posten er sendt
     var draftUID: UInt32?
     var draftFolder: String?
+    /// Gjøremål som hukes av når e-posten er levert (svar på en e-post med gjøremål)
+    var completesTaskID: String?
     var created = Date()
     /// Angre-fasen: sendes ikke før dette tidspunktet (lagret, så den sendes også om appen drepes)
     var sendAfter: Date?

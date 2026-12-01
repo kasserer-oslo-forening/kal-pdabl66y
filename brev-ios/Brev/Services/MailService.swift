@@ -110,6 +110,18 @@ actor MailService {
 
     // MARK: Lese
 
+    /// Gmails tråd-ID (X-GM-THRID) for e-post i innboksen, som tekst. Det er samme tall som står etter
+    /// «thread-f:» i Gmail-lenker, og det er slik gjøremål fra den daglige kjøringen peker på e-posten.
+    func gmailThreadIDs(uids: [UInt32]) async throws -> [UInt32: String] {
+        guard account.kind == .gmail || account.imapHost.lowercased().contains("gmail"), !uids.isEmpty else { return [:] }
+        return try await inInbox { server, _ in
+            let attrs = try await server.fetchGmailAttributes(for: UIDSet(uids.map { UID($0) }))
+            var result: [UInt32: String] = [:]
+            for (uid, a) in attrs { result[uid.value] = String(a.threadID) }
+            return result
+        }
+    }
+
     func fetchInbox(limit: Int = 60) async throws -> [MailItem] {
         let id = account.id
         return try await inInbox { server, selection in

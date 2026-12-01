@@ -460,6 +460,21 @@ final class MailStore: ObservableObject {
 
     // MARK: Tjenester
 
+    /// Gmail-tråd per e-post i innboksen (nøkkel: MailItem.id), til koblingen mot gjøremål
+    private(set) var gmailThreads: [String: String] = [:]
+
+    func loadGmailThreads(for items: [MailItem]) async -> [String: String] {
+        let byAccount = Dictionary(grouping: items.filter { $0.folder == "INBOX" && gmailThreads[$0.id] == nil },
+                                   by: \.accountID)
+        for (accountID, list) in byAccount {
+            guard let account = accounts.account(accountID) else { continue }
+            if let found = try? await service(for: account).gmailThreadIDs(uids: list.prefix(80).map(\.uid)) {
+                for item in list { if let thr = found[item.uid] { gmailThreads[item.id] = thr } }
+            }
+        }
+        return gmailThreads
+    }
+
     func service(for account: Account) -> MailService {
         if let existing = services[account.id], existing.account == account {
             return existing
@@ -525,6 +540,7 @@ final class MailStore: ObservableObject {
         let delay = settings.undoSendSeconds
         var entry = OutboxEntry(email, accountID: accountID, draft: context.draft)
         entry.sendAfter = delay > 0 ? Date().addingTimeInterval(Double(delay)) : nil
+        entry.completesTaskID = context.completeTaskID
         outbox.append(entry)
         OutboxEntry.saveAll(outbox)
         Task { await NotificationManager.shared.scheduleOutboxReminder(entry) }
@@ -693,6 +709,15 @@ final class MailStore: ObservableObject {
         outbox[index].delivered = true
         OutboxEntry.saveAll(outbox)
         NotificationManager.shared.cancelOutboxReminder(id)
+        // Svaret er levert: huk av gjøremålet det svarte på (Tor 1.12.2026)
+        if let taskID = outbox[index].completesTaskID {
+            Task { @MainActor in
+                if let done = try? await GjorelisteAPI.complete(taskID: taskID, done: true) {
+                    NotificationCenter.default.post(name: .brevGjoremalFullfort, object: nil,
+                                                    userInfo: ["id": done.id, "t": done.t])
+                }
+            }
+        }
         #if os(iOS)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         #endif
@@ -1102,6 +1127,47 @@ final class MailStore: ObservableObject {
     }
 
     /// Videresender én gang per e-post (husker hva som er sendt, så det ikke sendes på nytt)
+    /// Fakturaer sendt til Fiken i denne økten (for å oppdatere visningen med en gang)
+    @Published private(set) var fikenSent: Set<String> = []
+
+    /// «Send til Fiken»: videresender e-posten med vedleggene til Fiken-adressen (Tor 1.12.2026)
+    func sendToFiken(_ item: MailItem) async {
+        let target = settings.fikenAddress.trimmingCharacters(in: .whitespaces)
+        guard target.contains("@"), let account = accounts.account(item.accountID) else { return }
+        let sending = accounts.sendingAccount(for: account.id) ?? account
+        do {
+            let message = try await message(for: item)
+            let context = ComposeContext.forward(item, message)
+            let files = ComposeContext.forwardAttachments(message)
+            guard !files.isEmpty else {
+                actionError = "Fant ingen vedlegg å sende til Fiken."
+                return
+            }
+            var email = Email(
+                sender: EmailAddress(name: sending.displayName.isEmpty ? nil : sending.displayName, address: sending.email),
+                recipients: [EmailAddress(address: target)],
+                subject: context.subject,
+                textBody: context.body,
+                attachments: files
+            )
+            email.additionalHeaders = ["X-Brev-Fiken": "faktura"]
+            var entry = OutboxEntry(email, accountID: sending.id, draft: nil)
+            entry.sendAfter = nil
+            outbox.append(entry)
+            OutboxEntry.saveAll(outbox)
+            Fiken.markSent(item)
+            fikenSent.insert(Fiken.key(item))
+            await flushOutbox()
+        } catch {
+            actionError = "Fikk ikke hentet fakturaen: " + Self.describe(error)
+        }
+    }
+
+    func dismissFiken(_ item: MailItem) {
+        Fiken.dismiss(item)
+        fikenSent.insert("ikke:" + Fiken.key(item))   // tegner visningen på nytt
+    }
+
     private func forwardByRule(_ item: MailItem, to address: String) async {
         let target = address.trimmingCharacters(in: .whitespaces)
         guard target.contains("@") else { return }
@@ -1422,4 +1488,10 @@ struct ScanCache: Codable {
             old.forEach { found[$0] = nil }
         }
     }
+}
+
+
+extension Notification.Name {
+    /// Et gjøremål ble huket av fordi svaret på e-posten ble sendt (userInfo: id, t)
+    static let brevGjoremalFullfort = Notification.Name("brevGjoremalFullfort")
 }

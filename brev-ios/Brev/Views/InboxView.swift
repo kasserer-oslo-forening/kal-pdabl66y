@@ -196,6 +196,7 @@ struct InboxView: View {
             .overlay(alignment: .bottom) {
                 VStack(spacing: 8) {
                     UndoRemovalBar()
+                    TaskDoneBar()
                     UndoSendBar()
                 }
             }
@@ -346,6 +347,13 @@ struct InboxView: View {
     // MARK: Rad
 
     @ViewBuilder
+    /// Faktura: «Send til Fiken» på raden, eller «Sendt til Fiken» når den er sendt
+    private func fikenState(_ item: MailItem) -> MessageRow.FikenState {
+        _ = mail.fikenSent
+        if let sent = Fiken.sentDate(item) { return .sent(sent) }
+        return settings.fikenOn && Fiken.looksLikeInvoice(item) ? .available : .none
+    }
+
     private func messageRow(_ item: MailItem) -> some View {
         // Usynlig lenke under raden: ingen pil til høyre, som i Mail
         MessageRow(item: item, account: accounts.account(item.accountID),
@@ -354,7 +362,9 @@ struct InboxView: View {
                    snoozedUntil: mail.snoozeDate(for: item),
                    hasSuggestion: mail.suggestion(for: item.id) != nil,
                    task: tasks.task(for: item),
-                   ruleFailure: mail.ruleFailures[item.id])
+                   ruleFailure: mail.ruleFailures[item.id],
+                   fiken: fikenState(item),
+                   onFiken: { Task { await mail.sendToFiken(item) } })
             .background {
                 if mail.scope != .folder(.drafts) && !deltVisning {
                     NavigationLink(value: item) { EmptyView() }.opacity(0)
@@ -577,7 +587,7 @@ struct InboxView: View {
 
     private func refresh() async {
         await mail.refresh()
-        await tasks.refresh(for: mail.items)
+        await tasks.refresh(for: mail.items, threads: await mail.loadGmailThreads(for: mail.items))
         await tasks.autoSuggest(items: mail.items, accounts: accounts) { mail.cachedText(for: $0) }
         NotificationManager.shared.updateBadge(unread: mail.items.filter { !$0.isSeen }.count,
                                                enabled: settings.badgeUnread)
@@ -790,6 +800,9 @@ struct MessageActions: View {
         } label: {
             Label(mail.snoozeDate(for: item) == nil ? "Utsett" : "Utsatt", systemImage: "clock")
         }
+        if settings.fikenOn && Fiken.sentDate(item) == nil && item.hasAttachments {
+            Button { Task { await mail.sendToFiken(item) } } label: { Label("Send til Fiken", systemImage: "doc.text") }
+        }
         Button { moving = item } label: { Label("Flytt til …", systemImage: "folder") }
         Button { Task { await mail.archive(item) } } label: { Label("Arkiver", systemImage: "archivebox") }
         Button(role: .destructive) { Task { await mail.trash(item) } } label: { Label("Slett", systemImage: "trash") }
@@ -891,6 +904,9 @@ struct MessageRow: View {
     var task: GjorelisteAPI.LinkedTask?
     /// En regel fikk ikke arkivert/slettet/flyttet denne: rødt emne og forklaring
     var ruleFailure: String?
+    enum FikenState: Equatable { case none, available, sent(Date) }
+    var fiken: FikenState = .none
+    var onFiken: () -> Void = {}
 
     private var personName: String { showRecipient ? item.recipientName : item.senderName }
     @AppStorage(Theme.fontStyleKey) private var fontStyle = Theme.FontStyle.spark.rawValue
@@ -941,6 +957,25 @@ struct MessageRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .redacted(reason: item.preview == nil ? .placeholder : [])
+                switch fiken {
+                case .available:
+                    Button(action: onFiken) {
+                        Label("Send til Fiken", systemImage: "arrow.right")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .tint(.green)
+                    .padding(.top, 4)
+                case .sent(let date):
+                    Label("Sendt til Fiken \(DateText.list(date))", systemImage: "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.green)
+                        .padding(.top, 2)
+                case .none:
+                    EmptyView()
+                }
             }
         }
         .overlay(alignment: .leading) {
@@ -1021,6 +1056,43 @@ struct UndoRemovalBar: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: mail.undoBubble)
+    }
+}
+
+/// «Sendt · gjøremålet er huket av · Angre» når et svar huket av et gjøremål (Tor 1.12.2026)
+struct TaskDoneBar: View {
+    @EnvironmentObject var tasks: TaskStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if let bubble = tasks.doneBubble {
+                HStack(spacing: 14) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("Sendt · gjøremålet er huket av")
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 12)
+                    Button("Angre") {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        Task { await tasks.undoDone() }
+                    }
+                    .fontWeight(.semibold)
+                    .accessibilityHint("Gjør «\(bubble.title)» uferdig igjen")
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                .sensoryFeedback(.success, trigger: bubble.id)
+                .onAppear {
+                    UIAccessibility.post(notification: .announcement, argument: "Sendt. Gjøremålet \(bubble.title) er huket av. Angre er tilgjengelig.")
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy, value: tasks.doneBubble?.id)
     }
 }
 

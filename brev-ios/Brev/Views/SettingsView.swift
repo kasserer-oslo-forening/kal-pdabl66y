@@ -185,6 +185,17 @@ struct SettingsView: View {
                     Text("Eksperimentelt. Brev leser nye e-poster på telefonen og foreslår et gjøremål når noen ber deg om noe. Forslaget lagres i gjørelista som et forslag du godkjenner, endrer eller avviser. Du kan alltid lage et gjøremål selv fra en e-post (hold inne, eller menyen i e-posten).")
                 }
 
+                Section {
+                    TextField("Fiken-adressen til NLF Oslo", text: $settings.fikenAddress)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Fiken")
+                } footer: {
+                    Text("Når adressen er fylt inn, får fakturaer med PDF en knapp «Send til Fiken» i innboksen og i e-posten. Brev videresender e-posten med vedleggene til denne adressen.")
+                }
+
                 Section("Sortering") {
                     NavigationLink {
                         RulesListView()

@@ -13,6 +13,12 @@ final class TaskStore: ObservableObject {
     @Published private(set) var linked: [String: GjorelisteAPI.LinkedTask] = [:]
     /// Forslag som venter, per e-post (nøkkel: Message-ID)
     @Published private(set) var suggestions: [String: GjorelisteAPI.Suggestion] = [:]
+    /// Gjøremål per Gmail-tråd (fra den daglige kjøringen, som lagrer Gmail-lenken)
+    @Published private(set) var linkedByThread: [String: GjorelisteAPI.LinkedTask] = [:]
+    /// Gmail-tråd per e-post (nøkkel: MailItem.id)
+    private var threadOf: [String: String] = [:]
+    /// «Sendt · gjøremålet er huket av · Angre»
+    @Published var doneBubble: (id: String, title: String)?
     @Published var error: String?
 
     let settings: SettingsStore
@@ -23,6 +29,36 @@ final class TaskStore: ObservableObject {
     init(settings: SettingsStore) {
         self.settings = settings
         autoChecked = Set(UserDefaults.standard.stringArray(forKey: Self.checkedKey) ?? [])
+        NotificationCenter.default.addObserver(forName: .brevGjoremalFullfort, object: nil, queue: .main) { [weak self] note in
+            guard let id = note.userInfo?["id"] as? String, let title = note.userInfo?["t"] as? String else { return }
+            MainActor.assumeIsolated { self?.markLocal(id, done: true, title: title) }
+        }
+    }
+
+    private func markLocal(_ id: String, done: Bool, title: String? = nil) {
+        for (k, v) in linked where v.id == id { var n = v; n.done = done; linked[k] = n }
+        for (k, v) in linkedByThread where v.id == id { var n = v; n.done = done; linkedByThread[k] = n }
+        if done, let title { showDoneBubble(id: id, title: title) }
+    }
+
+    private func showDoneBubble(id: String, title: String) {
+        doneBubble = (id, title)
+        Task {
+            try? await Task.sleep(for: .seconds(5.5))
+            if doneBubble?.id == id { doneBubble = nil }
+        }
+    }
+
+    /// Angre avhukingen fra boblen
+    func undoDone() async {
+        guard let bubble = doneBubble else { return }
+        doneBubble = nil
+        do {
+            try await GjorelisteAPI.complete(taskID: bubble.id, done: false)
+            markLocal(bubble.id, done: false)
+        } catch {
+            self.error = MailStore.describe(error)
+        }
     }
 
     static func messageID(_ item: MailItem) -> String? {
@@ -30,7 +66,14 @@ final class TaskStore: ObservableObject {
     }
 
     func task(for item: MailItem) -> GjorelisteAPI.LinkedTask? {
-        Self.messageID(item).flatMap { linked[$0] }
+        if let byMid = Self.messageID(item).flatMap({ linked[$0] }) { return byMid }
+        return threadOf[item.id].flatMap { linkedByThread[$0] }
+    }
+
+    /// Åpent gjøremål som kan hukes av når du svarer på e-posten (ikke gjentakende)
+    func replyTask(for item: MailItem) -> GjorelisteAPI.LinkedTask? {
+        guard let t = task(for: item), t.isOpen, t.gjentar != true else { return nil }
+        return t
     }
 
     func suggestion(for item: MailItem) -> GjorelisteAPI.Suggestion? {
@@ -52,12 +95,24 @@ final class TaskStore: ObservableObject {
     }
 
     /// Henter koblinger og forslag for e-postene i innboksen
-    func refresh(for items: [MailItem]) async {
+    func refresh(for items: [MailItem], threads: [String: String] = [:]) async {
+        threadOf.merge(threads) { $1 }
+        let thrs = Array(Set(items.prefix(80).compactMap { threads[$0.id] }))
+        if !thrs.isEmpty, let found = try? await GjorelisteAPI.linkedTasks(gmailThreads: thrs) {
+            // Et åpent gjøremål går foran et ferdig når samme tråd har flere
+            var map: [String: GjorelisteAPI.LinkedTask] = [:]
+            for t in found {
+                guard let thr = t.thr else { continue }
+                if let have = map[thr], have.isOpen, !t.isOpen { continue }
+                map[thr] = t
+            }
+            linkedByThread.merge(map) { $1 }
+        }
         let ids = items.prefix(80).compactMap(Self.messageID)
         guard !ids.isEmpty else { return }
         do {
             let tasks = try await GjorelisteAPI.linkedTasks(messageIDs: ids)
-            linked = Dictionary(tasks.map { ($0.mid, $0) }, uniquingKeysWith: { a, _ in a })
+            linked = Dictionary(tasks.compactMap { t in t.mid.map { ($0, t) } }, uniquingKeysWith: { a, _ in a })
             let pending = try await GjorelisteAPI.suggestions(messageIDs: ids)
             suggestions = Dictionary(pending.map { ($0.message_id, $0) }, uniquingKeysWith: { a, _ in a })
         } catch {

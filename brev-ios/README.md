@@ -210,3 +210,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Trykker du på forslaget, endres betingelsene på den regelen. Handlingene beholdes. Arket heter da «Utvid regel», og lagring oppdaterer regelen du har.
 - Tar den utvidede regelen ikke lenger noe den tok før, står det en advarsel. «Lag heller en ny regel» går tilbake til en ny regel.
 - Handler e-posten om noe annet, blir det en ny regel som før.
+
+## Gjøremål hukes av når du svarer, og Send til Fiken (0.33)
+- Brev finner nå gjøremålene den daglige kjøringen lager fra e-post (via Gmail-tråden i lenken), ikke bare de som er laget i Brev. Funksjonen `brev_oppgaver_for_epost` hadde en feil som gjorde at koblingen via Message-ID aldri traff; den er rettet.
+- Svarer du på en e-post med et åpent «Svar …»-gjøremål, står det «Huk av gjøremålet når du sender» under emnet (på som standard). Når svaret er levert, hukes gjøremålet av, og boblen nederst har «Angre». Gjentakende gjøremål røres ikke.
+- **Send til Fiken:** Fyll inn NLF Oslo sin Fiken-adresse i Innstillinger → Fiken. Da får e-post med PDF og ord som faktura/KID/forfall en grønn «Send til Fiken» på raden og et kort øverst i e-posten (med «Ikke faktura»). Brev videresender e-posten med vedleggene. Etterpå står det «Sendt til Fiken» med tidspunkt. Også i menyen ved langt trykk.

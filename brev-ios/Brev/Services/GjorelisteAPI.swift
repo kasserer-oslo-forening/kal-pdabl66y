@@ -17,13 +17,26 @@ enum GjorelisteAPI {
 
     /// Et gjøremål som er knyttet til en e-post (via Message-ID)
     struct LinkedTask: Decodable, Hashable {
-        let mid: String
+        var mid: String?
         let id: String
         let t: String
-        let done: Bool?
+        var done: Bool?
         let dropped: Bool?
         let d: String?
+        /// Gmail-tråd (thread-f) gjøremålet peker på, når det er laget av den daglige kjøringen
+        var thr: String? = nil
+        /// Gjentakende gjøremål hukes ikke av fra Brev
+        var gjentar: Bool? = nil
+
+        var isOpen: Bool { done != true && dropped != true }
+        /// «Svar …»-gjøremål: hukes av når du svarer (Tor 1.12.2026)
+        var isReplyTask: Bool {
+            let title = t.lowercased().trimmingCharacters(in: .whitespaces)
+            return title.hasPrefix("svar") || title.hasPrefix("send svar") || title.contains("svare ")
+        }
     }
+
+    struct Completed: Decodable { let id: String; let t: String; let done: Bool? }
 
     /// Forslag til gjøremål som venter på godkjenning
     struct Suggestion: Decodable, Identifiable, Hashable {
@@ -70,6 +83,19 @@ enum GjorelisteAPI {
         guard !messageIDs.isEmpty else { return [] }
         return try JSONDecoder().decode([LinkedTask].self,
                                         from: try await rpc("brev_oppgaver_for_epost", ["p_mids": messageIDs]))
+    }
+
+    static func linkedTasks(gmailThreads: [String]) async throws -> [LinkedTask] {
+        guard !gmailThreads.isEmpty else { return [] }
+        return try JSONDecoder().decode([LinkedTask].self,
+                                        from: try await rpc("brev_oppgaver_for_traad", ["p_thr": gmailThreads]))
+    }
+
+    /// Huker av (eller angrer) et gjøremål. nil = ingenting ble endret (allerede gjort, gjentar seg osv.)
+    @discardableResult
+    static func complete(taskID: String, done: Bool) async throws -> Completed? {
+        let data = try await rpc("brev_fullfor_oppgave", ["p_id": taskID, "p_done": done])
+        return try? JSONDecoder().decode(Completed.self, from: data)
     }
 
     static func suggestions(messageIDs: [String]) async throws -> [Suggestion] {

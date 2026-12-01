@@ -25,6 +25,9 @@ struct ComposeContext: Identifiable {
     /// e-posten ikke var hentet ennå da du trykket Videresend.
     var forwardSource: MailItem?
     var forwardAttachmentsLoaded = false
+    /// Svar: e-posten det svares på, og gjøremålet som hukes av når svaret er sendt (Tor 1.12.2026)
+    var replyItem: MailItem?
+    var completeTaskID: String?
 
     /// Åpner en lagret kladd for videre redigering
     static func fromDraft(_ item: MailItem, _ message: Message?) -> ComposeContext {
@@ -56,6 +59,7 @@ struct ComposeContext: Identifiable {
         c.body = "\n\n" + quote(item, message)
         c.inReplyTo = item.info.messageId
         c.references = (item.info.references ?? []) + [item.info.messageId].compactMap { $0 }
+        c.replyItem = item
         return c
     }
 

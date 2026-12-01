@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ComposeView: View {
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
+    @EnvironmentObject var tasks: TaskStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var context: ComposeContext
@@ -25,6 +26,8 @@ struct ComposeView: View {
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var pickingFiles = false
     @State private var history: [(name: String, address: String)] = []
+    /// Bryteren for gjøremålet er satt (ikke sett den på igjen hvis du slo den av)
+    @State private var askedTask = false
 
     init(context: ComposeContext) {
         _context = State(initialValue: context)
@@ -95,6 +98,9 @@ struct ComposeView: View {
                             TextField("", text: $context.subject)
                                 .focused($focus, equals: .subject)
                         }
+                        if let task = context.replyItem.flatMap({ tasks.replyTask(for: $0) }) {
+                            taskRow(task)
+                        }
                     }
                     if !context.attachments.isEmpty { attachmentStrip }
                     TextEditor(text: $context.body)
@@ -106,6 +112,12 @@ struct ComposeView: View {
             }
             .background(Theme.background)
             .task {
+                // Svar på e-post med et «Svar …»-gjøremål: huk det av når svaret er sendt, på som standard
+                if let item = context.replyItem, context.completeTaskID == nil, !askedTask,
+                   let task = tasks.replyTask(for: item), task.isReplyTask {
+                    context.completeTaskID = task.id
+                }
+                askedTask = true
                 // Videresend: hent vedleggene hvis e-posten ikke var lastet ennå
                 if let source = context.forwardSource, !context.forwardAttachmentsLoaded {
                     context.forwardAttachmentsLoaded = true
@@ -351,6 +363,25 @@ struct ComposeView: View {
     }
 
     /// Lukker vinduet med en gang; e-posten sendes etter angre-tiden (Innstillinger → Angre sending)
+    /// «Huk av gjøremålet når du sender» (Tor 1.12.2026)
+    private func taskRow(_ task: GjorelisteAPI.LinkedTask) -> some View {
+        Toggle(isOn: Binding(get: { context.completeTaskID == task.id },
+                             set: { context.completeTaskID = $0 ? task.id : nil })) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Huk av gjøremålet når du sender")
+                    .font(.subheadline.weight(.semibold))
+                Text(task.t)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .tint(.green)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color(.secondarySystemBackground).opacity(0.6))
+    }
+
     private func send() {
         guard let account, let email = buildEmail(account) else { return }
         mail.queueSend(email, from: account.id, context: context)

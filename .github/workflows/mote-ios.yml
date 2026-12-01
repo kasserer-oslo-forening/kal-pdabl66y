@@ -168,7 +168,7 @@ jobs:
                   print("::warning::Kunne ikke registrere:", e.code, e.read().decode()[:500])
           PY
 
-      - name: Bygg arkiv (signeres automatisk i skyen)
+      - name: Bygg arkiv (usignert – signeres med Apples skysertifikat ved opplasting)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -190,12 +190,22 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
           [ -d "$ARCHIVE" ] && break
           echo "Forsøk $forsok feilet, prøver igjen …"
           done
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
+
+      # Usignert arkiv (2.12.2026): da trengs ikke utviklersertifikat på byggemaskinen (heller ikke på MacBooken).
+      # Ad hoc-signatur før skysigneringen ved opplasting, som i de andre appene. Appen har ingen rettigheter (entitlements).
+      - name: Ad hoc-signer arkivet før skysigneringen
+        run: |
+          APP=$(ls -d "$ARCHIVE"/Products/Applications/*.app | head -1)
+          for x in "$APP"/PlugIns/*.appex; do [ -d "$x" ] && codesign --force --sign - --generate-entitlement-der "$x"; done
+          codesign --force --sign - --generate-entitlement-der "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Identifier|Signature"
 
       - name: Last opp til TestFlight
         env:

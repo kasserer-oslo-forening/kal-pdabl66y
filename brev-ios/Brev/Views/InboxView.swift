@@ -27,8 +27,44 @@ struct InboxView: View {
     @ObservedObject private var notifications = NotificationManager.shared
     @EnvironmentObject var calendar: CalendarStore
 
+    @Environment(\.horizontalSizeClass) private var bredde
+    /// Bredden på hele vinduet, så skillet i delt visning havner ved bretten
+    @State private var vinduBredde: CGFloat = 0
+    /// Indre skjerm (Duo): lista til venstre og e-posten til høyre, som Mail på iPad (designchatten 1.12.2026).
+    /// Kalenderen bruker hele bredden.
+    private var deltVisning: Bool { bredde == .regular && !showCalendar }
+
     var body: some View {
-        NavigationStack(path: $path) {
+        Group {
+            if deltVisning {
+                NavigationSplitView {
+                    innhold
+                        .navigationSplitViewColumnWidth(vinduBredde > 0 ? vinduBredde / 2 : 334)
+                } detail: {
+                    NavigationStack {
+                        if let item = path.last {
+                            MessageDetailView(itemID: item.id, compose: $compose, path: $path)
+                                .id(item.id)
+                        } else {
+                            ContentUnavailableView("Ingen e-post valgt", systemImage: "envelope",
+                                                   description: Text("Velg en e-post i lista."))
+                        }
+                    }
+                }
+                .navigationSplitViewStyle(.balanced)
+            } else {
+                NavigationStack(path: $path) {
+                    innhold
+                        .navigationDestination(for: MailItem.self) { item in
+                            MessageDetailView(itemID: item.id, compose: $compose, path: $path)
+                        }
+                }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { vinduBredde = $0 }
+    }
+
+    private var innhold: some View {
             Group {
                 if showCalendar {
                     CalendarMonthView(newEvent: $newEvent)
@@ -45,9 +81,6 @@ struct InboxView: View {
                 if case .folder(let folder) = scope { Task { await mail.loadFolder(folder) } }
             }
             .modifier(SnoozeDialog(item: $snoozing))
-            .navigationDestination(for: MailItem.self) { item in
-                MessageDetailView(itemID: item.id, compose: $compose, path: $path)
-            }
             .toolbar {
                 if !showCalendar {
                     // ☰ = hvilke innbokser, «Innboks ⌄» = hvilken mappe
@@ -174,7 +207,6 @@ struct InboxView: View {
             } message: {
                 Text(mail.actionError ?? "")
             }
-        }
     }
 
     private var mailList: some View {
@@ -278,7 +310,8 @@ struct InboxView: View {
                 await refresh()
             }
         }
-        .animation(.smooth(duration: 0.32), value: listItems.map(\.id))
+        // Lista lukker seg rolig etter en rad som er sveipet eller arkivert bort
+        .animation(.smooth(duration: 0.38), value: listItems.map(\.id))
         .onChange(of: searchText) { _, text in
             // Lagres bare etter oppstart, så et tomt felt ved start ikke sletter forrige søk
             if didInitialRefresh { savedSearch = text.trimmingCharacters(in: .whitespaces).isEmpty ? "" : text }
@@ -322,10 +355,14 @@ struct InboxView: View {
                    hasSuggestion: mail.suggestion(for: item.id) != nil,
                    task: tasks.task(for: item))
             .background {
-                if mail.scope != .folder(.drafts) {
+                if mail.scope != .folder(.drafts) && !deltVisning {
                     NavigationLink(value: item) { EmptyView() }.opacity(0)
                 }
             }
+            // Delt visning: trykk viser e-posten til høyre
+            .simultaneousGesture(TapGesture().onEnded { path = [item] },
+                                 including: deltVisning && mail.scope != .folder(.drafts) ? .all : .subviews)
+            .accessibilityAddTraits(deltVisning && path.last?.id == item.id ? .isSelected : [])
             // Kladd åpnes i skrivevinduet (gjelder bare i Kladd-mappen)
             .simultaneousGesture(TapGesture().onEnded {
                 Task {
@@ -338,6 +375,7 @@ struct InboxView: View {
                               right: settings.swipeRightFirst,
                               // Luft til venstre for blå prikk og tekst, som Spark (Tor 30.11)
                               insets: EdgeInsets(top: 10, leading: 32, bottom: 10, trailing: 14),
+                              leaving: mail.leaving[item.id],
                               perform: { perform($0, on: item) }))
         .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeLeftFirst != .none) {
             if !settings.directSwipe {
@@ -357,7 +395,8 @@ struct InboxView: View {
             MessagePeek(item: item)
                 .environmentObject(mail)
         }
-        .listRowBackground(Theme.background)
+        .listRowBackground(deltVisning && path.last?.id == item.id
+                           ? AnyView(Theme.accent.opacity(0.18)) : AnyView(Theme.background))
         .listRowSeparator(.hidden)
     }
 

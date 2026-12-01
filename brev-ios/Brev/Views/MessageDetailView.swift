@@ -25,6 +25,7 @@ struct MessageDetailView: View {
     @State private var previewURL: URL?
     @State private var composingTask: TaskComposeRequest?
     @State private var makingRule: MailItem?
+    @State private var showingCalendar = false
 
     /// Den nyeste e-posten i samtalen (svar går til den)
     private var latest: MailItem? { thread.last ?? item }
@@ -81,12 +82,18 @@ struct MessageDetailView: View {
         .sheet(item: $makingRule) { target in
             RuleBuilderView(item: target)
         }
+        .sheet(isPresented: $showingCalendar) {
+            // Med invitasjon: måneden med møtet, og forslaget i tydelig farge (Tor 1.12.2026)
+            let invitation = threadInvitation
+            CalendarSheet(focus: invitation?.start,
+                          proposal: invitation.flatMap { $0.isCancelled ? nil : $0.proposal })
+        }
         .sheet(item: $addingEvent) { draft in
             EventEditorView(draft: draft)
         }
         .sheet(item: $moving) { target in
             FolderPicker(accountID: target.accountID) { folder in
-                act(on: target) { await mail.move(target, to: folder) }
+                act(on: target, leaving: .move) { await mail.move(target, to: folder) }
             }
         }
         .onReceive(mail.$items) { items in
@@ -143,14 +150,38 @@ struct MessageDetailView: View {
     /// Arkiver/slett/flytt, og gå så til neste e-post eller tilbake til lista (som valgt i innstillingene)
     /// Går tilbake (eller til neste) med en gang, og gjør jobben mot serveren etterpå (Tor 30.11.2026).
     /// E-posten forsvinner fra lista med en gang; uten nett legges handlingen i køen.
-    private func act(on item: MailItem, _ action: @escaping () async -> Void) {
+    private func act(on item: MailItem, leaving kind: SwipeAction? = nil, items: [MailItem]? = nil,
+                     _ action: @escaping () async -> Void) {
         let next = settings.afterAction == .next ? mail.neighbor(after: item) : nil
         if let next {
             path = [next]
+            Task { await action() }
+            return
+        } else if !path.isEmpty {
+            // Tom sti = tilbake til lista (og tom høyreside i delt visning)
+            path = []
         } else {
             dismiss()
         }
-        Task { await action() }
+        guard let kind else {
+            Task { await action() }
+            return
+        }
+        // Raden glir ut i lista (som et sveip) før den forsvinner, så du ser hvor e-posten ble av
+        let ids = (items ?? [item]).map(\.id)
+        for id in ids { mail.leaving[id] = kind }
+        Task {
+            try? await Task.sleep(for: .seconds(MailStore.leaveDelay + MailStore.leaveDuration))
+            await action()
+            for id in ids { mail.leaving[id] = nil }
+        }
+    }
+
+    /// Invitasjonen i samtalen som er åpen (til kalenderknappen)
+    private var threadInvitation: Invitation? {
+        guard let shown = mail.shownInvitation,
+              shown.itemID == item?.id || thread.contains(where: { $0.id == shown.itemID }) else { return nil }
+        return shown.invitation
     }
 
     // MARK: Verktøylinje
@@ -180,6 +211,12 @@ struct MessageDetailView: View {
                 }
             }
         }
+        // Åpne kalenderen herfra (Tor 1.12.2026)
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { showingCalendar = true } label: {
+                Label("Kalender", systemImage: "calendar")
+            }
+        }
         ToolbarItemGroup(placement: .bottomBar) {
             if let item, let target = latest {
                 Button { compose = .reply(target, message, all: false) } label: {
@@ -203,8 +240,9 @@ struct MessageDetailView: View {
                     Button {
                         // Hele samtalen arkiveres (som Spark), ikke bare e-posten du åpnet
                         let inInbox = thread.filter { $0.folder == "INBOX" }
-                        act(on: item) {
-                            for t in (inInbox.isEmpty ? [item] : inInbox) { await mail.archive(t) }
+                        let targets = inInbox.isEmpty ? [item] : inInbox
+                        act(on: item, leaving: .archive, items: targets) {
+                            for t in targets { await mail.archive(t) }
                         }
                     } label: { Image(systemName: "archivebox") }
                     .accessibilityLabel("Arkiver")
@@ -240,7 +278,7 @@ struct MessageDetailView: View {
                     Section {
                         Button { moving = item } label: { Label("Flytt til mappe", systemImage: "folder") }
                         Button(role: .destructive) {
-                            act(on: item) { await mail.trash(item) }
+                            act(on: item, leaving: .trash) { await mail.trash(item) }
                         } label: { Label("Slett", systemImage: "trash") }
                     }
                 } label: {
@@ -268,6 +306,7 @@ private struct MessageCard: View {
 
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var calendar: CalendarStore
+    @EnvironmentObject var mail: MailStore
     @Environment(\.colorScheme) private var scheme
     @State private var showDetails = false
     @State private var showHistory = false
@@ -407,6 +446,13 @@ private struct MessageCard: View {
                                                  notes: invitation.notes ?? "", sourceItemID: item.id)
                     }
                     .padding(.horizontal, 14)
+                    .onAppear { mail.shownInvitation = (item.id, invitation) }
+
+                    // Uka møtet er i, fra kalenderen din, så du ser om du er ledig (Tor 1.12.2026)
+                    if !invitation.isCancelled {
+                        InvitationWeek(invitation: invitation)
+                            .padding(.horizontal, 14)
+                    }
                 }
 
                 if let html = message.htmlBody {
@@ -623,7 +669,10 @@ private struct InvitationCard: View {
                             respond(choice)
                         } label: {
                             ZStack {
-                                Text(choice.title).opacity(sending == choice ? 0 : 1)
+                                Text(choice.title)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                    .opacity(sending == choice ? 0 : 1)
                                 if sending == choice { ProgressView() }
                             }
                             .frame(maxWidth: .infinity)

@@ -36,16 +36,13 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         self.mail = mail
     }
 
-    /// Hold inne et e-postvarsel: Arkiver og Svar (hurtigsvar), som i Spark.
+    /// Hold inne et e-postvarsel: bare Arkiver (Tor 1.12.2026: hurtigsvar fjernet).
     /// Ingen egen varselutvidelse: varselet har teksten fra start, så det endrer ikke størrelse og
     /// knappene står stille når du trykker.
     private func registerCategories() {
         let archive = UNNotificationAction(identifier: "archive", title: "Arkiver", options: [],
                                            icon: UNNotificationActionIcon(systemImageName: "archivebox"))
-        let reply = UNTextInputNotificationAction(identifier: "reply", title: "Svar", options: [],
-                                                  icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"),
-                                                  textInputButtonTitle: "Send", textInputPlaceholder: "Skriv svar")
-        let mailCategory = UNNotificationCategory(identifier: Self.mailCategory, actions: [archive, reply],
+        let mailCategory = UNNotificationCategory(identifier: Self.mailCategory, actions: [archive],
                                                   intentIdentifiers: [], options: [])
         center.setNotificationCategories([mailCategory])
     }

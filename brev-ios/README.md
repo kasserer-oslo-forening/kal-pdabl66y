@@ -188,3 +188,11 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - «Til innboks» (fra arkivet) har ingen boble.
 - En kort systemlyd spilles når e-posten faktisk er levert (ikke for videresending fra regler). Lydbryteren på telefonen styrer den.
 - Sveipene i lista finnes som VoiceOver-handlinger (sveip opp/ned på raden). Med «Reduser bevegelse» glir ikke raden ut; handlingen skjer med en gang.
+
+## Delt visning, roligere sveip og kalender i leseren (0.30)
+- Indre skjerm på Duo: lista til venstre og e-posten til høyre, skillet ved bretten. Kalenderen bruker hele bredden.
+- Sveip-bort går roligere ut (ca. 0,4 s) og gir et lite «dunk» når raden er borte.
+- Arkiverer du fra leseren, ser du raden gli ut av lista når du er tilbake.
+- Varsler: bare «Arkiver» når du holder inne.
+- Invitasjoner viser uka møtet er i, fra kalenderen din. Trykk på uka for hele kalenderen.
+- Kalenderknapp i leseren. Er det en invitasjon, åpnes måneden med møtet, og møtet står i oransje.

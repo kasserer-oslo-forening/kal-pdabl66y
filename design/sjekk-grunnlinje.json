@@ -15,7 +15,7 @@
     ".monospaced()": 0,
     "ToolbarSpacer(.fixed)": 1,
     "UIScreen.main": 1,
-    "asyncAfter": 4,
+    "asyncAfter": 3,
     "egen linje øverst/nederst": 0,
     "font(.system(size:))": 13,
     "onTapGesture": 6,

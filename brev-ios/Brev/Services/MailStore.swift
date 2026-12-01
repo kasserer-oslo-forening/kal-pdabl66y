@@ -1098,6 +1098,16 @@ final class MailStore: ObservableObject {
     @Published private(set) var undoBubble: UndoBubble?
     static let undoSeconds: Double = 5.5
 
+    /// E-post som arkiveres/slettes fra leseren: raden glir synlig ut når du er tilbake i lista (Tor 1.12.2026)
+    @Published var leaving: [String: SwipeAction] = [:]
+    /// Tid til lista er fremme igjen etter «tilbake»
+    static let leaveDelay: Double = 0.4
+    /// Tid raden bruker på å gli ut
+    static let leaveDuration: Double = 0.45
+
+    /// Invitasjonen i e-posten som er åpen, til kalenderknappen i leseren
+    @Published var shownInvitation: (itemID: String, invitation: Invitation)?
+
     private func removeWithUndo(_ item: MailItem, kind: PendingAction.Kind, target: String?) {
         var place: UndoBubble.Place?
         if let i = items.firstIndex(where: { $0.id == item.id }) {

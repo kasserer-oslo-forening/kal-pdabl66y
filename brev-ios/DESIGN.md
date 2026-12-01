@@ -19,3 +19,10 @@
 - Ved Send (øverst i søylen): «Legg ved» og «Minimer». Minimerte utkast vises som egne knapper øverst i søylen og åpnes med ett trykk.
 - Lesevisningen nederst i søylen: Svar, **Videresend**, Arkiver (eller «Til innboks» for arkivert e-post), «…».
 - Arkiver/slett/flytt: tilbake til lista med en gang, serveren tar jobben etterpå.
+
+## Vedtatt (Tor 1.12.2026, natt)
+- Sveip-bort skal være rolig og tilfredsstillende, ikke «poppe» ut: raden bruker ca. 0,4 s ut, så lukker lista seg.
+- Arkiver/slett/flytt fra leseren: tilbake til lista, og raden glir synlig ut der (fargen bak som ved sveip).
+- Varsler har bare «Arkiver» (ikke hurtigsvar).
+- Invitasjoner: uka fra kalenderen vises under invitasjonskortet, i samme stil som kalenderen. Invitasjonen vises i oransje med stiplet kant.
+- Kalenderknapp øverst i søylen i leseren. Med invitasjon åpner den måneden med møtet og viser forslaget i oransje.

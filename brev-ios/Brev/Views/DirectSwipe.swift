@@ -45,6 +45,8 @@ struct DirectSwipe: ViewModifier {
     /// Handling ved sveip mot høyre
     let right: SwipeAction
     var insets = EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
+    /// Satt når e-posten arkiveres/slettes fra leseren: raden glir ut som et sveip når lista er fremme
+    var leaving: SwipeAction? = nil
     let perform: (SwipeAction) -> Void
 
     @State private var offset: CGFloat = 0
@@ -52,11 +54,20 @@ struct DirectSwipe: ViewModifier {
     @State private var armed = false
     @State private var width: CGFloat = 390
     @State private var committed = false
+    /// Handlingen som vises bak raden mens den glir ut fra leseren
+    @State private var forced: SwipeAction?
+    @State private var removed = 0
 
     private var threshold: CGFloat { max(72, width * 0.22) }
 
-    @ViewBuilder
     func body(content: Content) -> some View {
+        rows(content)
+            .task(id: leaving) { await slideOut(leaving) }
+            .sensoryFeedback(.success, trigger: removed)
+    }
+
+    @ViewBuilder
+    private func rows(_ content: Content) -> some View {
         if enabled {
             content
                 .padding(insets)
@@ -78,11 +89,45 @@ struct DirectSwipe: ViewModifier {
                     if right != .none && right != left { Button(right.title) { perform(right) } }
                 }
         } else {
-            content.listRowInsets(insets)
+            // Uten direkte sveip: samme utgliding når e-posten arkiveres fra leseren
+            content
+                .padding(insets)
+                .background(offset == 0 ? Color.clear : Theme.background)
+                .offset(x: offset)
+                .background { indicator }
+                .clipped()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .listRowInsets(EdgeInsets())
         }
     }
 
-    private func action(for dx: CGFloat) -> SwipeAction { dx < 0 ? left : right }
+    private func action(for dx: CGFloat) -> SwipeAction {
+        if let forced { return forced }
+        return dx < 0 ? left : right
+    }
+
+    /// Fra leseren: vent til lista er fremme, og la raden gli rolig ut mot venstre med fargen bak
+    private func slideOut(_ kind: SwipeAction?) async {
+        guard let kind else {
+            if forced != nil {
+                forced = nil
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { offset = 0; armed = false }
+            }
+            return
+        }
+        try? await Task.sleep(for: .seconds(MailStore.leaveDelay))
+        guard !Task.isCancelled else { return }
+        forced = kind
+        if reduceMotion {
+            armed = true
+            return
+        }
+        withAnimation(.easeIn(duration: 0.12)) { offset = -min(threshold, width * 0.3); armed = true }
+        try? await Task.sleep(for: .seconds(0.12))
+        withAnimation(.timingCurve(0.3, 0, 0.2, 1, duration: MailStore.leaveDuration - 0.12)) {
+            offset = -(width + 40)
+        }
+    }
 
     // MARK: Gest
 
@@ -131,13 +176,15 @@ struct DirectSwipe: ViewModifier {
         if chosen.removesRow {
             committed = true
             let target = (dx < 0 ? -1 : 1) * (width + 40)
-            // Farten fra fingeren tas med, så raden glir ut i samme tempo som du slapp den
+            // Rolig nok til at du ser den gå (Tor 1.12.2026: «går for fort, føles som noe galt»):
+            // fart fra fingeren tas med, men raden bruker alltid ca. 0,4 s ut, og lista lukker seg etterpå
             let remaining = max(abs(target - dx), 1)
-            let velocity = min(abs(vx) / remaining, 12)
-            withAnimation(.interpolatingSpring(mass: 1, stiffness: 170, damping: 26, initialVelocity: velocity)) {
+            let velocity = min(abs(vx) / remaining, 2.5)
+            withAnimation(.interpolatingSpring(duration: 0.42, bounce: 0, initialVelocity: velocity)) {
                 offset = target
                 armed = true
             } completion: {
+                removed += 1
                 perform(chosen)
                 // Feilet handlingen og raden står igjen, kommer den tilbake
                 Task { @MainActor in

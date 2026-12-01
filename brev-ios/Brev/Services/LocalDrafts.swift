@@ -10,6 +10,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
     var accountID: UUID?
     var to: String
     var cc: String
+    var bcc: String?
     var subject: String
     var body: String
     var inReplyTo: String?
@@ -23,7 +24,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
     init(_ c: ComposeContext) {
         id = c.draftKey
         accountID = c.accountID
-        to = c.to; cc = c.cc; subject = c.subject; body = c.body
+        to = c.to; cc = c.cc; bcc = c.bcc; subject = c.subject; body = c.body
         inReplyTo = c.inReplyTo?.description
         references = c.references.map(\.description)
         draft = c.draft
@@ -34,7 +35,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
     var context: ComposeContext {
         var c = ComposeContext(accountID: accountID)
         c.draftKey = id
-        c.to = to; c.cc = cc; c.subject = subject; c.body = body
+        c.to = to; c.cc = cc; c.bcc = bcc ?? ""; c.subject = subject; c.body = body
         c.inReplyTo = inReplyTo.flatMap { MessageID($0) }
         c.references = references.compactMap { MessageID($0) }
         c.draft = draft
@@ -52,6 +53,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
             sender: EmailAddress(name: account.displayName.isEmpty ? nil : account.displayName, address: account.email),
             recipients: split(to).map { EmailAddress(address: $0) },
             ccRecipients: split(cc).map { EmailAddress(address: $0) },
+            bccRecipients: split(bcc ?? "").map { EmailAddress(address: $0) },
             subject: subject,
             textBody: body
         )

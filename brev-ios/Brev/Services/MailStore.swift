@@ -710,6 +710,35 @@ final class MailStore: ObservableObject {
         }
     }
 
+    /// «Send nå» i Utboks: hopp over angrefristen og ventetiden og prøv med en gang
+    func retryOutbox(_ id: UUID) {
+        if pendingSend?.entryID == id { pendingSend = nil }
+        if let index = outbox.firstIndex(where: { $0.id == id }) {
+            outbox[index].lastError = nil
+        }
+        sendNow(id)
+    }
+
+    /// «Rediger» i Utboks: ta e-posten ut av utboksen og åpne den i skrivevinduet igjen
+    func editOutbox(_ id: UUID) {
+        guard let entry = outbox.first(where: { $0.id == id }), entry.delivered != true else { return }
+        if pendingSend?.entryID == id { pendingSend = nil }
+        var c = ComposeContext(accountID: entry.accountID)
+        c.to = entry.recipients.map(\.address).joined(separator: ", ")
+        c.cc = entry.cc.map(\.address).joined(separator: ", ")
+        c.bcc = entry.bcc.map(\.address).joined(separator: ", ")
+        c.subject = entry.subject
+        c.body = entry.textBody
+        c.attachments = entry.email.attachments ?? []
+        c.insertedSignature = ""
+        c.accountResolved = true
+        if let reply = entry.headers?["In-Reply-To"] { c.inReplyTo = MessageID(reply) }
+        c.references = (entry.headers?["References"] ?? "").split(separator: " ").compactMap { MessageID(String($0)) }
+        c.completeTaskID = entry.completesTaskID
+        removeFromOutbox(id)
+        reopenCompose = c
+    }
+
     func removeFromOutbox(_ id: UUID) {
         outbox.first(where: { $0.id == id })?.removeFiles()
         outbox.removeAll { $0.id == id }

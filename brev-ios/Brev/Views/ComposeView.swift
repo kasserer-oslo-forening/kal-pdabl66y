@@ -18,11 +18,13 @@ struct ComposeView: View {
     @FocusState private var focus: Field?
     @State private var bodySelection: TextSelection?
 
-    private enum Field { case to, cc, subject, body }
+    private enum Field { case to, cc, bcc, subject, body }
     @ObservedObject private var directory = ContactDirectory.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Toppen (Til/Kopi/Fra/Emne) foldes sammen når du skriver i teksten, så du ser mer tekst
     @State private var headerOpen = false
+    /// Toppen er foldet sammen fordi du rullet i teksten eller trykket på emnet (også uten tastatur)
+    @State private var scrolledAway = false
     @State private var pickingPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var pickingFiles = false
@@ -32,7 +34,7 @@ struct ComposeView: View {
 
     init(context: ComposeContext) {
         _context = State(initialValue: context)
-        _showCc = State(initialValue: !context.cc.isEmpty)
+        _showCc = State(initialValue: !context.cc.isEmpty || !context.bcc.isEmpty)
     }
 
     private var account: Account? {
@@ -40,7 +42,7 @@ struct ComposeView: View {
     }
 
     private var canSend: Bool {
-        account != nil && !Self.addresses(context.to).isEmpty
+        account != nil && !Self.addresses(context.to + "," + context.cc + "," + context.bcc).isEmpty
     }
 
     /// Noe er skrevet (utover signaturen)
@@ -54,7 +56,7 @@ struct ComposeView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Mens du skriver i teksten foldes Til/Kopi/Fra/Emne sammen til én linje (Tor 30.11.2026)
-                let collapsed = focus == .body && !headerOpen
+                let collapsed = !headerOpen && (focus == .body || scrolledAway)
                 if collapsed {
                     collapsedHeader
                 } else {
@@ -65,7 +67,13 @@ struct ComposeView: View {
                             .autocorrectionDisabled()
                             .focused($focus, equals: .to)
                         if !showCc {
-                            Button("Kopi") { showCc = true }.font(.caption)
+                            // Kopi og blindkopi kommer fram, og du skriver rett i Kopi (Tor 1.12.2026)
+                            Button("Kopi/Bcc") {
+                                showCc = true
+                                Task { @MainActor in focus = .cc }
+                            }
+                            .font(.footnote)
+                            .frame(minHeight: 30)
                         }
                     }
                 }
@@ -73,6 +81,7 @@ struct ComposeView: View {
                 // mister det fokus, tastaturet lukkes og appen kan henge seg opp (krasj 01.12.2026).
                 let toHits = !collapsed && focus == .to ? suggestions(for: context.to) : []
                 let ccHits = !collapsed && focus == .cc ? suggestions(for: context.cc) : []
+                let bccHits = !collapsed && focus == .bcc ? suggestions(for: context.bcc) : []
                 if !toHits.isEmpty {
                     suggestionList(toHits) { context.to = $0 }
                 } else {
@@ -80,24 +89,42 @@ struct ComposeView: View {
                     if !ccHits.isEmpty {
                         suggestionList(ccHits) { context.cc = $0 }
                     } else {
+                    if !collapsed && showCc { bccField }
+                    if !bccHits.isEmpty {
+                        suggestionList(bccHits) { context.bcc = $0 }
+                    } else {
                     if !collapsed {
                         if accounts.active.count > 1 {
                             field("Fra") {
-                                Picker("Fra", selection: Binding(
-                                    get: { account?.id ?? UUID() },
-                                    set: { context.accountID = $0 })
-                                ) {
+                                // Lav linje: bare adressen, som i Spark (Tor 1.12.2026)
+                                Menu {
                                     ForEach(accounts.active) { acc in
-                                        Text(acc.email).tag(acc.id)
+                                        Button { context.accountID = acc.id } label: {
+                                            if acc.id == account?.id { Label(acc.email, systemImage: "checkmark") }
+                                            else { Text(acc.email) }
+                                        }
                                     }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text(account?.email ?? "").lineLimit(1)
+                                        Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                                    }
+                                    .foregroundStyle(.secondary)
+                                    .frame(minHeight: 30)
                                 }
-                                .labelsHidden()
                                 Spacer()
                             }
                         }
-                        field("Emne") {
-                            TextField("", text: $context.subject)
+                        // Emnet står stort, uten etikett, som i Spark (Tor 1.12.2026)
+                        VStack(spacing: 0) {
+                            TextField("Emne", text: $context.subject)
+                                .font(.title3.weight(.semibold))
                                 .focused($focus, equals: .subject)
+                                .submitLabel(.next)
+                                .onSubmit { focus = .body }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                            Divider().padding(.leading, 16)
                         }
                         if let task = context.replyItem.flatMap({ tasks.replyTask(for: $0) }) {
                             taskRow(task)
@@ -108,6 +135,19 @@ struct ComposeView: View {
                         .focused($focus, equals: .body)
                         .padding(.horizontal, 12)
                         .scrollContentBackground(.hidden)
+                        // Luft under siste linje, så du kan rulle teksten litt opp (som Spark)
+                        .contentMargins(.bottom, 260, for: .scrollContent)
+                        // Ruller du i teksten, foldes toppen sammen igjen
+                        .simultaneousGesture(DragGesture(minimumDistance: 14).onChanged { value in
+                            let open = headerOpen || !(focus == .body || scrolledAway)
+                            if open, abs(value.translation.height) > 14 {
+                                withAnimation(reduceMotion ? nil : .snappy) {
+                                    headerOpen = false
+                                    scrolledAway = true
+                                }
+                            }
+                        })
+                    }
                     }
                 }
             }
@@ -134,6 +174,18 @@ struct ComposeView: View {
             .navigationTitle(context.subject.isEmpty ? "Ny e-post" : context.subject)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Trykk på emnet øverst: åpne eller fold sammen toppen (Tor 1.12.2026)
+                ToolbarItem(placement: .principal) {
+                    Button { toggleHeader() } label: {
+                        Text(context.subject.isEmpty ? "Ny e-post" : context.subject)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .foregroundStyle(.primary)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(!headerOpen && (focus == .body || scrolledAway) ? "Viser mottakere og emne" : "Skjuler mottakere og emne")
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Avbryt") {
                         if hasContent { confirmCancel = true } else { dismiss() }
@@ -158,6 +210,16 @@ struct ComposeView: View {
                         Button("Fortsett å skrive", role: .cancel) {}
                     }
                 }
+                // Send står først, så den aldri havner i «…» når det blir trangt
+                // (innkommende samtale gjorde verktøylinjen lavere og skjøv Send ut, Tor 1.12.2026)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { send() } label: {
+                        Image(systemName: "arrow.up.circle.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canSend)
+                    .accessibilityLabel("Send")
+                }
                 // Ved Send-knappen: legg ved og minimer (Tor 30.11.2026)
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
@@ -169,14 +231,6 @@ struct ComposeView: View {
                     Button { minimize() } label: {
                         Label("Minimer", systemImage: "arrow.down.right.and.arrow.up.left")
                     }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { send() } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!canSend)
-                    .accessibilityLabel("Send")
                 }
             }
             .onAppear {
@@ -193,8 +247,11 @@ struct ComposeView: View {
                 }
             }
             .onChange(of: context.accountID) { _, _ in applySignature() }
-            .onChange(of: focus) { _, new in if new != .body { headerOpen = false } }
-            .animation(reduceMotion ? nil : .snappy, value: focus == .body && !headerOpen)
+            .onChange(of: focus) { _, new in
+                if new != .body { headerOpen = false }
+                if new != nil && new != .body { scrolledAway = false }   // du skriver i Til/Kopi/Emne
+            }
+            .animation(reduceMotion ? nil : .snappy, value: !headerOpen && (focus == .body || scrolledAway))
             .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
             .onChange(of: photoItems) { _, items in
                 guard !items.isEmpty else { return }
@@ -204,7 +261,7 @@ struct ComposeView: View {
                 if case .success(let urls) = result { addFiles(urls) }
             }
             // Lagrer kladden på telefonen 1,5 sekunder etter at du sluttet å skrive
-            .task(id: "\(context.to)|\(context.cc)|\(context.subject)|\(context.body)|\(context.accountID?.uuidString ?? "")") {
+            .task(id: "\(context.to)|\(context.cc)|\(context.bcc)|\(context.subject)|\(context.body)|\(context.accountID?.uuidString ?? "")") {
                 try? await Task.sleep(for: .seconds(1.5))
                 guard !Task.isCancelled, hasContent else { return }
                 LocalDrafts.save(LocalDraft(context))
@@ -232,6 +289,29 @@ struct ComposeView: View {
         }
     }
 
+    private var bccField: some View {
+        field("Bcc") {
+            TextField("", text: $context.bcc)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($focus, equals: .bcc)
+        }
+    }
+
+    /// Emnet øverst: åpne toppen, eller fold den sammen og skriv videre i teksten
+    private func toggleHeader() {
+        withAnimation(reduceMotion ? nil : .snappy) {
+            if !headerOpen && (focus == .body || scrolledAway) {
+                headerOpen = true
+            } else {
+                headerOpen = false
+                scrolledAway = true
+                if focus != nil { focus = .body }
+            }
+        }
+    }
+
     /// Legger utkastet til side (vises som knapp i søylen) så du kan lese andre e-poster
     private func minimize() {
         LocalDrafts.save(LocalDraft(context))
@@ -249,8 +329,9 @@ struct ComposeView: View {
                 Text(Self.addresses(context.to).first.map { "Til: \($0)" } ?? "Til: –")
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                if Self.addresses(context.to + "," + context.cc).count > 1 {
-                    Text("+\(Self.addresses(context.to + "," + context.cc).count - 1)").foregroundStyle(.secondary)
+                let everyone = Self.addresses(context.to + "," + context.cc + "," + context.bcc).count
+                if everyone > 1 {
+                    Text("+\(everyone - 1)").foregroundStyle(.secondary)
                 }
                 if !context.attachments.isEmpty {
                     Label("\(context.attachments.count)", systemImage: "paperclip")
@@ -338,12 +419,14 @@ struct ComposeView: View {
 
     private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(spacing: 0) {
+            // Lave linjer med litt mindre skrift, som i Spark (Tor 1.12.2026)
             HStack(spacing: 8) {
-                Text(label + ":").foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                Text(label + ":").foregroundStyle(.secondary).frame(width: 44, alignment: .leading)
                 content()
             }
+            .font(.subheadline)
             .padding(.horizontal, 16)
-            .padding(.vertical, 11)
+            .padding(.vertical, 7)
             Divider().padding(.leading, 16)
         }
     }
@@ -354,6 +437,7 @@ struct ComposeView: View {
                                  address: account.email),
             recipients: Self.addresses(context.to).map { EmailAddress(address: $0) },
             ccRecipients: Self.addresses(context.cc).map { EmailAddress(address: $0) },
+            bccRecipients: Self.addresses(context.bcc).map { EmailAddress(address: $0) },
             subject: context.subject,
             textBody: context.body,
             attachments: context.attachments.isEmpty ? nil : context.attachments
@@ -396,14 +480,14 @@ struct ComposeView: View {
     // MARK: Adresseforslag (som Spark)
 
     private func suggestions(for text: String) -> [ContactDirectory.Contact] {
-        let already = Set(Self.addresses(context.to + "," + context.cc).map { $0.lowercased() })
+        let already = Set(Self.addresses(context.to + "," + context.cc + "," + context.bcc).map { $0.lowercased() })
         return directory.suggestions(for: text, history: history, exclude: already)
     }
 
     private func suggestionList(_ list: [ContactDirectory.Contact], apply: @escaping (String) -> Void) -> some View {
         List(list, id: \.address) { contact in
             Button {
-                let current = focus == .cc ? context.cc : context.to
+                let current = focus == .cc ? context.cc : focus == .bcc ? context.bcc : context.to
                 apply(ContactDirectory.complete(current, with: contact))
             } label: {
                 HStack(spacing: 12) {

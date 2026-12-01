@@ -6,6 +6,7 @@ struct InboxView: View {
     @EnvironmentObject var settings: SettingsStore
     @State private var compose: ComposeContext?
     @State private var showSettings = false
+    @State private var showOutbox = false
     /// Bredden på lista, til søkefeltet i topplinja (i stedet for UIScreen.main, som ikke vet hvilken skjerm på Duo)
     @State private var listeBredde: CGFloat = 0
     @State private var newFilter: SmartFilter?
@@ -195,6 +196,9 @@ struct InboxView: View {
             .sheet(item: $compose) { context in
                 ComposeView(context: context)
             }
+            .sheet(isPresented: $showOutbox) {
+                OutboxView()
+            }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
             }
@@ -231,10 +235,10 @@ struct InboxView: View {
 
     private var mailList: some View {
         List {
-            // Utboks: e-post som venter på nett. Trykk = prøv nå, sveip = slett.
+            // Utboks: e-post som venter på nett. Trykk = åpne Utboks, sveip = slett.
             ForEach(mail.outbox.filter { $0.id != mail.pendingSend?.entryID }) { entry in
                 Button {
-                    Task { await mail.flushOutbox() }
+                    showOutbox = true
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "paperplane.circle")
@@ -245,10 +249,11 @@ struct InboxView: View {
                                 .font(.subheadline.weight(.medium))
                                 .lineLimit(1)
                             Text(entry.delivered == true ? "Kopien lagres i Sendt når nettet er tilbake"
-                                 : entry.attempts == 0 ? "Sendes så snart det er nett"
-                                 : "Sendes av seg selv når nettet er tilbake · trykk for å prøve nå")
+                                 : entry.lastError.map { "Ikke sendt: \($0)" }
+                                 ?? (entry.attempts == 0 ? "Sendes så snart det er nett"
+                                     : "Sendes av seg selv når nettet er tilbake · trykk for å se Utboks"))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(entry.lastError != nil && entry.delivered != true ? Color.red : Color.secondary)
                                 .lineLimit(1)
                         }
                     }
@@ -743,6 +748,11 @@ struct InboxView: View {
         Section {
             ForEach([SpecialFolder.drafts, .sent, .archive, .junk, .trash], id: \.self) { folder in
                 scopeButton(.folder(folder), folder.title, folder.icon)
+            }
+            // Utboks: det som venter på å bli sendt (Tor 1.12.2026)
+            Button { showOutbox = true } label: {
+                let waiting = mail.outbox.filter { $0.delivered != true }.count
+                Label(waiting > 0 ? "Utboks (\(waiting))" : "Utboks", systemImage: "tray.and.arrow.up")
             }
         }
         if !settings.filters.isEmpty {

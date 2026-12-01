@@ -248,3 +248,10 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Brev har en søkeindeks på telefonen med emne, avsender, mottakere og dato for all e-post de siste 31 dagene (innboks, arkiv, sendt og kladd; Gmail: «Alle e-poster»). Treffene derfra vises med en gang du skriver.
 - Serveren spørres når du har sluttet å skrive i et lite øyeblikk, og fyller på med eldre treff og treff i selve teksten.
 - Indeksen hentes på nytt i bakgrunnen høyst hvert 20. minutt (ved oppdatering og når du begynner å søke). Slettet e-post tas ut med en gang.
+
+## Skrivevinduet og Utboks (0.39)
+- Send står først i menyen til høyre, så den ikke forsvinner når det blir trangt (for eksempel ved innkommende samtale).
+- «Kopi/Bcc» viser Kopi og Bcc (blindkopi) og setter markøren rett i Kopi.
+- Lavere linjer for Til, Kopi, Bcc og Fra; emnet står stort.
+- Du kan rulle teksten forbi siste linje. Ruller du, foldes toppen sammen; trykk på emnet øverst for å åpne eller folde den.
+- **Utboks** i «Innboks ⌄»-menyen: alt som venter på å bli sendt, med status («Sendes om 4 s», «Venter på nett», «Ikke sendt: …», «Sendt · kopien lagres i Sendt»). Sveip eller trykk lenge for Send nå, Rediger og Slett. Raden øverst i innboksen åpner Utboks.

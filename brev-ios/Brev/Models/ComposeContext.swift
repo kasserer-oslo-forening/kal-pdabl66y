@@ -9,6 +9,8 @@ struct ComposeContext: Identifiable {
     var accountID: UUID?
     var to = ""
     var cc = ""
+    /// Blindkopi (Tor 1.12.2026)
+    var bcc = ""
     var subject = ""
     var body = ""
     var inReplyTo: MessageID?

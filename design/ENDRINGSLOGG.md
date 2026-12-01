@@ -67,3 +67,4 @@ Nyeste øverst.
 | 1.12.2026 | Almanakk | 0.8.6: hendelser med klokkeslett som går over midnatt (nattevakter) tegnes som bånd over dagene, ikke som prikk på hver dag (Tors ønske). | `git revert` på commiten |
 | 1.12.2026 | Almanakk | 0.8.7: ny hendelse åpnes med tastaturet oppe og markøren i tittelen (Tors ønske). | `git revert` på commiten |
 | 1.12.2026 | Brev | 0.37: Innstilling «Søk» (topplinjen / knapp i søylen / begge). Mens du skriver skjules «Innboks ⌄» og søkefeltet får hele linjen. «Ingen treff» vises ikke oppå søkeforslagene. | `git revert` på commiten |
+| 1.12.2026 | Brev | 0.39: Skrivevinduet: Send først i søylen, Kopi/Bcc-knapp som setter fokus, Bcc-felt, lavere Til/Kopi/Bcc/Fra med mindre skrift, stort emne uten etikett, luft under teksten, toppen foldes når du ruller, trykk på emnet øverst åpner/folder. Utboks i «Innboks ⌄»-menyen (ark med status, Send nå, Rediger, Slett). | `git revert` på commiten |

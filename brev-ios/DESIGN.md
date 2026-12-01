@@ -35,3 +35,10 @@
 - Uka under invitasjonen: måned og år tydelig, ingen ukenummer, knapp for å vise uka før og etter.
 - Ny regel som arkiverer: tilbake til innboksen med en gang, treffene skjules mens de arkiveres. Feiler noe, kommer e-posten tilbake etter et minutt med rødt emne og forklaring.
 - Regelforslag fra Claude ser på reglene du har og foreslår å utvide en av dem når e-posten er samme slags (Tor 1.12.2026).
+
+## Vedtatt (Tor 1.12.2026, sent kveld) – skrivevinduet
+- Send står først i søylen, foran «Legg ved» og «Minimer», så den aldri havner bak «…».
+- Til/Kopi/Bcc/Fra er lave linjer med litt mindre skrift (som Spark). Fra er bare adressen med ⌃⌄. Emnet står stort, uten etikett.
+- «Kopi/Bcc» i Til-linjen viser Kopi og Bcc og setter markøren i Kopi.
+- Luft under siste linje i teksten. Ruller du i teksten, foldes toppen sammen; trykk på emnet øverst åpner/folder den.
+- Utboks i «Innboks ⌄»-menyen (under mappene) med status per e-post, Send nå, Rediger og Slett.

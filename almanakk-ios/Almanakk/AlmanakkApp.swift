@@ -66,6 +66,8 @@ struct RootView: View {
                                     .accessibilityLabel("Søk")
                             }
                             ToolbarItemGroup(placement: .bottomBar) {
+                                Button { NotificationCenter.default.post(name: .almanakkIDag, object: nil) } label: { Text("I dag") }
+                                    .accessibilityLabel("Gå til i dag")
                                 Button { showSets = true } label: { Image(systemName: "square.stack.3d.up") }
                                     .accessibilityLabel("Kalendere: \(calendar.activeSetName)")
                                 Spacer()
@@ -163,4 +165,9 @@ enum GoogleAccounts {
             return ErrorText.describe(error)
         }
     }
+}
+
+extension Notification.Name {
+    /// «I dag» i søylen: måneden ruller til i dag (design-review 30.11.2026)
+    static let almanakkIDag = Notification.Name("almanakk.idag")
 }

@@ -68,6 +68,13 @@ struct CalendarMonthView: View {
             .ignoresSafeArea(.container, edges: .bottom)
         }
         .overlay(alignment: .top) { accessBanner }
+        .onReceive(NotificationCenter.default.publisher(for: .almanakkIDag)) { _ in
+            goToToday()
+            valgtDag = CalendarMath.cal.startOfDay(for: Date())
+        }
+        // Valg-haptikk når du trykker på en dag (Tor 30.11.2026)
+        .sensoryFeedback(.selection, trigger: selectedDay?.date)
+        .sensoryFeedback(.selection, trigger: valgtDag)
         .onAppear {
             if topWeek == nil { topWeek = CalendarMath.add(.weekOfYear, -1, to: CalendarMath.monday(of: Date())) }
         }

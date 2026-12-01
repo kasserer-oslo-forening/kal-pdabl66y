@@ -13,8 +13,8 @@ struct CalendarMonthView: View {
     @Binding var newEvent: EventDraft?
     @State private var openEvent: EventRef?
     @Environment(\.horizontalSizeClass) private var bredde
-    /// Dagen som vises til høyre på den indre skjermen
-    @State private var valgtDag = CalendarMath.cal.startOfDay(for: Date())
+    /// Dagen som vises til høyre på den indre skjermen (eies av RootView, så «+» i søylen bruker den)
+    @Binding var valgtDag: Date
 
     /// Mandager fra et halvt år tilbake til ett år fram
     private let weeks: [Date] = {
@@ -28,8 +28,10 @@ struct CalendarMonthView: View {
             HStack(spacing: 0) {
                 maned.frame(maxWidth: .infinity)
                 Divider()
-                DayEventsView(day: valgtDag, iPanel: true) { newEvent = EventDraft.at(valgtDag) }
-                    .frame(maxWidth: .infinity)
+                DayEventsView(day: valgtDag, iPanel: true, onOpen: { openEvent = EventRef(id: $0.id) }) {
+                    newEvent = EventDraft.at(valgtDag)
+                }
+                .frame(maxWidth: .infinity)
             }
         } else {
             maned
@@ -75,6 +77,13 @@ struct CalendarMonthView: View {
         // Valg-haptikk når du trykker på en dag (Tor 30.11.2026)
         .sensoryFeedback(.selection, trigger: selectedDay?.date)
         .sensoryFeedback(.selection, trigger: valgtDag)
+        // Brettes telefonen ut mens dagsarket er oppe, flyttes dagen over i panelet og arket lukkes
+        .onChange(of: bredde) { _, ny in
+            if ny == .regular, let dag = selectedDay {
+                valgtDag = dag.date
+                selectedDay = nil
+            }
+        }
         .onAppear {
             if topWeek == nil { topWeek = CalendarMath.add(.weekOfYear, -1, to: CalendarMath.monday(of: Date())) }
         }
@@ -515,6 +524,8 @@ struct DayEventsView: View {
     let day: Date
     /// I panelet på den indre skjermen (ikke et ark): ingen lukking ved «+»
     var iPanel = false
+    /// Panelet: åpne hendelsen (som ark) i stedet for å navigere
+    var onOpen: ((CalEvent) -> Void)? = nil
     let onNew: () -> Void
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var settings: SettingsStore
@@ -523,8 +534,41 @@ struct DayEventsView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        NavigationStack {
+        if iPanel {
+            // I panelet på den indre skjermen: ingen egen NavigationStack. En stack inne i appens stack
+            // er ikke støttet – tittelen og «+» havnet i hovedlinja over hele skjermen (1.12.2026).
             List {
+                Section {
+                    rows
+                } header: {
+                    Text(title)
+                        .font(.title3.bold())
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                }
+            }
+            .listStyle(.plain)
+        } else {
+            NavigationStack {
+                List { rows }
+                    .listStyle(.plain)
+                    .navigationTitle(title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button {
+                                dismiss()
+                                onNew()
+                            } label: { Image(systemName: "plus") }
+                            .accessibilityLabel("Ny hendelse")
+                        }
+                    }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
                 let events = calendar.events(on: day)
                 if let w = weather.weather(on: day) {
                     HStack(spacing: 8) {
@@ -540,10 +584,7 @@ struct DayEventsView: View {
                 }
                 ForEach(events) { event in
                     let cal = calendar.calendar(event.calendarKey)
-                    NavigationLink {
-                        EventDetailView(eventID: event.id)
-                    } label: {
-                    HStack(alignment: .top, spacing: 10) {
+                    let row = HStack(alignment: .top, spacing: 10) {
                         RoundedRectangle(cornerRadius: 2)
                             .fill(cal?.color ?? Theme.accent)
                             .frame(width: 4)
@@ -560,22 +601,16 @@ struct DayEventsView: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    if let onOpen {
+                        // Panelet: hendelseskortet åpnes som ark over begge halvdelene
+                        Button { onOpen(event) } label: {
+                            HStack { row; Spacer(minLength: 0) }.contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink { EventDetailView(eventID: event.id) } label: { row }
                     }
                 }
-            }
-            .listStyle(.plain)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        if !iPanel { dismiss() }
-                        onNew()
-                    } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("Ny hendelse")
-                }
-            }
-        }
     }
 
     private var title: String {

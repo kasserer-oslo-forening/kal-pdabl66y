@@ -48,6 +48,9 @@ struct RootView: View {
     @State private var newEvent: EventDraft?
     @State private var showSets = false
     @State private var showSearch = false
+    /// Dagen i panelet på den indre skjermen; «+» lager hendelsen der
+    @State private var valgtDag = CalendarMath.cal.startOfDay(for: Date())
+    @Environment(\.horizontalSizeClass) private var bredde
 
     var body: some View {
         Group {
@@ -55,7 +58,7 @@ struct RootView: View {
                 WelcomeView()
             } else {
                 NavigationStack {
-                    CalendarMonthView(newEvent: $newEvent)
+                    CalendarMonthView(newEvent: $newEvent, valgtDag: $valgtDag)
                         .navigationTitle("")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
@@ -71,7 +74,7 @@ struct RootView: View {
                                 Button { showSets = true } label: { Image(systemName: "square.stack.3d.up") }
                                     .accessibilityLabel("Kalendere: \(calendar.activeSetName)")
                                 Spacer()
-                                Button { newEvent = EventDraft.at(Date()) } label: { Image(systemName: "plus") }
+                                Button { newEvent = EventDraft.at(bredde == .regular ? valgtDag : Date()) } label: { Image(systemName: "plus") }
                                     .accessibilityLabel("Ny hendelse")
                                     .buttonStyle(.borderedProminent)
                             }

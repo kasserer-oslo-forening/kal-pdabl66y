@@ -85,12 +85,29 @@ struct InboxView: View {
                 if !showCalendar {
                     // ☰ = hvilke innbokser, «Innboks ⌄» = hvilken mappe
                     ToolbarItem(placement: .topBarLeading) { accountMenu.tint(.primary) }
-                    ToolbarItem(placement: .topBarLeading) { folderMenu }
-                        .sharedBackgroundVisibility(.hidden)
-                    // Søkefeltet står alltid i topplinjen til høyre for «Innboks» (systemets søkefelt
-                    // havner ellers i en egen rad under på iPhone)
-                    ToolbarItem(placement: .topBarLeading) { searchField }
-                        .sharedBackgroundVisibility(.hidden)
+                    // Mens du skriver får søkefeltet hele linjen (mappen står i «Innboks | Alle mapper» under)
+                    if !searchFocused {
+                        ToolbarItem(placement: .topBarLeading) { folderMenu }
+                            .sharedBackgroundVisibility(.hidden)
+                    }
+                    // Søkefeltet står i topplinjen til høyre for «Innboks» (systemets søkefelt havner ellers
+                    // i en egen rad under på iPhone). Med «Knapp i menyen» vises det bare mens du søker.
+                    if settings.searchPlacement.showsField || searchFocused || isSearchActive {
+                        ToolbarItem(placement: .topBarLeading) { searchField }
+                            .sharedBackgroundVisibility(.hidden)
+                    }
+                }
+                // Søkeknapp øverst i søylen (innstillingen «Søk», Tor 1.12.2026)
+                if !showCalendar && settings.searchPlacement.showsButton && !(isSearchActive || searchFocused) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            withAnimation(.snappy) { searchFocused = true }
+                        } label: {
+                            Image(systemName: "magnifyingglass")
+                        }
+                        .tint(.primary)
+                        .accessibilityLabel("Søk")
+                    }
                 }
                 // Avslutt søket og gå tilbake dit du kom fra (øverst i sidemenyen mens du søker)
                 if !showCalendar && (isSearchActive || searchFocused) {
@@ -333,7 +350,8 @@ struct InboxView: View {
             if !Task.isCancelled { mail.rememberSearch(searchText) }
         }
         .overlay {
-            if isSearchActive && listItems.isEmpty && !mail.isSearching {
+            // Ikke over forslagene mens du skriver
+            if isSearchActive && listItems.isEmpty && !mail.isSearching && !searchFocused {
                 ContentUnavailableView.search(text: searchText)
             } else if !isSearchActive && listItems.isEmpty {
                 if mail.isLoading || (isFolderScope && mail.loadingFolder != nil) {
@@ -518,9 +536,10 @@ struct InboxView: View {
         .frame(width: searchFieldWidth, height: 36)
     }
 
-    /// Plassen som er igjen til høyre for «Innboks ⌄» i topplinjen
+    /// Plassen som er igjen til høyre for «Innboks ⌄» i topplinjen; hele linjen mens du skriver
     private var searchFieldWidth: CGFloat {
         let screen = listeBredde > 0 ? listeBredde : 400
+        if searchFocused { return max(160, screen - 44 - 100) }
         let titleWidth = CGFloat(title.count) * 11 + 30
         return max(110, min(260, screen - 44 - titleWidth - 110))
     }
@@ -1161,6 +1180,10 @@ struct SearchTextField: UIViewRepresentable {
         if field.text != text { field.text = text }
         field.placeholder = prompt
         if !isFocused && field.isFirstResponder { field.resignFirstResponder() }
+        // Søkeknappen i søylen: feltet dukker opp og tastaturet kommer med en gang
+        if isFocused && !field.isFirstResponder {
+            Task { @MainActor in field.becomeFirstResponder() }
+        }
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {

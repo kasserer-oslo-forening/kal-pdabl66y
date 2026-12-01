@@ -238,3 +238,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Hvor kommer navnet fra?** Trykk på «Til: …» og så på et navn: du ser navnet som står i e-posten (skrevet av avsenderen) og kan gi adressen ditt eget navn, som brukes overalt i Brev.
 - **Svar eller Svar alle**: er e-posten sendt til flere, spør Svar-knappen hvilken du vil ha.
 - **Du skriver øverst**: i svar og videresending står markøren over sitatet.
+
+## Søk (0.37)
+- **Innstillinger → Søk**: søkefeltet i topplinjen, som søkeknapp øverst i menyen til høyre, eller begge deler.
+- Mens du skriver, får søkefeltet hele linjen (mappen står i «Innboks | Alle mapper» rett under).
+- «Ingen treff» legger seg ikke lenger oppå forslagene mens du skriver.

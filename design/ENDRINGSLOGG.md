@@ -66,3 +66,4 @@ Nyeste øverst.
 | 1.12.2026 | Brev | 0.36: Svar-knappen blir en meny (Svar alle / Svar) når e-posten har flere mottakere. Detaljene under «Til:» viser navnene som knapper; trykk åpner arket «Navn» (navnet i e-posten og ditt eget navn). Linje øverst i e-posten mens Brev melder deg av. Markøren står øverst i svar. | `git revert` på commiten |
 | 1.12.2026 | Almanakk | 0.8.6: hendelser med klokkeslett som går over midnatt (nattevakter) tegnes som bånd over dagene, ikke som prikk på hver dag (Tors ønske). | `git revert` på commiten |
 | 1.12.2026 | Almanakk | 0.8.7: ny hendelse åpnes med tastaturet oppe og markøren i tittelen (Tors ønske). | `git revert` på commiten |
+| 1.12.2026 | Brev | 0.37: Innstilling «Søk» (topplinjen / knapp i søylen / begge). Mens du skriver skjules «Innboks ⌄» og søkefeltet får hele linjen. «Ingen treff» vises ikke oppå søkeforslagene. | `git revert` på commiten |

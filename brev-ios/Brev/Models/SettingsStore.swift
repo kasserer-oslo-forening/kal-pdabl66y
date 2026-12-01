@@ -61,6 +61,8 @@ final class SettingsStore: ObservableObject {
     @Published var fikenAddress: String { didSet { save() } }
     /// Arkiver/slett i én konto arkiverer samme e-post i innboksen til de andre (sparhell → Gmail). På som standard.
     @Published var mirrorArchive: Bool { didSet { save() } }
+    /// Hvor søket står: i topplinjen, som knapp i søylen, eller begge (Tor 1.12.2026)
+    @Published var searchPlacement: SearchPlacement { didSet { save() } }
     var fikenOn: Bool { fikenAddress.contains("@") }
 
     func notify(for accountID: UUID) -> AccountNotify {
@@ -100,6 +102,7 @@ final class SettingsStore: ObservableObject {
         var undoSendSeconds: Int? = nil
         var fikenAddress: String? = nil
         var mirrorArchive: Bool? = nil
+        var searchPlacement: SearchPlacement? = nil
     }
 
     private let key = "brev.settings"
@@ -135,6 +138,7 @@ final class SettingsStore: ObservableObject {
         undoSendSeconds = s.undoSendSeconds ?? 5
         fikenAddress = s.fikenAddress ?? ""
         mirrorArchive = s.mirrorArchive ?? true
+        searchPlacement = s.searchPlacement ?? .title
         filters = s.filters
         loading = false
     }
@@ -163,7 +167,8 @@ final class SettingsStore: ObservableObject {
                        mailNotifications: mailNotifications, badgeUnread: badgeUnread,
                        eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes,
                        suggestTasks: suggestTasks, undoSendSeconds: undoSendSeconds,
-                       fikenAddress: fikenAddress, mirrorArchive: mirrorArchive)
+                       fikenAddress: fikenAddress, mirrorArchive: mirrorArchive,
+                       searchPlacement: searchPlacement)
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: key)
         }
@@ -183,4 +188,19 @@ struct WeatherPlace: Codable, Hashable, Sendable {
     var name: String
     var latitude: Double
     var longitude: Double
+}
+
+
+enum SearchPlacement: String, Codable, CaseIterable, Identifiable {
+    case title, button, both
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .title: "I topplinjen"
+        case .button: "Knapp i menyen"
+        case .both: "Begge deler"
+        }
+    }
+    var showsField: Bool { self != .button }
+    var showsButton: Bool { self != .title }
 }

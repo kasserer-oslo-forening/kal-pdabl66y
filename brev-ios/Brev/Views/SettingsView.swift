@@ -203,6 +203,16 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Søk", selection: $settings.searchPlacement) {
+                        ForEach(SearchPlacement.allCases) { Text($0.label).tag($0) }
+                    }
+                } header: {
+                    Text("Søk")
+                } footer: {
+                    Text("Søkefeltet i topplinjen ved siden av «Innboks», en søkeknapp øverst i menyen til høyre, eller begge deler. Mens du skriver, får søkefeltet hele linjen.")
+                }
+
+                Section {
                     Toggle("Arkiver i alle kontoene", isOn: $settings.mirrorArchive)
                     Button {
                         Task { await mail.catchUpMirrorArchive(force: true) }

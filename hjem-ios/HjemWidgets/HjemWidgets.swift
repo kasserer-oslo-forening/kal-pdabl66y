@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import Security
 
 // MARK: - Felles med widgeten (samme definisjon ligger i HjemWidgets/HjemWidgets.swift og Hjem/Store.swift – hold dem like)
 
@@ -8,20 +9,27 @@ struct HjemWidgetData: Codable, Equatable {
     var huske: [String] = []
     var beskjed: String?
     var beskjedFra: String?
-    static let gruppe = "group.no.sparhell.hjem"
-    static let nokkel = "widget"
-    /// Lagres som fil i app-gruppa med filbeskyttelse og utenfor iCloud-sikkerhetskopien, som resten av appens data.
-    static var fil: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: gruppe)?.appendingPathComponent("widget.json")
+    /// Lagres i en egen delt nøkkelring-gruppe (bare denne enheten), ikke i en app-gruppe:
+    /// appen signeres i skyen ved opplasting, og det tåler ikke app-grupper (1.12.2026).
+    static let gruppe = "58JTXHRBED.no.sparhell.hjem.widget"
+    private static var sok: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "no.sparhell.hjem.widget",
+         kSecAttrAccount as String: "widget", kSecAttrAccessGroup as String: gruppe]
     }
-    static func skriv(_ data: Data) {
-        guard var f = fil else { return }
-        try? data.write(to: f, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        var v = URLResourceValues(); v.isExcludedFromBackup = true
-        try? f.setResourceValues(v)
+    static func lesData() -> Data? {
+        var q = sok; q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var r: AnyObject?
+        return SecItemCopyMatching(q as CFDictionary, &r) == errSecSuccess ? r as? Data : nil
+    }
+    static func skriv(_ d: Data) {
+        let st = SecItemUpdate(sok as CFDictionary, [kSecValueData as String: d] as CFDictionary)
+        if st == errSecItemNotFound {
+            var q = sok; q[kSecValueData as String] = d; q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(q as CFDictionary, nil)
+        }
     }
     static func les() -> HjemWidgetData {
-        guard let f = fil, let d = try? Data(contentsOf: f),
+        guard let d = lesData(),
               let v = try? JSONDecoder().decode(HjemWidgetData.self, from: d) else { return HjemWidgetData() }
         return v
     }

@@ -88,7 +88,7 @@ struct MacComposeView: View {
         .confirmationDialog("Vil du lagre kladden?", isPresented: $confirmClose) {
             Button("Lagre kladd") {
                 if let account, let email = buildEmail(account) {
-                    let old = context.draft
+                    let old = context.serverDraft
                     let key = context.draftKey
                     LocalDrafts.save(LocalDraft(context))
                     keepLocal = true
@@ -97,7 +97,7 @@ struct MacComposeView: View {
                 finish()
             }
             Button("Slett", role: .destructive) {
-                if let old = context.draft { Task { await mail.deleteDraft(old) } }
+                if let old = context.serverDraft { Task { await mail.deleteDraft(old) } }
                 finish()
             }
             Button("Fortsett å skrive", role: .cancel) {}

@@ -12,6 +12,7 @@ Android-versjonen av Jobb (iPhone-appen ligger i `jobb-ios/`). Startet 01.12.202
 
 ## Steg
 1. ✅ Faner (Dagsverk, Tog, FIDO, TPO + Mer: SharePoint, GTPS, Lok, Sirkulærer), delt innlogging, skriptene lagt inn.
-2. Meldinger fra skriptene (neste tog, lok, vognopptak) og Innstillinger med interne adresser og innlogginger.
-3. Koder og telefonnumre, skjemaet «Lok til stamme», TPO-varsler.
-4. Widget for neste tog.
+2. ✅ Innstillinger (under Mer): interne adresser, innlogginger som huskes og fylles inn, «Slett alt». Alt lagres kryptert (Android Keystore) bare på telefonen, så hver person har sin egen «bruker».
+3. Meldinger fra skriptene (neste tog, lok, vognopptak, skifting/parkering).
+4. Koder og telefonnumre, skjemaet «Lok til stamme», TPO-varsler.
+5. Widget for neste tog.

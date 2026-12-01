@@ -9,6 +9,8 @@ struct ListSettings: Codable, Equatable {
     var vekt: [String: Double] = [:]
     /// Toppen av lista: «tavle» (A, Poengtavla, standard) eller «strekning» (B, Dagens strekning). Tor 30.11.2026.
     var topp: String = "tavle"
+    /// Første gjøremål vises stort med hele teksten («Neste»), som forslag C. Tor 1.12.2026.
+    var forste_stor: Bool = false
 
     init() {}
     // Tåler at nøkler mangler (eldre innstillinger fra appen eller nettsiden)
@@ -19,6 +21,7 @@ struct ListSettings: Codable, Equatable {
         standard = try c.decodeIfPresent([String: Int].self, forKey: .standard) ?? [:]
         vekt = try c.decodeIfPresent([String: Double].self, forKey: .vekt) ?? [:]
         topp = try c.decodeIfPresent(String.self, forKey: .topp) ?? "tavle"
+        forste_stor = try c.decodeIfPresent(Bool.self, forKey: .forste_stor) ?? false
     }
 
     static let kilder: [(key: String, name: String)] = [
@@ -116,4 +119,54 @@ extension Store {
         return ranked(settings.tody_samlet ? open : open.filter { !isChore($0) })
     }
     func choreList() -> [TaskRow] { settings.tody_samlet ? [] : ranked(openList().filter(isChore)) }
+
+    // MARK: Listene i sidepanelet på den indre skjermen (Tor 1.12.2026)
+    /// Utsatt til i morgen.
+    func tomorrowList() -> [TaskRow] {
+        let t1 = Day.add(today, 1)
+        return tasks.filter { !isHist($0) && $0.done != true && $0.dropped != true && $0.snooze == t1 }
+    }
+    /// Utsatt lenger enn til i morgen, eller med startdato fram i tid.
+    func laterList() -> [TaskRow] {
+        let t1 = Day.add(today, 1)
+        return tasks.filter { t in
+            guard !isHist(t), t.done != true, t.dropped != true, (t.deleg ?? "").isEmpty else { return false }
+            if let z = t.snooze, z > t1 { return true }
+            if t.snooze == nil, let s = t.s, s > today { return true }
+            return false
+        }.sorted { dueOf($0) < dueOf($1) }
+    }
+    /// Det du har gjort i dag, nyeste først.
+    func doneToday() -> [TaskRow] {
+        tasks.filter { t in
+            guard t.done == true, let at = t.done_at, let d = ISO8601DateFormatter.flex(at) else { return false }
+            return Day.iso(d) == today
+        }.sorted { ($0.done_at ?? "") > ($1.done_at ?? "") }
+    }
+    func projectList(_ k: String) -> [TaskRow] { ranked(openList().filter { ($0.p ?? "inn") == k && !isChore($0) }) }
+    /// Kort kildetekst og symbol til radene på den brede skjermen.
+    func kildeKort(_ t: TaskRow) -> (String, String)? {
+        switch kilde(t) {
+        case "epost": return ("E-post", "envelope")
+        case "signal", "whatsapp": return (kilde(t) == "signal" ? "Signal" : "WhatsApp", "message")
+        case "claude": return ("Claude", "sparkles")
+        case "dokument": return ("Dokument", "doc.text")
+        case "tody": return ("Tody", "house")
+        case "egen": return ("Deg", "person")
+        default: return nil
+        }
+    }
+
+}
+
+
+extension ISO8601DateFormatter {
+    /// Leser tidspunkt fra Supabase, med eller uten brøkdeler av sekunder.
+    static func flex(_ s: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: s) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: s)
+    }
 }

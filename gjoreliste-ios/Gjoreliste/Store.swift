@@ -494,7 +494,19 @@ final class Store: ObservableObject {
     func stateFields(_ t: TaskRow) -> [String: Any] {
         ["done": t.done ?? false, "done_at": nn(t.done_at), "dropped": t.dropped ?? false,
          "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next), "kl": nn(t.kl),
-         "imp": nn(t.imp), "score_juster": nn(t.score_juster)]
+         "imp": nn(t.imp), "score_juster": nn(t.score_juster), "p": nn(t.p)]
+    }
+    /// Flytter oppgaven til et annet prosjekt (dra og slipp på den indre skjermen).
+    func setProject(_ t: TaskRow, _ k: String) async {
+        guard let cur = tasks.first(where: { $0.id == t.id }), cur.p != k else { return }
+        var n = cur; n.p = k
+        await apply(n, undoText: "Flyttet til \(projects[k] ?? k).", prev: cur)
+    }
+    /// Henter en utsatt oppgave tilbake til lista nå.
+    func bringBack(_ t: TaskRow) async {
+        guard let cur = tasks.first(where: { $0.id == t.id }), cur.snooze != nil else { return }
+        var n = cur; n.snooze = nil
+        await apply(n, undoText: "Tilbake i lista.", prev: cur)
     }
     private func apply(_ n: TaskRow, undoText: String?, prev: TaskRow) async {
         guard let idx = tasks.firstIndex(where: { $0.id == n.id }) else { return }

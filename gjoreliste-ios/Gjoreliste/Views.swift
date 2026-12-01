@@ -55,31 +55,43 @@ struct LoginView: View {
     }
 }
 
+/// Listene i sidepanelet på den indre skjermen.
+enum SideList: Hashable {
+    case idag, gjoremal, husarbeid, senereIDag, imorgen, senere, gjort, prosjekt(String)
+}
+
 struct MainView: View {
     @EnvironmentObject var store: Store
-    @State private var newText = ""
-    @FocusState private var writing: Bool
     @State private var selected: TaskRow?
     @State private var extra = 0   // hvor mange flere enn toppen som vises («Vis fem til»)
     @State private var extraChores = 0
     @State private var showSettings = false
+    @State private var showNew = false
+    @State private var liste: SideList? = .idag
     @Environment(\.horizontalSizeClass) private var bredde
 
-    /// Hurtigknapp i knapperaden på siden, med dagens antall tegnet inn i ikonet.
-    @ToolbarContentBuilder
-    private func choreItem(_ c: String) -> some ToolbarContent {
-        let n = store.choreToday(c)
-        let info = Store.choreInfo[c]
-        ToolbarItem(placement: .topBarTrailing) {
-            Button { Task { await store.logChore(c) } } label: {
-                Label { Text(info?.name ?? c) } icon: { Image(systemName: info?.symbol ?? "checkmark") }
-            }
-            .badge(n)
-            .accessibilityValue("\(n) i dag")
+    var body: some View {
+        Group {
+            if bredde == .regular { wide } else { narrow }
         }
+        .tint(accent)
+        .onChange(of: store.openTaskId) { _, _ in openRequested() }
+        .onReceive(store.$tasks) { _ in openRequested() }
+        .sheet(isPresented: $showSettings) {
+            SettingsView().environmentObject(store)
+        }
+        // «Ny oppgave» nederst i søylen åpner et lite ark i stedet for et fast felt i lista (Tor 1.12.2026, forslag A)
+        .sheet(isPresented: $showNew) {
+            NewTaskSheet().environmentObject(store)
+        }
+        .overlay(alignment: .bottom) {
+            if let u = store.undoItem { UndoBanner(item: u) }
+        }
+        .animation(.spring(duration: 0.3), value: store.undoItem?.id)
     }
 
-    var body: some View {
+    // MARK: Ytre skjerm: én liste
+    private var narrow: some View {
         NavigationStack {
             List {
                 Section {
@@ -87,117 +99,226 @@ struct MainView: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
                 }
-                Section {
-                    HStack {
-                        TextField("Noe du må huske?", text: $newText)
-                            .focused($writing)
-                            .onSubmit { add() }
-                            .submitLabel(.done)
-                        Button("Legg til") { add() }
-                            .disabled(isEmpty)
-                    }
-                }
-                // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se Innstillinger).
-                let todo = store.todoList()
-                listSection(store.settings.tody_samlet ? "Gjøremål og husarbeid" : "Gjøremål", todo, extra: $extra,
-                            empty: "Alt er gjort. Ta fri.")
-                if !store.settings.tody_samlet {
-                    listSection("Husarbeid", store.choreList(), extra: $extraChores, empty: "Ikke noe husarbeid nå.")
-                }
-                let later = store.laterToday()
-                if !later.isEmpty {
-                    Section("Senere i dag") {
-                        ForEach(later) { t in
-                            Button { selected = t } label: {
-                                LabeledContent(t.t, value: t.kl ?? "")
-                            }
-                            .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                if let e = store.error {
-                    Section { Text(e).foregroundStyle(.red).font(.footnote) }
-                }
-                if let a = store.account {
-                    Section {
-                        Button { showSettings = true } label: {
-                            Label("Innlogget som \(a)", systemImage: "person.crop.circle")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                todaySections(bred: false)
             }
             .refreshable { await store.load() }
-            .task {
-                // Oppgaver med klokkeslett dukker opp når tiden er inne.
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(30))
-                    store.tick()
-                }
-            }
-            .toolbar {
-                // Bare mens du skriver: linjen over tastaturet.
-                ToolbarItemGroup(placement: .keyboard) {
-                    Button { add(.done) } label: { Label("Gjort med en gang", systemImage: "checkmark.circle") }
-                        .labelStyle(.titleAndIcon)
-                        .disabled(isEmpty)
-                    Spacer()
-                    Button { add(.next) } label: { Label("Neste", systemImage: "plus") }
-                        .labelStyle(.titleAndIcon)
-                        .disabled(isEmpty)
-                }
-            }
-            .toolbar {
-                // Vanlige ikonknapper havner i knapperaden på siden. Tallet for i dag tegnes inn i ikonet.
-                ForEach(Chains.groups, id: \.id) { g in
-                    ToolbarItem(placement: .topBarTrailing) { ChainToolbarButton(group: g) }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Label("Innstillinger og historikk", systemImage: "ellipsis.circle")
-                    }
-                }
-                // «Ny oppgave» uthevet nederst i søylen, der tommelen hviler (Tor 30.11.2026)
-                ToolbarItemGroup(placement: .bottomBar) {
-                    Spacer()
-                    Button { writing = true } label: { Label("Ny oppgave", systemImage: "plus") }
-                        .buttonStyle(.glassProminent)
-                        .accessibilityLabel("Ny oppgave")
-                }
-            }
-            .onChange(of: store.openTaskId) { _, _ in openRequested() }
-            .onReceive(store.$tasks) { _ in openRequested() }
-            .sheet(isPresented: $showSettings) {
-                SettingsView().environmentObject(store)
-            }
-            // Smal skjerm: oppgaven i et ark. Indre skjerm (bred): i et panel til høyre, som Påminnelser
-            .sheet(item: Binding(get: { bredde == .regular ? nil : selected }, set: { selected = $0 })) { t in
+            .task { await ticker() }
+            .toolbar { mainToolbar }
+            .sheet(item: $selected) { t in
                 DetailView(taskId: t.id).environmentObject(store)
             }
-            .inspector(isPresented: Binding(get: { bredde == .regular && selected != nil }, set: { if !$0 { selected = nil } })) {
-                if let t = selected {
-                    DetailView(taskId: t.id, iPanel: true).environmentObject(store).id(t.id)
-                        .inspectorColumnWidth(min: 300, ideal: 360, max: 440)
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if let u = store.undoItem { UndoBanner(item: u) }
-            }
-            .animation(.spring(duration: 0.3), value: store.undoItem?.id)
         }
-        .tint(accent)
     }
 
-    /// Viser de øverste (antall i innstillingene) og «Vis 5 til» for resten.
+    // MARK: Indre skjerm: lister | oppgaver | oppgaven, som Påminnelser (Tor 1.12.2026)
+    private var wide: some View {
+        NavigationSplitView {
+            List(selection: $liste) {
+                Section {
+                    HeroView()
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
+                        .selectionDisabled()
+                }
+                Section("Lister") {
+                    sideRow(.idag, "I dag", "sun.max", store.todoList().count + store.choreList().count)
+                    sideRow(.gjoremal, "Gjøremål", "checklist", store.todoList().filter { !store.isChore($0) }.count)
+                    sideRow(.husarbeid, "Husarbeid", "house", store.openList().filter(store.isChore).count)
+                    let later = store.laterToday().count
+                    if later > 0 { sideRow(.senereIDag, "Senere i dag", "clock", later) }
+                    sideRow(.imorgen, "I morgen", "sunrise", store.tomorrowList().count)
+                    sideRow(.senere, "Senere", "calendar", store.laterList().count)
+                    sideRow(.gjort, "Gjort i dag", "checkmark.circle", store.doneToday().count)
+                }
+                let prosjekter = store.projects.keys.sorted { (store.projects[$0] ?? $0) < (store.projects[$1] ?? $1) }
+                    .map { ($0, store.projectList($0).count) }.filter { $0.1 > 0 }
+                if !prosjekter.isEmpty {
+                    Section("Prosjekter") {
+                        ForEach(prosjekter, id: \.0) { k, n in
+                            sideRow(.prosjekt(k), store.projects[k] ?? k, "folder", n)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Gjøreliste")
+            .navigationSplitViewColumnWidth(min: 240, ideal: 290, max: 340)
+        } content: {
+            List {
+                content(for: liste ?? .idag)
+            }
+            .navigationTitle(title(for: liste ?? .idag))
+            .refreshable { await store.load() }
+            .task { await ticker() }
+            .toolbar { mainToolbar }
+            .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 480)
+        } detail: {
+            if let t = selected {
+                DetailView(taskId: t.id, iPanel: true).environmentObject(store).id(t.id)
+            } else {
+                ContentUnavailableView("Velg en oppgave", systemImage: "checklist",
+                                       description: Text("Trykk på en oppgave for å se den her. Dra oppgaver til listene til venstre for å flytte dem."))
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    /// En liste i sidepanelet. Du kan slippe oppgaver på den for å flytte dem.
+    private func sideRow(_ l: SideList, _ navn: String, _ symbol: String, _ n: Int) -> some View {
+        NavigationLink(value: l) {
+            Label(navn, systemImage: symbol)
+                .badge(n)
+        }
+        .dropDestination(for: String.self) { ids, _ in
+            let ts = ids.compactMap { id in store.tasks.first { $0.id == id } }
+            guard !ts.isEmpty else { return false }
+            Task { for t in ts { await flytt(t, til: l) } }
+            return true
+        }
+    }
+
+    private func flytt(_ t: TaskRow, til l: SideList) async {
+        switch l {
+        case .idag, .gjoremal: await store.bringBack(t)
+        case .imorgen: await store.snooze(t, to: Day.add(store.today, 1))
+        case .senere: await store.snooze(t, to: Day.nextMonday(store.today))
+        case .gjort: await store.complete(t)
+        case .prosjekt(let k): await store.setProject(t, k)
+        case .husarbeid, .senereIDag: break
+        }
+    }
+
+    private func title(for l: SideList) -> String {
+        switch l {
+        case .idag: return "I dag"
+        case .gjoremal: return "Gjøremål"
+        case .husarbeid: return "Husarbeid"
+        case .senereIDag: return "Senere i dag"
+        case .imorgen: return "I morgen"
+        case .senere: return "Senere"
+        case .gjort: return "Gjort i dag"
+        case .prosjekt(let k): return store.projects[k] ?? k
+        }
+    }
+
     @ViewBuilder
-    private func listSection(_ title: String, _ list: [TaskRow], extra: Binding<Int>, empty: String) -> some View {
-        let n = min(list.count, max(1, store.settings.antall))
+    private func content(for l: SideList) -> some View {
+        switch l {
+        case .idag:
+            todaySections(bred: true)
+        case .gjoremal:
+            rows(store.todoList().filter { !store.isChore($0) }, leadFirst: store.settings.forste_stor, empty: "Alt er gjort. Ta fri.")
+        case .husarbeid:
+            rows(store.ranked(store.openList().filter(store.isChore)), empty: "Ikke noe husarbeid nå.")
+        case .senereIDag:
+            rows(store.laterToday(), empty: "Ingenting senere i dag.")
+        case .imorgen:
+            rows(store.tomorrowList(), empty: "Ingenting utsatt til i morgen.")
+        case .senere:
+            rows(store.laterList(), empty: "Ingenting utsatt lenger.")
+        case .gjort:
+            let done = store.doneToday()
+            Section {
+                if done.isEmpty {
+                    Text("Ingenting gjort ennå i dag. Den første gir poeng.").foregroundStyle(.secondary)
+                }
+                ForEach(done) { t in
+                    Button { selected = t } label: {
+                        Label { Text(t.t) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(accent) }
+                    }
+                    .foregroundStyle(.primary)
+                }
+            } footer: {
+                if !done.isEmpty { Text("\(done.count) gjort i dag. Godt jobbet.") }
+            }
+        case .prosjekt(let k):
+            rows(store.projectList(k), empty: "Ingen åpne oppgaver i prosjektet.")
+        }
+    }
+
+    @ViewBuilder
+    private func rows(_ list: [TaskRow], leadFirst: Bool = false, empty: String) -> some View {
+        Section {
+            if list.isEmpty { Text(empty).foregroundStyle(.secondary) }
+            ForEach(list) { t in
+                TaskRowView(task: t, lead: leadFirst && t.id == list.first?.id, bred: true) { selected = t }
+            }
+        }
+        .animation(.spring(duration: 0.45), value: list.map(\.id))
+    }
+
+    /// Gjøremål og husarbeid (og senere i dag), brukt på den ytre skjermen og under «I dag» på den indre.
+    @ViewBuilder
+    private func todaySections(bred: Bool) -> some View {
+        // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se Innstillinger).
+        let todo = store.todoList()
+        listSection(store.settings.tody_samlet ? "Gjøremål og husarbeid" : "Gjøremål", todo, extra: $extra,
+                    empty: "Alt er gjort. Ta fri.", leadFirst: store.settings.forste_stor, bred: bred)
+        if !store.settings.tody_samlet {
+            listSection("Husarbeid", store.choreList(), extra: $extraChores, empty: "Ikke noe husarbeid nå.", bred: bred)
+        }
+        let later = store.laterToday()
+        if !later.isEmpty {
+            Section("Senere i dag") {
+                ForEach(later) { t in
+                    Button { selected = t } label: {
+                        LabeledContent(t.t, value: t.kl ?? "")
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            }
+        }
+        if let e = store.error {
+            Section { Text(e).foregroundStyle(.red).font(.footnote) }
+        }
+        if let a = store.account {
+            Section {
+                Button { showSettings = true } label: {
+                    Label("Innlogget som \(a)", systemImage: "person.crop.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var mainToolbar: some ToolbarContent {
+        // Vanlige ikonknapper havner i knapperaden på siden. Tallet for i dag tegnes inn i ikonet.
+        ForEach(Chains.groups, id: \.id) { g in
+            ToolbarItem(placement: .topBarTrailing) { ChainToolbarButton(group: g) }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { showSettings = true } label: {
+                Label("Innstillinger og historikk", systemImage: "ellipsis.circle")
+            }
+        }
+        // «Ny oppgave» uthevet nederst i søylen, der tommelen hviler (Tor 30.11.2026)
+        ToolbarItemGroup(placement: .bottomBar) {
+            Spacer()
+            Button { showNew = true } label: { Label("Ny oppgave", systemImage: "plus") }
+                .buttonStyle(.glassProminent)
+                .accessibilityLabel("Ny oppgave")
+        }
+    }
+
+    /// Oppgaver med klokkeslett dukker opp når tiden er inne.
+    private func ticker() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(30))
+            store.tick()
+        }
+    }
+
+    /// Viser de øverste (antall i innstillingene) og «Vis 5 til» for resten. Den brede skjermen viser 5 flere.
+    @ViewBuilder
+    private func listSection(_ title: String, _ list: [TaskRow], extra: Binding<Int>, empty: String,
+                             leadFirst: Bool = false, bred: Bool = false) -> some View {
+        let n = min(list.count, max(1, store.settings.antall) + (bred ? 5 : 0))
         let shown = min(extra.wrappedValue, list.count - n)
         let left = list.count - n - shown
         Section {
             if list.isEmpty { Text(empty).foregroundStyle(.secondary) }
             ForEach(Array(list.prefix(n + shown))) { t in
-                TaskRowView(task: t, lead: false) { selected = t }
+                TaskRowView(task: t, lead: leadFirst && t.id == list.first?.id, bred: bred) { selected = t }
             }
             if left > 0 {
                 Button {
@@ -226,19 +347,54 @@ struct MainView: View {
         selected = t
         store.openTaskId = nil
     }
+}
 
-    private enum AddMode { case close, next, done }
-    private var isEmpty: Bool { newText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+/// Lite ark for ny oppgave. Retur legger til og lukker; «Neste» lar deg skrive en til; «Gjort med en gang» huker av.
+struct NewTaskSheet: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @FocusState private var fokus: Bool
+    private var tom: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    /// Standard: legg til og lukk tastaturet. «Neste» lar tastaturet stå åpent, «Gjort» huker av med en gang.
-    private func add(_ mode: AddMode = .close) {
-        let v = newText.trimmingCharacters(in: .whitespacesAndNewlines)
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Noe du må huske?", text: $text)
+                    .focused($fokus)
+                    .submitLabel(.done)
+                    .onSubmit { legg(.lukk) }
+            }
+            .navigationTitle("Ny oppgave")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Legg til") { legg(.lukk) }.disabled(tom) }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Button { legg(.gjort) } label: { Label("Gjort med en gang", systemImage: "checkmark.circle") }
+                        .labelStyle(.titleAndIcon)
+                        .disabled(tom)
+                    Spacer()
+                    Button { legg(.neste) } label: { Label("Neste", systemImage: "plus") }
+                        .labelStyle(.titleAndIcon)
+                        .disabled(tom)
+                }
+            }
+            .onAppear { fokus = true }
+        }
+        .presentationDetents([.height(220), .medium])
+        .presentationDragIndicator(.visible)
+    }
+
+    private enum Modus { case lukk, neste, gjort }
+    private func legg(_ m: Modus) {
+        let v = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !v.isEmpty else { return }
-        newText = ""
-        switch mode {
-        case .close: writing = false; Task { await store.add(v) }
-        case .next: writing = true; Task { await store.add(v) }
-        case .done: writing = false; Task { await store.addDone(v) }
+        text = ""
+        switch m {
+        case .lukk: Task { await store.add(v) }; dismiss()
+        case .neste: Task { await store.add(v) }; fokus = true
+        case .gjort: Task { await store.addDone(v) }; dismiss()
         }
     }
 }
@@ -491,6 +647,7 @@ struct TaskRowView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: TaskRow
     let lead: Bool
+    var bred: Bool = false
     let open: () -> Void
     @State private var huket = false
 
@@ -521,11 +678,26 @@ struct TaskRowView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 if lead {
-                    Text("START HER").font(.caption2.bold().monospaced()).foregroundStyle(accent)
+                    Text("Neste").font(.caption.bold()).textCase(.uppercase).foregroundStyle(accent)
                 }
+                // Kompakt (forslag A, Tor 1.12.2026): litt mindre skrift og maks to linjer. Den store første viser alt.
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(task.t).font(lead ? .headline : .body)
+                    Text(task.t)
+                        .font(lead ? .headline : .subheadline)
+                        .lineLimit(lead ? nil : 2)
                     Spacer(minLength: 0)
+                }
+                // Indre skjerm: kilde og frist på samme linje
+                if bred, store.kildeKort(task) != nil || task.frist != nil {
+                    HStack(spacing: 10) {
+                        if let k = store.kildeKort(task) { Label(k.0, systemImage: k.1) }
+                        if let f = task.frist {
+                            Label("Frist " + Day.label(f, today: store.today).lowercased(), systemImage: "calendar")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .labelStyle(TettLabel())
                 }
                 if task.star == 1 {
                     Label("viktig", systemImage: "star.fill").font(.caption).foregroundStyle(.orange)
@@ -536,6 +708,7 @@ struct TaskRowView: View {
             Spacer(minLength: 0)
             ImportanceMenu(task: task)
         }
+        .modifier(DraIndreSkjerm(on: bred, id: task.id))
         // Langt trykk: de samme handlingene som sveipene, og viktighet (design-review 1.12.2026)
         .contextMenu {
             Button { Task { await store.complete(task) } } label: { Label("Gjort", systemImage: "checkmark.circle") }
@@ -980,12 +1153,13 @@ struct ListSettingsSections: View {
                 Text("Poengtavla").tag("tavle")
                 Text("Dagens strekning").tag("strekning")
             }
+            Toggle("Første oppgave stor", isOn: bind(\.forste_stor))
             Toggle("Husarbeid i samme liste", isOn: bind(\.tody_samlet))
             Stepper("Vis \(store.settings.antall) om gangen", value: bind(\.antall), in: 3...15)
         } header: {
             Text("Lista")
         } footer: {
-            Text("Toppen: Poengtavla viser det store tallet med fremdrift og rekorder. Dagens strekning viser et tog som kjører mot dagsmålet. Husarbeid av: gjøremål og husarbeid (Tody) vises i hver sin liste.")
+            Text("Toppen: Poengtavla viser det store tallet med fremdrift og rekorder. Dagens strekning viser et tog som kjører mot dagsmålet. Første oppgave stor: den viktigste står øverst med hele teksten. Husarbeid av: gjøremål og husarbeid (Tody) vises i hver sin liste.")
         }
         Section {
             ForEach(ListSettings.kilder, id: \.key) { k in
@@ -1251,5 +1425,14 @@ struct ChainToolbarButton: View {
             .environmentObject(store)
             .presentationCompactAdaptation(.popover)
         }
+    }
+}
+
+/// Dra oppgaver til listene i sidepanelet – bare på den indre skjermen, så langt trykk på den ytre er som før.
+private struct DraIndreSkjerm: ViewModifier {
+    let on: Bool
+    let id: String
+    func body(content: Content) -> some View {
+        if on { content.draggable(id) } else { content }
     }
 }

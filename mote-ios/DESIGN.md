@@ -1,0 +1,19 @@
+# Design – Møter
+
+> Les først `design/IOS-DESIGNREGLER.md` (felles for alle iOS-appene) og designreglene i `CLAUDE.md`. Denne fila har beslutninger bare for denne appen. Endre ikke noe som står her uten at Tor har bedt om det. Før endringer i `design/ENDRINGSLOGG.md`.
+
+**Farge:** indigo (`AccentColor`, #4F46E5 lys / #7E7AFF mørk). Ingen andre apper bruker indigo.
+
+## Bestilt av Tor 1.12.2026 – bygget 1.12.2026 (0.1)
+Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobilen og hjelper ham å ta stilling på forhånd.
+
+- **Faner** (`TabView`, `.sidebarAdaptable`): Møter · Ta stilling · Spør · Søk (`Tab(role: .search)`). Maks 4 + søk.
+- **Møter:** `NavigationSplitView` – møtelista til venstre (kommende øverst, tidligere gruppert per måned), møtet til høyre på den indre skjermen. «Nytt møte» er lag-ny-knappen nederst i søylen (prominent). Filter per organ og «Logg ut» i menyen øverst.
+- **Møtet:** tid/sted, «Ta stilling: X av Y gjenstår», varsel om nye/endrede saker, sammendrag, saksliste, mine notater, dokumenter. «Spør Claude» og «Legg til dokument» nederst i søylen. «Mer»-menyen øverst: lag sammendrag på nytt, ferdig forberedt, åpne kilden.
+- **Sakslista:** sveip fra venstre = For (fullt sveip), fra høyre = Mot / Usikker. Langt trykk gir alle standpunkt + merk lest/ulest. Ikon viser standpunkt; stiplet sirkel = ikke tatt stilling. Merker «Ny», «Endret», «Trukket» til saken er lest.
+- **Saken:** «Nytt siden sist» øverst (endringer fra tilleggspapirer), «Kort fortalt» (KI), forslag til vedtak, vedtak, mitt standpunkt (meny) + «Hjelp meg ta stilling», mine notater, saksframstillingen (avkortet med «Les hele saken»), dokumenter til saken. «Spør om saken» nederst i søylen.
+- **Notater** lagres av seg selv (etter 1 sekund), ingen lagre-knapp – trykk rett i feltet.
+- **Originaldokumenter** åpnes i Kvikkvisning (lagret fil) eller i nettleseren (Gmail/Drive for historikken).
+- **Import:** «Del» → «Møter» fra Mail/Filer åpner et ark der Tor velger møtet eller lar Claude finne det.
+- **Sletting av dokument:** sveip → angre-boble nederst i 6 sekunder.
+- **Ikon:** to ark med linjer og en grønn hake på indigo.

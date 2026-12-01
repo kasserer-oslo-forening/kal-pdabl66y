@@ -70,3 +70,6 @@ Nyeste øverst.
 | 1.12.2026 | Brev | 0.39: Skrivevinduet: Send først i søylen, Kopi/Bcc-knapp som setter fokus, Bcc-felt, lavere Til/Kopi/Bcc/Fra med mindre skrift, stort emne uten etikett, luft under teksten, toppen foldes når du ruller, trykk på emnet øverst åpner/folder. Utboks i «Innboks ⌄»-menyen (ark med status, Send nå, Rediger, Slett). | `git revert` på commiten |
 | 1.12.2026 | Gjøreliste | Arket «Ny oppgave» lukkes i én bevegelse når du trykker Retur (tastaturet slippes ikke først, så arket faller ikke til en mellomstilling). Bare én høyde på arket. | `git revert` på commiten |
 | 1.12.2026 | Brev | 0.40: Send-knappen: hold inne for «Send senere» (meny + tidsvelger), planlagte vises i Utboks. Advarsel «Ingen vedlegg» før sending. E-post som en regel tar ut av innboksen, vises ikke først. | `git revert` på commiten |
+
+## 1.12.2026 – Møter (ny app, 0.1)
+- Ny app `mote-ios` bygget etter designreglene fra start, se `mote-ios/DESIGN.md`. Ingen endringer i andre apper. Tilbakestilles ved å slette mappa og `.github/workflows/mote-ios.yml`.

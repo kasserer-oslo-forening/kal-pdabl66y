@@ -71,6 +71,18 @@
     "skjult tilbake-knapp": 0,
     "tabBarMinimizeBehavior(.never)": 1
   },
+  "mote-ios": {
+    ".monospaced()": 0,
+    "ToolbarSpacer(.fixed)": 0,
+    "UIScreen.main": 0,
+    "asyncAfter": 0,
+    "egen linje øverst/nederst": 0,
+    "font(.system(size:))": 0,
+    "onTapGesture": 0,
+    "skjult navigasjonslinje": 0,
+    "skjult tilbake-knapp": 0,
+    "tabBarMinimizeBehavior(.never)": 0
+  },
   "motelogg-ios": {
     ".monospaced()": 0,
     "ToolbarSpacer(.fixed)": 0,

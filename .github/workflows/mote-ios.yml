@@ -1,0 +1,163 @@
+# Bygger iPhone-appen Møter i skyen og sender den til TestFlight.
+# Kjører når noe i mote-ios/ endres på main, eller manuelt (Actions → «Møter iOS → TestFlight» → Run workflow).
+#
+# Trenger disse hemmelighetene (Settings → Secrets and variables → Actions):
+#   ASC_KEY_ID      Key ID for App Store Connect API-nøkkelen
+#   ASC_ISSUER_ID   Issuer ID (står øverst på siden med API-nøkler)
+#   ASC_KEY_P8      Hele innholdet i .p8-fila (fra -----BEGIN PRIVATE KEY----- til -----END PRIVATE KEY-----)
+#   APPLE_TEAM_ID   Team ID for det betalte Apple Developer-medlemskapet (10 tegn)
+
+name: Møter iOS → TestFlight
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mote-ios/**"
+      - ".github/workflows/mote-ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mote-ios
+  cancel-in-progress: true
+
+jobs:
+  testflight:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      PROJECT: mote-ios/Mote.xcodeproj
+      SCHEME: Mote
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Designsjekk (design/IOS-DESIGNREGLER.md og mote-ios/DESIGN.md)
+        run: python3 .github/scripts/design-sjekk.py mote-ios
+
+      - name: Sett stier
+        run: |
+          echo "ARCHIVE=$RUNNER_TEMP/Mote.xcarchive" >> "$GITHUB_ENV"
+          echo "EXPORT_DIR=$RUNNER_TEMP/export" >> "$GITHUB_ENV"
+          echo "KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Sjekk at hemmelighetene finnes
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          mangler=""
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || mangler="$mangler $v"
+          done
+          if [ -n "$mangler" ]; then
+            echo "::error::Mangler hemmeligheter:$mangler. Legg dem inn under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Velg Xcode 27.1 (iOS SDK 27.1)
+        run: |
+          XC=$(ls -d /Applications/Xcode_27.1*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -z "$XC" ]; then
+            echo "::error::Xcode 27.1 finnes ikke på byggemaskinen. Tilgjengelig:"; ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          XV=$(xcodebuild -version | head -1 | awk '{print $2}')
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "Xcode $XV, iOS SDK $SDK"
+          case "$XV" in 27.1|27.1.*) ;; *) echo "::error::Feil Xcode ($XV), krever 27.1"; exit 1;; esac
+          case "$SDK" in 27.1|27.1.*) ;; *) echo "::error::Feil iOS SDK ($SDK), krever 27.1"; exit 1;; esac
+
+      - name: Legg API-nøkkelen på plass
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+      - name: Rydd gamle utviklersertifikater (bare når det trengs)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet --user pyjwt cryptography || true
+          python3 .github/scripts/rydd-sertifikater.py
+
+      - name: Bygg arkiv (signeres automatisk i skyen)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          # Første gang lager Xcode profiler for app og widget samtidig og kan snuble i sin egen nedlasting.
+          # Andre forsøk finner profilene på plass, så vi prøver opptil to ganger.
+          for forsok in 1 2; do
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$ARCHIVE" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
+          [ -d "$ARCHIVE" ] && break
+          echo "Forsøk $forsok feilet, prøver igjen …"
+          done
+          test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
+
+      - name: Last opp til TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$EXPORT_DIR" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/export.log"
+          echo "### Byggnummer ${{ github.run_number }} er sendt til TestFlight" >> "$GITHUB_STEP_SUMMARY"
+          echo "Det tar vanligvis 5–20 minutter før det dukker opp i TestFlight-appen på iPhonen." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Lagre logger ved feil
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: byggelogger
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
+          if-no-files-found: ignore
+
+      - name: Slett API-nøkkelen
+        if: always()
+        run: rm -f "$KEY_PATH"

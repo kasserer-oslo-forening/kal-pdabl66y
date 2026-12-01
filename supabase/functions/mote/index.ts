@@ -1,0 +1,475 @@
+// Edge-funksjonen «mote» i Supabase-prosjektet gjoreliste (verify_jwt = false – gjør egen innlogging).
+// Kopi av det som er deployet. Endrer du den her, deploy på nytt med deploy_edge_function.
+//
+// Møte-appen (mote-ios) og Claude-kjøringene bruker den til:
+//   POST /mote/last-opp  { filnavn, mime, base64, mote_id?, rolle?, kilde?, avsender?, mottatt?, tekst_md?, tolk? }
+//        Lagrer originalen i bøtta «mote», lager en rad i mote_dokumenter og tolker den (i bakgrunnen).
+//   POST /mote/tolk      { dokument_id, mote_id? }   Leser dokumentet og fører det inn i riktig møte og sak.
+//   POST /mote/spor      { sporsmal, mote_id?, sak_id? }  KI-svar med møtet, saken og historikken som grunnlag.
+//
+// Innlogging: Tors Supabase-innlogging (is_owner()) eller x-mote-nokkel (vault «mote_nokkel», brukes av SQL-funksjonen
+// public.mote_send). Claude-nøkkelen ligger i ANTHROPIC_API_KEY (betalt per bruk, små beløp).
+import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
+import mammoth from "npm:mammoth@1.8.0";
+import { Buffer } from "node:buffer";
+
+const MODELL = "claude-sonnet-5-5";
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-mote-nokkel",
+};
+const svar = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+// deno-lint-ignore no-explicit-any
+declare const EdgeRuntime: any;
+const iBakgrunnen = (p: Promise<unknown>) => {
+  try { EdgeRuntime.waitUntil(p); } catch { /* lokal kjøring */ }
+};
+
+async function claude(system: string, melding: string, verktoy?: unknown, maks = 8000): Promise<any> {
+  const nokkel = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!nokkel) throw new Error("Claude er ikke satt opp (ANTHROPIC_API_KEY mangler)");
+  const body: Record<string, unknown> = {
+    model: MODELL, max_tokens: maks, system,
+    messages: [{ role: "user", content: melding }],
+  };
+  if (verktoy) {
+    body.tools = [verktoy];
+    body.tool_choice = { type: "tool", name: (verktoy as { name: string }).name };
+  }
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": nokkel, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`Claude ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+  if (verktoy) return j.content.find((c: { type: string }) => c.type === "tool_use")?.input;
+  return j.content.filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("\n");
+}
+
+// ---------- Tekst fra filer ----------
+async function tekstFraFil(bytes: Uint8Array, mime: string, filnavn: string): Promise<string> {
+  const navn = filnavn.toLowerCase();
+  if (mime.includes("pdf") || navn.endsWith(".pdf")) {
+    const pdf = await getDocumentProxy(bytes);
+    const { text } = await extractText(pdf, { mergePages: false });
+    return (text as string[]).map((s, i) => `\n\n<!-- side ${i + 1} -->\n\n${s}`).join("").trim();
+  }
+  if (mime.includes("wordprocessingml") || navn.endsWith(".docx")) {
+    const r = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
+    return htmlTilMarkdown(r.value);
+  }
+  if (mime.startsWith("text/") || navn.endsWith(".txt") || navn.endsWith(".md")) {
+    return new TextDecoder().decode(bytes);
+  }
+  if (mime.includes("html") || navn.endsWith(".html") || navn.endsWith(".htm")) {
+    return htmlTilMarkdown(new TextDecoder().decode(bytes));
+  }
+  return "";
+}
+
+function htmlTilMarkdown(h: string): string {
+  return h
+    .replace(/<h1[^>]*>/g, "\n\n# ").replace(/<h2[^>]*>/g, "\n\n## ").replace(/<h3[^>]*>/g, "\n\n### ")
+    .replace(/<\/h[1-6]>/g, "\n\n")
+    .replace(/<(strong|b)>/g, "**").replace(/<\/(strong|b)>/g, "**")
+    .replace(/<(em|i)>/g, "*").replace(/<\/(em|i)>/g, "*")
+    .replace(/<li[^>]*>/g, "\n- ").replace(/<\/li>/g, "")
+    .replace(/<\/(p|div|tr)>/g, "\n\n").replace(/<br\s*\/?>/g, "\n")
+    .replace(/<\/t[dh]>/g, "  ").replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
+    .replace(/\*\*\s*\*\*/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[*#_>\-–—:.,()«»"]/g, " ").replace(/\s+/g, " ").trim();
+
+/** Finner der en sak starter i teksten ut fra de første ordene Claude oppga. */
+function finnStart(tekst: string, start: string, fra: number): number {
+  if (!start) return -1;
+  const ord = norm(start).split(" ").filter(Boolean).slice(0, 8);
+  // bygg et regex som tåler formatering mellom ordene
+  for (let n = ord.length; n >= 3; n--) {
+    const re = new RegExp(ord.slice(0, n).map((o) => o.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^\\p{L}\\p{N}]+"), "iu");
+    const del = tekst.slice(fra);
+    const m = del.match(re);
+    if (m && m.index !== undefined) {
+      // gå tilbake til starten av linja
+      const abs = fra + m.index;
+      const linje = tekst.lastIndexOf("\n", abs);
+      return linje < fra ? abs : linje + 1;
+    }
+  }
+  return -1;
+}
+
+// ---------- Tolking av sakspapirer ----------
+const TOLK_SYSTEM = `Du er sekretæren til Tor Sparhell. Tor er kasserer i Lokomotivpersonalets Forening Oslo (NLF), sitter i styret og forretningsutvalget (FU),
+i LO-regionrådene i Oslo og Akershus, og har verv i SV. Han får sakspapirer til møter og vil ha dem lettleste på mobilen.
+Du får teksten i et dokument som er sendt i forbindelse med et møte (innkalling, saksliste, sakspapirer, tilleggspapirer, endringer eller protokoll),
+og lista over møtene og sakene som allerede finnes. Svar bare med verktøyet «dokument».
+Regler:
+- Finn hvilket møte dokumentet hører til. Bruk et eksisterende møte når organ og dato passer (også når dokumentet er ettersendt eller er protokollen).
+  Ellers: lag nytt møte med tittel (kort, f.eks. «Styremøte 9-2026» eller «Regionråd Oslo»), organ (f.eks. «Styret, Osloforeningen», «FU, Osloforeningen»,
+  «LO regionråd Oslo», «NLF representantskap»), nummer, start (ÅÅÅÅ-MM-DDTHH:MM, norsk tid) og sted.
+- rolle: innkalling | saksliste | sakspapir | vedlegg | tillegg | endring | protokoll | annet.
+- saker: én per sak i dokumentet, i rekkefølge. nr nøyaktig som det står (f.eks. «84/26» eller «26/03»). tittel uten nummer.
+  start_tekst: de første 6–10 ordene der saken begynner i selve saksframstillingen (ikke i innholdsfortegnelsen/sakslista øverst), ordrett.
+  type: vedtak (skal fattes vedtak), orientering, diskusjon, valg, eventuelt eller annet.
+  forslag: forslag til vedtak/innstilling ordrett hvis det står. vedtak: bare hvis dokumentet er en protokoll og vedtaket står der, ordrett.
+  sammendrag: 1–3 korte setninger på norsk om hva saken gjelder og hva Tor må ta stilling til. Ikke gjenta tittelen.
+  endring: «ny» hvis saken ikke finnes i møtet fra før, «uendret» hvis den finnes og dokumentet ikke tilfører noe, «tillegg» hvis dokumentet gir mer
+  informasjon om en eksisterende sak, «endret» hvis saksliste/forslag er endret, «trukket» hvis saken er trukket/utsatt. endring_tekst: hva som er nytt, kort.
+  eksisterende_sak_id: id-en hvis saken finnes fra før.
+- Er dokumentet bare et vedlegg til én sak, legg det som én sak med samme nr/tittel og endring «tillegg».
+- dokument_sammendrag: 1–2 setninger om hva dokumentet er.
+- Ikke finn på noe. Står det ikke, la feltet være tomt.`;
+
+const TOLK_VERKTOY = {
+  name: "dokument",
+  description: "Strukturen i dokumentet.",
+  input_schema: {
+    type: "object",
+    properties: {
+      mote: {
+        type: "object",
+        properties: {
+          eksisterende_id: { type: "string" },
+          tittel: { type: "string" }, organ: { type: "string" }, nummer: { type: "string" },
+          start: { type: "string" }, slutt: { type: "string" }, sted: { type: "string" },
+          avholdt: { type: "boolean", description: "true når dokumentet viser at møtet er holdt (protokoll)" },
+        },
+      },
+      rolle: { type: "string", enum: ["innkalling", "saksliste", "sakspapir", "vedlegg", "tillegg", "endring", "protokoll", "annet"] },
+      dokument_sammendrag: { type: "string" },
+      saker: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            nr: { type: "string" }, tittel: { type: "string" }, start_tekst: { type: "string" },
+            type: { type: "string", enum: ["vedtak", "orientering", "diskusjon", "valg", "eventuelt", "annet"] },
+            forslag: { type: "string" }, vedtak: { type: "string" }, sammendrag: { type: "string" },
+            endring: { type: "string", enum: ["ny", "uendret", "tillegg", "endret", "trukket"] },
+            endring_tekst: { type: "string" }, eksisterende_sak_id: { type: "string" },
+          },
+          required: ["tittel", "endring"],
+        },
+      },
+    },
+    required: ["mote", "rolle", "saker"],
+  },
+};
+
+async function tolk(db: SupabaseClient, dokumentId: string, moteId?: string) {
+  const { data: dok } = await db.from("mote_dokumenter").select("*").eq("id", dokumentId).single();
+  if (!dok) throw new Error("Fant ikke dokumentet");
+  await db.from("mote_dokumenter").update({ status: "behandles", feil: null }).eq("id", dokumentId);
+  try {
+    let tekst: string = dok.tekst_md ?? "";
+    if (!tekst && dok.sti) {
+      const { data: fil, error } = await db.storage.from("mote").download(dok.sti);
+      if (error) throw error;
+      tekst = await tekstFraFil(new Uint8Array(await fil.arrayBuffer()), dok.mime ?? "", dok.filnavn);
+      await db.from("mote_dokumenter").update({ tekst_md: tekst }).eq("id", dokumentId);
+    }
+    if (tekst.replace(/\s/g, "").length < 40) throw new Error("Fant ingen tekst i dokumentet (skannet PDF eller bilde?)");
+
+    // Kandidatmøter: fra 45 dager før dokumentet kom til 180 dager etter
+    const mott = new Date(dok.mottatt ?? Date.now()).getTime();
+    const fra = new Date(mott - 45 * 864e5).toISOString();
+    const til = new Date(mott + 180 * 864e5).toISOString();
+    let q = db.from("mote_moter").select("id,tittel,organ,nummer,start,sted,status").order("start", { ascending: true });
+    q = moteId ? q.eq("id", moteId) : q.or(`and(start.gte.${fra},start.lte.${til}),start.is.null`);
+    const { data: moter } = await q.limit(60);
+    const ids = (moter ?? []).map((m) => m.id);
+    const { data: saker } = ids.length
+      ? await db.from("mote_saker").select("id,mote_id,nr,tittel,forslag").in("mote_id", ids).order("rekkefolge")
+      : { data: [] };
+    const oversikt = (moter ?? []).map((m) =>
+      `- møte ${m.id}: ${m.tittel} | ${m.organ} | ${m.start ?? "ukjent dato"} | ${m.sted ?? ""}\n` +
+      (saker ?? []).filter((s) => s.mote_id === m.id).map((s) => `    · sak ${s.id}: ${s.nr ?? ""} ${s.tittel}`).join("\n")
+    ).join("\n");
+
+    const melding = `${moteId ? "Dokumentet hører til møtet under (bruk det).\n" : ""}Møter som finnes:\n${oversikt || "(ingen)"}
+
+Dokument: ${dok.filnavn}
+Fra: ${dok.avsender ?? ""}  Mottatt: ${dok.mottatt}
+Tekst:
+${tekst.slice(0, 120000)}`;
+    const r = await claude(TOLK_SYSTEM, melding, TOLK_VERKTOY, 12000);
+    await forInn(db, dok, tekst, r, moteId);
+  } catch (e) {
+    await db.from("mote_dokumenter").update({ status: "feilet", feil: String((e as Error).message ?? e) }).eq("id", dokumentId);
+    throw e;
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function forInn(db: SupabaseClient, dok: any, tekst: string, r: any, moteId?: string) {
+  // 1. Møtet
+  let mid = moteId || r.mote?.eksisterende_id || "";
+  if (mid) {
+    const { data } = await db.from("mote_moter").select("id").eq("id", mid).maybeSingle();
+    if (!data) mid = "";
+  }
+  const m = r.mote ?? {};
+  const tid = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? new Date(s.length <= 10 ? `${s}T12:00:00+01:00` : (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}+01:00`)).toISOString() : null);
+  if (!mid) {
+    const { data, error } = await db.from("mote_moter").insert({
+      tittel: m.tittel || dok.filnavn, organ: m.organ ?? "", nummer: m.nummer || null,
+      start: tid(m.start), slutt: tid(m.slutt), sted: m.sted || null, kilde: dok.kilde,
+      status: m.avholdt ? "avholdt" : "kommende",
+    }).select("id").single();
+    if (error) throw error;
+    mid = data.id;
+  } else {
+    const opp: Record<string, unknown> = {};
+    if (m.avholdt || r.rolle === "protokoll") opp.status = "avholdt";
+    if (m.sted) opp.sted = m.sted;
+    if (Object.keys(opp).length) await db.from("mote_moter").update(opp).eq("id", mid);
+  }
+
+  // 2. Sakene – skjær ut teksten for hver sak
+  const saker = (r.saker ?? []) as any[];
+  const starter: number[] = [];
+  let pos = 0;
+  for (const s of saker) {
+    const i = finnStart(tekst, s.start_tekst ?? `${s.nr ?? ""} ${s.tittel ?? ""}`, pos);
+    starter.push(i);
+    if (i >= 0) pos = i + 10;
+  }
+  const { data: finnes } = await db.from("mote_saker").select("*").eq("mote_id", mid).order("rekkefolge");
+  let maksRekke = Math.max(0, ...(finnes ?? []).map((s) => s.rekkefolge));
+  const idag = new Date().toISOString().slice(0, 10);
+
+  for (let k = 0; k < saker.length; k++) {
+    const s = saker[k];
+    let neste = -1;
+    for (let j = k + 1; j < saker.length; j++) if (starter[j] > starter[k]) { neste = starter[j]; break; }
+    const utdrag = starter[k] >= 0 ? tekst.slice(starter[k], neste > 0 ? neste : undefined).trim() : "";
+    const eks = (finnes ?? []).find((f) =>
+      f.id === s.eksisterende_sak_id ||
+      (s.nr && f.nr && norm(f.nr) === norm(s.nr)) ||
+      norm(f.tittel) === norm(s.tittel ?? ""));
+    if (!eks) {
+      maksRekke += 1;
+      await db.from("mote_saker").insert({
+        mote_id: mid, nr: s.nr || null, tittel: s.tittel, type: s.type ?? "annet", rekkefolge: maksRekke,
+        tekst_md: utdrag, forslag: s.forslag || null, vedtak: s.vedtak || null, sammendrag: s.sammendrag || null,
+        status: (finnes ?? []).length && r.rolle !== "protokoll" ? "ny" : "aktiv",
+        endringer: (finnes ?? []).length ? [{ dato: idag, hva: `Ny sak i «${dok.filnavn}»`, dokument_id: dok.id }] : [],
+      });
+      continue;
+    }
+    const opp: Record<string, unknown> = {};
+    const endr = [...(eks.endringer ?? [])];
+    if (s.vedtak) opp.vedtak = s.vedtak;
+    if (s.forslag && !eks.forslag) opp.forslag = s.forslag;
+    if (s.sammendrag && !eks.sammendrag) opp.sammendrag = s.sammendrag;
+    if (!eks.tekst_md && utdrag) opp.tekst_md = utdrag;
+    if (["tillegg", "endret", "trukket"].includes(s.endring) && r.rolle !== "protokoll") {
+      if (utdrag && eks.tekst_md && !eks.tekst_md.includes(utdrag.slice(0, 200))) {
+        opp.tekst_md = `${eks.tekst_md}\n\n---\n\n### ${s.endring === "endret" ? "Endret" : "Tillegg"} ${idag} – ${dok.filnavn}\n\n${utdrag}`;
+      }
+      if (s.endring === "endret" && s.forslag && s.forslag !== eks.forslag) opp.forslag = s.forslag;
+      opp.status = s.endring === "trukket" ? "trukket" : "endret";
+      opp.lest = false;
+      endr.push({ dato: idag, hva: s.endring_tekst || `${s.endring} i «${dok.filnavn}»`, dokument_id: dok.id });
+      opp.endringer = endr;
+    }
+    if (Object.keys(opp).length) await db.from("mote_saker").update(opp).eq("id", eks.id);
+  }
+
+  // 3. Dokumentet
+  const sakId = saker.length === 1 && r.rolle !== "protokoll"
+    ? (await db.from("mote_saker").select("id").eq("mote_id", mid).eq("tittel", saker[0].tittel).maybeSingle()).data?.id ?? null
+    : null;
+  await db.from("mote_dokumenter").update({
+    mote_id: mid, sak_id: sakId, rolle: dok.rolle !== "sakspapir" && dok.rolle !== "annet" ? dok.rolle : r.rolle,
+    sammendrag: r.dokument_sammendrag || null, status: "ferdig", feil: null,
+  }).eq("id", dok.id);
+}
+
+// ---------- Oppsummering av et møte ----------
+const OPPSUM_VERKTOY = {
+  name: "oppsummering",
+  description: "Sammendrag av møtet og hver sak.",
+  input_schema: {
+    type: "object",
+    properties: {
+      mote_sammendrag: { type: "string", description: "2–4 setninger: hva møtet handlet om og de viktigste vedtakene/sakene å ta stilling til" },
+      saker: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            sammendrag: { type: "string", description: "1–3 korte setninger: hva saken gjelder og hva som ble/skal vedtas" },
+            type: { type: "string", enum: ["vedtak", "orientering", "diskusjon", "valg", "eventuelt", "annet"] },
+          },
+          required: ["id", "sammendrag"],
+        },
+      },
+    },
+    required: ["mote_sammendrag", "saker"],
+  },
+};
+
+async function oppsummer(db: SupabaseClient, moteId: string) {
+  const { data: m } = await db.from("mote_moter").select("*").eq("id", moteId).single();
+  const { data: ss } = await db.from("mote_saker").select("id,nr,tittel,type,forslag,vedtak,tekst_md,sammendrag").eq("mote_id", moteId).order("rekkefolge");
+  if (!m || !ss?.length) return;
+  const melding = `Møte: ${m.tittel} (${m.organ}) ${m.start ?? ""} – status ${m.status}\n\n` + ss.map((s) =>
+    `SAK id=${s.id}: ${s.nr ?? ""} ${s.tittel}\nForslag: ${s.forslag ?? "–"}\nVedtak: ${s.vedtak ?? "–"}\n${(s.tekst_md ?? "").slice(0, 4000)}`).join("\n\n---\n\n");
+  const r = await claude(`Du er sekretæren til Tor Sparhell. Lag korte, presise sammendrag på norsk av møtet og hver sak, for mobilskjerm.
+Skriv i fortid når møtet er avholdt (hva ble vedtatt), ellers hva Tor skal ta stilling til. Ikke gjenta tittelen. Ikke finn på noe.
+Sett type: vedtak (det fattes/ble fattet et realt vedtak), orientering, diskusjon, valg, eventuelt eller annet.`, melding, OPPSUM_VERKTOY, 8000);
+  await db.from("mote_moter").update({ sammendrag: r.mote_sammendrag }).eq("id", moteId);
+  for (const s of r.saker ?? []) {
+    const opp: Record<string, unknown> = { sammendrag: s.sammendrag };
+    if (s.type) opp.type = s.type;
+    await db.from("mote_saker").update(opp).eq("id", s.id).eq("mote_id", moteId);
+  }
+}
+
+// ---------- Spørsmål til KI ----------
+const SPOR_SYSTEM = `Du er sekretæren og rådgiveren til Tor Sparhell (kasserer i Lokomotivpersonalets Forening Oslo, styret og FU, LO-regionrådene, SV).
+Du hjelper ham å forberede seg til møter: lese lange sakspapirer, se hva som er nytt, finne ut hva som er vedtatt før, og komme fram til et standpunkt.
+Svar på norsk, kort og konkret, tilpasset mobilskjerm (korte avsnitt, punktlister ved behov). Bygg på grunnlaget under.
+Vis til sak og møte med nummer og dato når du bruker historikken (f.eks. «FU 12.11.2026, sak 89/26»). Står det ikke i grunnlaget, si det – ikke gjett.
+Når Tor ber om hjelp til å ta stilling: gi de viktigste argumentene for og mot, hva det koster, om det henger sammen med tidligere vedtak,
+hva han bør spørre om i møtet, og et forslag til standpunkt han kan være uenig i. Beslutningen er hans.`;
+
+const STOPP = new Set("og i på av for til med som det den de er var har en et om at ikke kan skal vi hva hvordan hvem når hvor sist vedtok vedtak sak saker møte møtet møter oss jeg du han hun dette disse fra eller men så også vil".split(" "));
+
+async function spor(db: SupabaseClient, sporsmal: string, moteId?: string, sakId?: string) {
+  const deler: string[] = [];
+  let mid = moteId;
+  if (sakId) {
+    const { data: s } = await db.from("mote_saker").select("*").eq("id", sakId).single();
+    if (s) {
+      mid = s.mote_id;
+      deler.push(`SAKEN TOR SER PÅ: ${s.nr ?? ""} ${s.tittel}\nType: ${s.type}\nForslag til vedtak: ${s.forslag ?? "–"}\nVedtak: ${s.vedtak ?? "–"}\n` +
+        `Tors standpunkt: ${s.mitt_standpunkt ?? "ikke valgt"}\nTors notater: ${s.mine_notater || "–"}\nEndringer: ${JSON.stringify(s.endringer)}\n\nSaksframstilling:\n${(s.tekst_md ?? "").slice(0, 40000)}`);
+      const { data: dk } = await db.from("mote_dokumenter").select("filnavn,tekst_md").eq("sak_id", sakId).limit(5);
+      for (const d of dk ?? []) deler.push(`VEDLEGG «${d.filnavn}»:\n${(d.tekst_md ?? "").slice(0, 15000)}`);
+    }
+  }
+  if (mid) {
+    const { data: m } = await db.from("mote_moter").select("*").eq("id", mid).single();
+    const { data: ss } = await db.from("mote_saker").select("nr,tittel,type,forslag,vedtak,sammendrag,tekst_md,mitt_standpunkt,mine_notater,status").eq("mote_id", mid).order("rekkefolge");
+    if (m) {
+      deler.push(`MØTET: ${m.tittel} (${m.organ}) ${m.start ?? ""} ${m.sted ?? ""}\nTors notater til møtet: ${m.mine_notater || "–"}\n` +
+        (ss ?? []).map((s) => `- ${s.nr ?? ""} ${s.tittel} [${s.type}${s.status !== "aktiv" ? ", " + s.status : ""}] ` +
+          `Forslag: ${s.forslag ?? "–"} | Vedtak: ${s.vedtak ?? "–"} | Tors standpunkt: ${s.mitt_standpunkt ?? "–"} | Notat: ${s.mine_notater || "–"}\n  ` +
+          (sakId ? (s.sammendrag ?? "") : (s.tekst_md ?? "").slice(0, 3000))).join("\n"));
+    }
+  }
+  // Historikk: fulltekstsøk på ordene i spørsmålet (+ sakstittelen)
+  const ord = (sporsmal + " " + (deler[0]?.split("\n")[0] ?? "")).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+  const sok = [...new Set(ord.filter((o) => !STOPP.has(o)))].slice(0, 12);
+  if (sok.length) {
+    const { data: treff } = await db.from("mote_saker")
+      .select("nr,tittel,vedtak,forslag,sammendrag,tekst_md,mote_id,mote_moter(tittel,organ,start)")
+      .textSearch("sok", sok.map((o) => `${o}:*`).join(" | "), { config: "norwegian" })
+      .neq("mote_id", mid ?? "00000000-0000-0000-0000-000000000000")
+      .limit(25);
+    // deno-lint-ignore no-explicit-any
+    const t = (treff ?? []) as any[];
+    t.sort((a, b) => String(b.mote_moter?.start ?? "").localeCompare(String(a.mote_moter?.start ?? "")));
+    if (t.length) deler.push("TIDLIGERE SAKER SOM KAN VÆRE RELEVANTE (nyeste først):\n" + t.map((s) =>
+      `- ${s.mote_moter?.tittel} (${s.mote_moter?.organ}) ${String(s.mote_moter?.start ?? "").slice(0, 10)}, sak ${s.nr ?? ""} ${s.tittel}\n  ` +
+      `Forslag: ${s.forslag ?? "–"}\n  Vedtak: ${s.vedtak ?? "–"}\n  ${(s.sammendrag || (s.tekst_md ?? "").slice(0, 600)).replace(/\n+/g, " ")}`).join("\n"));
+  }
+  // Møteoversikt siste år
+  const { data: alle } = await db.from("mote_moter").select("tittel,organ,start,status").gte("start", new Date(Date.now() - 400 * 864e5).toISOString()).order("start");
+  deler.push("ALLE MØTER SISTE ÅR OG FRAMOVER:\n" + (alle ?? []).map((m) => `- ${String(m.start ?? "").slice(0, 10)} ${m.tittel} (${m.organ}) ${m.status}`).join("\n"));
+  deler.push(`I dag er ${new Date().toISOString().slice(0, 10)}.`);
+
+  const tekst = await claude(SPOR_SYSTEM, `${deler.join("\n\n=====\n\n")}\n\n=====\n\nTORS SPØRSMÅL: ${sporsmal}`, undefined, 3000);
+  const { data: lagret } = await db.from("mote_samtaler").insert({ mote_id: mid ?? null, sak_id: sakId ?? null, sporsmal, svar: tekst }).select("*").single();
+  return lagret ?? { sporsmal, svar: tekst };
+}
+
+// ---------- Inngang ----------
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  try {
+    const nokkel = req.headers.get("x-mote-nokkel");
+    let ok = false;
+    if (nokkel) {
+      const { data } = await db.rpc("mote_nokkel_ok", { t: nokkel });
+      ok = data === true;
+    } else {
+      const bruker = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false },
+      });
+      const { data } = await bruker.rpc("is_owner");
+      ok = data === true;
+    }
+    if (!ok) return svar(403, { feil: "Bare for Tor" });
+
+    const handling = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+    const inn = await req.json().catch(() => ({}));
+
+    if (handling === "last-opp") {
+      const bytes = inn.base64 ? Uint8Array.from(atob(inn.base64), (c) => c.charCodeAt(0)) : null;
+      let sti: string | null = null;
+      if (bytes) {
+        const trygt = String(inn.filnavn ?? "dokument").replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(-120);
+        sti = `${new Date().getFullYear()}/${crypto.randomUUID()}/${trygt}`;
+        const { error } = await db.storage.from("mote").upload(sti, bytes, { contentType: inn.mime ?? "application/octet-stream" });
+        if (error) throw error;
+      }
+      const { data: dok, error } = await db.from("mote_dokumenter").insert({
+        mote_id: inn.mote_id ?? null, sak_id: inn.sak_id ?? null, filnavn: inn.filnavn ?? "dokument", mime: inn.mime ?? null,
+        sti, storrelse: bytes?.length ?? null, rolle: inn.rolle ?? "sakspapir", kilde: inn.kilde ?? null,
+        avsender: inn.avsender ?? null, mottatt: inn.mottatt ?? new Date().toISOString(), tekst_md: inn.tekst_md ?? null,
+        status: inn.tolk === false ? "ferdig" : "ny",
+      }).select("*").single();
+      if (error) throw error;
+      if (inn.tolk !== false) {
+        if (inn.vent) await tolk(db, dok.id, inn.mote_id);
+        else iBakgrunnen(tolk(db, dok.id, inn.mote_id).catch((e) => console.error("tolk", e)));
+      } else if (bytes && !inn.tekst_md) {
+        const t = await tekstFraFil(bytes, inn.mime ?? "", inn.filnavn ?? "");
+        await db.from("mote_dokumenter").update({ tekst_md: t }).eq("id", dok.id);
+      }
+      return svar(200, { dokument_id: dok.id, sti });
+    }
+    if (handling === "tolk") {
+      if (inn.vent) { await tolk(db, inn.dokument_id, inn.mote_id); return svar(200, { ok: true }); }
+      iBakgrunnen(tolk(db, inn.dokument_id, inn.mote_id).catch((e) => console.error("tolk", e)));
+      return svar(202, { ok: true });
+    }
+    if (handling === "oppsummer") {
+      // { mote_id } eller { alle: true } (alle møter uten sammendrag, ett om gangen i bakgrunnen)
+      const jobb = async () => {
+        let ids: string[] = inn.mote_id ? [inn.mote_id] : [];
+        if (inn.alle) {
+          const { data } = await db.from("mote_moter").select("id").is("sammendrag", null).order("start", { ascending: false }).limit(60);
+          ids = (data ?? []).map((d) => d.id);
+        }
+        for (const id of ids) {
+          try { await oppsummer(db, id); } catch (e) { console.error("oppsummer", id, e); }
+        }
+      };
+      if (inn.vent) { await jobb(); return svar(200, { ok: true }); }
+      iBakgrunnen(jobb());
+      return svar(202, { ok: true });
+    }
+    if (handling === "spor") {
+      if (!inn.sporsmal) return svar(400, { feil: "Mangler spørsmål" });
+      return svar(200, await spor(db, inn.sporsmal, inn.mote_id, inn.sak_id));
+    }
+    return svar(404, { feil: "Ukjent handling" });
+  } catch (e) {
+    console.error(e);
+    return svar(500, { feil: String((e as Error).message ?? e) });
+  }
+});

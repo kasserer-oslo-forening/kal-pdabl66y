@@ -1,0 +1,127 @@
+import SwiftUI
+
+/// Én sak: hva som er nytt, sammendrag, forslag til vedtak, vedtaket, saksframstillingen, standpunkt og notater.
+struct SakView: View {
+    @Environment(Store.self) private var store
+    let sakId: String
+    @State private var notater = ""
+    @State private var ki = false
+    @State private var kiStart: String?
+    @State private var visHele = false
+    @State private var velgFil = false
+    @State private var lagre: Task<Void, Never>?
+
+    private var sak: Sak? { store.sak(sakId) }
+    private var vedlegg: [Dokument] { (store.dokumenter[sak?.mote_id ?? ""] ?? []).filter { $0.sak_id == sakId } }
+
+    var body: some View {
+        List {
+            if let sak {
+                if !sak.endringer.isEmpty && sak.status != "aktiv" {
+                    Section {
+                        ForEach(Array(sak.endringer.enumerated()), id: \.offset) { _, e in
+                            Label {
+                                VStack(alignment: .leading) {
+                                    Text(e.hva ?? "Endret")
+                                    if let d = e.dato { Text(d).font(.caption).foregroundStyle(.secondary) }
+                                }
+                            } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(.orange) }
+                        }
+                    } header: { Text("Nytt siden sist") }
+                }
+
+                if let s = sak.sammendrag {
+                    Section("Kort fortalt") { Text(s).textSelection(.enabled) }
+                }
+                if let f = sak.forslag {
+                    Section("Forslag til vedtak") { Text(f).textSelection(.enabled) }
+                }
+                if let v = sak.vedtak {
+                    Section("Vedtak") { Text(v).bold().textSelection(.enabled) }
+                }
+
+                if sak.skalVedtas {
+                    Section {
+                        Picker("Mitt standpunkt", selection: standpunkt) {
+                            Text("Ikke valgt").tag(Standpunkt?.none)
+                            ForEach(Standpunkt.allCases) { s in Label(s.navn, systemImage: s.symbol).tag(Optional(s)) }
+                        }
+                        Button("Hjelp meg ta stilling", systemImage: "sparkles") {
+                            kiStart = "Hjelp meg å ta stilling til denne saken: argumenter for og mot, kostnader, sammenheng med tidligere vedtak, hva jeg bør spørre om, og et forslag til standpunkt."
+                            ki = true
+                        }
+                    } header: { Text("Mitt standpunkt") }
+                }
+
+                Section("Mine notater") {
+                    TextField("Notater til saken …", text: $notater, axis: .vertical)
+                        .lineLimit(3...20)
+                        .onChange(of: notater) { _, ny in lagreNotat(ny, sak) }
+                }
+
+                if !sak.tekst_md.isEmpty {
+                    Section("Saksframstilling") {
+                        let lang = sak.tekst_md.count > 1800
+                        MarkdownTekst(tekst: lang && !visHele ? String(sak.tekst_md.prefix(1800)) + " …" : sak.tekst_md)
+                        if lang {
+                            Button(visHele ? "Vis mindre" : "Les hele saken") { withAnimation { visHele.toggle() } }
+                        }
+                    }
+                }
+
+                Section("Dokumenter til saken") {
+                    ForEach(vedlegg) { DokumentRad(dok: $0) }
+                    Button("Legg til vedlegg eller egen info", systemImage: "paperclip") { velgFil = true }
+                }
+            } else {
+                ContentUnavailableView("Fant ikke saken", systemImage: "questionmark.folder")
+            }
+        }
+        .navigationTitle(sak.map { $0.nr.map { "Sak \($0)" } ?? "Sak" } ?? "Sak")
+        .navigationSubtitle(sak?.tittel ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .task {
+            if sak == nil, let m = store.saker.first(where: { $0.value.contains { $0.id == sakId } })?.key { await store.lastMote(m) }
+            notater = sak?.mine_notater ?? ""
+            if let s = sak, !s.lest { store.oppdaterSak(s, ["lest": true]) }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .bottomBar) {
+                Button("Spør om saken", systemImage: "sparkles") { kiStart = nil; ki = true }
+            }
+        }
+        .sheet(isPresented: $ki) {
+            KIArk(moteId: sak?.mote_id, sakId: sakId, tittel: sak?.tittel ?? "Spør om saken", forslag: [
+                "Forklar saken kort og enkelt",
+                "Hva har vi vedtatt tidligere i lignende saker?",
+                "Hva er nytt i saken siden forrige utsending?",
+                "Hvilke spørsmål bør jeg stille i møtet?",
+            ], startSporsmal: kiStart).environment(store)
+        }
+        .fileImporter(isPresented: $velgFil, allowedContentTypes: [.pdf, .plainText, .data], allowsMultipleSelection: true) { res in
+            guard case .success(let filer) = res, let s = sak else { return }
+            Task {
+                for f in filer { try? await store.lastOpp(fil: f, moteId: s.mote_id, sakId: s.id, rolle: "eget") }
+                await store.lastMote(s.mote_id)
+            }
+        }
+    }
+
+    private var standpunkt: Binding<Standpunkt?> {
+        Binding {
+            sak?.mitt_standpunkt.flatMap(Standpunkt.init(rawValue:))
+        } set: { ny in
+            if let s = sak { store.settStandpunkt(s, ny) }
+        }
+    }
+
+    private func lagreNotat(_ tekst: String, _ sak: Sak) {
+        lagre?.cancel()
+        lagre = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, tekst != store.sak(sakId)?.mine_notater else { return }
+            store.oppdaterSak(sak, ["mine_notater": tekst])
+        }
+    }
+}

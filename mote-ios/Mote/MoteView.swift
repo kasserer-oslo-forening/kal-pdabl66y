@@ -1,0 +1,194 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Ett møte: sammendrag, saksliste (med nytt/endret og standpunkt), dokumentene og Tors notater.
+struct MoteView: View {
+    @Environment(Store.self) private var store
+    @Environment(\.openURL) private var openURL
+    let moteId: String
+    @State private var notater = ""
+    @State private var visKI = false
+    @State private var kiStart: String?
+    @State private var velgFil = false
+    @State private var lasterOpp = false
+    @State private var oppsummerer = false
+
+    private var mote: Mote? { store.mote(moteId) }
+    private var saker: [Sak] { store.saker[moteId] ?? [] }
+    private var dokumenter: [Dokument] { store.dokumenter[moteId] ?? [] }
+    private var vedtakssaker: [Sak] { saker.filter { $0.skalVedtas && $0.status != "trukket" } }
+    private var utenStandpunkt: Int { vedtakssaker.filter { $0.mitt_standpunkt == nil }.count }
+
+    var body: some View {
+        List {
+            if let m = mote {
+                Section {
+                    LabeledContent("Tid", value: Dato.medTid(m.startDato))
+                    if let s = m.sted, !s.isEmpty { LabeledContent("Sted", value: s) }
+                    if m.erKommende, !vedtakssaker.isEmpty {
+                        LabeledContent("Ta stilling") {
+                            Text(utenStandpunkt == 0 ? "Alle \(vedtakssaker.count) klare" : "\(utenStandpunkt) av \(vedtakssaker.count) gjenstår")
+                                .foregroundStyle(utenStandpunkt == 0 ? .green : .orange)
+                        }
+                    }
+                    let nye = saker.filter { !$0.lest && ($0.status == "ny" || $0.status == "endret") }.count
+                    if nye > 0 {
+                        Label("\(nye) saker er nye eller endret siden sist", systemImage: "exclamationmark.circle")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                if let s = m.sammendrag {
+                    Section("Sammendrag") { Text(s).textSelection(.enabled) }
+                }
+            }
+
+            Section {
+                ForEach(saker) { sak in
+                    NavigationLink(value: sak.id) { SakRad(sak: sak) }
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            if sak.skalVedtas {
+                                Button("For", systemImage: "hand.thumbsup.fill") { store.settStandpunkt(sak, .for_) }.tint(.green)
+                            }
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if sak.skalVedtas {
+                                Button("Mot", systemImage: "hand.thumbsdown.fill") { store.settStandpunkt(sak, .mot) }.tint(.red)
+                                Button("Usikker", systemImage: "questionmark.circle") { store.settStandpunkt(sak, .usikker) }.tint(.gray)
+                            }
+                        }
+                        .contextMenu {
+                            ForEach(Standpunkt.allCases) { s in
+                                Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
+                            }
+                            Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
+                                store.oppdaterSak(sak, ["lest": !sak.lest])
+                            }
+                        }
+                }
+                if saker.isEmpty {
+                    Text("Ingen saksliste ennå. Del sakspapirene til appen, så leser Claude dem inn.")
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Saksliste")
+            }
+
+            Section("Mine notater") {
+                TextField("Notater til møtet …", text: $notater, axis: .vertical)
+                    .lineLimit(3...20)
+                    .onChange(of: notater) { _, ny in lagreNotat(ny) }
+            }
+
+            Section("Dokumenter") {
+                ForEach(dokumenter) { d in
+                    DokumentRad(dok: d)
+                        .swipeActions(edge: .trailing) {
+                            Button("Slett", systemImage: "trash", role: .destructive) { store.slett(d) }
+                        }
+                }
+                if let k = mote?.kilde, let u = URL(string: k), dokumenter.isEmpty {
+                    Button("Åpne kilden", systemImage: "arrow.up.right.square") { openURL(u) }
+                }
+                Button("Legg til dokument", systemImage: "doc.badge.plus") { velgFil = true }
+                if lasterOpp { HStack { ProgressView(); Text("Laster opp …").foregroundStyle(.secondary) } }
+            }
+        }
+        .navigationTitle(mote?.tittel ?? "Møte")
+        .navigationSubtitle(mote?.organ ?? "")
+        .navigationDestination(for: String.self) { SakView(sakId: $0) }
+        .refreshable { await store.lastMote(moteId) }
+        .scrollDismissesKeyboard(.interactively)
+        .task {
+            await store.lastMote(moteId)
+            notater = mote?.mine_notater ?? ""
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu("Mer", systemImage: "ellipsis.circle") {
+                    Button(oppsummerer ? "Oppsummerer …" : "Lag sammendrag på nytt", systemImage: "text.badge.star") {
+                        Task { oppsummerer = true; await store.oppsummer(moteId); oppsummerer = false }
+                    }
+                    if let m = mote {
+                        Button(m.forberedt ? "Ikke ferdig forberedt" : "Ferdig forberedt", systemImage: "checkmark.seal") {
+                            store.oppdaterMote(moteId, ["forberedt": !m.forberedt])
+                        }
+                        if let k = m.kilde, let u = URL(string: k) {
+                            Button("Åpne kilden", systemImage: "arrow.up.right.square") { openURL(u) }
+                        }
+                    }
+                }
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                Button("Spør Claude", systemImage: "sparkles") { kiStart = nil; visKI = true }
+                Button("Legg til dokument", systemImage: "doc.badge.plus") { velgFil = true }
+            }
+        }
+        .sheet(isPresented: $visKI) {
+            KIArk(moteId: moteId, sakId: nil, tittel: "Spør om møtet", forslag: [
+                "Hva er de viktigste sakene, og hva må jeg ta stilling til?",
+                "Hva er nytt eller endret siden forrige utsending?",
+                "Hva har vi vedtatt tidligere om sakene på dette møtet?",
+                mote?.erKommende == false ? "Oppsummer møtet og vedtakene" : "Lag en huskeliste til møtet",
+            ], startSporsmal: kiStart).environment(store)
+        }
+        .fileImporter(isPresented: $velgFil, allowedContentTypes: [.pdf, .plainText, UTType("org.openxmlformats.wordprocessingml.document") ?? .data, .data],
+                      allowsMultipleSelection: true) { res in
+            guard case .success(let filer) = res else { return }
+            Task {
+                lasterOpp = true
+                defer { lasterOpp = false }
+                for f in filer { try? await store.lastOpp(fil: f, moteId: moteId) }
+                await store.lastMote(moteId)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: saker.map(\.mitt_standpunkt))
+    }
+
+    @State private var lagreOppgave: Task<Void, Never>?
+    private func lagreNotat(_ tekst: String) {
+        lagreOppgave?.cancel()
+        lagreOppgave = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, tekst != mote?.mine_notater else { return }
+            store.oppdaterMote(moteId, ["mine_notater": tekst])
+        }
+    }
+}
+
+struct SakRad: View {
+    let sak: Sak
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            if let s = sak.mitt_standpunkt.flatMap(Standpunkt.init(rawValue:)) {
+                Image(systemName: s.symbol).foregroundStyle(farge(s)).accessibilityLabel(s.navn)
+            } else if sak.skalVedtas && sak.vedtak == nil {
+                Image(systemName: "circle.dashed").foregroundStyle(.secondary).accessibilityLabel("Ikke tatt stilling")
+            } else {
+                Image(systemName: sak.type == "orientering" ? "info.circle" : "doc.text").foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    if let nr = sak.nr { Text(nr).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                    StatusMerke(status: sak.lest ? "aktiv" : sak.status)
+                }
+                Text(sak.tittel).font(.body.weight(sak.lest ? .regular : .semibold))
+                    .strikethrough(sak.status == "trukket")
+                if let v = sak.vedtak {
+                    Text("Vedtak: \(v)").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                } else if let s = sak.sammendrag {
+                    Text(s).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+func farge(_ s: Standpunkt) -> Color {
+    switch s {
+    case .for_: .green
+    case .mot: .red
+    case .endring: .orange
+    case .usikker, .avstar: .gray
+    }
+}

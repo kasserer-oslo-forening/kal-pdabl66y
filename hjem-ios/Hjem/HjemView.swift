@@ -32,6 +32,18 @@ struct HjemView: View {
                     Button { visInnst = true } label: { Label("Innstillinger", systemImage: "gearshape") }
                 }
             }
+            .overlay(alignment: .bottom) {
+                if let r = store.angreRad {
+                    HStack(spacing: 12) {
+                        Text("«\(r.tekst)» er slettet").font(.subheadline).lineLimit(1)
+                        Button("Angre") { store.angreSletting() }.font(.subheadline.bold()).frame(minHeight: 44)
+                    }
+                    .padding(.horizontal, 18)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
             .sheet(isPresented: $visTegn) { TegneView().environmentObject(store) }
             .sheet(isPresented: $visInnst) { InnstillingerView().environmentObject(store) }
         }
@@ -305,6 +317,12 @@ struct ListeRadView: View {
         .contentShape(Rectangle())
         .sensoryFeedback(.success, trigger: rad.done) { _, ny in ny }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(role: .destructive) { Task { await store.slett(rad) } } label: { Label("Slett", systemImage: "trash") }
+        }
+        .contextMenu {
+            Button { Task { await store.veksle(rad) } } label: {
+                Label(rad.done ? "Ikke ferdig" : "Ferdig", systemImage: rad.done ? "arrow.uturn.backward" : "checkmark")
+            }
             Button(role: .destructive) { Task { await store.slett(rad) } } label: { Label("Slett", systemImage: "trash") }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -633,7 +651,10 @@ final class KalenderKilde: ObservableObject {
         tilgang = true
         let start = Calendar.current.startOfDay(for: Date())
         let slutt = Calendar.current.date(byAdding: .day, value: 2, to: start)!
-        let pred = es.predicateForEvents(withStart: start, end: slutt, calendars: nil)
+        // Kalendere som er slått av i Innstillinger → Kalendere på veggen
+        let skjult = Set(UserDefaults.standard.stringArray(forKey: "skjulteKalendere") ?? [])
+        let valgt = es.calendars(for: .event).filter { !skjult.contains($0.calendarIdentifier) }
+        let pred = es.predicateForEvents(withStart: start, end: slutt, calendars: valgt.isEmpty ? nil : valgt)
         hendelser = es.events(matching: pred)
             .filter { $0.endDate > Date() || $0.isAllDay }
             .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }

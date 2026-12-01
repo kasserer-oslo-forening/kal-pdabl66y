@@ -214,9 +214,20 @@ final class Store: ObservableObject {
                                   felter: Self.jsonFelter(["done": ny, "done_at": tid.map { $0 as Any } ?? NSNull(), "updated_at": Dato.iso()])))
     }
 
+    /// Raden som nettopp ble slettet; angre-boblen vises mens den står her (Tor 1.12.2026: angre-boble, ikke risting)
+    @Published var angreRad: ListeRad?
+
     func slett(_ r: ListeRad) async {
-        withAnimation(.snappy) { liste.removeAll { $0.id == r.id } }
+        withAnimation(.snappy) { liste.removeAll { $0.id == r.id }; angreRad = r }
+        try? await Task.sleep(for: .seconds(6))
+        guard angreRad?.id == r.id else { return }   // angret, eller en ny sletting har tatt over
+        withAnimation(.snappy) { angreRad = nil }
         await iKo(VentendeEndring(art: .slett, tabell: "hjem_liste", radId: r.id))
+    }
+
+    func angreSletting() {
+        guard let r = angreRad else { return }
+        withAnimation(.snappy) { angreRad = nil; if !liste.contains(where: { $0.id == r.id }) { liste.append(r) } }
     }
 
     // MARK: Beskjeder

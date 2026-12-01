@@ -760,11 +760,20 @@ private struct InvitationCard: View {
     }()
 
     /// Dag (og år hvis det ikke er i år) og klokkeslett. Året manglet før, så et møte neste år så ut som i år.
-    private var when: String {
-        var day = Self.day.string(from: invitation.start).capitalizedFirst
-        if !CalendarMath.cal.isDate(invitation.start, equalTo: Date(), toGranularity: .year) {
-            day += " \(CalendarMath.cal.component(.year, from: invitation.start))"
+    private var pastText: String {
+        let days = CalendarMath.cal.dateComponents([.day], from: CalendarMath.cal.startOfDay(for: invitation.end),
+                                                   to: CalendarMath.cal.startOfDay(for: Date())).day ?? 0
+        switch days {
+        case ..<1: return "Møtet har vært (i dag)"
+        case 1: return "Møtet var i går"
+        default: return "Møtet var for \(days) dager siden"
         }
+    }
+
+    private var when: String {
+        // Året står alltid med, så du ser om møtet er i år, i fjor eller neste år (Tor 2.12.2026)
+        let day = Self.day.string(from: invitation.start).capitalizedFirst
+            + " \(CalendarMath.cal.component(.year, from: invitation.start))"
         if invitation.allDay {
             let last = max(invitation.start, invitation.end.addingTimeInterval(-1))
             if CalendarMath.cal.isDate(last, inSameDayAs: invitation.start) { return day + " · hele dagen" }
@@ -810,6 +819,12 @@ private struct InvitationCard: View {
                         .strikethrough(invitation.isCancelled)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(when).font(.subheadline.weight(.medium))
+                    if invitation.end < Date() && !invitation.isCancelled {
+                        // Møtet har vært: si det tydelig
+                        Label(pastText, systemImage: "clock.arrow.circlepath")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
                     if let location = invitation.location {
                         Label(location, systemImage: "mappin.and.ellipse")
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -1192,6 +1207,7 @@ struct InvitationDateTile: View {
     var body: some View {
         let color = cancelled ? Color.red : Theme.accent
         let otherYear = !CalendarMath.cal.isDate(date, equalTo: Date(), toGranularity: .year)
+        let showYear = true   // året står alltid (Tor 2.12.2026); rødt når det ikke er i år
         VStack(spacing: 0) {
             Text(Self.weekday.string(from: date).replacingOccurrences(of: ".", with: "").uppercased())
                 .font(.caption2.weight(.bold))
@@ -1205,15 +1221,14 @@ struct InvitationDateTile: View {
             Text("\(CalendarMath.day(date))")
                 .font(.title.weight(.bold))
                 .monospacedDigit()
-            if otherYear {
+            if showYear {
                 Text(String(CalendarMath.cal.component(.year, from: date)))
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(otherYear ? Color.red : Color.secondary)
                     .padding(.bottom, 3)
             }
         }
         .frame(width: 72)
-        .padding(.bottom, otherYear ? 0 : 4)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {

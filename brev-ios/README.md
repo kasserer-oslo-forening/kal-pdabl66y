@@ -281,3 +281,4 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Invitasjoner: «Ja» legger møtet i kalenderen. Vil du ha det inn uten å svare, trykker du den lille kalender+-knappen til høyre i «NYTT»-linja over uka.
 - **Fiken**: «Send til Fiken» og «Betal via Fiken» vises på fakturaer også før Fiken-adressen er lagt inn. Første gang du trykker «Send til Fiken» spør Brev om adressen, lagrer den og sender.
 - **Samtaler i leseren**: sammenfoldede e-poster sier hva de er: «Ditt svar på invitasjonen: Ja», «Du videresendte til …», «Du til …: tekst» eller begynnelsen av teksten. Alle e-postene i samtalen hentes når du åpner den.
+- **Invitasjoner viser alltid året** (også i år), og møter som har vært får «Møtet var for N dager siden» i oransje.

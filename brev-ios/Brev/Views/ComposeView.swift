@@ -65,14 +65,18 @@ struct ComposeView: View {
                         }
                     }
                 }
-                if !collapsed, focus == .to, !suggestions(for: context.to).isEmpty {
-                    suggestionList(suggestions(for: context.to)) { context.to = $0 }
-                } else if !collapsed, focus == .cc, !suggestions(for: context.cc).isEmpty {
-                    if showCc { ccField }
-                    suggestionList(suggestions(for: context.cc)) { context.cc = $0 }
+                // Feltene står alltid på samme plass i visningen. Flyttes et felt mens du skriver i det,
+                // mister det fokus, tastaturet lukkes og appen kan henge seg opp (krasj 01.12.2026).
+                let toHits = !collapsed && focus == .to ? suggestions(for: context.to) : []
+                let ccHits = !collapsed && focus == .cc ? suggestions(for: context.cc) : []
+                if !toHits.isEmpty {
+                    suggestionList(toHits) { context.to = $0 }
                 } else {
+                    if !collapsed && showCc { ccField }
+                    if !ccHits.isEmpty {
+                        suggestionList(ccHits) { context.cc = $0 }
+                    } else {
                     if !collapsed {
-                        if showCc { ccField }
                         if accounts.active.count > 1 {
                             field("Fra") {
                                 Picker("Fra", selection: Binding(
@@ -97,10 +101,20 @@ struct ComposeView: View {
                         .focused($focus, equals: .body)
                         .padding(.horizontal, 12)
                         .scrollContentBackground(.hidden)
+                    }
                 }
             }
             .background(Theme.background)
             .task {
+                // Videresend: hent vedleggene hvis e-posten ikke var lastet ennå
+                if let source = context.forwardSource, !context.forwardAttachmentsLoaded {
+                    context.forwardAttachmentsLoaded = true
+                    if let message = try? await mail.message(for: source) {
+                        let files = ComposeContext.forwardAttachments(message)
+                        let have = Set(context.attachments.map(\.filename))
+                        context.attachments += files.filter { !have.contains($0.filename) }
+                    }
+                }
                 history = mail.peopleHistory()
                 await directory.refresh(accounts: accounts.active)
             }

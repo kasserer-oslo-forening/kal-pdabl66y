@@ -21,6 +21,10 @@ struct ComposeContext: Identifiable {
     var accountResolved = false
     /// Vedlegg lagt ved i skrivevinduet
     var attachments: [Attachment] = []
+    /// Videresendt e-post: vedleggene hentes med (Tor 01.12.2026). Lastes i skrivevinduet hvis
+    /// e-posten ikke var hentet ennå da du trykket Videresend.
+    var forwardSource: MailItem?
+    var forwardAttachmentsLoaded = false
 
     /// Åpner en lagret kladd for videre redigering
     static func fromDraft(_ item: MailItem, _ message: Message?) -> ComposeContext {
@@ -68,7 +72,24 @@ struct ComposeContext: Identifiable {
 
         \(bodyText(message))
         """
+        c.forwardSource = item
+        if let message {
+            c.attachments = forwardAttachments(message)
+            c.forwardAttachmentsLoaded = true
+        }
         return c
+    }
+
+    /// Vedleggene i e-posten som videresendes (ikke bilder som bare ligger inne i teksten)
+    static func forwardAttachments(_ message: Message) -> [Attachment] {
+        message.attachments.compactMap { part in
+            if part.disposition?.lowercased() == "inline", part.contentId != nil, part.filename == nil { return nil }
+            guard let data = part.decodedData() else { return nil }
+            let type = part.contentType.split(separator: ";").first.map {
+                String($0).trimmingCharacters(in: .whitespaces)
+            } ?? "application/octet-stream"
+            return Attachment(filename: part.suggestedFilename, mimeType: type, data: data)
+        }
     }
 
     private static func prefixed(_ prefix: String, _ subject: String, skip: [String]) -> String {

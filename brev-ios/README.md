@@ -163,3 +163,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Hvis dekningen forsvinner midt i sendingen, ser Brev etter kopien i innboksene (sparhell og Gmail). Finnes den, kom e-posten fram, og den sendes ikke en gang til.
 - Kopien vises ikke i lista og gir ikke varsel. Brev flytter den til papirkurven i alle innboksene, og leter i tre dager etter hver sending. Kopien i Sendt lagres som før.
 - Er en av dine egne adresser allerede mottaker, legges ingen kopi til (da er det ekte post til deg selv).
+
+## Krasj i Kopi-feltet og vedlegg ved videresending (0.27)
+- Rettet krasj: når adresseforslag dukket opp under Kopi, ble feltet flyttet i visningen mens du skrev i det. Tastaturet lukket seg og appen hang seg opp. Feltene står nå alltid på samme plass.
+- **Videresend tar med vedleggene** fra den opprinnelige e-posten. Var e-posten ikke hentet ennå, hentes vedleggene når skrivevinduet åpnes. De kan fjernes med ⓧ.

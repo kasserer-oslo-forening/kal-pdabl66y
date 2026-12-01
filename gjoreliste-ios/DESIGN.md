@@ -21,3 +21,13 @@
 ## Ikke gjør
 - Ikke vis rødt, «forsinket i X dager» eller andre ting som lager dårlig samvittighet.
 - Ikke fjern poengtallet eller gjør det mindre fremtredende uten Tors OK.
+
+## Bestilt av Tor 1.12.2026 – ikke bygget ennå (Gjøreliste-chatten gjør det)
+**Den indre skjermen skal gi mer enn en bredere liste.** Tor: «Det er bare en lang versjon av den som finnes, den ser klønete ut, og jeg får for lite igjen for å brette ut – ikke mer informasjon og ikke mer funksjonalitet.» I dag viser den bred skjerm én lang liste og oppgaven i et panel til høyre.
+Forslag (følg designreglene; avvik spørres om først):
+1. **Tre kolonner som Påminnelser:** sidepanel til venstre med listene (Gjøremål, Husarbeid, Senere i dag, Venter på, prosjekter med antall), oppgavelista i midten, oppgaven til høyre (finnes).
+2. **Poengtoppen** (A/B) øverst i sidepanelet, så midten bare er oppgaver. Den skal fortsatt være stor og leken.
+3. **Mer informasjon per rad** når det er plass: kilde (e-post, Signal …), frist og bonuspoeng på samme linje. Flere oppgaver synlige før «Vis 5 til».
+4. **Mer funksjonalitet:** dra oppgaver mellom lister og til «I morgen», se husarbeid og gjøremål side om side, og dagens historikk (hva du har gjort i dag) i sidepanelet.
+5. Den ytre skjermen skal ikke endres. **Nettsiden skal få det samme** i et bredt vindu (regel: appen og nettsiden er like).
+6. Før endringene i `design/ENDRINGSLOGG.md`.

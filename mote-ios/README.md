@@ -12,5 +12,5 @@ Tors app for sakspapirer og møteforberedelse. Bundle-ID `no.sparhell.mote`, wor
 - **Søk:** RPC `mote_sok(q)` (norsk fulltekst).
 - **Nye sakspapirer** kommer inn på tre måter: «Del» → «Møter» på telefonen, «Legg til dokument» i et møte, og den daglige innboks-kjøringen (regel i `config` → `instruks-innboks`).
 
-## Før første bygg kommer i TestFlight
-Lag appen i App Store Connect med bundle-ID **`no.sparhell.mote`** (navn f.eks. «Møter – Tor»). Første bygg feiler på opplastingen til det er gjort; kjør så workflowen på nytt.
+## App Store Connect
+Appen er laget i App Store Connect (1.12.2026) med bundle-ID `no.sparhell.mote`. Workflowen registrerer bundle-ID-en selv hvis den mangler (navnet «Moter» uten ø – Apple godtar bare ASCII).

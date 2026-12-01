@@ -86,6 +86,30 @@ jobs:
           python3 -m pip install --quiet --disable-pip-version-check --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet --user pyjwt cryptography || true
           python3 .github/scripts/rydd-sertifikater.py
 
+      - name: Registrer bundle-ID-en hos Apple (bare første gang)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          nokkel = open(os.environ["KEY_PATH"]).read()
+          tok = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600,
+                            "aud": "appstoreconnect-v1"}, nokkel, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+          h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
+          url = "https://api.appstoreconnect.apple.com/v1/bundleIds"
+          r = json.load(urllib.request.urlopen(urllib.request.Request(url + "?filter[identifier]=no.sparhell.mote", headers=h)))
+          if any(d["attributes"]["identifier"] == "no.sparhell.mote" for d in r["data"]):
+              print("Bundle-ID-en finnes allerede")
+          else:
+              body = {"data": {"type": "bundleIds", "attributes": {"identifier": "no.sparhell.mote", "name": "Møter", "platform": "IOS"}}}
+              try:
+                  urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(body).encode(), headers=h, method="POST"))
+                  print("Registrerte no.sparhell.mote")
+              except urllib.error.HTTPError as e:
+                  print("::warning::Kunne ikke registrere:", e.code, e.read().decode()[:500])
+          PY
+
       - name: Bygg arkiv (signeres automatisk i skyen)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

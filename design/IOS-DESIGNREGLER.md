@@ -57,7 +57,7 @@ Systemet flytter verktøylinja, navigasjonen og fanelinja til en søyle langs h�
 - **Widgeter** for det du vil se uten å åpne appen. **Live Activities** for noe som pågår (opptak, vakt). **App Shortcuts** for de vanligste handlingene. **Varsler med knapper** der du kan gjøre noe direkte.
 - Tomme tilstander med `ContentUnavailableView`.
 
-- **Widgetdata (1.12.2026):** Appen skriver et lite øyeblikksbilde som widgeten leser. Det lagres som fil i app-gruppa (`group.no.sparhell.<app>`, `widget.json`) med filbeskyttelse `completeUntilFirstUserAuthentication` og utenfor iCloud-sikkerhetskopien, ikke i `UserDefaults`. Beløp, avsendere og emner merkes `.privacySensitive()`, så de skjules på låst skjerm. Jobb signeres i skyen og tåler ikke app-grupper: der går widgetdataene gjennom den delte nøkkelringen (bare denne enheten), og de slettes med «Slett alt på denne telefonen».
+- **Widgetdata (1.12.2026):** Appen skriver et lite øyeblikksbilde som widgeten leser. De fleste appene signeres i skyen ved opplasting (usignert arkiv), og det tåler **ikke app-grupper**. Bruk derfor en delt nøkkelring-gruppe `58JTXHRBED.no.sparhell.<app>.widget` med «bare denne enheten» (Jobb bruker Almanakks gruppe). Appens egen gruppe `58JTXHRBED.no.sparhell.<app>` står først i `keychain-access-groups`, så innlogginger lagres der som før. Workflowen må signere `.appex` og appen med rettighetene før opplasting (steget «Legg rettighetene inn i arkivet»). Beløp, avsendere og emner merkes `.privacySensitive()`. Gjøreliste og Referat signeres fortsatt vanlig og kan bruke app-grupper.
 
 ## 8. Endringer skal kunne angres
 - Alle designendringer etter reviewen føres i `design/ENDRINGSLOGG.md`: hva, hvorfor, commit, og hvordan det tilbakestilles.

@@ -153,6 +153,16 @@ jobs:
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
 
+      # Widgeten og appen deler data via nøkkelringen; rettighetene må ligge i arkivet før skysigneringen (1.12.2026)
+      - name: Legg rettighetene (delt nøkkelring) inn i arkivet
+        run: |
+          APP="$ARCHIVE/Products/Applications/Budsjett.app"
+          if [ -d "$APP/PlugIns/BudsjettWidgets.appex" ]; then
+            codesign --force --sign - --generate-entitlement-der --entitlements budsjett-ios/BudsjettWidgets.entitlements "$APP/PlugIns/BudsjettWidgets.appex"
+          fi
+          codesign --force --sign - --generate-entitlement-der --entitlements budsjett-ios/Budsjett.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>&1 | grep -A3 keychain-access-groups
+
       - name: Last opp til TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

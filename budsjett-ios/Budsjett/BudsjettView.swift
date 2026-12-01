@@ -40,6 +40,73 @@ struct BudsjettView: View {
         }
     }
 
+    /// Én kategori-rad med sveip og meny (egen funksjon, så kompilatoren klarer typesjekken)
+    @ViewBuilder
+    private func kategoriRad(_ k: BudsjettKategori) -> some View {
+        Button { valgt = k } label: { RegnearkRad(kategori: k) }
+            .buttonStyle(.plain)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 12))
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if let b = k.mal_behov, b > 0.5 {
+                    Button { Task { await store.fordel(k.id, k.fordelt + b); fordelt += 1 } } label: {
+                        Label("Fyll målet", systemImage: "target")
+                    }.tint(.green)
+                } else if k.tilgjengelig < 0 {
+                    Button { Task { await store.fordel(k.id, k.fordelt - k.tilgjengelig); fordelt += 1 } } label: {
+                        Label("Dekk", systemImage: "bandage")
+                    }.tint(.orange)
+                }
+            }
+            .contextMenu {
+                if let b = k.mal_behov, b > 0.5 {
+                    Button { Task { await store.fordel(k.id, k.fordelt + b) } } label: {
+                        Label("Fyll målet (\(Fmt.belop(b)))", systemImage: "target")
+                    }
+                }
+                if k.tilgjengelig < 0 {
+                    Button { Task { await store.fordel(k.id, k.fordelt - k.tilgjengelig) } } label: {
+                        Label("Dekk overforbruket", systemImage: "bandage")
+                    }
+                }
+                Button { valgt = k } label: { Label("Åpne", systemImage: "square.and.pencil") }
+            }
+    }
+
+    @ToolbarContentBuilder
+    private var verktoy: some ToolbarContent {
+        // Innboksen med systemets merke (badge)
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { visInnboks = true } label: {
+                Image(systemName: utlopt ? "exclamationmark.triangle" : "tray")
+            }
+            .accessibilityLabel("Til gjennomgang, \(tilGjennomgang)")
+        }
+        .badge(tilGjennomgang)
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button(role: .destructive) { Task { await store.autoFordel("null") } } label: { Label("Nullstill fordelingen", systemImage: "arrow.counterclockwise") }
+                Divider()
+                Button { visOmMetoden = true } label: { Label("Slik virker budsjettet", systemImage: "questionmark.circle") }
+            } label: { Image(systemName: "ellipsis") }
+                .accessibilityLabel("Mer")
+        }
+        // «Fordel automatisk» uthevet nederst i søylen, der tommelen hviler (Tor 30.11.2026)
+        ToolbarItemGroup(placement: .bottomBar) {
+            Spacer()
+            Menu {
+                Button { Task { await store.autoFordel("mal"); fordelt += 1 } } label: { Label("Fyll opp alle mål", systemImage: "target") }
+                Button { Task { await store.autoFordel("forrige"); fordelt += 1 } } label: { Label("Som forrige måned", systemImage: "arrow.uturn.backward") }
+                Button { Task { await store.autoFordel("brukt_forrige"); fordelt += 1 } } label: { Label("Det som ble brukt forrige måned", systemImage: "cart") }
+                Button { Task { await store.fordelSnitt12(); fordelt += 1 } } label: { Label("Snitt siste 12 måneder", systemImage: "chart.line.flattrend.xyaxis") }
+            } label: {
+                Image(systemName: "wand.and.stars")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.glassProminent)
+            .accessibilityLabel("Fordel automatisk")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -67,35 +134,7 @@ struct BudsjettView: View {
                     let lukket = sammenslatte.contains(g.navn)
                     Section {
                         if !lukket {
-                            ForEach(g.kategorier ?? []) { k in
-                                Button { valgt = k } label: { RegnearkRad(kategori: k) }
-                                    .buttonStyle(.plain)
-                                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 12))
-                                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                        if let b = k.mal_behov, b > 0.5 {
-                                            Button { Task { await store.fordel(k.id, k.fordelt + b); fordelt += 1 } } label: {
-                                                Label("Fyll målet", systemImage: "target")
-                                            }.tint(.green)
-                                        } else if k.tilgjengelig < 0 {
-                                            Button { Task { await store.fordel(k.id, k.fordelt - k.tilgjengelig); fordelt += 1 } } label: {
-                                                Label("Dekk", systemImage: "bandage")
-                                            }.tint(.orange)
-                                        }
-                                    }
-                                    .contextMenu {
-                                        if let b = k.mal_behov, b > 0.5 {
-                                            Button { Task { await store.fordel(k.id, k.fordelt + b) } } label: {
-                                                Label("Fyll målet (\(Fmt.belop(b)))", systemImage: "target")
-                                            }
-                                        }
-                                        if k.tilgjengelig < 0 {
-                                            Button { Task { await store.fordel(k.id, k.fordelt - k.tilgjengelig) } } label: {
-                                                Label("Dekk overforbruket", systemImage: "bandage")
-                                            }
-                                        }
-                                        Button { valgt = k } label: { Label("Åpne", systemImage: "square.and.pencil") }
-                                    }
-                            }
+                            ForEach(g.kategorier ?? []) { k in kategoriRad(k) }
                         }
                     } header: {
                         GruppeRad(gruppe: g, lukket: lukket) { withAnimation(.snappy) { veksle(g.navn) } }
@@ -114,39 +153,7 @@ struct BudsjettView: View {
             .environment(\.defaultMinListRowHeight, 40)
             .navigationTitle(Fmt.manedNavn(store.maned))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // Innboksen med systemets merke (badge)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { visInnboks = true } label: {
-                        Image(systemName: utlopt ? "exclamationmark.triangle" : "tray")
-                    }
-                    .accessibilityLabel("Til gjennomgang, \(tilGjennomgang)")
-                }
-                .badge(tilGjennomgang)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button(role: .destructive) { Task { await store.autoFordel("null") } } label: { Label("Nullstill fordelingen", systemImage: "arrow.counterclockwise") }
-                        Divider()
-                        Button { visOmMetoden = true } label: { Label("Slik virker budsjettet", systemImage: "questionmark.circle") }
-                    } label: { Image(systemName: "ellipsis") }
-                        .accessibilityLabel("Mer")
-                }
-                // «Fordel automatisk» uthevet nederst i søylen, der tommelen hviler (Tor 30.11.2026)
-                ToolbarItemGroup(placement: .bottomBar) {
-                    Spacer()
-                    Menu {
-                        Button { Task { await store.autoFordel("mal"); fordelt += 1 } } label: { Label("Fyll opp alle mål", systemImage: "target") }
-                        Button { Task { await store.autoFordel("forrige"); fordelt += 1 } } label: { Label("Som forrige måned", systemImage: "arrow.uturn.backward") }
-                        Button { Task { await store.autoFordel("brukt_forrige"); fordelt += 1 } } label: { Label("Det som ble brukt forrige måned", systemImage: "cart") }
-                        Button { Task { await store.fordelSnitt12(); fordelt += 1 } } label: { Label("Snitt siste 12 måneder", systemImage: "chart.line.flattrend.xyaxis") }
-                    } label: {
-                        Image(systemName: "wand.and.stars")
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.glassProminent)
-                    .accessibilityLabel("Fordel automatisk")
-                }
-            }
+            .toolbar { verktoy }
             // Måneden er tittelen; trykk på den for å bytte måned (Tor 30.11.2026)
             .toolbarTitleMenu {
                 Button { store.byttManed(-1) } label: { Label("Forrige måned", systemImage: "chevron.left") }

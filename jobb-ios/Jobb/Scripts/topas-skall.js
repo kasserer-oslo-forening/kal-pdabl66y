@@ -359,6 +359,12 @@
   .stedinfo { margin: 0 14px 10px 72px; }
   .stedlegg { margin: 0 0 4px 58px; }
   .oppdatert { text-align: center; padding: 4px 0 8px; }
+  .task.drive { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .lpmeny-bg { position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 10; }
+  .lpmeny { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 11; background: var(--surf); border-radius: 16px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .lpmeny .lp-tit { padding: 10px 16px; font-size: 13px; color: var(--mut); text-align: center; border-bottom: 1px solid var(--line); }
+  .lpmeny button, .lpmeny a { display: block; width: 100%; min-height: 50px; padding: 0 16px; font-size: 17px; color: var(--acc); text-align: center; text-decoration: none; line-height: 50px; border-bottom: 1px solid var(--line); }
+  .lpmeny .lp-av { font-weight: 600; border-bottom: 0; }
   `;
 
   // ---------- DOM ----------
@@ -375,6 +381,17 @@
     document.documentElement.appendChild(host);
     mainEl = root.querySelector('.main');
     root.addEventListener('click', onClick);
+    // Langt trykk på et tog i Dagsverk: liten meny (design-review 1.12.2026)
+    let lpT = null, lpSkip = false;
+    root.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('.task.drive[data-act="train"]');
+      if (!b) return;
+      clearTimeout(lpT);
+      lpT = setTimeout(() => { lpSkip = true; S.meny = { id: b.dataset.id, date: b.dataset.date }; render(); }, 500);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointermove']) root.addEventListener(ev, (e) => { if (ev !== 'pointermove' || Math.abs(e.movementY) > 4) clearTimeout(lpT); });
+    root.addEventListener('click', (e) => { if (lpSkip) { lpSkip = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    root.addEventListener('contextmenu', (e) => { if (e.target.closest('.task.drive')) e.preventDefault(); });
     root.addEventListener('input', onInput);
     root.addEventListener('change', (e) => {
       const f = e.target.dataset && e.target.dataset.skift;
@@ -1238,6 +1255,15 @@
     const caret = active ? root.activeElement.selectionStart : 0;
     const telEl = root.querySelector('[data-telinp]');
     const telVal = telEl ? telEl.value : null;
+    if (S.meny) {
+      const m = S.meny, url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + m.id + '&dato=' + m.date;
+      html += `<div class="lpmeny-bg" data-act="lpclose"></div><div class="lpmeny" role="menu" aria-label="Tog ${esc(m.id)}">
+        <div class="lp-tit">Tog ${esc(m.id)}</div>
+        <button role="menuitem" data-act="train" data-id="${esc(m.id)}" data-date="${esc(m.date)}">Vis toget</button>
+        <a role="menuitem" href="${esc(url)}" target="_blank" rel="noopener">Vognopptak</a>
+        <button role="menuitem" data-act="lokrefresh" data-id="${esc(m.id)}" data-date="${esc(m.date)}">Hent lokparkering på nytt</button>
+        <button class="lp-av" data-act="lpclose">Avbryt</button></div>`;
+    }
     mainEl.innerHTML = html;
     if (telVal != null) { const n = root.querySelector('[data-telinp]'); if (n) { n.value = telVal; n.focus(); } }
     root.querySelectorAll('.tabs button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view));
@@ -1356,6 +1382,7 @@
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const a = b.dataset.act, v = b.dataset.v;
+    if (S.meny) { S.meny = null; if (a === 'lpclose') { render(); return; } }
     if (a === 'tab') { if (APP && v !== APP && toApp({ go: v })) return; S.view = v; render(); refresh(false); }
     else if (a === 'day') { S.day = v; S.dayAuto = false; render(); refresh(false); }
     else if (a === 'refresh') refresh(true);

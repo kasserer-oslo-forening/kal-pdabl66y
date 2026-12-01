@@ -34,6 +34,10 @@ struct ContentView: View {
         // Menyen med alle sidene skal alltid stå fremme, aldri krympes til bare gjeldende side
         .tabBarMinimizeBehavior(.never)
         .onAppear { Innstillinger.shared.onChange = { [weak store] in store?.pushFido() } }
+        // Trykk på «Åpne TPO» i et varsel
+        .onReceive(NotificationCenter.default.publisher(for: JobbVarsler.visSide)) { n in
+            if let id = n.object as? String, let side = Site(rawValue: id) { store.selected = side }
+        }
         // Telefonlisten hentes fra SharePoint av seg selv (én gang i døgnet)
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {

@@ -274,12 +274,14 @@ final class WebStore: NSObject, ObservableObject {
                 let c = UNMutableNotificationContent()
                 c.title = nyeAvvik.count == 1 ? "Endret tjeneste i TPO" : "\(nyeAvvik.count) endrede tjenester i TPO"
                 c.body = nyeAvvik.prefix(4).joined(separator: "\n")
+                c.categoryIdentifier = JobbVarsler.kategori
                 center.add(UNNotificationRequest(identifier: "tpo-avvik-\(Date().timeIntervalSince1970)", content: c, trigger: nil))
             }
             for v in nyeSvar.prefix(3) {
                 let c = UNMutableNotificationContent()
                 c.title = "Henvendelse \(v.status?.lowercased() ?? "")"
                 c.body = v.tekst
+                c.categoryIdentifier = JobbVarsler.kategori
                 center.add(UNNotificationRequest(identifier: "tpo-svar-\(v.id.hashValue)", content: c, trigger: nil))
             }
         }

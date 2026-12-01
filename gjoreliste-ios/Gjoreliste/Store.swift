@@ -674,7 +674,54 @@ final class Store: ObservableObject {
     }
 
     /// En påminnelse som er laget direkte i Påminnelser-appen blir en ny oppgave Claude sorterer.
+    /// Sier teksten at noe allerede er gjort? «Minn meg på at jeg har kjøpt tannbørste» → «Kjøpt tannbørste».
+    /// «Minn meg på å kjøpe tannbørste» → nil (en vanlig oppgave). Tor 1.12.2026.
+    static func alleredeGjort(_ title: String) -> String? {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = t.lowercased()
+        // «Gjort: …» / «Ferdig med …»
+        for p in ["gjort:", "gjort -", "ferdig:", "ferdig med "] where lower.hasPrefix(p) {
+            let rest = t.dropFirst(p.count).trimmingCharacters(in: .whitespaces)
+            return rest.isEmpty ? nil : Self.storForbokstav(rest)
+        }
+        // «(at) (jeg) har/hadde (nettopp/allerede/endelig) <perfektum partisipp> …»
+        let pattern = #"^(?:at\s+)?(?:jeg\s+)?(?:har|hadde)\s+(?:nettopp\s+|allerede\s+|endelig\s+|nå\s+)?(\p{L}+)(.*)$"#
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let m = re.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
+              let r1 = Range(m.range(at: 1), in: t), let r2 = Range(m.range(at: 2), in: t) else {
+            // Siri kan korte ned til bare «Kjøpt tannbørste». Godta det når første ord er et vanlig «har gjort»-ord.
+            let first = lower.split(separator: " ").first.map(String.init) ?? ""
+            return Self.vanligePartisipp.contains(first) && lower.contains(" ") ? Self.storForbokstav(t) : nil
+        }
+        let ord = t[r1].lowercased()
+        let ikkePartisipp: Set<String> = ["lyst", "rett", "tid", "møte", "time", "vakt", "fri", "plass", "behov", "ansvar", "glemt"]
+        guard !ikkePartisipp.contains(ord), ord.hasSuffix("t") || ord.hasSuffix("dd") else { return nil }
+        return Self.storForbokstav(String(t[r1]) + String(t[r2]))
+    }
+    private static let vanligePartisipp: Set<String> = [
+        "kjøpt", "sendt", "betalt", "ringt", "gjort", "levert", "tømt", "hengt", "lagt", "fått", "ordnet", "vasket",
+        "ryddet", "brettet", "fikset", "handlet", "svart", "skrevet", "booket", "bestilt", "avlyst", "signert",
+        "godkjent", "bokført", "fakturert", "kastet", "hentet", "tatt", "spist", "trent", "løpt", "gått", "sjekket",
+        "lest", "meldt", "møtt", "overført", "sagt", "støvsugd", "støvsuget", "byttet", "fulgt", "avtalt", "purret",
+    ]
+    private static func storForbokstav(_ s: String) -> String {
+        guard let f = s.first else { return s }
+        return f.uppercased() + s.dropFirst()
+    }
+
     func addFromReminder(title: String, reminderId: String, due: DateComponents?) async {
+        // Noe du allerede har gjort (sagt til Siri på klokka): legges inn og krysses av med vanlige poeng.
+        if let gjort = Self.alleredeGjort(title) {
+            let id = "r" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 0..<1296), radix: 36)
+            let row: [String: Any] = ["id": id, "t": gjort, "p": "inn", "i": 1, "m": 0,
+                                      "needs_triage": false, "origin": "paaminnelser", "reminder_id": reminderId]
+            let t = TaskRow(id: id, t: gjort, p: "inn", i: 1, d: today, done: false, dropped: false,
+                            log: [], needs_triage: false, reminder_id: reminderId, created_at: Day.nowISO())
+            tasks.append(t)
+            await iKo(.settInn("tasks", id, row))
+            await complete(t)
+            return
+        }
         let id = "r" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 0..<1296), radix: 36)
         var row: [String: Any] = ["id": id, "t": title.isEmpty ? "(uten tittel)" : title, "p": "inn", "i": 1, "m": 0,
                                   "needs_triage": true, "origin": "paaminnelser", "reminder_id": reminderId]

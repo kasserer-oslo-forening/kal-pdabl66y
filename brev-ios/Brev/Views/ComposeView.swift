@@ -16,7 +16,8 @@ struct ComposeView: View {
     /// «Lagre kladd» er trykket: kladden på telefonen skal ikke slettes når vinduet lukkes
     @State private var keepLocal = false
     @FocusState private var focus: Field?
-    @State private var bodySelection: TextSelection?
+    /// Teksten har fokus (UITextView, ikke FocusState)
+    @State private var bodyFocused = false
 
     private enum Field { case to, cc, bcc, subject, body }
     @ObservedObject private var directory = ContactDirectory.shared
@@ -62,7 +63,7 @@ struct ComposeView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 // Mens du skriver i teksten foldes Til/Kopi/Fra/Emne sammen til én linje (Tor 30.11.2026)
-                let collapsed = !headerOpen && (focus == .body || scrolledAway)
+                let collapsed = !headerOpen && (bodyFocused || scrolledAway)
                 if collapsed {
                     collapsedHeader
                 } else {
@@ -127,7 +128,7 @@ struct ComposeView: View {
                                 .font(.title3.weight(.semibold))
                                 .focused($focus, equals: .subject)
                                 .submitLabel(.next)
-                                .onSubmit { focus = .body }
+                                .onSubmit { focus = nil; bodyFocused = true }
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 14)
                             Divider().padding(.leading, 16)
@@ -137,22 +138,19 @@ struct ComposeView: View {
                         }
                     }
                     if !context.attachments.isEmpty { attachmentStrip }
-                    TextEditor(text: $context.body, selection: $bodySelection)
-                        .focused($focus, equals: .body)
-                        .padding(.horizontal, 12)
-                        .scrollContentBackground(.hidden)
-                        // Luft under siste linje, så du kan rulle teksten litt opp (som Spark)
-                        .contentMargins(.bottom, 260, for: .scrollContent)
+                    // Svar og videresending: markøren øverst, over sitatet (Tor 1.12.2026)
+                    BodyTextView(text: $context.body, isFocused: $bodyFocused,
+                                 cursorAtStart: context.draft == nil && !context.body.isEmpty) {
                         // Ruller du i teksten, foldes toppen sammen igjen
-                        .simultaneousGesture(DragGesture(minimumDistance: 14).onChanged { value in
-                            let open = headerOpen || !(focus == .body || scrolledAway)
-                            if open, abs(value.translation.height) > 14 {
-                                withAnimation(reduceMotion ? nil : .snappy) {
-                                    headerOpen = false
-                                    scrolledAway = true
-                                }
+                        let open = headerOpen || !(bodyFocused || scrolledAway)
+                        if open {
+                            withAnimation(reduceMotion ? nil : .snappy) {
+                                headerOpen = false
+                                scrolledAway = true
                             }
-                        })
+                        }
+                    }
+                    .padding(.horizontal, 4)
                     }
                     }
                 }
@@ -190,7 +188,7 @@ struct ComposeView: View {
                             .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint(!headerOpen && (focus == .body || scrolledAway) ? "Viser mottakere og emne" : "Skjuler mottakere og emne")
+                    .accessibilityHint(!headerOpen && (bodyFocused || scrolledAway) ? "Viser mottakere og emne" : "Skjuler mottakere og emne")
                 }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Avbryt") {
@@ -264,18 +262,14 @@ struct ComposeView: View {
                     context.accountResolved = true
                 }
                 if context.insertedSignature == nil { applySignature() }
-                focus = context.to.isEmpty ? .to : .body
-                // Svar og videresending: markøren øverst, over sitatet (Tor 1.12.2026)
-                if context.draft == nil, !context.body.isEmpty {
-                    bodySelection = TextSelection(insertionPoint: context.body.startIndex)
-                }
+                if context.to.isEmpty { focus = .to } else { bodyFocused = true }
             }
             .onChange(of: context.accountID) { _, _ in applySignature() }
             .onChange(of: focus) { _, new in
-                if new != .body { headerOpen = false }
+                if new != nil { headerOpen = false; bodyFocused = false }
                 if new != nil && new != .body { scrolledAway = false }   // du skriver i Til/Kopi/Emne
             }
-            .animation(reduceMotion ? nil : .snappy, value: !headerOpen && (focus == .body || scrolledAway))
+            .animation(reduceMotion ? nil : .snappy, value: !headerOpen && (bodyFocused || scrolledAway))
             .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
             .onChange(of: photoItems) { _, items in
                 guard !items.isEmpty else { return }
@@ -357,12 +351,12 @@ struct ComposeView: View {
     /// Emnet øverst: åpne toppen, eller fold den sammen og skriv videre i teksten
     private func toggleHeader() {
         withAnimation(reduceMotion ? nil : .snappy) {
-            if !headerOpen && (focus == .body || scrolledAway) {
+            if !headerOpen && (bodyFocused || scrolledAway) {
                 headerOpen = true
             } else {
                 headerOpen = false
                 scrolledAway = true
-                if focus != nil { focus = .body }
+                if focus != nil || bodyFocused { focus = nil; bodyFocused = true }
             }
         }
     }

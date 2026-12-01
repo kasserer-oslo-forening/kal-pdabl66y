@@ -82,3 +82,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev | 0.42: Fiken-kortet og Fiken-knappen i lista vises på fakturaer selv om Fiken-adressen ikke er satt; første «Send til Fiken» spør om adressen. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.42: Sammenfoldede e-poster i en samtale viser hva de er (ditt svar på invitasjonen, videresending, «Du til …») i stedet for tom linje. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.42: Invitasjonen viser alltid året (i datoflisen og teksten), og «Møtet var for N dager siden» når det har vært. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.42: Teksten i skrivevinduet byttet fra SwiftUI TextEditor til UITextView (hoppet nedover ved hvert tegn når markøren sto øverst). Samme utseende og luft under teksten. | `git revert` på commiten |

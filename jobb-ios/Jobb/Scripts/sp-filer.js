@@ -1,7 +1,9 @@
 // Kjøres av appen i SharePoint-fanen (innlogget). Argumenter: tog (tognummer), dato (ÅÅÅÅ-MM-DD).
 // Henter vognopptaket for toget (nyeste fil som starter med tognummeret) og dagens
 // vendingslister. Returnerer PDF-ene som base64, så appen kan lese dem med PDFKit/Vision.
-const SITE = '/sites/OperativdriftsinformasjonCN';
+const SITE = (window.__jobbOppsett || {}).sp || '';
+const VO = (window.__jobbOppsett || {}).vo || '';
+if (!SITE || !VO) throw new Error('Legg inn SharePoint-område og vognopptak-mappe under Innstillinger → Interne adresser');
 const H = { headers: { Accept: 'application/json;odata=nometadata' } };
 const [y, m, d] = String(dato).split('-');
 const dd = d + '.' + m + '.' + y;
@@ -18,14 +20,14 @@ const b64 = async (url) => {
 };
 const out = { vognopptak: null, vending: [] };
 if (tog) {
-  // Filnavnet starter med tognummeret («5804 …», «5804-…», «5804_…»). Ser også i mappen for dagen
+  // Filnavnet starter med tognummeret («1234 …», «1234-…», «1234_…»). Ser også i mappen for dagen
   // før, for tog som startet før midnatt. Nyeste fil vinner (et nytt opptak erstatter det gamle).
   const re = new RegExp('^' + String(tog) + '(\\D|$)');
   const dagFør = new Date(Date.UTC(+y, +m - 1, +d) - 864e5);
   const ddFør = String(dagFør.getUTCDate()).padStart(2, '0') + '.' + String(dagFør.getUTCMonth() + 1).padStart(2, '0') + '.' + dagFør.getUTCFullYear();
   let vo = [];
   for (const mappe of [dd, ddFør]) {
-    vo = (await files(SITE + '/Delte dokumenter/Vognopptak-uppgift til förare/' + mappe))
+    vo = (await files(SITE + '/Delte dokumenter/' + VO + '/' + mappe))
       .filter((f) => re.test(f.Name) && /\.pdf$/i.test(f.Name))
       .sort((a, b) => String(b.TimeLastModified).localeCompare(String(a.TimeLastModified)));
     if (vo.length) break;

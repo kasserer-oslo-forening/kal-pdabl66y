@@ -300,9 +300,21 @@ final class WebStore: NSObject, ObservableObject {
         return (nil, nil)
     }
 
+    /// Interne adresser er endret: legg inn skriptene på nytt og last sidene som bruker dem.
+    func oppsettEndret() {
+        for (site, v) in views where site == .vognopptak || site.topasView != nil {
+            installScripts(in: v.configuration.userContentController, for: site)
+            if site == .vognopptak { v.load(URLRequest(url: Oppsett.spURL)) } else { v.reload() }
+        }
+    }
+
     /// Fyll ut og send «Lok til stamme»-skjemaet i bakgrunnen, og vis resultatet på raden i Dagsverk.
     func sendSkjema(_ req: SkjemaRequest) {
         guard skjemaSender == nil else { return }
+        guard Oppsett.skjemaURL != nil else {
+            pushSkjemaStatus(req.key, ["status": "feil", "svar": req.svar, "msg": "Legg inn skjemalenken under Innstillinger → Interne adresser"])
+            return
+        }
         pushSkjemaStatus(req.key, ["status": "sender", "svar": req.svar])
         let sender = SkjemaSender()
         skjemaSender = sender
@@ -427,6 +439,10 @@ final class WebStore: NSObject, ObservableObject {
 
     private func installScripts(in ucc: WKUserContentController, for site: Site) {
         ucc.removeAllUserScripts()
+        // Interne adresser (SharePoint-område, mapper) fra nøkkelringen, i begge skriptverdenene
+        for world in [WKContentWorld.page, .defaultClient] {
+            ucc.addUserScript(WKUserScript(source: Oppsett.js, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
+        }
         // Hvilken TOPAS-visning denne fanen skal vise (skallet skjuler da sin egen meny)
         if let view = site.topasView {
             // Skjul vanlig TOPAS fra første stund; skallet (i egen shadow-host) vises likevel.

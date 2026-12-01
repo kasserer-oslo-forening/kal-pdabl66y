@@ -24,6 +24,7 @@ enum Personvern {
     static func slettAlt() async {
         Phonebook.clear()
         TPOStore.clear()
+        Oppsett.skjema = ""; Oppsett.spOmrade = ""; Oppsett.voMappe = ""
         for host in Innlogginger.alle() { Innlogginger.slett(host) }
         JobbWidgetLager.slett()                 // «Neste tog»-widgeten
         WidgetCenter.shared.reloadAllTimelines()

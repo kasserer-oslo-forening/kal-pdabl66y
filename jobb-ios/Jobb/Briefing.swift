@@ -195,7 +195,7 @@ extension WebStore {
             try? await Task.sleep(for: .milliseconds(800))
         }
 
-        // 2. Lokparkering: kortene viser hvilket tog loket er satt opp til («5811-20:36»)
+        // 2. Lokparkering: kortene viser hvilket tog loket er satt opp til («1234-20:36»)
         struct Kort { var lok: String; var sted: String; var nr: Int; var av: Int; var ute: Bool; var spor: String; var planlagt: String }
         var board: [[String: Any]] = []
         do {

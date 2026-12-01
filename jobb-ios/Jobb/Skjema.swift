@@ -13,7 +13,8 @@ struct SkjemaRequest: Identifiable {
 
     var key: String { "\(tog)|\(dato)" }
 
-    static let url = URL(string: "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=8s9UHilkFEq7GVBLZ5BAWlrXGsutSWVJguRl__BL1fBUMVoxVUlDMVRXNjZPRk5JS01PVVNHTUxZSyQlQCN0PWcu")!
+    /// Lenken legges inn under Innstillinger → Interne adresser (står ikke i koden)
+    static var url: URL { Oppsett.skjemaURL ?? URL(string: "about:blank")! }
 
     @MainActor
     func makeWebView(handler: WKScriptMessageHandler?) -> WKWebView {

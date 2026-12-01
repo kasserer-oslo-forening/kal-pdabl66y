@@ -76,6 +76,14 @@ struct InnstillingerPage: View {
                 }
 
                 Section {
+                    NavigationLink { InterneAdresser(store: store) } label: {
+                        LabeledContent {
+                            Text(Oppsett.komplett ? "Lagt inn" : "Mangler").foregroundStyle(Oppsett.komplett ? Color.secondary : Color.orange)
+                        } label: { Label("Interne adresser", systemImage: "link") }
+                    }
+                }
+
+                Section {
                     Toggle(isOn: Binding(get: { Innlogginger.automatisk }, set: { Innlogginger.automatisk = $0; lagrede = Innlogginger.alle() })) {
                         Label("Logg inn automatisk", systemImage: "person.badge.key")
                     }
@@ -115,6 +123,45 @@ struct InnstillingerPage: View {
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Innstillinger")
             .onAppear { lagrede = Innlogginger.alle() }
+        }
+    }
+}
+
+/// Skjemalenke, SharePoint-område og mappe. Står ikke i koden (repoet er offentlig), bare i nøkkelringen.
+struct InterneAdresser: View {
+    @ObservedObject var store: WebStore
+    @State private var skjema = Oppsett.skjema
+    @State private var omrade = Oppsett.spOmrade
+    @State private var mappe = Oppsett.voMappe
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("https://forms.cloud.microsoft/…", text: $skjema, axis: .vertical)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+            } header: { Text("Skjema «Lok til stamme»") } footer: { Text("Hele lenken til Forms-skjemaet.") }
+            Section {
+                TextField("Navnet etter /sites/", text: $omrade)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            } header: { Text("SharePoint-område") }
+            Section {
+                TextField("Mappenavn", text: $mappe)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            } header: { Text("Mappe for vognopptak") } footer: {
+                Text("Mappen i «Delte dokumenter» der vognopptakene ligger. Alt her lagres bare i nøkkelringen på telefonen.")
+            }
+        }
+        .navigationTitle("Interne adresser")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Lagre") {
+                    Oppsett.skjema = skjema; Oppsett.spOmrade = omrade; Oppsett.voMappe = mappe
+                    store.oppsettEndret()
+                    dismiss()
+                }
+            }
         }
     }
 }

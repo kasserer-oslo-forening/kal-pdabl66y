@@ -10,6 +10,9 @@
 // ==/UserScript==
 
 (function () {
+// SharePoint-området legges inn i appen (Innstillinger → Interne adresser), ikke i koden
+const SP_SITE = () => (window.__jobbOppsett || {}).sp || '';
+const SP_URL = () => (window.__jobbOppsett || {}).spUrl || 'https://nsbas.sharepoint.com';
   'use strict';
   if (window.__topasSkall) return;
   window.__topasSkall = true;
@@ -794,7 +797,7 @@
   function voLink(part) {
     const ids = [...new Set(part.tasks.filter((t) => t.type === 'DRIVING.TRAIN').map((t) => trainNo(t.display)).filter(Boolean))];
     if (!ids.length) return '';
-    const url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + ids.join(',') + '&dato=' + isoDate(part.p.date);
+    const url = SP_URL() + '#fd-tog=' + ids.join(',') + '&dato=' + isoDate(part.p.date);
     const txt = ids.map((id) => {
       const inf = S.info[id] || {}, v = inf.vogn;
       if (!v) return APP ? `${id} – ${inf.vognStatus ? 'ikke lagt ut ennå' : 'ser etter …'}` : id;
@@ -1223,11 +1226,11 @@
     const p = S.plan && S.plan.curr;
     const d = new Date();
     const dd = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
-    const sp = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN';
+    const sp = SP_URL();
     const tog = [...new Set(tasksOf(p).filter((t) => t.type === 'DRIVING.TRAIN').map((t) => trainNo(t.display)).filter(Boolean))];
     const links = [
       { t: 'Vognopptak', s: tog.length ? 'Dine tog i dag: ' + tog.join(', ') : 'SharePoint', u: sp + '#fd-tog=' + tog.join(',') + '&dato=' + isoDate(p && p.date) },
-      { t: 'Vendingsliste i dag', s: dd, u: sp + '/Delte%20dokumenter/Forms/AllItems.aspx?id=' + encodeURIComponent('/sites/OperativdriftsinformasjonCN/Delte dokumenter/Vendingslister/' + dd) },
+      { t: 'Vendingsliste i dag', s: dd, u: sp + '/Delte%20dokumenter/Forms/AllItems.aspx?id=' + encodeURIComponent(SP_SITE() + '/Delte dokumenter/Vendingslister/' + dd) },
       { t: 'FIDO', s: 'Bane NOR', u: 'https://fido.banenor.no/Rolle/Foerer' },
       { t: 'GTPS', s: 'Lokposisjoner', u: 'https://gtps2.cargonet.no/login.page' },
       { t: 'Lokparkering', s: 'Alnabru', u: 'https://alnabru.cnlok.org' },
@@ -1256,7 +1259,7 @@
     const telEl = root.querySelector('[data-telinp]');
     const telVal = telEl ? telEl.value : null;
     if (S.meny) {
-      const m = S.meny, url = 'https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN#fd-tog=' + m.id + '&dato=' + m.date;
+      const m = S.meny, url = SP_URL() + '#fd-tog=' + m.id + '&dato=' + m.date;
       html += `<div class="lpmeny-bg" data-act="lpclose"></div><div class="lpmeny" role="menu" aria-label="Tog ${esc(m.id)}">
         <div class="lp-tit">Tog ${esc(m.id)}</div>
         <button role="menuitem" data-act="train" data-id="${esc(m.id)}" data-date="${esc(m.date)}">Vis toget</button>

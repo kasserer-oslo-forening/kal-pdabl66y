@@ -20,6 +20,10 @@
 
 Skriptene ligger i `Jobb/Scripts/` og er de samme som Safari-versjonene. Appen legger dem inn selv og sjekker vertsnavnet før hvert skript kjører (se `PageScript.all` i `Sites.swift`). For å endre utseendet på en side endrer du skriptet og bygger på nytt.
 
+
+## Interne adresser (ikke i koden)
+Repoet er offentlig, så lenken til «Lok til stamme»-skjemaet, navnet på SharePoint-området og mappen for vognopptak står ikke i koden (01.12.2026). Tor legger dem inn én gang under **Innstillinger → Interne adresser**. De lagres bare i nøkkelringen på telefonen. Mangler de, viser raden «Mangler», skjemaet sendes ikke og vognopptak hentes ikke. Legg aldri inn interne adresser, tognumre eller navn i koden eller README.
+
 ## Bygge og installere
 
 **Med betalt Apple Developer Program (anbefalt):** `.github/workflows/jobb-ios.yml` bygger appen og sender den til TestFlight når noe i `jobb-ios/` endres på `main`. Den bruker de samme hemmelighetene som Gjøreliste (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Appen er opprettet i App Store Connect (28.11) med bundle-ID `no.sparhell.jobb`. Installer den fra TestFlight-appen på iPhonen.
@@ -33,7 +37,7 @@ Skriptene ligger i `Jobb/Scripts/` og er de samme som Safari-versjonene. Appen l
 Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
 
 ## Dagsverk-siden (landingssiden)
-- **Vognopptak per del:** lenken «Vognopptak» står øverst for del 1 og under overskriften for del 2 i et delt dagsverk, med lengde og vekt for hvert tog når opptaket er funnet. Appen ser etter vognopptak for alle de neste togene dine, ikke bare de samme dag. Fram til avgang ser den etter et nyere opptak hvert 10. minutt (for eksempel når nye vogner settes inn i KRS). Kommer det et nytt, står det «nytt opptak 13:42», og tallene oppdateres. Filen kan hete «5804 …», «5804-…» eller «5804_…», og mappen for dagen før sjekkes også.
+- **Vognopptak per del:** lenken «Vognopptak» står øverst for del 1 og under overskriften for del 2 i et delt dagsverk, med lengde og vekt for hvert tog når opptaket er funnet. Appen ser etter vognopptak for alle de neste togene dine, ikke bare de samme dag. Fram til avgang ser den etter et nyere opptak hvert 10. minutt (for eksempel når nye vogner settes inn i KRS). Kommer det et nytt, står det «nytt opptak 13:42», og tallene oppdateres. Filen kan hete «1234 …», «1234-…» eller «1234_…», og mappen for dagen før sjekkes også.
 - **Forsinket tog:** et tog regnes som pågående til det faktisk er framme der du går av (sanntid fra TOPAS), ikke bare til planlagt tid. Dagsverket, NÅ-merket, Tog-fanen og «neste tog» for lok, FIDO og vognopptak bytter derfor ikke til neste dagsverk eller tog før du er framme. Oppgaver som kommer etter et forsinket tog i samme økt (for eksempel PASS-I-BIL), flyttes like mye.
 - **Oppmøtetiden står stort øverst**, med stasjon og dato. Bytt dag med ‹ › ved siden av oppdater-knappen. Ser du på en annen dag enn i dag, står det med oransje under overskriften.
 - **Delt dagsverk:** slutter dagsverket et annet sted enn det startet (for eksempel Alnabru → KRS), og neste dags dagsverk starter der innen 22 timer, vises de sammen. Toppen viser begge numrene («Dagsverk 70 → 72»). Hver del får en tydelig overskrift med starttid, dato og startsted, og oppgavene fra del 2 står under del 1.
@@ -49,7 +53,7 @@ Med gratis Apple-ID må appen installeres på nytt hver 7. dag.
   3. Type rapportering: «Lok til stamme (kun Alnabru)»
   4. Var loket på stammen minst 40 min før avgangstiden: Ja/Nei
 
-  Appen kontrollerer at alle fire felt stemmer, trykker Send og venter på bekreftelsen fra Forms. Raden viser «Sender …», deretter «✓ Sendt kl. 21:42: 29.11.2026 · 5811 · Lok til stamme · Ja». Går noe galt (for eksempel utlogget fra Microsoft), står det «✗ Ikke sendt: …» med knappen **Åpne**, som viser det utfylte skjemaet slik at du kan trykke Send selv. Bruker samme Microsoft-innlogging som SharePoint-fanen.
+  Appen kontrollerer at alle fire felt stemmer, trykker Send og venter på bekreftelsen fra Forms. Raden viser «Sender …», deretter «✓ Sendt kl. 21:42: 29.11.2026 · 1234 · Lok til stamme · Ja». Går noe galt (for eksempel utlogget fra Microsoft), står det «✗ Ikke sendt: …» med knappen **Åpne**, som viser det utfylte skjemaet slik at du kan trykke Send selv. Bruker samme Microsoft-innlogging som SharePoint-fanen.
 - **Koder og telefonnumre per sted:** Under oppgavene som går til et sted (eller fra det, først i dagsverket), står kodene for stedet som svarte bokser, og telefonnumrene står som ringeknapper. Står ingenting utfylt, kommer lenken «Legg inn koder og telefonnumre for …». Du legger dem inn og endrer dem i arket «Koder og telefonnumre» (via Endre ved stedet, eller ⋯ → Koder og telefonnumre). Ferdige felt finnes for Ål (dørkode), Kongsvinger, Sørli og Hove (toalettkode) og Kristiansand (ekspedisjonsbygget og nøkkelskap; telefon til Skifteren, Ekspedisjonsbygget, indre port, ytre port og TXP Kristiansand). Du kan legge til flere steder og felt, og sveipe for å slette et felt. Alt lagres bare i nøkkelringen på telefonen, aldri i repoet.
 - **Lokboksen** viser når lokparkering sist ble lest («· lest 20:22»), og ↻ ved siden av henter på nytt.
 
@@ -66,7 +70,7 @@ Kjører toget en annen vei enn planlagt (for eksempel gamle Drammenbanen Sandvik
 
 ## Brief før jobb (fra versjon med Briefing.swift)
 - **Tog-fanen** viser toget du kjører nå, ellers det neste. Det forrige toget vises bare hvis det er mer enn 24 timer til det neste.
-- **Lok:** først sjekkes lokparkering, der hvert lokkort viser toget det er satt opp til (for eksempel «5811-20:36»). Kort som står på et spor (R52–R55) er lok som er der. Kort til høyre for sporene er planlagt parkert der, men har ikke kommet ennå. Da hentes posisjonen fra GTPS («Ikke på Alnabru ennå (planlagt R54) · nå nær Tretten»). Vendingslista (håndskrevne numre via Apple Vision) brukes som kontroll. Svaret vises på Dagsverk og Tog med Kart-knapp. Finner appen ikke loket, står det hvorfor.
+- **Lok:** først sjekkes lokparkering, der hvert lokkort viser toget det er satt opp til (for eksempel «1234-20:36»). Kort som står på et spor (R52–R55) er lok som er der. Kort til høyre for sporene er planlagt parkert der, men har ikke kommet ennå. Da hentes posisjonen fra GTPS («Ikke på Alnabru ennå (planlagt R54) · nå nær Tretten»). Vendingslista (håndskrevne numre via Apple Vision) brukes som kontroll. Svaret vises på Dagsverk og Tog med Kart-knapp. Finner appen ikke loket, står det hvorfor.
 - **Vognopptak og ATC:** når vognopptaket for toget ligger på SharePoint, viser Tog lengde, vekt, bremseprosent, bremsegruppe og største hastighet, og regner ut ATC-verdiene (sth, lengde, T, R) fra ATC-tabellen rev. 13.1 (C-70-GEN-0001). Hele tabellen ligger bak «ATC-tabell». Appen ser etter vognopptaket hvert 10. minutt.
 - **Lok rundt oppmøtet:** fra 1 t før oppmøtet til 30 min etter leser appen lokparkering (og GTPS) på nytt hver gang du åpner den, så lenge lokene ikke står på et spor på Alnabru. Den gjør det også hvert 10. minutt mens appen er åpen. Under lokboksen står når lokparkering sist ble lest, og en knapp for å hente på nytt. Lokparkering lastes alltid på nytt før den leses, så gamle kort ikke blir brukt.
 - **FIDO og GTPS** åpner på neste tog/lok når appen kommer fram etter mer enn 30 minutter, med mindre du selv har gått et annet sted.
@@ -106,7 +110,7 @@ Der toget står minst 1 minutt (kryssing, mannskapsbytte o.l.), står ankomsttid
 - **Ramme og andres dagsverk:** under «På jobb», som før.
 
 ## SharePoint: Vognopptak i dag
-«Dine tog» fylles automatisk med togene dine fra Dagsverk (dagens og de neste), så 5804 står der når det er toget ditt i dag.
+«Dine tog» fylles automatisk med togene dine fra Dagsverk (dagens og de neste), så 1234 står der når det er toget ditt i dag.
 
 ## Innlogginger
 Appen husker brukernavn og passord du logger inn med på sidene i appen (TPO, TOPAS, Microsoft for FIDO/SharePoint, GTPS, lokparkering), og fyller dem inn og logger inn selv neste gang siden ber om det. Gjelder for eksempel når TPO har logget deg ut. Microsofts «Vil du forbli pålogget?» besvares med Ja. Feiler en automatisk innlogging, prøver appen ikke igjen på 2 minutter. Alt ligger bare i nøkkelringen på telefonen (`Innlogging.swift`, `Scripts/innlogging.js`). Under Innstillinger → Innlogginger kan du slå av automatisk innlogging og glemme en innlogging.

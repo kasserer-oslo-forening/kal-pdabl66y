@@ -22,7 +22,8 @@
   if ((document.contentType && document.contentType !== 'text/html') || /\.(pdf|docx?|xlsx?|pptx?)$/i.test(location.pathname)) return;
   window.__spSnarvei = true;
 
-  const SITE = '/sites/OperativdriftsinformasjonCN';
+  const SITE = (window.__jobbOppsett || {}).sp || '';
+  if (!SITE) return;
   const LIB = 'Delte dokumenter';
   const MINE_KEY = 'sp-snarvei-mine';
   const H = { accept: 'application/json;odata=nometadata' };

@@ -52,7 +52,7 @@
 
   // Finn spor/grupper ut fra overskriftene siden viser (R52, R53 …, Tømmer, Sarpsborg, Fuel)
   // For appen Jobb: hvor står lokene? [{ spor, lok: ['16-2202', …] }] (venstre → høyre)
-  // Hvert kort har også toget loket er satt opp til, f.eks. «5811-20:36» / «SØNDAG».
+  // Hvert kort har også toget loket er satt opp til, f.eks. «1234-20:36» / «SØNDAG».
   window.__jobbLokBoard = async () => {
     // vent til siden har tegnet kortene (opptil 15 s)
     for (let i = 0; i < 30; i++) {

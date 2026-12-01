@@ -54,7 +54,7 @@ enum Site: String, CaseIterable, Identifiable {
         case .dagsverk, .tog, .sirkulaerer: URL(string: "https://tog.personell.vy.no/")!
         case .fido: URL(string: "https://fido.banenor.no/Rolle/Foerer")!
         case .tpo: URL(string: "https://tpowebservice.nsb.no:8512/app/dashboard")!
-        case .vognopptak: URL(string: "https://nsbas.sharepoint.com/sites/OperativdriftsinformasjonCN")!
+        case .vognopptak: Oppsett.spURL
         case .gtps: URL(string: "https://gtps2.cargonet.no/main.page")!
         case .lok: URL(string: "https://alnabru.cnlok.org/")!
         case .innstillinger: URL(string: "about:blank")!

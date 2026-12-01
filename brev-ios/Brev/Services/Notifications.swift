@@ -33,6 +33,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
 
     /// Fra push i bakgrunnen: hent e-posten (og bildene) før du åpner den
     func prefetch(accountID: UUID, uid: UInt32) async {
+        // Hver ny e-post vekker Brev: send det som er planlagt og har passert tidspunktet
+        await mail?.flushOutbox()
         await mail?.prefetchFromPush(accountID: accountID, uid: uid)
     }
 
@@ -278,7 +280,9 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         content.body = "«\(subject)» til \(entry.recipients.first?.address ?? "mottakeren") er ikke sendt ennå. Åpne Brev for å prøve igjen."
         content.sound = .default
         content.userInfo = ["outbox": entry.id.uuidString]
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 15 * 60, repeats: false)
+        // Planlagt (Send senere): påminnelsen kommer 15 minutter etter tidspunktet, hvis den ikke er sendt
+        let start = max(Date(), entry.sendAfter ?? Date())
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: start.timeIntervalSinceNow + 15 * 60, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: "outbox-" + entry.id.uuidString,
                                                     content: content, trigger: trigger))
     }

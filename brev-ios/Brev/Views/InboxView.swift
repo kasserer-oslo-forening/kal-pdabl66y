@@ -176,6 +176,7 @@ struct InboxView: View {
                 // Lista fra forrige gang vises med en gang; hent nytt i bakgrunnen én gang ved oppstart
                 if !didInitialRefresh {
                     didInitialRefresh = true
+                    mail.wakeScheduledSends()
                     if !savedSearch.isEmpty {
                         searchScope = SearchScope(rawValue: savedSearchScope) ?? .current
                         searchText = savedSearch
@@ -245,7 +246,9 @@ struct InboxView: View {
                             .font(.title3)
                             .foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text((entry.delivered == true ? "Sendt: " : "Venter på å bli sendt: ") + (entry.subject.isEmpty ? "(uten emne)" : entry.subject))
+                            Text((entry.delivered == true ? "Sendt: "
+                                  : entry.scheduled == true && (entry.sendAfter ?? .distantPast) > Date()
+                                  ? "Planlagt \(DateText.list(entry.sendAfter!)): " : "Venter på å bli sendt: ") + (entry.subject.isEmpty ? "(uten emne)" : entry.subject))
                                 .font(.subheadline.weight(.medium))
                                 .lineLimit(1)
                             Text(entry.delivered == true ? "Kopien lagres i Sendt når nettet er tilbake"

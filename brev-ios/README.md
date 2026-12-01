@@ -255,3 +255,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Lavere linjer for Til, Kopi, Bcc og Fra; emnet står stort.
 - Du kan rulle teksten forbi siste linje. Ruller du, foldes toppen sammen; trykk på emnet øverst for å åpne eller folde den.
 - **Utboks** i «Innboks ⌄»-menyen: alt som venter på å bli sendt, med status («Sendes om 4 s», «Venter på nett», «Ikke sendt: …», «Sendt · kopien lagres i Sendt»). Sveip eller trykk lenge for Send nå, Rediger og Slett. Raden øverst i innboksen åpner Utboks.
+
+## Send senere, vedleggsvarsel, regler (0.40)
+- **Send senere**: hold inne Send-knappen. Om 1 time, i kveld kl. 18, i morgen kl. 08, mandag 08:00 eller «Velg tidspunkt …». E-posten ligger i Utboks som «Planlagt …» og kan sendes nå, redigeres eller slettes der. Sendes fra telefonen: når tidspunktet kommer mens Brev er åpent, eller neste gang Brev vekkes (ny e-post med push, bakgrunnssjekk eller når du åpner appen). Er den ikke sendt 15 minutter etter tidspunktet, får du et varsel.
+- **Vedlegg mangler**: står det «vedlagt», «vedlegg», «legger ved», «attached» o.l. i det du har skrevet (ikke i sitatet) og det ikke er noe vedlagt, spør Brev før sending: Legg ved bilder / filer, Send uten vedlegg eller Avbryt.
+- **Rediger fra Utboks** tar med seg kladden på serveren, så den slettes når du sender og byttes ut når du lagrer.
+- **Regler**: e-post en regel skal arkivere, slette eller flytte, vises ikke lenger i innboksen et øyeblikk før regelen har kjørt.

@@ -132,6 +132,8 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
     var created = Date()
     /// Angre-fasen: sendes ikke før dette tidspunktet (lagret, så den sendes også om appen drepes)
     var sendAfter: Date?
+    /// «Send senere»: sendAfter er tidspunktet du valgte, ikke angrefristen (Tor 1.12.2026)
+    var scheduled: Bool?
     var lastError: String?
     var attempts = 0
 

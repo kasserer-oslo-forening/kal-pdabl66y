@@ -113,6 +113,10 @@ struct OutboxView: View {
         if entry.delivered == true {
             Label("Sendt · kopien lagres i Sendt", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
+        } else if entry.scheduled == true, let after = entry.sendAfter, after > Date() {
+            Label("Planlagt: \(after.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute()))",
+                  systemImage: "calendar.badge.clock")
+                .foregroundStyle(Theme.accent)
         } else if let after = entry.sendAfter, after > Date() {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let left = max(0, Int(after.timeIntervalSince(context.date).rounded(.up)))

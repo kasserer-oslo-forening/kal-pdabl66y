@@ -17,6 +17,10 @@ struct ComposeContext: Identifiable {
     var references: [MessageID] = []
     /// Kladden dette skrivevinduet er åpnet fra (slettes når e-posten sendes eller lagres på nytt)
     var draft: MailItem?
+    /// Kladden på serveren når vi bare vet hvor den ligger (åpnet fra Utboks → Rediger)
+    var draftRef: DraftRef?
+    /// Kladden som skal slettes når e-posten sendes eller lagres på nytt
+    var serverDraft: DraftRef? { draftRef ?? draft.map { DraftRef(accountID: $0.accountID, uid: $0.uid, folder: $0.folder) } }
     /// Signaturen som står i teksten nå (nil = ikke satt inn ennå)
     var insertedSignature: String?
     /// «Fra» er allerede valgt (ikke bytt til «send fra»-kontoen igjen)
@@ -115,5 +119,64 @@ struct ComposeContext: Identifiable {
             .map { "> " + $0 }
             .joined(separator: "\n")
         return intro + "\n" + quoted
+    }
+}
+
+/// Hvor en kladd ligger på serveren
+struct DraftRef: Codable, Hashable, Sendable {
+    var accountID: UUID
+    var uid: UInt32
+    var folder: String
+}
+
+/// «Legg ved»-ord i teksten du har skrevet selv (ikke i sitatet) – til advarselen om manglende vedlegg (Tor 1.12.2026)
+enum AttachmentHint {
+    private static let words = ["vedlagt", "vedlegg", "vedlegger", "legger ved", "lagt ved", "ligger ved", "følger ved",
+                                "se ved", "attached", "attachment", "attaching", "enclosed", "bifogad", "bilaga"]
+
+    static func mentions(subject: String, body: String, signature: String?) -> Bool {
+        var own = body
+        if let sig = signature, !sig.isEmpty { own = own.replacingOccurrences(of: sig, with: "") }
+        // Bare det du har skrevet: kutt ved sitatet eller den videresendte e-posten
+        for marker in ["---------- Videresendt e-post ----------", "\n> "] {
+            if let r = own.range(of: marker) { own = String(own[..<r.lowerBound]) }
+        }
+        if let r = own.range(of: #"\n[^\n]* skrev [^\n]*:\n"#, options: .regularExpression) {
+            own = String(own[..<r.lowerBound])
+        }
+        let text = (subject + " " + own).lowercased()
+        return words.contains { text.contains($0) }
+    }
+}
+
+/// Forslagene i «Send senere» (Tor 1.12.2026), som i Spark og Apple Mail
+enum SendLater {
+    struct Choice { let title: String; let icon: String; let date: Date }
+
+    static func choices(now: Date = Date()) -> [Choice] {
+        let cal = Calendar.current
+        func at(_ day: Date, _ hour: Int) -> Date { cal.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? day }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "nb_NO")
+        f.dateFormat = "EEEE HH:mm"
+        var list: [Choice] = [Choice(title: "Om 1 time", icon: "clock", date: now.addingTimeInterval(3600))]
+        let evening = at(now, 18)
+        if evening.timeIntervalSince(now) > 3600 { list.append(Choice(title: "I kveld kl. 18", icon: "moon", date: evening)) }
+        if let tomorrow = cal.date(byAdding: .day, value: 1, to: now) {
+            list.append(Choice(title: "I morgen kl. 08", icon: "sunrise", date: at(tomorrow, 8)))
+        }
+        // Mandag morgen (neste mandag, ikke i morgen)
+        if let monday = cal.nextDate(after: cal.date(byAdding: .day, value: 1, to: now) ?? now,
+                                     matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) {
+            let d = at(monday, 8)
+            list.append(Choice(title: f.string(from: d).capitalized, icon: "calendar", date: d))
+        }
+        return list
+    }
+
+    static func defaultCustom() -> Date {
+        let cal = Calendar.current
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        return cal.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow) ?? tomorrow
     }
 }

@@ -52,6 +52,7 @@ final class MailStore: ObservableObject {
             items = cached.items
             folderItems = cached.folders
         }
+        hiddenByRule = ruleRemovals(items)   // ikke vis det en regel skal ta ut, mens lista åpnes
         BodyDisk.prune()
         if !outbox.isEmpty || !pendingActions.isEmpty || LocalDrafts.all().contains(where: { $0.saveToServer == true }) { startNetworkWatch() }
         #if os(iOS)
@@ -631,15 +632,29 @@ final class MailStore: ObservableObject {
 
     /// Legger e-posten i utboksen på telefonen med en gang (med «send etter» = angrefristen), så den
     /// sendes selv om appen legges ned eller drepes i angre-fasen. Angre tar den ut igjen.
-    func queueSend(_ email: Email, from accountID: UUID, context: ComposeContext) {
+    func queueSend(_ email: Email, from accountID: UUID, context: ComposeContext, at sendAt: Date? = nil) {
         if let earlier = pendingSend {
             pendingSend = nil
             sendNow(earlier.entryID)
         }
         let delay = settings.undoSendSeconds
         var entry = OutboxEntry(email, accountID: accountID, draft: context.draft)
-        entry.sendAfter = delay > 0 ? Date().addingTimeInterval(Double(delay)) : nil
+        if let ref = context.serverDraft {
+            entry.draftUID = ref.uid
+            entry.draftFolder = ref.folder
+        }
         entry.completesTaskID = context.completeTaskID
+        // Send senere: ligger i Utboks til tidspunktet, uten angreboble
+        if let sendAt, sendAt > Date() {
+            entry.sendAfter = sendAt
+            entry.scheduled = true
+            outbox.append(entry)
+            OutboxEntry.saveAll(outbox)
+            Task { await NotificationManager.shared.scheduleOutboxReminder(entry) }
+            scheduledSendWakeup(entry)
+            return
+        }
+        entry.sendAfter = delay > 0 ? Date().addingTimeInterval(Double(delay)) : nil
         outbox.append(entry)
         OutboxEntry.saveAll(outbox)
         Task { await NotificationManager.shared.scheduleOutboxReminder(entry) }
@@ -655,6 +670,20 @@ final class MailStore: ObservableObject {
             pendingSend = nil
             await send(entry.id)
         }
+    }
+
+    /// Mens Brev er åpent: send i det øyeblikket tidspunktet kommer
+    private func scheduledSendWakeup(_ entry: OutboxEntry) {
+        guard let at = entry.sendAfter else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(max(0, at.timeIntervalSinceNow) + 0.5))
+            if outbox.contains(where: { $0.id == entry.id }) { await flushOutbox() }
+        }
+    }
+
+    /// Når appen starter: vekk de planlagte som ligger i utboksen
+    func wakeScheduledSends() {
+        for entry in outbox where entry.scheduled == true { scheduledSendWakeup(entry) }
     }
 
     func undoSend() {
@@ -735,6 +764,10 @@ final class MailStore: ObservableObject {
         if let reply = entry.headers?["In-Reply-To"] { c.inReplyTo = MessageID(reply) }
         c.references = (entry.headers?["References"] ?? "").split(separator: " ").compactMap { MessageID(String($0)) }
         c.completeTaskID = entry.completesTaskID
+        // Kladden på serveren følger med: slettes når du sender eller sletter, byttes når du lagrer
+        if let uid = entry.draftUID, let folder = entry.draftFolder {
+            c.draftRef = DraftRef(accountID: entry.accountID, uid: uid, folder: folder)
+        }
         removeFromOutbox(id)
         reopenCompose = c
     }
@@ -962,7 +995,7 @@ final class MailStore: ObservableObject {
 
     // MARK: Kladd
 
-    func saveDraft(_ email: Email, from accountID: UUID, replacing old: MailItem?, localKey: UUID? = nil) async {
+    func saveDraft(_ email: Email, from accountID: UUID, replacing old: DraftRef?, localKey: UUID? = nil) async {
         guard let account = accounts.account(accountID) else { return }
         do {
             try await service(for: account).saveDraft(email)
@@ -995,9 +1028,13 @@ final class MailStore: ObservableObject {
     }
 
     func deleteDraft(_ item: MailItem) async {
-        guard let svc = service(item.accountID) else { return }
-        try? await svc.deleteDraft(item.uid, in: item.folder)
-        folderItems[.drafts]?.removeAll { $0.id == item.id }
+        await deleteDraft(DraftRef(accountID: item.accountID, uid: item.uid, folder: item.folder))
+    }
+
+    func deleteDraft(_ ref: DraftRef) async {
+        guard let svc = service(ref.accountID) else { return }
+        try? await svc.deleteDraft(ref.uid, in: ref.folder)
+        folderItems[.drafts]?.removeAll { $0.accountID == ref.accountID && $0.uid == ref.uid && $0.folder == ref.folder }
     }
 
     // MARK: Hente
@@ -1044,6 +1081,10 @@ final class MailStore: ObservableObject {
         let previews = Dictionary(items.compactMap { i in i.preview.map { (i.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let queued = queuedItemIDs
         let kopier = EgenKopi.ids
+        // Det en regel skal arkivere, slette eller flytte, vises aldri i innboksen – heller ikke et øyeblikk
+        // før regelen er kjørt (Tor 1.12.2026)
+        let ruleTaken = ruleRemovals(fetched)
+        hiddenByRule.formUnion(ruleTaken)
         items = (fetched.map { var i = $0; i.preview = previews[i.id]; return i } + kept)
             .filter { !queued.contains($0.id) && !kopier.contains($0.info.messageId?.description ?? "") }
             .sorted { $0.date > $1.date }
@@ -1054,6 +1095,10 @@ final class MailStore: ObservableObject {
         }
         await ryddEgenKopi()
         await applyRules()
+        // Fikk regelen det ikke til (feil fra serveren, ikke bare uten nett), vises e-posten igjen
+        let stuck = ruleTaken.filter { id in items.contains { $0.id == id } && !pendingActions.contains { $0.itemID == id } }
+        hiddenByRule.subtract(stuck)
+        hiddenByRule.subtract(ruleTaken.filter { id in !items.contains { $0.id == id } })   // ute av lista: rydd
         await loadPreviews()
         await scanForEvents()
     }
@@ -1277,6 +1322,20 @@ final class MailStore: ObservableObject {
             guard let rule = rules.first(where: { $0.applies(to: item) }) else { continue }
             await run(rule, on: item)
         }
+    }
+
+    /// ID-ene til e-post som første regel som passer, tar ut av innboksen
+    private func ruleRemovals(_ list: [MailItem]) -> Set<String> {
+        let rules = settings.rules.filter(\.enabled)
+        guard !rules.isEmpty else { return [] }
+        var out = Set<String>()
+        for item in list {
+            if let rule = rules.first(where: { $0.applies(to: item) }),
+               rule.effectiveActions.contains(where: { $0.removesFromInbox }) {
+                out.insert(item.id)
+            }
+        }
+        return out
     }
 
     /// Kjører én regel på alt som passer nå (knappen «Kjør nå» i regeleditoren)

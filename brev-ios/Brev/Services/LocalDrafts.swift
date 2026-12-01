@@ -16,6 +16,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
     var inReplyTo: String?
     var references: [String]
     var draft: MailItem?
+    var draftRef: DraftRef?
     var insertedSignature: String?
     var updated: Date
     /// Skal lagres i Kladd på serveren når nettet er tilbake
@@ -28,6 +29,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
         inReplyTo = c.inReplyTo?.description
         references = c.references.map(\.description)
         draft = c.draft
+        draftRef = c.draftRef
         insertedSignature = c.insertedSignature
         updated = Date()
     }
@@ -39,6 +41,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
         c.inReplyTo = inReplyTo.flatMap { MessageID($0) }
         c.references = references.compactMap { MessageID($0) }
         c.draft = draft
+        c.draftRef = draftRef
         c.insertedSignature = insertedSignature
         c.accountResolved = true
         return c

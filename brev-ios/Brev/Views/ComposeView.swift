@@ -31,6 +31,12 @@ struct ComposeView: View {
     @State private var history: [(name: String, address: String)] = []
     /// Bryteren for gjøremålet er satt (ikke sett den på igjen hvis du slo den av)
     @State private var askedTask = false
+    /// «Send senere» → «Velg tidspunkt …»
+    @State private var pickingSendTime = false
+    @State private var chosenSendTime = SendLater.defaultCustom()
+    /// Advarselen om manglende vedlegg (med tidspunktet hvis det var Send senere)
+    @State private var missingAttachmentFor: PendingSendChoice?
+    struct PendingSendChoice: Identifiable { let id = UUID(); let date: Date? }
 
     init(context: ComposeContext) {
         _context = State(initialValue: context)
@@ -192,14 +198,14 @@ struct ComposeView: View {
                     }
                     // Som i Apple Mail: slett eller lagre kladden
                     .confirmationDialog("", isPresented: $confirmCancel, titleVisibility: .hidden) {
-                        Button(context.draft == nil ? "Slett kladd" : "Slett kladden", role: .destructive) {
-                            if let old = context.draft { Task { await mail.deleteDraft(old) } }
+                        Button(context.serverDraft == nil ? "Slett kladd" : "Slett kladden", role: .destructive) {
+                            if let old = context.serverDraft { Task { await mail.deleteDraft(old) } }
                             LocalDrafts.remove(context.draftKey)
                             dismiss()
                         }
                         Button("Lagre kladd") {
                             if let account, let email = buildEmail(account) {
-                                let old = context.draft
+                                let old = context.serverDraft
                                 let key = context.draftKey
                                 LocalDrafts.save(LocalDraft(context))
                                 keepLocal = true
@@ -212,13 +218,28 @@ struct ComposeView: View {
                 }
                 // Send står først, så den aldri havner i «…» når det blir trangt
                 // (innkommende samtale gjorde verktøylinjen lavere og skjøv Send ut, Tor 1.12.2026)
+                // Trykk = send, hold inne = Send senere (som Spark og Mail, Tor 1.12.2026)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { send() } label: {
+                    Menu {
+                        Section("Send senere") {
+                            ForEach(SendLater.choices(), id: \.date) { choice in
+                                Button { send(at: choice.date) } label: {
+                                    Label(choice.title, systemImage: choice.icon)
+                                }
+                            }
+                            Button { pickingSendTime = true } label: {
+                                Label("Velg tidspunkt …", systemImage: "calendar.badge.clock")
+                            }
+                        }
+                    } label: {
                         Image(systemName: "arrow.up.circle.fill")
+                    } primaryAction: {
+                        send()
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(!canSend)
                     .accessibilityLabel("Send")
+                    .accessibilityHint("Hold inne for å sende senere")
                 }
                 // Ved Send-knappen: legg ved og minimer (Tor 30.11.2026)
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -274,6 +295,37 @@ struct ComposeView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(error ?? "")
+            }
+            .confirmationDialog("Ingen vedlegg", isPresented: Binding(get: { missingAttachmentFor != nil },
+                                                                         set: { if !$0 { missingAttachmentFor = nil } }),
+                                titleVisibility: .visible, presenting: missingAttachmentFor) { choice in
+                Button("Legg ved bilder") { pickingPhotos = true }
+                Button("Legg ved filer") { pickingFiles = true }
+                Button(choice.date == nil ? "Send uten vedlegg" : "Planlegg uten vedlegg") { send(at: choice.date, checked: true) }
+                Button("Avbryt", role: .cancel) {}
+            } message: { _ in
+                Text("Du skriver at noe er vedlagt, men e-posten har ingen vedlegg.")
+            }
+            .sheet(isPresented: $pickingSendTime) {
+                NavigationStack {
+                    Form {
+                        DatePicker("Send", selection: $chosenSendTime, in: Date().addingTimeInterval(60)...,
+                                   displayedComponents: [.date, .hourAndMinute])
+                            .datePickerStyle(.graphical)
+                    }
+                    .navigationTitle("Send senere")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { pickingSendTime = false } }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Planlegg") {
+                                pickingSendTime = false
+                                send(at: chosenSendTime)
+                            }
+                        }
+                    }
+                }
+                .presentationDetents([.large])
             }
             .interactiveDismissDisabled(!context.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
@@ -471,9 +523,16 @@ struct ComposeView: View {
         .background(Color(.secondarySystemBackground).opacity(0.6))
     }
 
-    private func send() {
+    /// Sender (eller planlegger). Står det «vedlagt» i teksten uten vedlegg, spør Brev først (Tor 1.12.2026).
+    private func send(at date: Date? = nil, checked: Bool = false) {
+        if !checked, context.attachments.isEmpty,
+           AttachmentHint.mentions(subject: context.subject, body: context.body, signature: context.insertedSignature) {
+            missingAttachmentFor = .init(date: date)
+            return
+        }
         guard let account, let email = buildEmail(account) else { return }
-        mail.queueSend(email, from: account.id, context: context)
+        mail.queueSend(email, from: account.id, context: context, at: date)
+        if date != nil { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         dismiss()
     }
 

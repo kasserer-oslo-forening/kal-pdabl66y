@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 enum Route: Hashable {
     case record(auto: Bool)
@@ -68,15 +69,30 @@ struct ContentView: View {
     @State private var search = ""
     @State private var showSettings = false
     @State private var path: [Route] = []
+    @State private var slettes: RecSession?
+    @State private var angre: RecSession?
+    @State private var skjult: Set<String> = []
     private let launch = LaunchAction.shared
 
     private var filtered: [RecSession] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        let list = store.sessions.filter(\.hasContent).sorted { $0.date > $1.date }
+        let list = store.sessions.filter { $0.hasContent && !skjult.contains($0.id) }.sorted { $0.date > $1.date }
         guard !q.isEmpty else { return list }
         return list.filter { s in
             (s.title + " " + s.segments.map(\.text).joined(separator: " ") + " " + s.notes.map { $0.text + " " + ($0.answer ?? "") }.joined(separator: " "))
                 .lowercased().contains(q)
+        }
+    }
+
+    /// Skjuler opptaket med en gang og sletter det først når angre-tiden er ute.
+    private func slettMedAngre(_ s: RecSession) {
+        withAnimation(.snappy) { skjult.insert(s.id); angre = s }
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            guard skjult.contains(s.id) else { return }   // angret
+            store.delete(ids: [s.id])
+            skjult.remove(s.id)
+            if angre?.id == s.id { withAnimation(.snappy) { angre = nil } }
         }
     }
 
@@ -108,8 +124,15 @@ struct ContentView: View {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
+                        // Et opptak kan ikke tas opp igjen: sveip spør først, og du kan angre etterpå (Tor 1.12.2026)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) { slettes = s } label: { Label("Slett", systemImage: "trash") }
+                        }
+                        .contextMenu {
+                            ShareLink(item: s.exportText) { Label("Del referatet", systemImage: "square.and.arrow.up") }
+                            Button(role: .destructive) { slettes = s } label: { Label("Slett opptaket", systemImage: "trash") }
+                        }
                     }
-                    .onDelete { offsets in store.delete(ids: offsets.map { filtered[$0].id }) }
                 } header: {
                     HStack {
                         Text("Tidligere opptak")
@@ -118,6 +141,19 @@ struct ContentView: View {
                     }
                 }
             }
+            .confirmationDialog("Slette opptaket?", isPresented: Binding(get: { slettes != nil }, set: { if !$0 { slettes = nil } }),
+                                titleVisibility: .visible, presenting: slettes) { s in
+                Button("Slett «\(s.title.isEmpty ? "Uten tittel" : s.title)»", role: .destructive) { slettMedAngre(s) }
+                Button("Avbryt", role: .cancel) {}
+            } message: { _ in
+                Text("Lyd, transkripsjon og sammendrag slettes. Du kan angre i noen sekunder.")
+            }
+            .overlay(alignment: .bottom) {
+                if let a = angre {
+                    AngreBoble(tekst: "Opptaket er slettet") { withAnimation(.snappy) { skjult.remove(a.id); angre = nil } }
+                }
+            }
+            .sensoryFeedback(.warning, trigger: angre?.id)
             .searchable(text: $search, prompt: "Søk i opptak og notater")
             .refreshable { await store.pull() }
             .navigationTitle("Referat")
@@ -195,12 +231,18 @@ struct RecordView: View {
                         }
                         if let e = rec.lastError ?? Transkripsjon.shared.sisteFeil { Text(e).foregroundStyle(.red).font(.callout) }
 
+                        // Når opptaket er stoppet, er sammendraget det viktigste: det står da øverst (Tor 1.12.2026)
+                        if !rec.isRecording && (summarizing || rec.session.summary != nil || summaryError != nil) {
+                            SummaryView(session: rec.session, busy: summarizing, error: summaryError) { Task { await summarize() } }
+                        }
                         Text("Transkripsjon").font(.headline)
                         TranscriptView(session: $rec.session, live: rec.liveMinute, anchor: $anchor,
                                        placeholder: "Teksten kommer omtrent hvert \(Int(chunkSeconds)). sekund. Du kan låse skjermen.")
 
-                        SummaryView(session: rec.session, busy: summarizing, error: summaryError) { Task { await summarize() } }
-                            .id("bottom")
+                        if rec.isRecording || !(summarizing || rec.session.summary != nil || summaryError != nil) {
+                            SummaryView(session: rec.session, busy: summarizing, error: summaryError) { Task { await summarize() } }
+                        }
+                        Color.clear.frame(height: 1).id("bottom")
                     }
                     .padding()
                 }
@@ -248,6 +290,7 @@ struct RecordView: View {
     }
 
     private func startRecording() async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         rec.chunkSeconds = chunkSeconds
         store.activeRecordingId = rec.session.id
         await rec.start()
@@ -274,6 +317,14 @@ struct RecordView: View {
             let m = try await Gemini.summarize(rec.session)
             rec.session.summary = m
             if rec.session.title.isEmpty, let t = m.title { rec.session.title = t }
+            // Varsel når referatet blir klart mens appen ligger i bakgrunnen (design-review 1.12.2026)
+            if UIApplication.shared.applicationState != .active {
+                let c = UNMutableNotificationContent()
+                c.title = "Referatet er klart"
+                c.body = rec.session.title.isEmpty ? "Sammendraget er laget." : rec.session.title
+                c.sound = .default
+                try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "referat-" + rec.session.id, content: c, trigger: nil))
+            }
         } catch { summaryError = error.localizedDescription }
         summarizing = false
     }
@@ -418,7 +469,6 @@ struct NoteRow: View {
                 Text("\(note.kind == "q" ? "SPØRSMÅL" : "NOTAT") · \(stamp(note.t))")
                     .font(.caption2.bold()).foregroundStyle(.secondary)
                 Spacer()
-                Button("Slett", role: .destructive, action: onDelete).font(.caption2)
             }
             Text(note.text)
             if note.kind == "q" {
@@ -427,6 +477,29 @@ struct NoteRow: View {
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10).fill(note.kind == "q" ? Color.yellow.opacity(0.2) : Color.blue.opacity(0.12)))
+        // Slett med langt trykk, ikke en liten knapp man kan treffe ved et uhell (Tor 1.12.2026)
+        .contextMenu {
+            Button { UIPasteboard.general.string = note.text } label: { Label("Kopier", systemImage: "doc.on.doc") }
+            Button(role: .destructive, action: onDelete) { Label(note.kind == "q" ? "Slett spørsmålet" : "Slett notatet", systemImage: "trash") }
+        }
+    }
+}
+
+/// Liten boble nederst med «Angre», som i Mail (Tor 1.12.2026: angre-boble, ikke risting).
+struct AngreBoble: View {
+    let tekst: String
+    let angre: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(tekst).font(.subheadline).lineLimit(1)
+            Button("Angre", action: angre)
+                .font(.subheadline.bold())
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 18)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.bottom, 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

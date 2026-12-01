@@ -569,7 +569,7 @@ struct DayEventsView: View {
 
     @ViewBuilder
     private var rows: some View {
-                let events = calendar.events(on: day)
+                let events: [CalEvent] = calendar.events(on: day)
                 if let w = weather.weather(on: day) {
                     HStack(spacing: 8) {
                         Image(systemName: w.icon).symbolRenderingMode(.multicolor)
@@ -583,32 +583,12 @@ struct DayEventsView: View {
                     Text("Ingen hendelser").foregroundStyle(.secondary)
                 }
                 ForEach(events) { event in
-                    let cal = calendar.calendar(event.calendarKey)
-                    let row = HStack(alignment: .top, spacing: 10) {
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(cal?.color ?? Theme.accent)
-                            .frame(width: 4)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(event.title).font(.body.weight(.medium))
-                            Text(timeText(event)).font(.subheadline).foregroundStyle(.secondary)
-                            if let location = event.location, !location.isEmpty {
-                                Label(location, systemImage: "mappin.and.ellipse")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            if let cal {
-                                Text(cal.name).font(.caption2).foregroundStyle(cal.text(for: scheme))
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
                     if let onOpen {
                         // Panelet: hendelseskortet åpnes som ark over begge halvdelene
-                        Button { onOpen(event) } label: {
-                            HStack { row; Spacer(minLength: 0) }.contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                        Button { onOpen(event) } label: { DayEventRow(event: event) }
+                            .buttonStyle(.plain)
                     } else {
-                        NavigationLink { EventDetailView(eventID: event.id) } label: { row }
+                        NavigationLink { EventDetailView(eventID: event.id) } label: { DayEventRow(event: event) }
                     }
                 }
     }
@@ -626,5 +606,43 @@ struct DayEventsView: View {
         f.locale = Locale(identifier: "nb_NO")
         f.dateFormat = "HH:mm"
         return "\(f.string(from: e.start))–\(f.string(from: e.end))"
+    }
+}
+
+/// Én hendelse i dagslista (arket og panelet på den indre skjermen)
+struct DayEventRow: View {
+    let event: CalEvent
+    @EnvironmentObject var calendar: CalendarStore
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let cal = calendar.calendar(event.calendarKey)
+        HStack(alignment: .top, spacing: 10) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(cal?.color ?? Theme.accent)
+                .frame(width: 4)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(event.title).font(.body.weight(.medium))
+                Text(timeText).font(.subheadline).foregroundStyle(.secondary)
+                if let location = event.location, !location.isEmpty {
+                    Label(location, systemImage: "mappin.and.ellipse")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let cal {
+                    Text(cal.name).font(.caption2).foregroundStyle(cal.text(for: scheme))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+    }
+
+    private var timeText: String {
+        if event.allDay { return "Hele dagen" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "nb_NO")
+        f.dateFormat = "HH:mm"
+        return "\(f.string(from: event.start))–\(f.string(from: event.end))"
     }
 }

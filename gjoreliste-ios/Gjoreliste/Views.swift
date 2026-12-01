@@ -354,35 +354,25 @@ struct NewTaskSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
-    @FocusState private var fokus: Bool
     private var tom: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Noe du må huske?", text: $text)
-                    .focused($fokus)
-                    .submitLabel(.done)
-                    .onSubmit { legg(.lukk) }
+                // Retur slipper ikke tastaturet først, så arket og tastaturet går ned sammen i én bevegelse
+                // (ellers faller arket til en mellomstilling før det forsvinner – Tor 1.12.2026).
+                ReturnField(placeholder: "Noe du må huske?", text: $text,
+                            onDone: { legg(.gjort) }, onNext: { legg(.neste) }) { legg(.lukk) }
+                    .frame(minHeight: 22)
             }
             .navigationTitle("Ny oppgave")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Legg til") { legg(.lukk) }.disabled(tom) }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Button { legg(.gjort) } label: { Label("Gjort med en gang", systemImage: "checkmark.circle") }
-                        .labelStyle(.titleAndIcon)
-                        .disabled(tom)
-                    Spacer()
-                    Button { legg(.neste) } label: { Label("Neste", systemImage: "plus") }
-                        .labelStyle(.titleAndIcon)
-                        .disabled(tom)
-                }
             }
-            .onAppear { fokus = true }
         }
-        .presentationDetents([.height(220), .medium])
+        .presentationDetents([.height(220)])
         .presentationDragIndicator(.visible)
     }
 
@@ -393,7 +383,7 @@ struct NewTaskSheet: View {
         text = ""
         switch m {
         case .lukk: Task { await store.add(v) }; dismiss()
-        case .neste: Task { await store.add(v) }; fokus = true
+        case .neste: Task { await store.add(v) }
         case .gjort: Task { await store.addDone(v) }; dismiss()
         }
     }
@@ -1434,5 +1424,57 @@ private struct DraIndreSkjerm: ViewModifier {
     let id: String
     func body(content: Content) -> some View {
         if on { content.draggable(id) } else { content }
+    }
+}
+
+/// Tekstfelt der Retur kaller `onReturn` uten å lukke tastaturet først.
+struct ReturnField: UIViewRepresentable {
+    let placeholder: String
+    @Binding var text: String
+    var onDone: (() -> Void)? = nil
+    var onNext: (() -> Void)? = nil
+    let onReturn: () -> Void
+
+    func makeUIView(context: Context) -> UITextField {
+        let f = UITextField()
+        f.placeholder = placeholder
+        f.font = .preferredFont(forTextStyle: .body)
+        f.adjustsFontForContentSizeCategory = true
+        f.returnKeyType = .done
+        f.enablesReturnKeyAutomatically = true
+        f.delegate = context.coordinator
+        f.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        f.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        // «Gjort med en gang» og «Neste» over tastaturet
+        let bar = UIToolbar()
+        bar.sizeToFit()
+        let c = context.coordinator
+        let done = UIBarButtonItem(title: "Gjort med en gang", image: UIImage(systemName: "checkmark.circle"),
+                                   primaryAction: UIAction { _ in c.parent.onDone?() })
+        let next = UIBarButtonItem(title: "Neste", image: UIImage(systemName: "plus"),
+                                   primaryAction: UIAction { _ in c.parent.onNext?() })
+        done.isEnabled = false; next.isEnabled = false
+        c.buttons = [done, next]
+        bar.items = [done, .flexibleSpace(), next]
+        f.inputAccessoryView = bar
+        DispatchQueue.main.async { f.becomeFirstResponder() }
+        return f
+    }
+    func updateUIView(_ f: UITextField, context: Context) {
+        if f.text != text { f.text = text }
+        context.coordinator.parent = self
+        context.coordinator.buttons.forEach { $0.isEnabled = !text.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: ReturnField
+        var buttons: [UIBarButtonItem] = []
+        init(_ p: ReturnField) { parent = p }
+        @objc func changed(_ f: UITextField) { parent.text = f.text ?? "" }
+        func textFieldShouldReturn(_ f: UITextField) -> Bool {
+            parent.onReturn()
+            return false   // behold tastaturet; arket lukkes med det
+        }
     }
 }

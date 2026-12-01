@@ -82,6 +82,27 @@ class Imap {
     }
   }
 
+  /** APPEND med literal: legger en hel e-post i en mappe (kopien i Sendt) */
+  async append(mappe: string, flagg: string, melding: string) {
+    const data = this.enc.encode(melding);
+    const t = "A" + (++this.tag);
+    await this.conn.write(this.enc.encode(`${t} APPEND ${q(mappe)} (${flagg}) {${data.length}}\r\n`));
+    while (true) {
+      const l = await this.linje();
+      if (l.startsWith("+")) break;
+      if (l.startsWith(t + " ")) throw new Error(l.slice(t.length + 1, 200));
+    }
+    await this.conn.write(data);
+    await this.conn.write(this.enc.encode("\r\n"));
+    while (true) {
+      const l = await this.linje();
+      if (l.startsWith(t + " ")) {
+        if (!/^\S+ OK/i.test(l)) throw new Error(l.slice(t.length + 1, 200));
+        return;
+      }
+    }
+  }
+
   async logout() { try { await this.cmd("LOGOUT"); } catch { /* */ } try { this.conn.close(); } catch { /* */ } }
 }
 
@@ -206,6 +227,150 @@ async function googleTilgang(refresh: string): Promise<string> {
   const j = await r.json();
   if (!j.access_token) throw new Error("Google-innloggingen må fornyes i Brev (" + (j.error ?? r.status) + ")");
   return j.access_token;
+}
+
+// ---------- SMTP (Send senere fra serveren, Tor 2.12.2026) ----------
+class Smtp {
+  private conn!: Deno.Conn;
+  private buf = "";
+  private dec = new TextDecoder();
+  private enc = new TextEncoder();
+
+  async koble(host: string, port: number) {
+    this.conn = port === 465 ? await Deno.connectTls({ hostname: host, port }) : await Deno.connect({ hostname: host, port });
+    await this.svar(220);
+    await this.ehlo();
+    if (port !== 465) {
+      await this.cmd("STARTTLS", 220);
+      this.conn = await Deno.startTls(this.conn as Deno.TcpConn, { hostname: host });
+      this.buf = "";
+      await this.ehlo();
+    }
+  }
+
+  private async ehlo() { await this.cmd("EHLO brev.sparhell.no", 250); }
+
+  private async linje(): Promise<string> {
+    while (true) {
+      const i = this.buf.indexOf("\n");
+      if (i >= 0) { const l = this.buf.slice(0, i).replace(/\r$/, ""); this.buf = this.buf.slice(i + 1); return l; }
+      const chunk = new Uint8Array(8192);
+      const n = await this.conn.read(chunk);
+      if (n === null) throw new Error("SMTP-forbindelsen ble brutt");
+      this.buf += this.dec.decode(chunk.subarray(0, n));
+    }
+  }
+
+  /** Leser et (eventuelt flerlinjers) svar og sjekker koden */
+  async svar(forventet: number, skjul = false): Promise<string> {
+    let alt = "";
+    while (true) {
+      const l = await this.linje();
+      alt += l + "\n";
+      if (/^\d{3} /.test(l) || /^\d{3}$/.test(l)) {
+        const kode = Number(l.slice(0, 3));
+        if (Math.floor(kode / 100) !== Math.floor(forventet / 100)) {
+          throw new Error(skjul ? `Innloggingen ble avvist (${kode})` : `SMTP ${l.slice(0, 200)}`);
+        }
+        return alt;
+      }
+    }
+  }
+
+  async cmd(c: string, forventet: number, skjul = false) {
+    await this.conn.write(this.enc.encode(c + "\r\n"));
+    return await this.svar(forventet, skjul);
+  }
+
+  async send(fra: string, til: string[], melding: string) {
+    await this.cmd(`MAIL FROM:<${fra}>`, 250);
+    for (const t of til) await this.cmd(`RCPT TO:<${t}>`, 250);
+    await this.cmd("DATA", 354);
+    // Punkt først på en linje dobles (RFC 5321 4.5.2)
+    const tekst = melding.replace(/\r?\n/g, "\r\n").replace(/^\./gm, "..");
+    await this.conn.write(this.enc.encode(tekst + (tekst.endsWith("\r\n") ? "" : "\r\n") + ".\r\n"));
+    await this.svar(250);
+  }
+
+  async lukk() { try { await this.cmd("QUIT", 221); } catch { /* */ } try { this.conn.close(); } catch { /* */ } }
+}
+
+function rfc2822(d: Date): string {
+  const dager = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const mnd = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${dager[d.getUTCDay()]}, ${p(d.getUTCDate())} ${mnd[d.getUTCMonth()]} ${d.getUTCFullYear()} ` +
+    `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} +0000`;
+}
+
+type Planlagt = { id: string; konto_id: string; smtp_host: string; smtp_port: number; fra: string; mottakere: string[];
+  raw: string; lagre_sendt: boolean; emne: string | null };
+
+async function sendPlanlagt(p: Planlagt, kontoer: Konto[], enheter: string[], nøkkel: string, logg: string[]) {
+  const k = kontoer.find((x) => x.konto_id.toLowerCase() === p.konto_id.toLowerCase());
+  let feil: string | null = null;
+  try {
+    if (!k?.hemmelighet) throw new Error("Kontoen mangler innlogging på serveren – slå Ekte push av og på i Brev");
+    // Datoen i e-posten blir tidspunktet den faktisk sendes
+    const melding = p.raw.replace(/^Date: .*$/m, `Date: ${rfc2822(new Date())}`);
+    const smtp = new Smtp();
+    try {
+      await smtp.koble(p.smtp_host, p.smtp_port);
+      if (k.type === "gmail") {
+        const tilgang = await googleTilgang(k.hemmelighet);
+        await smtp.cmd("AUTH XOAUTH2 " + btoa(`user=${k.brukernavn}\x01auth=Bearer ${tilgang}\x01\x01`), 235, true);
+      } else {
+        // Passord med æøå: base64 av UTF-8-bytene, ikke btoa direkte
+        const plain = new TextEncoder().encode(`\u0000${k.brukernavn}\u0000${k.hemmelighet}`);
+        await smtp.cmd("AUTH PLAIN " + btoa(String.fromCharCode(...plain)), 235, true);
+      }
+      await smtp.send(p.fra, p.mottakere, melding);
+    } finally {
+      await smtp.lukk();
+    }
+    // Kopi i Sendt (Gmail lagrer selv)
+    if (p.lagre_sendt) {
+      const imap = new Imap();
+      try {
+        await imap.koble(k.imap_host, k.imap_port);
+        await imap.cmd(`LOGIN ${q(k.brukernavn)} ${q(k.hemmelighet)}`, true);
+        const mappe = await sendtMappe(imap);
+        if (mappe) await imap.append(mappe, "\\Seen", melding.replace(/\r?\n/g, "\r\n"));
+      } catch (err) {
+        logg.push(`planlagt ${p.id}: sendt, men kopien i Sendt feilet: ${(err as Error).message}`);
+      } finally {
+        await imap.logout();
+      }
+    }
+    logg.push(`planlagt ${p.id}: sendt`);
+    const emne = p.emne?.trim() || "(uten emne)";
+    // Varselet må aldri gjøre at e-posten regnes som ikke sendt (da ville den blitt sendt to ganger)
+    for (const t of enheter) {
+      try {
+        await push(t, { aps: { alert: { title: "Sendt", body: `«${emne}» er sendt.` }, "thread-id": "brev-sendt" },
+          planlagtSendt: p.id }, "sendt-" + p.id);
+      } catch { /* */ }
+    }
+  } catch (err) {
+    feil = String((err as Error)?.message ?? err).slice(0, 300);
+    logg.push(`planlagt ${p.id}: ${feil}`);
+  }
+  await db.rpc("brev_planlagt_ferdig", { p_nokkel: nøkkel, p_id: p.id, p_feil: feil });
+}
+
+async function sendtMappe(imap: Imap): Promise<string | null> {
+  const liste = await imap.cmd('LIST "" "*"');
+  let reserve: string | null = null;
+  for (const s of liste) {
+    const m = s.tekst.match(/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (.+)$/i);
+    if (!m) continue;
+    let navn = m[2].trim();
+    if (navn.startsWith("\u0000")) navn = s.literaler[Number(navn.split("\u0000")[1])];
+    navn = navn.replace(/^"(.*)"$/, "$1").replace(/\\(.)/g, "$1");
+    if (/\\Sent/i.test(m[1])) return navn;
+    if (/^(INBOX[./])?(Sent|Sendt|Sent Items|Sent Messages|Sendte elementer)$/i.test(navn)) reserve = navn;
+  }
+  return reserve;
 }
 
 // ---------- Én konto ----------
@@ -346,5 +511,9 @@ Deno.serve(async (req) => {
   const egenkopi: string[] = (data.egenkopi ?? []).map((e: { mid: string }) => e.mid);
   const logg: string[] = [];
   await Promise.all((data.kontoer as Konto[]).map((k) => sjekk(k, enheter, regler, egenkopi, nøkkel, logg)));
+  // Send senere: det som har passert tidspunktet sendes nå
+  const { data: planlagte, error: pfeil } = await db.rpc("brev_planlagt_hent", { p_nokkel: nøkkel });
+  if (pfeil) logg.push(`planlagt: ${pfeil.message}`);
+  for (const p of (planlagte ?? []) as Planlagt[]) await sendPlanlagt(p, data.kontoer as Konto[], enheter, nøkkel, logg);
   return new Response(JSON.stringify({ enheter: enheter.length, logg }), { headers: { "content-type": "application/json" } });
 });

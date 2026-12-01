@@ -86,15 +86,12 @@ struct InboxView: View {
                 if !showCalendar {
                     // ☰ = hvilke innbokser, «Innboks ⌄» = hvilken mappe
                     ToolbarItem(placement: .topBarLeading) { accountMenu.tint(.primary) }
-                    // Mens du skriver får søkefeltet hele linjen (mappen står i «Innboks | Alle mapper» under)
-                    if !searchFocused {
-                        ToolbarItem(placement: .topBarLeading) { folderMenu }
-                            .sharedBackgroundVisibility(.hidden)
-                    }
-                    // Søkefeltet står i topplinjen til høyre for «Innboks» (systemets søkefelt havner ellers
-                    // i en egen rad under på iPhone). Med «Knapp i menyen» vises det bare mens du søker.
-                    if settings.searchPlacement.showsField || searchFocused || isSearchActive {
-                        ToolbarItem(placement: .topBarLeading) { searchField }
+                    ToolbarItem(placement: .topBarLeading) { folderMenu }
+                        .sharedBackgroundVisibility(.hidden)
+                    // I topplinjen står søket som et felt du trykker på. Mens du søker, får selve søkefeltet
+                    // en egen linje i full bredde over lista, så du ser hva du skriver (Tor 2.12.2026).
+                    if settings.searchPlacement.showsField && !(searchFocused || isSearchActive) {
+                        ToolbarItem(placement: .topBarLeading) { searchOpener }
                             .sharedBackgroundVisibility(.hidden)
                     }
                 }
@@ -236,6 +233,13 @@ struct InboxView: View {
 
     private var mailList: some View {
         List {
+            // Søkefeltet på egen linje øverst i lista mens du søker, i full bredde (Tor 2.12.2026)
+            if searchFocused || isSearchActive {
+                searchField
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 2, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Theme.background)
+            }
             // Utboks: e-post som venter på nett. Trykk = åpne Utboks, sveip = slett.
             ForEach(mail.outbox.filter { $0.id != mail.pendingSend?.entryID }) { entry in
                 Button {
@@ -311,8 +315,8 @@ struct InboxView: View {
                 searchSuggestionRows
             }
 
-            // Ingen månedsskiller i søkeresultatet – flere treff på skjermen
-            ForEach(DateSections.group(listItems, enabled: mail.scope != .snoozed && !isSearchActive)) { section in
+            // Søkeresultatet: i dag, i går, denne uken … og eldre år under årstallet (Tor 2.12.2026)
+            ForEach(DateSections.group(listItems, enabled: mail.scope != .snoozed, byYear: isSearchActive)) { section in
                 Section {
                     ForEach(section.items) { item in
                         messageRow(item)
@@ -537,19 +541,39 @@ struct InboxView: View {
         }
     }
 
+    /// Selve søkefeltet: egen linje i full bredde mens du søker
     private var searchField: some View {
         SearchTextField(text: $searchText, isFocused: $searchFocused, prompt: "Søk i \(title.lowercased())") {
             searchFocused = false
             mail.rememberSearch(searchText)
             Task { await mail.search(searchText, scope: searchScope, force: true) }
         }
-        .frame(width: searchFieldWidth, height: 36)
+        .frame(maxWidth: .infinity)
+        .frame(height: 36)
     }
 
-    /// Plassen som er igjen til høyre for «Innboks ⌄» i topplinjen; hele linjen mens du skriver
+    /// «Søk»-feltet i topplinjen: trykk, så kommer søkefeltet på egen linje med tastaturet oppe
+    private var searchOpener: some View {
+        Button {
+            withAnimation(.snappy) { searchFocused = true }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                Text("Søk").lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .frame(width: searchFieldWidth, height: 36)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Søk i \(title.lowercased())")
+    }
+
+    /// Plassen som er igjen til høyre for «Innboks ⌄» i topplinjen
     private var searchFieldWidth: CGFloat {
         let screen = listeBredde > 0 ? listeBredde : 400
-        if searchFocused { return max(160, screen - 44 - 100) }
         let titleWidth = CGFloat(title.count) * 11 + 30
         return max(110, min(260, screen - 44 - titleWidth - 110))
     }

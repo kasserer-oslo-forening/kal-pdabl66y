@@ -11,6 +11,11 @@ final class BrevAppDelegate: NSObject, UIApplicationDelegate {
     /// Varsel om ny e-post: last ned hele e-posten med bildene mens den ligger i varselet (Tor 1.12.2026)
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        // Serveren har sendt en planlagt e-post: ta den ut av Utboks
+        if userInfo["planlagtSendt"] != nil {
+            await NotificationManager.shared.syncScheduled()
+            return .newData
+        }
         guard let account = (userInfo["accountID"] as? String).flatMap(UUID.init(uuidString:)),
               let uid = (userInfo["uid"] as? NSNumber)?.uint32Value else { return .noData }
         await NotificationManager.shared.prefetch(accountID: account, uid: uid)

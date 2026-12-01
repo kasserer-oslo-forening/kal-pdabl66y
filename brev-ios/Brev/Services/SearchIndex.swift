@@ -1,7 +1,7 @@
 import Foundation
 
 /// Søkeindeks på telefonen (Tor 1.12.2026: «cache siste måneden av mail emner osv og søke i det med en gang»).
-/// Overskriftene (emne, fra, til, dato) for all e-post de siste 31 dagene i innboks, arkiv, sendt og kladd
+/// Overskriftene (emne, fra, til, dato) for all e-post det siste året i innboks, arkiv, sendt og kladd
 /// i alle kontoene. Søket viser treff herfra med en gang, og serveren fyller på etterpå.
 struct SearchIndexEntry: Codable, Sendable {
     var item: MailItem
@@ -12,10 +12,13 @@ struct SearchIndexEntry: Codable, Sendable {
 struct SearchIndexFile: Codable, Sendable {
     var built: Date
     var entries: [SearchIndexEntry]
+    /// Sist hele året ble hentet (ellers bare påfyll for de siste dagene)
+    var fullBuilt: Date?
 }
 
 enum SearchIndexDisk {
-    static let days = 31
+    /// Hvor langt tilbake indeksen går (Tor 2.12.2026: et år, ikke bare en måned)
+    static let days = 365
 
     private static var url: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

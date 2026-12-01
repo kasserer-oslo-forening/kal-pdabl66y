@@ -182,17 +182,24 @@ final class MailStore: ObservableObject {
             isSearching = false
             return
         }
-        // 1. Med en gang: det som allerede er lastet, og søkeindeksen for siste måned
+        // 1. Med en gang: hurtigbufferet for dette søket, det som er lastet, og søkeindeksen (siste år).
+        //    Bytter du mellom «Innboks» og «Alle mapper», står lista fra sist der med en gang (Tor 2.12.2026).
         if searchIndex == nil { await loadSearchIndex() }
         let localPool: [MailItem] = (scope == .current
             ? items(in: self.scope)
             : items + folderItems.values.flatMap { $0 }) + indexPool(scope)
         let local = localPool.filter { query.matches($0) }
-        searchResults = Self.merge(local, [])
+        let cached = searchCache[key]
+        searchResults = withPreviews(Self.merge(local, cached?.results ?? []))
+        // Ferskt nok: ikke spør serveren igjen
+        if !force, let cached, Date().timeIntervalSince(cached.date) < 5 * 60 {
+            isSearching = false
+            return
+        }
         isSearching = true
         defer { if searchedText == text { isSearching = false } }
         // Lokale treff vises med en gang; serveren spørres først når du har sluttet å skrive litt
-        if !force {
+        if !force && cached == nil {
             try? await Task.sleep(for: .milliseconds(350))
             if Task.isCancelled || searchedText != text {
                 if searchedText == text { searchKey = "" }   // samme søk igjen skal spørre serveren
@@ -226,7 +233,12 @@ final class MailStore: ObservableObject {
                     group.addTask { (try? await svc.search(query, in: box)) ?? [] }
                 }
             }
-            for await found in group { remote += found }
+            for await found in group {
+                remote += found
+                // Vis treffene fra hver konto så snart de kommer, uten å ta bort noe som står der
+                guard searchedText == text else { continue }
+                searchResults = withPreviews(Self.merge(searchResults, found))
+            }
         }
         guard searchedText == text else { return }   // nytt søk har startet
         // Det som står i Utsatt/Ulest/Festet filtreres også lokalt
@@ -236,15 +248,51 @@ final class MailStore: ObservableObject {
         case .flagged where scope == .current: filtered = remote.filter(\.isFlagged)
         default: filtered = remote
         }
-        searchResults = Self.merge(local, filtered)
-        // Forhåndsvisning for de øverste treffene
-        for item in searchResults.prefix(20) where item.preview == nil {
-            guard searchedText == text, let svc = service(item.accountID),
-                  let message = try? await svc.fetchMessage(item) else { continue }
-            bodies[item.id] = message
-            if let i = searchResults.firstIndex(where: { $0.id == item.id }) {
-                searchResults[i].preview = Self.preview(of: message)
+        searchResults = withPreviews(Self.merge(local, filtered))
+        searchCache[key] = (Date(), searchResults)
+        trimSearchCache()
+        // Forhåndsvisning for de øverste treffene: fra telefonen hvis e-posten er lagret, ellers
+        // hentes de øverste få samtidig (ikke én og én) og lagres, så neste søk er raskt
+        let missing = searchResults.prefix(12).filter { $0.preview == nil }
+        await withTaskGroup(of: (String, String?).self) { group in
+            for item in missing.prefix(8) {
+                group.addTask { @MainActor in
+                    guard let message = try? await self.message(for: item) else { return (item.id, nil) }
+                    return (item.id, Self.preview(of: message))
+                }
             }
+            for await (id, preview) in group {
+                guard let preview, searchedText == text else { continue }
+                previewCache[id] = preview
+                if let i = searchResults.firstIndex(where: { $0.id == id }) { searchResults[i].preview = preview }
+            }
+        }
+        if searchedText == text { searchCache[key] = (Date(), searchResults) }
+    }
+
+    /// Søkeresultat for de siste søkene (tekst + mappe + konto), så det er der med en gang du bytter tilbake
+    private var searchCache: [String: (date: Date, results: [MailItem])] = [:]
+    /// Forhåndsvisninger som er laget i søket (også for e-post som ikke ligger i innboksen)
+    private var previewCache: [String: String] = [:]
+
+    private func trimSearchCache() {
+        guard searchCache.count > 30 else { return }
+        for (k, _) in searchCache.sorted(by: { $0.value.date < $1.value.date }).prefix(searchCache.count - 30) {
+            searchCache[k] = nil
+        }
+    }
+
+    /// Fyller inn forhåndsvisning fra minnet eller fra e-post som er lagret på telefonen
+    private func withPreviews(_ list: [MailItem]) -> [MailItem] {
+        list.map { item in
+            guard item.preview == nil else { return item }
+            var i = item
+            if let p = previewCache[item.id] {
+                i.preview = p
+            } else if let message = bodies[item.id] {
+                i.preview = Self.preview(of: message)
+            }
+            return i
         }
     }
 
@@ -284,18 +332,23 @@ final class MailStore: ObservableObject {
         return pool
     }
 
-    /// Henter overskriftene for de siste 31 dagene på nytt (høyst hvert 20. minutt)
+    /// Søkeindeksen: overskriftene for det siste året. Hele året hentes én gang i døgnet; ellers bare
+    /// de siste dagene (høyst hvert 10. minutt), så den alltid er fersk uten å laste mye (Tor 2.12.2026).
     func updateSearchIndex(force: Bool = false) async {
         await loadSearchIndex()
         guard !indexBuilding else { return }
-        if !force, let built = searchIndex?.built, Date().timeIntervalSince(built) < 20 * 60 { return }
+        let built = searchIndex?.built ?? .distantPast
+        let fullBuilt = searchIndex?.fullBuilt ?? .distantPast
+        let full = force || Date().timeIntervalSince(fullBuilt) > 24 * 3600 || (searchIndex?.entries.isEmpty ?? true)
+        if !full, Date().timeIntervalSince(built) < 10 * 60 { return }
         indexBuilding = true
         defer { indexBuilding = false }
-        let since = Calendar.current.date(byAdding: .day, value: -SearchIndexDisk.days, to: Date()) ?? Date()
+        let days = full ? SearchIndexDisk.days : 3
+        let since = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
         let jobs = accounts.active.map { ($0, service(for: $0)) }
         var entries: [SearchIndexEntry] = []
-        var failed = false
-        await withTaskGroup(of: ([SearchIndexEntry], Bool).self) { group in
+        var done = Set<String>()   // "konto|mappe" som ble hentet
+        await withTaskGroup(of: ([SearchIndexEntry], [String]).self) { group in
             for (acc, svc) in jobs {
                 group.addTask {
                     var boxes: [(String, String)] = []
@@ -311,23 +364,30 @@ final class MailStore: ObservableObject {
                         }
                     }
                     var out: [SearchIndexEntry] = []
-                    var bad = false
+                    var ok: [String] = []
                     for (box, role) in boxes {
-                        do {
-                            out += try await svc.recent(in: box, since: since).map { SearchIndexEntry(item: $0, role: role) }
-                        } catch { bad = true }
+                        if let found = try? await svc.recent(in: box, since: since) {
+                            out += found.map { SearchIndexEntry(item: $0, role: role) }
+                            ok.append("\(acc.id.uuidString)|\(box)")
+                        }
                     }
-                    return (out, bad)
+                    return (out, ok)
                 }
             }
-            for await (found, bad) in group { entries += found; failed = failed || bad }
+            for await (found, ok) in group { entries += found; done.formUnion(ok) }
         }
-        // Mislyktes en konto (dårlig dekning), beholdes den gamle indeksen for den
-        if failed, let old = searchIndex?.entries {
-            let got = Set(entries.map(\.item.accountID))
-            entries += old.filter { !got.contains($0.item.accountID) }
+        // Behold det gamle for mapper som ikke ble hentet nå, og (ved påfyll) alt eldre enn perioden
+        let old = searchIndex?.entries ?? []
+        let kept = old.filter { e in
+            let key = "\(e.item.accountID.uuidString)|\(e.item.folder)"
+            return !done.contains(key) || (!full && e.item.date < since)
         }
-        let file = SearchIndexFile(built: failed ? (searchIndex?.built ?? .distantPast) : Date(), entries: entries)
+        let cutoff = Calendar.current.date(byAdding: .day, value: -SearchIndexDisk.days, to: Date()) ?? Date()
+        var seen = Set<String>()
+        let merged = (entries + kept).filter { $0.item.date >= cutoff && seen.insert($0.item.id).inserted }
+        let allOK = done.count > 0
+        let file = SearchIndexFile(built: allOK ? Date() : built, entries: merged,
+                                   fullBuilt: full && allOK ? Date() : fullBuilt)
         searchIndex = file
         SearchIndexDisk.save(file)
     }
@@ -336,6 +396,9 @@ final class MailStore: ObservableObject {
     private func dropFromIndex(_ item: MailItem) {
         guard let mid = item.info.messageId?.description else { return }
         searchIndex?.entries.removeAll { $0.item.info.messageId?.description == mid }
+        for (k, v) in searchCache {
+            searchCache[k] = (v.date, v.results.filter { $0.info.messageId?.description != mid })
+        }
     }
 
     // MARK: Nylige søk
@@ -651,6 +714,9 @@ final class MailStore: ObservableObject {
             outbox.append(entry)
             OutboxEntry.saveAll(outbox)
             Task { await NotificationManager.shared.scheduleOutboxReminder(entry) }
+            // Serveren sender på tidspunktet, også når telefonen sover. Går ikke opplastingen
+            // (uten nett eller uten innlogging), sender telefonen selv som før.
+            Task { await uploadScheduled(entry.id) }
             scheduledSendWakeup(entry)
             return
         }
@@ -734,22 +800,111 @@ final class MailStore: ObservableObject {
     func flushOutbox() async {
         await flushActions()
         await flushLocalDrafts()
-        for entry in outbox where entry.isReady && entry.id != pendingSend?.entryID {
+        // Planlagte: last opp dem som ikke kom opp, og hent status for dem serveren har
+        for entry in outbox where entry.scheduled == true && entry.serverID == nil && !entry.isReady {
+            await uploadScheduled(entry.id)
+        }
+        await syncScheduled()
+        for entry in outbox where entry.isReady && entry.id != pendingSend?.entryID && entry.serverID == nil {
             await send(entry.id)
         }
+    }
+
+    // MARK: Send senere fra serveren (Tor 2.12.2026)
+
+    /// Legger e-posten i brev_planlagt; brev-push sender den når tidspunktet kommer
+    private func uploadScheduled(_ id: UUID) async {
+        guard let entry = outbox.first(where: { $0.id == id }), entry.serverID == nil,
+              let at = entry.sendAfter, let account = accounts.account(entry.accountID) else { return }
+        let email = entry.email
+        let envelope = (entry.recipients + entry.cc + entry.bcc).map(\.address)
+        do {
+            let serverID = try await PlanlagtAPI.lastOpp(
+                konto: account.id, sendAt: at, smtpHost: account.smtpHost, smtpPort: account.smtpPort,
+                fra: entry.sender.address, mottakere: envelope, raw: email.constructContent(),
+                messageID: entry.messageID, emne: entry.subject, lagreSendt: !account.serverSavesSent)
+            if let i = outbox.firstIndex(where: { $0.id == id }) {
+                outbox[i].serverID = serverID
+                outbox[i].lastError = nil
+                OutboxEntry.saveAll(outbox)
+            }
+            // Serveren sender og varsler selv («Sendt»): ingen «ikke sendt»-påminnelse fra telefonen
+            NotificationManager.shared.cancelOutboxReminder(id)
+        } catch {
+            // Telefonen sender selv når tidspunktet kommer
+        }
+    }
+
+    /// Henter status for planlagte på serveren: sendt → ut av Utboks, feil → vises i rødt
+    func syncScheduled() async {
+        let ids = outbox.compactMap(\.serverID)
+        guard !ids.isEmpty, let statuses = try? await PlanlagtAPI.status(ids) else { return }
+        for s in statuses {
+            guard let entry = outbox.first(where: { $0.serverID == s.id }) else { continue }
+            switch s.status {
+            case "sendt":
+                markDelivered(entry.id)
+                removeFromOutbox(entry.id, cancelServer: false)
+                if let uid = entry.draftUID, let folder = entry.draftFolder, let svc = service(entry.accountID) {
+                    try? await svc.deleteDraft(uid, in: folder)
+                }
+                folderItems[.sent] = nil
+            case "feil":
+                if let i = outbox.firstIndex(where: { $0.id == entry.id }) {
+                    outbox[i].lastError = s.feil ?? "Serveren fikk ikke sendt e-posten"
+                    OutboxEntry.saveAll(outbox)
+                }
+            default:
+                if let i = outbox.firstIndex(where: { $0.id == entry.id }), outbox[i].lastError != nil, s.status == "venter" {
+                    outbox[i].lastError = s.feil   // prøver igjen; vis siste feil
+                    OutboxEntry.saveAll(outbox)
+                }
+            }
+        }
+    }
+
+    /// Tar e-posten tilbake fra serveren før telefonen gjør noe med den. false = allerede sendt (eller sendes nå)
+    private func reclaimFromServer(_ id: UUID) async -> Bool {
+        guard let serverID = outbox.first(where: { $0.id == id })?.serverID else { return true }
+        guard let ok = try? await PlanlagtAPI.avbryt(serverID) else {
+            actionError = "Fikk ikke kontakt med serveren. Prøv igjen når du har nett."
+            return false
+        }
+        if !ok {
+            await syncScheduled()
+            actionError = "E-posten er allerede sendt (eller sendes akkurat nå)."
+            return false
+        }
+        if let i = outbox.firstIndex(where: { $0.id == id }) {
+            outbox[i].serverID = nil
+            OutboxEntry.saveAll(outbox)
+        }
+        return true
     }
 
     /// «Send nå» i Utboks: hopp over angrefristen og ventetiden og prøv med en gang
     func retryOutbox(_ id: UUID) {
         if pendingSend?.entryID == id { pendingSend = nil }
-        if let index = outbox.firstIndex(where: { $0.id == id }) {
-            outbox[index].lastError = nil
+        Task {
+            guard await reclaimFromServer(id) else { return }
+            if let index = outbox.firstIndex(where: { $0.id == id }) {
+                outbox[index].lastError = nil
+                outbox[index].scheduled = nil
+                OutboxEntry.saveAll(outbox)
+            }
+            sendNow(id)
         }
-        sendNow(id)
     }
 
     /// «Rediger» i Utboks: ta e-posten ut av utboksen og åpne den i skrivevinduet igjen
     func editOutbox(_ id: UUID) {
+        Task {
+            guard await reclaimFromServer(id) else { return }
+            openOutboxForEditing(id)
+        }
+    }
+
+    private func openOutboxForEditing(_ id: UUID) {
         guard let entry = outbox.first(where: { $0.id == id }), entry.delivered != true else { return }
         if pendingSend?.entryID == id { pendingSend = nil }
         var c = ComposeContext(accountID: entry.accountID)
@@ -772,7 +927,11 @@ final class MailStore: ObservableObject {
         reopenCompose = c
     }
 
-    func removeFromOutbox(_ id: UUID) {
+    func removeFromOutbox(_ id: UUID, cancelServer: Bool = true) {
+        // Planlagt på serveren: ta den bort der også (den sendes ikke)
+        if cancelServer, let serverID = outbox.first(where: { $0.id == id })?.serverID {
+            Task { _ = try? await PlanlagtAPI.avbryt(serverID) }
+        }
         outbox.first(where: { $0.id == id })?.removeFiles()
         outbox.removeAll { $0.id == id }
         OutboxEntry.saveAll(outbox)

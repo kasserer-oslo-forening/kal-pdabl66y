@@ -31,6 +31,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         registerCategories()
     }
 
+    func syncScheduled() async { await mail?.syncScheduled() }
+
     /// Fra push i bakgrunnen: hent e-posten (og bildene) før du åpner den
     func prefetch(accountID: UUID, uid: UInt32) async {
         // Hver ny e-post vekker Brev: send det som er planlagt og har passert tidspunktet

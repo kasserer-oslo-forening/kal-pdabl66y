@@ -134,6 +134,8 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
     var sendAfter: Date?
     /// «Send senere»: sendAfter er tidspunktet du valgte, ikke angrefristen (Tor 1.12.2026)
     var scheduled: Bool?
+    /// Lastet opp til serveren (brev_planlagt): serveren sender, ikke telefonen (Tor 2.12.2026)
+    var serverID: UUID?
     var lastError: String?
     var attempts = 0
 

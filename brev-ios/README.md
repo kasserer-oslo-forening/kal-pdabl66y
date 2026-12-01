@@ -261,3 +261,11 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Vedlegg mangler**: står det «vedlagt», «vedlegg», «legger ved», «attached» o.l. i det du har skrevet (ikke i sitatet) og det ikke er noe vedlagt, spør Brev før sending: Legg ved bilder / filer, Send uten vedlegg eller Avbryt.
 - **Rediger fra Utboks** tar med seg kladden på serveren, så den slettes når du sender og byttes ut når du lagrer.
 - **Regler**: e-post en regel skal arkivere, slette eller flytte, vises ikke lenger i innboksen et øyeblikk før regelen har kjørt.
+
+## Raskere søk og Send senere fra serveren (0.41)
+- **Søket husker**: resultatene for de siste søkene ligger i minnet. Bytter du mellom «Innboks» og «Alle mapper», står lista der med en gang, og serveren spørres ikke på nytt de neste 5 minuttene.
+- **Treff fra hver konto vises så snart de kommer**, uten at noe forsvinner og kommer tilbake.
+- **Søkeindeksen dekker hele siste år** (var 31 dager). Hele året hentes én gang i døgnet; ellers fylles bare de siste dagene på.
+- **Forhåndsvisning**: tas fra e-post som er lagret på telefonen; de øverste som mangler hentes samtidig (ikke én og én) og lagres.
+- **Søkefeltet** får egen linje i full bredde mens du søker. Resultatene er delt inn i I dag, I går, Denne uken … og eldre år under årstallet.
+- **Send senere sendes av serveren** (brev-push, hvert minutt), også når telefonen sover. E-posten legges i tabellen `brev_planlagt` i Supabase til den er sendt, og selve innholdet slettes der når den er sendt. Du får et varsel «Sendt». Send nå / Rediger / Slett i Utboks tar den tilbake fra serveren først. Går opplastingen ikke (uten nett eller ikke innlogget i gjørelista), sender telefonen selv som før.

@@ -203,11 +203,12 @@ struct DateSection: Identifiable {
 }
 
 enum DateSections {
-    static func group(_ items: [MailItem], enabled: Bool = true, now: Date = Date()) -> [DateSection] {
+    /// `byYear`: søket – i dag, i går, denne uken … som i innboksen, men eldre år samlet under årstallet (Tor 2.12.2026)
+    static func group(_ items: [MailItem], enabled: Bool = true, byYear: Bool = false, now: Date = Date()) -> [DateSection] {
         guard enabled else { return [DateSection(id: "alle", title: nil, items: items)] }
         var sections: [DateSection] = []
         for item in items {
-            let title = Self.title(for: item.date, now: now)
+            let title = byYear ? Self.searchTitle(for: item.date, now: now) : Self.title(for: item.date, now: now)
             if sections.last?.title == title {
                 sections[sections.count - 1].items.append(item)
             } else {
@@ -215,6 +216,12 @@ enum DateSections {
             }
         }
         return sections
+    }
+
+    static func searchTitle(for date: Date, now: Date = Date()) -> String {
+        let cal = CalendarMath.cal
+        if cal.isDate(date, equalTo: now, toGranularity: .year) { return title(for: date, now: now) }
+        return String(cal.component(.year, from: date))
     }
 
     static func title(for date: Date, now: Date = Date()) -> String {

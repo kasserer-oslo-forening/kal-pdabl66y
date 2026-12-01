@@ -47,6 +47,7 @@ struct OutboxView: View {
                 }
             }
             .refreshable { await mail.flushOutbox() }
+            .task { await mail.syncScheduled() }
             .navigationTitle("Utboks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

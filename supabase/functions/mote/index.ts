@@ -119,7 +119,8 @@ og lista over møtene og sakene som allerede finnes. Svar bare med verktøyet «
 Regler:
 - Finn hvilket møte dokumentet hører til. Bruk et eksisterende møte når organ og dato passer (også når dokumentet er ettersendt eller er protokollen).
   Ellers: lag nytt møte med tittel (kort, f.eks. «Styremøte 9-2026» eller «Regionråd Oslo»), organ (f.eks. «Styret, Osloforeningen», «FU, Osloforeningen»,
-  «LO regionråd Oslo», «NLF representantskap»), nummer, start (ÅÅÅÅ-MM-DDTHH:MM, norsk tid) og sted.
+  «LO regionråd Oslo», «NLF representantskap», «Fylkesstyret, Akershus SV», «AU, Akershus SV», «Styret, Lillestrøm SV», «Landsstyret, SV»,
+  «Nominasjonsmøte, Akershus SV», «Representantskapet, Akershus SV», «Lokallagsledersamling, Akershus SV»), nummer, start (ÅÅÅÅ-MM-DDTHH:MM, norsk tid) og sted.
 - rolle: innkalling | saksliste | sakspapir | vedlegg | tillegg | endring | protokoll | annet.
 - saker: én per sak i dokumentet, i rekkefølge. nr nøyaktig som det står (f.eks. «84/26» eller «26/03»). tittel uten nummer.
   start_tekst: de første 6–10 ordene der saken begynner i selve saksframstillingen (ikke i innholdsfortegnelsen/sakslista øverst), ordrett.
@@ -203,7 +204,7 @@ async function tolk(db: SupabaseClient, dokumentId: string, moteId?: string) {
 
 Dokument: ${dok.filnavn}
 Fra: ${dok.avsender ?? ""}  Mottatt: ${dok.mottatt}
-Tekst:
+${dok.kontekst ? `E-posten dokumentet kom med:\n${String(dok.kontekst).slice(0, 4000)}\n` : ""}Tekst:
 ${tekst.slice(0, 120000)}`;
     const r = await claude(TOLK_SYSTEM, melding, TOLK_VERKTOY, 12000);
     await forInn(db, dok, tekst, r, moteId);
@@ -426,7 +427,9 @@ Deno.serve(async (req) => {
       const bytes = inn.base64 ? Uint8Array.from(atob(inn.base64), (c) => c.charCodeAt(0)) : null;
       let sti: string | null = null;
       if (bytes) {
-        const trygt = String(inn.filnavn ?? "dokument").replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(-120);
+        // Storage tåler bare ASCII i nøkkelen
+        const trygt = String(inn.filnavn ?? "dokument").replace(/[æÆ]/g, "ae").replace(/[øØ]/g, "o").replace(/[åÅ]/g, "a")
+          .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._ -]/g, "_").slice(-120);
         sti = `${new Date().getFullYear()}/${crypto.randomUUID()}/${trygt}`;
         const { error } = await db.storage.from("mote").upload(sti, bytes, { contentType: inn.mime ?? "application/octet-stream" });
         if (error) throw error;
@@ -434,7 +437,7 @@ Deno.serve(async (req) => {
       const { data: dok, error } = await db.from("mote_dokumenter").insert({
         mote_id: inn.mote_id ?? null, sak_id: inn.sak_id ?? null, filnavn: inn.filnavn ?? "dokument", mime: inn.mime ?? null,
         sti, storrelse: bytes?.length ?? null, rolle: inn.rolle ?? "sakspapir", kilde: inn.kilde ?? null,
-        avsender: inn.avsender ?? null, mottatt: inn.mottatt ?? new Date().toISOString(), tekst_md: inn.tekst_md ?? null,
+        avsender: inn.avsender ?? null, kontekst: inn.kontekst ?? null, mottatt: inn.mottatt ?? new Date().toISOString(), tekst_md: inn.tekst_md ?? null,
         status: inn.tolk === false ? "ferdig" : "ny",
       }).select("*").single();
       if (error) throw error;

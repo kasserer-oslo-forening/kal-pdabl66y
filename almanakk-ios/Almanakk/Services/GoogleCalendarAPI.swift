@@ -60,6 +60,20 @@ enum GoogleCalendarAPI {
         let start: TimeDTO?
         let end: TimeDTO?
         let attendees: [AttendeeDTO]?
+        let reminders: RemindersDTO?
+        let hangoutLink: String?
+        let conferenceData: ConferenceDTO?
+    }
+
+    private struct RemindersDTO: Decodable {
+        struct Override: Decodable { let method: String?; let minutes: Int? }
+        let useDefault: Bool?
+        let overrides: [Override]?
+    }
+
+    private struct ConferenceDTO: Decodable {
+        struct Entry: Decodable { let entryPointType: String?; let uri: String? }
+        let entryPoints: [Entry]?
     }
 
     private struct TimeDTO: Decodable {
@@ -152,6 +166,12 @@ enum GoogleCalendarAPI {
             body["start"] = ["dateTime": iso.string(from: start), "timeZone": TimeZone.current.identifier, "date": NSNull()]
             body["end"] = ["dateTime": iso.string(from: realEnd), "timeZone": TimeZone.current.identifier, "date": NSNull()]
         }
+        // Varsel (0.9): standard, ingen eller et bestemt antall minutter før
+        switch draft.alertMinutes {
+        case nil: body["reminders"] = ["useDefault": true]
+        case -1: body["reminders"] = ["useDefault": false, "overrides": [[String: Any]]()]
+        case let m?: body["reminders"] = ["useDefault": false, "overrides": [["method": "popup", "minutes": m]]]
+        }
         body["attendees"] = draft.attendees.map { a -> [String: Any] in
             var item: [String: Any] = ["email": a.email]
             if let name = a.name, !name.isEmpty { item["displayName"] = name }
@@ -219,6 +239,13 @@ enum GoogleCalendarAPI {
             return Attendee(email: email, name: a.displayName, status: a.responseStatus,
                             organizer: a.organizer ?? false, isSelf: a.isSelf ?? false)
         }
+        var varsel: Int? = nil
+        if let r = dto.reminders, r.useDefault == false {
+            varsel = (r.overrides ?? []).compactMap(\.minutes).min() ?? -1
+        }
+        let video = dto.conferenceData?.entryPoints?.first { $0.entryPointType == "video" }?.uri.flatMap(URL.init(string:))
+            ?? dto.hangoutLink.flatMap(URL.init(string:))
+            ?? CalEvent.videoLenke([dto.location, dto.description])
         return CalEvent(id: calendar.id + "|" + dto.id,
                         calendarKey: calendar.id,
                         eventID: dto.id,
@@ -227,7 +254,9 @@ enum GoogleCalendarAPI {
                         location: dto.location,
                         notes: dto.description,
                         recurringEventID: dto.recurringEventId,
-                        attendees: attendees)
+                        attendees: attendees,
+                        alertMinutes: varsel,
+                        videoURL: video)
     }
 
     private static func parse(_ t: TimeDTO) -> Date? {

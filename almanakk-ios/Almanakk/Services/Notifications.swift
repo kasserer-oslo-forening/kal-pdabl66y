@@ -48,9 +48,12 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         f.dateFormat = "HH:mm"
         var count = 0
         for event in events.sorted(by: { $0.start < $1.start }) where event.start > now && event.start < limit {
-            let fire: Date = event.allDay
+            // Varsel per hendelse (0.9): «Ingen» hoppes over, et eget antall minutter går foran standarden
+            if event.alertMinutes == -1 { continue }
+            let minutter = event.alertMinutes ?? minutesBefore
+            let fire: Date = event.allDay && event.alertMinutes == nil
                 ? (CalendarMath.cal.date(bySettingHour: 9, minute: 0, second: 0, of: event.start) ?? event.start)
-                : event.start.addingTimeInterval(Double(-minutesBefore * 60))
+                : event.start.addingTimeInterval(Double(-minutter * 60))
             guard fire > now else { continue }
             let content = UNMutableNotificationContent()
             content.title = event.title

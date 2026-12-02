@@ -30,3 +30,9 @@ Bundle-ID-er: `no.sparhell.almanakk` og `no.sparhell.almanakk.widgets`. Google-i
 - Nye, endrede og slettede hendelser uten nett vises (eller forsvinner) med en gang og legges i en kø på telefonen (`almanakk-ko.json`).
 - Køen sendes til Google i rekkefølge når nettet er tilbake, når kalenderen hentes og før neste endring. Endringer i serier («denne», «denne og senere», «alle») gjøres når køen sendes.
 - Sletter du en hendelse du laget uten nett, før den er sendt, tas den bare ut av køen.
+
+## Tidslinje, varsel per hendelse og «Bli med» (0.9, 2.12.2026)
+- **Tidslinje:** knappen i dagsvisningen (arket og panelet på den indre skjermen) bytter mellom liste og en dag med timer, som i Kalender. Heldagshendelser står øverst, hendelser som overlapper deler bredden, og en rød strek viser klokka i dag. Valget huskes.
+- **Varsel per hendelse:** «Varsel» i redigeringen: Standard (innstillingen i appen), Ingen, eller 0 min–2 dager før. Lagres i Google som påminnelse (`reminders`), og de lokale varslene følger det.
+- **Bli med:** Teams-, Meet-, Zoom- og Webex-lenker (fra Googles videomøte, sted eller notater) gir en knapp øverst i hendelseskortet.
+- Kalendermodulen deles med Brev. Disse tre er foreløpig bare i Almanakk.

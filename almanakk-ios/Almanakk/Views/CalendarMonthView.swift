@@ -537,29 +537,61 @@ struct DayEventsView: View {
     @EnvironmentObject var weather: WeatherStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    /// Tidslinje med timer i stedet for liste (0.9). Huskes mellom gangene.
+    @AppStorage("dagTidslinje") private var tidslinje = false
+    @State private var apen: CalEvent?
+
+    private var visningsknapp: some View {
+        Button { withAnimation(.snappy) { tidslinje.toggle() } } label: {
+            Image(systemName: tidslinje ? "list.bullet" : "calendar.day.timeline.left")
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .accessibilityLabel(tidslinje ? "Vis som liste" : "Vis som tidslinje")
+    }
 
     var body: some View {
-        if iPanel {
+        if iPanel && tidslinje {
+            VStack(spacing: 0) {
+                HStack {
+                    Text(title).font(.title3.bold())
+                    Spacer()
+                    visningsknapp
+                }
+                .padding(.horizontal, 16)
+                DagTidslinje(day: day, events: calendar.events(on: day)) { e in onOpen?(e) }
+            }
+        } else if iPanel {
             // I panelet på den indre skjermen: ingen egen NavigationStack. En stack inne i appens stack
             // er ikke støttet – tittelen og «+» havnet i hovedlinja over hele skjermen (1.12.2026).
             List {
                 Section {
                     rows
                 } header: {
-                    Text(title)
-                        .font(.title3.bold())
-                        .foregroundStyle(.primary)
-                        .textCase(nil)
+                    HStack {
+                        Text(title)
+                            .font(.title3.bold())
+                            .foregroundStyle(.primary)
+                            .textCase(nil)
+                        Spacer()
+                        visningsknapp
+                    }
                 }
             }
             .listStyle(.plain)
         } else {
             NavigationStack {
-                List { rows }
-                    .listStyle(.plain)
+                Group {
+                    if tidslinje {
+                        DagTidslinje(day: day, events: calendar.events(on: day)) { apen = $0 }
+                    } else {
+                        List { rows }.listStyle(.plain)
+                    }
+                }
+                    .navigationDestination(item: $apen) { e in EventDetailView(eventID: e.id) }
                     .navigationTitle(title)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) { visningsknapp }
                         ToolbarItem(placement: .confirmationAction) {
                             Button {
                                 dismiss()

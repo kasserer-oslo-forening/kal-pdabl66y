@@ -34,8 +34,37 @@ struct CalEvent: Identifiable, Hashable, Sendable {
     /// Satt når hendelsen er én forekomst av en gjentakende serie
     var recurringEventID: String?
     var attendees: [Attendee] = []
+    /// Varsel før hendelsen (0.9): nil = kalenderens standard, -1 = ingen, ellers minutter før
+    var alertMinutes: Int? = nil
+    /// Teams-, Meet-, Zoom- eller Webex-lenke for «Bli med» (0.9)
+    var videoURL: URL? = nil
 
     var recurring: Bool { recurringEventID != nil }
+
+    /// Finner en videomøte-lenke i sted eller notater
+    static func videoLenke(_ tekster: [String?]) -> URL? {
+        let mønster = #"https://[^\s<>"']*(teams\.microsoft\.com|teams\.live\.com|zoom\.us/|meet\.google\.com|webex\.com|whereby\.com)[^\s<>"']*"#
+        guard let re = try? NSRegularExpression(pattern: mønster, options: [.caseInsensitive]) else { return nil }
+        for t in tekster.compactMap({ $0 }) {
+            let ns = t as NSString
+            if let m = re.firstMatch(in: t, range: NSRange(location: 0, length: ns.length)) {
+                return URL(string: ns.substring(with: m.range).trimmingCharacters(in: CharacterSet(charactersIn: ".,);")))
+            }
+        }
+        return nil
+    }
+
+    /// «15 min før», «1 time før» osv.
+    static func varselTekst(_ m: Int?) -> String {
+        switch m {
+        case nil: return "Standard"
+        case -1: return "Ingen"
+        case 0: return "Når den starter"
+        case let m? where m % 1440 == 0: return m == 1440 ? "1 dag før" : "\(m / 1440) dager før"
+        case let m? where m % 60 == 0: return m == 60 ? "1 time før" : "\(m / 60) timer før"
+        case let m?: return "\(m) min før"
+        }
+    }
 
     /// Bursdager: «bursdag» i tittelen eller beskrivelsen
     var isBirthday: Bool {
@@ -79,13 +108,14 @@ struct EventDraft: Identifiable {
     var existing: CalEvent?
     var recurrence: RecurrenceRule?
     var attendees: [Attendee] = []
+    var alertMinutes: Int? = nil
 
     static func editing(_ e: CalEvent, recurrence: RecurrenceRule? = nil) -> EventDraft {
         // Heldags-hendelser lagres med slutt dagen etter; vis siste dag i skjemaet
         let end = e.allDay ? max(e.start, CalendarMath.add(.day, -1, to: e.end)) : e.end
         return EventDraft(title: e.title, start: e.start, end: end, allDay: e.allDay,
                           location: e.location ?? "", notes: e.notes ?? "", existing: e,
-                          recurrence: recurrence, attendees: e.attendees)
+                          recurrence: recurrence, attendees: e.attendees, alertMinutes: e.alertMinutes)
     }
 
     static func at(_ day: Date) -> EventDraft {

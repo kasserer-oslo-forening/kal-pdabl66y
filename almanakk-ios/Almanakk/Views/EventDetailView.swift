@@ -59,6 +59,15 @@ struct EventDetailView: View {
 
     // MARK: Kortet
 
+    static func videoNavn(_ u: URL) -> String {
+        let h = u.host()?.lowercased() ?? ""
+        if h.contains("teams") { return "Bli med i Teams" }
+        if h.contains("zoom") { return "Bli med i Zoom" }
+        if h.contains("meet.google") { return "Bli med i Google Meet" }
+        if h.contains("webex") { return "Bli med i Webex" }
+        return "Bli med i videomøtet"
+    }
+
     private func card(_ event: CalEvent) -> some View {
         let cal = calendar.calendar(event.calendarKey)
         let guests = event.attendees
@@ -92,6 +101,23 @@ struct EventDetailView: View {
                 }
                 row(event, .time) {
                     Text(event.whenText).font(.subheadline)
+                }
+                // Videomøte (0.9): «Bli med» rett fra kortet, som i Fantastical
+                if let video = event.videoURL {
+                    Link(destination: video) {
+                        Label(Self.videoNavn(video), systemImage: "video.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .padding(.vertical, 6)
+                }
+                if let m = event.alertMinutes {
+                    row(event, .alert) {
+                        Label(m == -1 ? "Ingen varsel" : "Varsel " + CalEvent.varselTekst(m).lowercased(), systemImage: m == -1 ? "bell.slash" : "bell")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 if event.recurring {
                     row(event, .repeatRule) {

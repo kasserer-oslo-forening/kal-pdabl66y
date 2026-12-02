@@ -14,6 +14,7 @@ Nyeste øverst.
 
 | Dato | App | Endring | Hvorfor | Commit | Status |
 |---|---|---|---|---|---|
+| 02.12.2026 | Almanakk | Dagsvisningen: ny knapp som bytter mellom liste og tidslinje med timer. Hendelseskortet: «Bli med»-knapp for videomøter og linje for varsel. Redigering: ny seksjon «Varsel». | Gjennomgangen av grunnfunksjoner (Tor ba om å fortsette med listen) | se `git log -- almanakk-ios/` (Almanakk 0.9) | Aktiv |
 | 02.12.2026 | Hjem | iOS: ny seksjon «Varsler» i Innstillinger (bryter for nye beskjeder og listeting). Android: bryter for varsler i Innstillinger. | Tor: få vite når den andre legger igjen en beskjed | se `git log -- hjem-ios/ hjem-android/` (Hjem 0.3) | Aktiv |
 | 02.12.2026 | Referat | Opptaksskjermen: bølgeikonet under opptak er byttet med en Pause-knapp (rød ring), og under pause står «Fortsett» der Start sto. Lagret opptak: avspiller under datoen (spill/pause, ±15 s, fart, glidebryter), tidsmerkene ved teksten er trykkbare. Innstillinger → Opptak: «Behold lyden» og plassbruk. | Tor: kunne høre opptaket igjen og ta pause på konferanser | se `git log -- motelogg-ios/` (Referat 1.3) | Aktiv |
 | 01.12.2026 | Brev | «Lag regel» øverst i søylen i lesevisningen; nytt ark med Claude-forslag, betingelser, flere handlinger (brytere) og «Treffer nå». Regelredigeringen bruker samme brytere for handlinger i stedet for én velger. | Tor: regler som Gmails filtre, med KI-forslag | se `git log -- brev-ios/` (Brev iOS 0.28) | Aktiv |

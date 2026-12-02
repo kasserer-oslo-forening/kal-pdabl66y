@@ -61,6 +61,7 @@ final class CalendarStore: ObservableObject {
         var existing: CalEvent?
         var recurrence: RecurrenceRule?
         var attendees: [Attendee] = []
+        var alertMinutes: Int?
         var targetKey = ""
         var scope = "this"
         var send = false
@@ -69,7 +70,7 @@ final class CalendarStore: ObservableObject {
 
         var draft: EventDraft {
             var d = EventDraft(title: title, start: start, end: end, allDay: allDay, location: location, notes: notes,
-                               existing: existing, recurrence: recurrence, attendees: attendees)
+                               existing: existing, recurrence: recurrence, attendees: attendees, alertMinutes: alertMinutes)
             d.sourceItemID = nil
             return d
         }
@@ -109,7 +110,7 @@ final class CalendarStore: ObservableObject {
         } catch let error where Self.erNettfeil(error) {
             var op = KoOp(title: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay, location: draft.location,
                           notes: draft.notes, existing: draft.existing, recurrence: draft.recurrence, attendees: draft.attendees,
-                          targetKey: target.id, scope: KoOp.navn(scope), send: send)
+                          alertMinutes: draft.alertMinutes, targetKey: target.id, scope: KoOp.navn(scope), send: send)
             // Vis den med en gang
             let id = draft.existing?.id ?? "lokal-" + op.id.uuidString
             if draft.existing == nil { op.tempId = id }
@@ -117,7 +118,8 @@ final class CalendarStore: ObservableObject {
                                 start: draft.start, end: draft.allDay ? CalendarMath.add(.day, 1, to: CalendarMath.cal.startOfDay(for: draft.end)) : draft.end,
                                 allDay: draft.allDay, location: draft.location.isEmpty ? nil : draft.location,
                                 notes: draft.notes.isEmpty ? nil : draft.notes, recurringEventID: draft.existing?.recurringEventID,
-                                attendees: draft.attendees)
+                                attendees: draft.attendees, alertMinutes: draft.alertMinutes,
+                                videoURL: CalEvent.videoLenke([draft.location, draft.notes]))
             allEvents[id] = vist
             ko.append(op); lagreKo(); rebuild(); startNettvakt()
             return id

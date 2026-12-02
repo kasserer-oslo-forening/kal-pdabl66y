@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Feltene i skjemaet – brukes for å hoppe rett til feltet man trykket på i hendelseskortet.
 enum EditorField: Hashable {
-    case title, time, repeatRule, location, calendar, attendees, notes
+    case title, time, repeatRule, location, calendar, attendees, notes, alert
 }
 
 /// Skjema for ny eller endret kalenderhendelse.
@@ -71,6 +71,19 @@ struct EventEditorView: View {
                     }
                     .environment(\.locale, Locale(identifier: "nb_NO"))
                     .id(EditorField.time)
+
+                    Section {
+                        Picker("Varsel", selection: $draft.alertMinutes) {
+                            Text("Standard").tag(Int?.none)
+                            Text("Ingen").tag(Int?.some(-1))
+                            ForEach([0, 5, 10, 15, 30, 60, 120, 1440, 2880], id: \.self) { m in
+                                Text(CalEvent.varselTekst(m)).tag(Int?.some(m))
+                            }
+                        }
+                    } footer: {
+                        if draft.alertMinutes == nil { Text("Standard bruker innstillingen for varsler i Almanakk.") }
+                    }
+                    .id(EditorField.alert)
 
                     Section("Gjentakelse") {
                         if recurrenceLoaded {

@@ -344,7 +344,7 @@ struct MacComposeView: View {
 
     private func send(at tid: Date? = nil, sjekket: Bool = false) {
         // Sjekk adressene før e-posten går i utboksen (Tor 2.12.2026)
-        if let feil = AdresseSjekk.ugyldige(Self.addresses(context.to + "," + context.cc + "," + context.bcc)).first {
+        if let feil = AdresseSjekk.ugyldige(ComposeView.addresses(context.to + "," + context.cc + "," + context.bcc)).first {
             ugyldigAdresse = feil
             return
         }

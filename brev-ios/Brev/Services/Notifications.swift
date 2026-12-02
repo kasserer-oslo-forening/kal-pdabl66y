@@ -275,18 +275,39 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     // MARK: Utboks
 
     /// Varsel om e-posten fortsatt ikke er sendt etter 15 minutter. Fjernes når den blir sendt.
-    func scheduleOutboxReminder(_ entry: OutboxEntry) async {
+    /// Varselet sier alltid hvorfor e-posten ikke er sendt, når Brev vet det (Tor 2.12.2026).
+    /// Kalles på nytt etter hvert mislykket forsøk, så teksten har siste grunn.
+    func scheduleOutboxReminder(_ entry: OutboxEntry, reason: String? = nil) async {
         let content = UNMutableNotificationContent()
         content.title = "E-post ikke sendt"
         let subject = entry.subject.isEmpty ? "(uten emne)" : entry.subject
-        content.body = "«\(subject)» til \(entry.recipients.first?.address ?? "mottakeren") er ikke sendt ennå. Åpne Brev for å prøve igjen."
+        let til = entry.recipients.first?.address ?? "mottakeren"
+        if let reason, !reason.isEmpty {
+            content.body = "«\(subject)» til \(til): \(reason). Brev prøver igjen – åpne Utboks for å rette eller sende nå."
+        } else {
+            content.body = "«\(subject)» til \(til) er ikke sendt ennå. Åpne Brev for å prøve igjen."
+        }
         content.sound = .default
         content.userInfo = ["outbox": entry.id.uuidString]
         // Planlagt (Send senere): påminnelsen kommer 15 minutter etter tidspunktet, hvis den ikke er sendt
-        let start = max(Date(), entry.sendAfter ?? Date())
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: start.timeIntervalSinceNow + 15 * 60, repeats: false)
+        // (Ved et nytt forsøk beholdes tidspunktet: 15 minutter etter at du trykket Send, eller etter planlagt tid)
+        let start = entry.scheduled == true ? (entry.sendAfter ?? entry.created) : entry.created
+        let frist = max(5, start.addingTimeInterval(15 * 60).timeIntervalSinceNow)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: frist, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: "outbox-" + entry.id.uuidString,
                                                     content: content, trigger: trigger))
+    }
+
+    /// Feil som ikke går over av seg selv: varsel med en gang, med grunnen og hva du kan gjøre
+    func notifyOutboxStopped(_ entry: OutboxEntry, reason: String) async {
+        center.removePendingNotificationRequests(withIdentifiers: ["outbox-" + entry.id.uuidString])
+        let content = UNMutableNotificationContent()
+        content.title = "E-post ikke sendt"
+        let subject = entry.subject.isEmpty ? "(uten emne)" : entry.subject
+        content.body = "«\(subject)»: \(reason) Den ligger i Utboks – trykk for å rette den."
+        content.sound = .default
+        content.userInfo = ["outbox": entry.id.uuidString]
+        try? await center.add(UNNotificationRequest(identifier: "outbox-" + entry.id.uuidString, content: content, trigger: nil))
     }
 
     func cancelOutboxReminder(_ id: UUID) {

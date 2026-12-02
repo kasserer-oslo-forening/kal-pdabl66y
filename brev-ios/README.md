@@ -333,3 +333,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Del til Brev**: Brev står i delemenyen i Bilder, Filer, Safari og andre apper (bilder, filer, lenker og tekst). Det du deler, blir en ny e-post med vedleggene. Utvidelsen er `BrevShare` (bundle-ID `no.sparhell.brev.share`, godkjent av Tor 2.12.2026). Den legger det som deles i den delte nøkkelringgruppen (`58JTXHRBED.no.sparhell.brev.widget`, samme som widgeten) og åpner `brev://del?id=…`; appen henter og sletter det (`Services/DelPakke.swift`). Maks ca. 20 MB.
 - **Rettet: gamle e-poster (2012/2023) i innboksen som ikke kunne åpnes.** Årsaken: flere ting brukte samme IMAP-tilkobling samtidig. Søkeindeksen valgte «Alle e-poster» mens innboksen ble hentet, så «de 60 nyeste» ble lest fra feil mappe og merket som innboks – derfor gamle e-poster og «No body structure received». Nå går én mappe-operasjon om gangen per konto (`MailService.inMailbox` har en lås), og søkeindeksen bygges på nytt én gang. Gjelder iPhone og Mac.
 - **Alle Brev-varsler i én stabel** i varslingssenteret (thread-id «brev» både i appen og i push-serveren, brev-push v6), i stedet for én stabel per konto.
+
+## Adressesjekk og forklarte sendefeil (0.53, Tor 2.12.2026)
+- Brev sjekker mottakeradressene før sending. Er en ugyldig (for eksempel `navn@firma@no`), sier Brev fra med en gang og foreslår retting (`navn@firma.no`).
+- Avviser e-postserveren e-posten (ukjent mottaker, for stor osv.), prøver Brev ikke igjen i det uendelige: den stoppes i Utboks med grunnen, og du får varsel med en gang.
+- Varselet «E-post ikke sendt» forteller alltid hvorfor.

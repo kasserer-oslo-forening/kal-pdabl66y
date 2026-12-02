@@ -37,6 +37,8 @@ struct ComposeView: View {
     @State private var chosenSendTime = SendLater.defaultCustom()
     /// Advarselen om manglende vedlegg (med tidspunktet hvis det var Send senere)
     @State private var missingAttachmentFor: PendingSendChoice?
+    /// Ugyldig mottakeradresse funnet før sending (Tor 2.12.2026)
+    @State private var ugyldigAdresse: String?
     struct PendingSendChoice: Identifiable { let id = UUID(); let date: Date? }
 
     init(context: ComposeContext) {
@@ -254,6 +256,15 @@ struct ComposeView: View {
             .onDisappear {
                 // Sendt, slettet eller lukket: kladden på telefonen trengs ikke lenger
                 if !keepLocal { LocalDrafts.remove(context.draftKey) }
+            }
+            .alert("Feil i adressen", isPresented: Binding(get: { ugyldigAdresse != nil }, set: { if !$0 { ugyldigAdresse = nil } }),
+                   presenting: ugyldigAdresse) { feil in
+                if let riktig = AdresseSjekk.forslag(feil) {
+                    Button("Bruk \(riktig)") { rettAdresse(feil, til: riktig) }
+                }
+                Button("Rett selv", role: .cancel) { focus = .to }
+            } message: { feil in
+                Text(AdresseSjekk.forklaring(feil) + " E-posten er ikke sendt.")
             }
             .alert("Ikke sendt", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -495,10 +506,22 @@ struct ComposeView: View {
             missingAttachmentFor = .init(date: date)
             return
         }
+        // Sjekk adressene før e-posten går i utboksen, så den ikke blir liggende uten at du vet hvorfor
+        if let feil = AdresseSjekk.ugyldige(Self.addresses(context.to + "," + context.cc + "," + context.bcc)).first {
+            ugyldigAdresse = feil
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            return
+        }
         guard let account, let email = buildEmail(account) else { return }
         mail.queueSend(email, from: account.id, context: context, at: date)
         if date != nil { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         dismiss()
+    }
+
+    private func rettAdresse(_ feil: String, til riktig: String) {
+        context.to = context.to.replacingOccurrences(of: feil, with: riktig)
+        context.cc = context.cc.replacingOccurrences(of: feil, with: riktig)
+        context.bcc = context.bcc.replacingOccurrences(of: feil, with: riktig)
     }
 
     // MARK: Adresseforslag (som Spark)

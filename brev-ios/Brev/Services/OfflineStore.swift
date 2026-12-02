@@ -138,6 +138,9 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
     var serverID: UUID?
     var lastError: String?
     var attempts = 0
+    /// Stoppet av en feil som ikke går over av seg selv (ugyldig adresse, avvist av serveren). Prøves ikke
+    /// igjen før du retter den eller trykker «Send nå» (Tor 2.12.2026).
+    var holdt: Bool?
 
     var isReady: Bool { (sendAfter ?? .distantPast) <= Date() }
 

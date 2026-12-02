@@ -881,7 +881,7 @@ final class MailStore: ObservableObject {
             await uploadScheduled(entry.id)
         }
         await syncScheduled()
-        for entry in outbox where entry.isReady && entry.id != pendingSend?.entryID && entry.serverID == nil {
+        for entry in outbox where entry.isReady && entry.id != pendingSend?.entryID && entry.serverID == nil && entry.holdt != true {
             await send(entry.id)
         }
     }
@@ -965,6 +965,7 @@ final class MailStore: ObservableObject {
             guard await reclaimFromServer(id) else { return }
             if let index = outbox.firstIndex(where: { $0.id == id }) {
                 outbox[index].lastError = nil
+                outbox[index].holdt = nil
                 outbox[index].scheduled = nil
                 OutboxEntry.saveAll(outbox)
             }
@@ -1036,6 +1037,12 @@ final class MailStore: ObservableObject {
         defer { sending.remove(entry.id) }
         let svc = service(for: account)
         let email = entry.email
+        // Ugyldig adresse: ikke prøv i det hele tatt, si fra med en gang hva som er galt (Tor 2.12.2026)
+        if entry.delivered != true,
+           let feil = AdresseSjekk.ugyldige((entry.recipients + entry.cc + entry.bcc).map(\.address)).first {
+            stoppSending(entry.id, grunn: AdresseSjekk.forklaring(feil))
+            return
+        }
         do {
             if entry.delivered != true {
                 // Har et tidligere forsøk kommet fram selv om svaret fra serveren forsvant (dårlig dekning)?
@@ -1076,16 +1083,37 @@ final class MailStore: ObservableObject {
             }
             folderItems[.sent] = nil   // hentes på nytt neste gang Sendt åpnes
         } catch {
+            let grunn = SendeFeil.forklar(Self.describe(error))
+            // Avvist av serveren (f.eks. ukjent mottaker): å prøve igjen hjelper ikke – stopp og si fra nå
+            if entry.delivered != true, SendeFeil.varig(Self.describe(error)) {
+                stoppSending(entry.id, grunn: grunn + ".")
+                return
+            }
             if let index = outbox.firstIndex(where: { $0.id == entry.id }) {
                 outbox[index].attempts += 1
-                outbox[index].lastError = Self.describe(error)
+                outbox[index].lastError = grunn
                 OutboxEntry.saveAll(outbox)
+                // Påminnelsen om 15 minutter forteller hvorfor
+                let oppdatert = outbox[index]
+                Task { await NotificationManager.shared.scheduleOutboxReminder(oppdatert, reason: grunn) }
             }
             if Self.needsUser(error) {
-                actionError = "E-posten ligger i utboksen og blir ikke sendt før dette er fikset: " + Self.describe(error)
+                actionError = "E-posten ligger i utboksen og blir ikke sendt før dette er fikset: " + grunn
             }
             scheduleRetry()
         }
+    }
+
+    /// E-posten kan ikke sendes slik den er: stopp nye forsøk, vis grunnen i Utboks og varsle med en gang
+    private func stoppSending(_ id: UUID, grunn: String) {
+        guard let index = outbox.firstIndex(where: { $0.id == id }) else { return }
+        outbox[index].attempts += 1
+        outbox[index].lastError = grunn
+        outbox[index].holdt = true
+        OutboxEntry.saveAll(outbox)
+        let entry = outbox[index]
+        actionError = "«\(entry.subject.isEmpty ? "(uten emne)" : entry.subject)» ble ikke sendt: \(grunn) Rett den i Utboks."
+        Task { await NotificationManager.shared.notifyOutboxStopped(entry, reason: grunn) }
     }
 
     /// «Sendt»-lyden fra Mail når e-posten faktisk er levert (systemlyder følger lydbryteren).

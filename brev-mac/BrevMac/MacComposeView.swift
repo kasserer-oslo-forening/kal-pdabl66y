@@ -24,6 +24,8 @@ struct MacComposeView: View {
     @State private var egetTidspunkt = SendLater.defaultCustom()
     /// Sending som venter på svar om manglende vedlegg (nil = send nå)
     @State private var mangler: (Bool, Date?)?
+    /// Ugyldig mottakeradresse funnet før sending (Tor 2.12.2026)
+    @State private var ugyldigAdresse: String?
     @State private var slipperFil = false
 
     private enum Field { case to, cc, bcc, subject, body }
@@ -199,6 +201,19 @@ struct MacComposeView: View {
             .padding(20)
             .frame(width: 360)
         }
+        .alert("Feil i adressen", isPresented: Binding(get: { ugyldigAdresse != nil }, set: { if !$0 { ugyldigAdresse = nil } }),
+               presenting: ugyldigAdresse) { feil in
+            if let riktig = AdresseSjekk.forslag(feil) {
+                Button("Bruk \(riktig)") {
+                    context.to = context.to.replacingOccurrences(of: feil, with: riktig)
+                    context.cc = context.cc.replacingOccurrences(of: feil, with: riktig)
+                    context.bcc = context.bcc.replacingOccurrences(of: feil, with: riktig)
+                }
+            }
+            Button("Rett selv", role: .cancel) {}
+        } message: { feil in
+            Text(AdresseSjekk.forklaring(feil) + " E-posten er ikke sendt.")
+        }
         .confirmationDialog("Du skriver om et vedlegg, men ingenting er lagt ved.",
                             isPresented: Binding(get: { mangler != nil }, set: { if !$0 { mangler = nil } }),
                             titleVisibility: .visible) {
@@ -328,6 +343,11 @@ struct MacComposeView: View {
     }
 
     private func send(at tid: Date? = nil, sjekket: Bool = false) {
+        // Sjekk adressene før e-posten går i utboksen (Tor 2.12.2026)
+        if let feil = AdresseSjekk.ugyldige(Self.addresses(context.to + "," + context.cc + "," + context.bcc)).first {
+            ugyldigAdresse = feil
+            return
+        }
         guard let account, let email = buildEmail(account) else { return }
         // Står det «vedlagt» uten vedlegg? Spør først (som på iPhone)
         if !sjekket, context.attachments.isEmpty,

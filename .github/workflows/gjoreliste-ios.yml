@@ -39,8 +39,6 @@ jobs:
         run: |
           set +e +o pipefail
           valg='"xcode-27"'; mac=false; status=""
-          # Gjøreliste bruker app-grupper og må signeres med utviklersertifikat; det går ikke på MacBooken ennå (2.12.2026).
-          GH_TOKEN=""; echo "Gjøreliste bygges alltid på GitHub (app-grupper)."
           if [ -n "$GH_TOKEN" ]; then
             svar=$(curl -fsS --max-time 15 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/${{ github.repository }}/actions/runners?per_page=100")
@@ -146,13 +144,32 @@ jobs:
           python3 -m pip install --quiet --disable-pip-version-check --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet --user pyjwt cryptography || true
           python3 .github/scripts/rydd-sertifikater.py
 
-      - name: Bygg arkiv (signeres automatisk i skyen)
+      # Gjøreliste må signeres lokalt (app-grupper). På MacBooken lager Xcode et ferskt utviklersertifikat i en
+      # midlertidig nøkkelring som trekkes tilbake etter bygget (2.12.2026). GitHub-maskinene trenger ikke dette.
+      - name: Midlertidig nøkkelring (bare MacBooken)
+        if: runner.environment == 'self-hosted'
+        run: |
+          KC="$RUNNER_TEMP/bygg.keychain-db"; PW=$(uuidgen)
+          echo "::add-mask::$PW"
+          security list-keychains -d user | xargs > "$RUNNER_TEMP/gamle-nokkelringer"
+          security default-keychain -d user | xargs > "$RUNNER_TEMP/gammel-standard"
+          security delete-keychain "$KC" 2>/dev/null || true
+          security create-keychain -p "$PW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$PW" "$KC"
+          security list-keychains -d user -s "$KC" $(cat "$RUNNER_TEMP/gamle-nokkelringer")
+          security default-keychain -d user -s "$KC"
+          echo "BYGG_KC=$KC" >> "$GITHUB_ENV"
+          echo "BYGG_KC_PW=$PW" >> "$GITHUB_ENV"
+
+      - name: Bygg arkiv (signeres med utviklersertifikat, lastes opp med skysignering)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
+          for forsok in 1 2 3; do
           xcodebuild archive \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
@@ -167,6 +184,17 @@ jobs:
             CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
+          [ -d "$ARCHIVE" ] && break
+          [ -n "$BYGG_KC" ] || break
+          # MacBooken: et gammelt sertifikat «for denne maskinen» uten privatnøkkel stopper Xcode – trekk det tilbake.
+          if grep -q "signing certificate for this machine" "$RUNNER_TEMP/archive.log"; then
+            python3 .github/scripts/mac-signering.py trekk-tilbake $(grep -oE 'serial number "[0-9A-Fa-f]+"' "$RUNNER_TEMP/archive.log" | grep -oE '[0-9A-Fa-f]{8,}' | sort -u)
+          fi
+          # La codesign bruke nøkkelen uten å spørre («User interaction is not allowed»).
+          security unlock-keychain -p "$BYGG_KC_PW" "$BYGG_KC"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$BYGG_KC_PW" "$BYGG_KC" >/dev/null 2>&1 || true
+          echo "Forsøk $forsok feilet, prøver igjen …"
+          done
           test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
 
       - name: Last opp til TestFlight
@@ -211,6 +239,16 @@ jobs:
             ${{ runner.temp }}/archive.log
             ${{ runner.temp }}/export.log
           if-no-files-found: ignore
+
+      - name: Trekk tilbake byggesertifikatet og fjern nøkkelringen (bare MacBooken)
+        if: always() && runner.environment == 'self-hosted'
+        run: |
+          [ -n "$BYGG_KC" ] && [ -f "$BYGG_KC" ] || exit 0
+          python3 .github/scripts/mac-signering.py trekk-tilbake-nokkelring "$BYGG_KC"
+          [ -s "$RUNNER_TEMP/gamle-nokkelringer" ] && security list-keychains -d user -s $(cat "$RUNNER_TEMP/gamle-nokkelringer")
+          [ -s "$RUNNER_TEMP/gammel-standard" ] && security default-keychain -d user -s "$(cat "$RUNNER_TEMP/gammel-standard")"
+          security delete-keychain "$BYGG_KC" || true
+          security default-keychain -d user
 
       - name: Rydd arkiv og eksport (Macen beholder bare DerivedData)
         if: always()

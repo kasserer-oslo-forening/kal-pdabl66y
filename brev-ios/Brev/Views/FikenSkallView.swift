@@ -159,6 +159,12 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     @Published var pdfLastetOpp = false
     /// Nytt vindu som siden åpner (for eksempel godkjenning i banken). Vises i stedet for hovedsiden til det lukkes.
     @Published var vindu: WKWebView?
+    /// Steder der Fiken viser noe annet enn det Claude leste i fakturaen (Tor 2.12.2026: «Fiken kan ta feil, spesielt summen»)
+    @Published var avvik: [String] = []
+    /// Beløpet Fiken viser er sjekket mot fakturaen og stemmer
+    @Published var belopStemmer = false
+    /// Fakturaen slik Claude leste den, som Fiken sjekkes mot
+    var fasit: FakturaFelt?
     /// Siden som vises nå: det nye vinduet hvis det er åpent, ellers Fiken
     var aktiv: WKWebView { vindu ?? web }
 
@@ -295,28 +301,142 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         return false
     }
 
-    /// Trykker på Fikens «Gjenkjent: …»-forslag (leverandør, datoer, fakturanummer) etter at PDF-en er lest.
-    /// Hopper over felt som alt har en verdi. Gir antall forslag som ble trykket.
-    @discardableResult
-    func godtaForslag() async -> Int {
+    /// Leser det Fiken viser: «Gjenkjent:»-forslag, utfylte felt og rader som «Beløp  9 812,40».
+    /// Hver post: kilde (forslag/felt/rad), etikett, verdi og nummer (for å trykke på forslaget).
+    private static let samleJS = """
+    (function() {
+      function forste(t) { return (t || '').trim().split('\\n')[0].trim().slice(0, 60); }
+      function etikettFor(el) {
+        if (el.id) { var l = document.querySelector('label[for="' + el.id + '"]'); if (l) return forste(l.innerText); }
+        var b = el.parentElement;
+        for (var i = 0; i < 5 && b; i++, b = b.parentElement) {
+          var l2 = b.querySelector('label, legend'); if (l2 && !l2.contains(el)) return forste(l2.innerText);
+        }
+        return el.getAttribute('aria-label') || el.placeholder || '';
+      }
+      var ut = [];
+      var chips = Array.prototype.filter.call(document.querySelectorAll('button, [role=button], a'),
+        function(el) { return /^Gjenkjent:/i.test((el.innerText || '').trim()); });
+      chips.forEach(function(el, i) {
+        el.dataset.brevNr = String(i);
+        ut.push({ kilde: 'forslag', etikett: etikettFor(el), verdi: (el.innerText || '').replace(/^\\s*Gjenkjent:\\s*/i, '').trim(),
+                  nr: i, trykket: !!el.dataset.brevTrykket });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('input'), function(el) {
+        if (!el.value || /hidden|checkbox|radio|file|password|submit/.test(el.type)) return;
+        ut.push({ kilde: 'felt', etikett: etikettFor(el), verdi: el.value });
+      });
+      var ord = /^(Beløp|Sum|Totalt|Total|Å betale|Til bankkonto|Kontonummer|KID|Forfallsdato|Forfall|Fakturanummer|Fakturadato)$/i;
+      Array.prototype.forEach.call(document.querySelectorAll('th, td, dt, dd, span, div, p, strong, b, label'), function(el) {
+        if (el.children.length > 1) return;
+        var t = (el.innerText || '').trim();
+        if (!ord.test(t)) return;
+        var nab = el.nextElementSibling;
+        if (!nab) return;
+        var v = forste(nab.innerText);
+        if (v) ut.push({ kilde: 'rad', etikett: t, verdi: v });
+      });
+      return JSON.stringify(ut);
+    })();
+    """
+
+    private struct Post: Decodable { let kilde: String; let etikett: String; let verdi: String; let nr: Int?; let trykket: Bool? }
+
+    private func samle() async -> [Post] {
+        guard let tekst = (try? await aktiv.evaluateJavaScript(Self.samleJS)) as? String else { return [] }
+        return (try? JSONDecoder().decode([Post].self, from: Data(tekst.utf8))) ?? []
+    }
+
+    /// Sammenligner én verdi i Fiken med fakturaen. Gir en advarsel hvis de er ulike, ellers nil.
+    /// `stemmer` settes når beløpet er sjekket og er likt.
+    private func sjekk(_ p: Post, mot f: FakturaFelt, stemmer: inout Bool) -> String? {
+        let e = p.etikett.lowercased()
+        if e.contains("beløp") || e.contains("sum") || e.contains("total") || e.contains("å betale") {
+            if e.contains("mva") || e.contains("eks") { return nil }
+            guard f.belop > 0, let tall = Self.tall(p.verdi) else { return nil }
+            if abs(tall - f.belop) < 0.005 { stemmer = true; return nil }
+            return "Beløp: Fiken sier \(p.verdi), fakturaen sier \(f.belopTekst)"
+        }
+        if e.contains("forfall") {
+            guard !f.forfall.isEmpty, let d = Self.dato(p.verdi), d != f.forfall else { return nil }
+            return "Forfall: Fiken sier \(p.verdi), fakturaen sier \(f.forfall)"
+        }
+        if e.contains("fakturadato") {
+            guard let fd = f.fakturadato, !fd.isEmpty, let d = Self.dato(p.verdi), d != fd else { return nil }
+            return "Fakturadato: Fiken sier \(p.verdi), fakturaen sier \(fd)"
+        }
+        if e.contains("fakturanummer") {
+            guard let nr = f.fakturanummer, !nr.isEmpty,
+                  p.verdi.filter(\.isNumber) != nr.filter(\.isNumber) else { return nil }
+            return "Fakturanummer: Fiken sier \(p.verdi), fakturaen sier \(nr)"
+        }
+        if e.contains("konto") {
+            let fik = p.verdi.filter(\.isNumber), vår = (f.kontonummer ?? "").filter(\.isNumber)
+            guard fik.count == 11, vår.count == 11, fik != vår else { return nil }
+            return "Kontonummer: Fiken sier \(p.verdi), fakturaen sier \(f.kontoTekst)"
+        }
+        if e == "kid" {
+            let fik = p.verdi.filter(\.isNumber), vår = (f.kid ?? "").filter(\.isNumber)
+            guard !fik.isEmpty, !vår.isEmpty, fik != vår else { return nil }
+            return "KID: Fiken sier \(p.verdi), fakturaen sier \(f.kid ?? "")"
+        }
+        return nil
+    }
+
+    /// Trykker på Fikens «Gjenkjent: …»-forslag, men bare de som stemmer med fakturaen.
+    /// Forslag som ikke stemmer, trykkes ikke og vises som avvik. Felt som alt har en verdi, røres ikke.
+    func godtaForslag() async {
+        guard let f = fasit else { return }
+        var stemmer = false
+        let ok = await samle().filter { $0.kilde == "forslag" && $0.trykket != true }
+            .filter { sjekk($0, mot: f, stemmer: &stemmer) == nil }.compactMap(\.nr)
+        guard !ok.isEmpty else { return }
         let js = """
-        (function() {
-          var n = 0;
-          var alle = document.querySelectorAll('button, [role=button], a');
-          Array.prototype.forEach.call(alle, function(el) {
-            var t = (el.innerText || '').trim();
-            if (!/^Gjenkjent:/i.test(t) || el.dataset.brevTrykket) return;
-            var boks = el.parentElement;
-            for (var i = 0; i < 4 && boks && !boks.querySelector('input'); i++) boks = boks.parentElement;
-            var felt = boks ? boks.querySelector('input') : null;
-            if (felt && felt.value && felt.value.trim()) { el.dataset.brevTrykket = '1'; return; }
+        (function(nr) {
+          Array.prototype.forEach.call(document.querySelectorAll('[data-brev-nr]'), function(el) {
+            if (nr.indexOf(Number(el.dataset.brevNr)) < 0 || el.dataset.brevTrykket) return;
             el.dataset.brevTrykket = '1';
-            el.click(); n++;
+            var b = el.parentElement;
+            for (var i = 0; i < 4 && b && !b.querySelector('input'); i++) b = b.parentElement;
+            var felt = b ? b.querySelector('input') : null;
+            if (felt && felt.value && felt.value.trim()) return;
+            el.click();
           });
-          return n;
-        })();
+        })(\(ok));
         """
-        return (try? await web.evaluateJavaScript(js)) as? Int ?? 0
+        _ = try? await aktiv.evaluateJavaScript(js)
+    }
+
+    /// Dobbeltsjekker alt Fiken viser (forslag, felt og oppsummeringen før godkjenning) mot fakturaen.
+    func kontroller() async {
+        guard let f = fasit else { return }
+        var stemmer = false
+        var funnet: [String] = []
+        for p in await samle() {
+            if let a = sjekk(p, mot: f, stemmer: &stemmer), !funnet.contains(a) { funnet.append(a) }
+        }
+        if funnet != avvik { avvik = funnet }
+        if stemmer != belopStemmer { belopStemmer = stemmer }
+    }
+
+    /// «9 812,40», «kr 9812.40», «9.812,40» → 9812.4
+    static func tall(_ s: String) -> Double? {
+        var t = s.filter { $0.isNumber || $0 == "," || $0 == "." || $0 == "-" }
+        if t.contains(",") { t = t.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".") }
+        else if t.filter({ $0 == "." }).count > 1 { t = t.replacingOccurrences(of: ".", with: "") }
+        return Double(t)
+    }
+
+    /// «20.12.2026», «20. des. 2026», «2026-12-20» → «2026-12-20»
+    static func dato(_ s: String) -> String? {
+        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
+        if t.range(of: #"^\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil { return String(t.prefix(10)) }
+        let mnd = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"]
+        let deler = t.split(whereSeparator: { " .,/".contains($0) }).map(String.init)
+        guard deler.count >= 3, let d = Int(deler[0]), let å = Int(deler[2]) else { return nil }
+        let m = Int(deler[1]) ?? mnd.firstIndex(where: { deler[1].hasPrefix($0) }).map { $0 + 1 }
+        guard let m, (1...12).contains(m), (1...31).contains(d) else { return nil }
+        return String(format: "%04d-%02d-%02d", å < 100 ? å + 2000 : å, m, d)
     }
 
     /// Setter tekst i feltet du har trykket på i Fiken (beløp, KID, kontonummer …)
@@ -487,20 +607,21 @@ struct FikenSkallView: View {
             // Fiken bytter side uten å laste på nytt: se etter kjøpssiden hvert halvannet sekund og legg inn PDF-en der
             .task(id: fase == .fiken) {
                 guard fase == .fiken else { return }
-                while !Task.isCancelled && !skall.pdfLastetOpp {
+                skall.fasit = felt
+                // Hvert halvannet sekund: legg inn PDF-en på kjøpssiden, godta forslag som stemmer med
+                // fakturaen, og dobbeltsjekk det Fiken viser (Tor 2.12.2026: «Fiken kan ta feil, spesielt summen»)
+                while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1.5))
-                    await skall.lastOppPDF(bareHvisDokumentasjon: true)
-                }
-                // Når Fiken har lest PDF-en, kommer «Gjenkjent: …»-forslag. Trykk på dem i et halvt minutt.
-                for _ in 0..<20 where !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(1.5))
-                    await skall.godtaForslag()
+                    if !skall.pdfLastetOpp { await skall.lastOppPDF(bareHvisDokumentasjon: true) }
+                    else { await skall.godtaForslag() }
+                    await skall.kontroller()
                 }
             }
             .onChange(of: kodeBoks.kode) { _, ny in
                 if let ny { kode = ny; kodeBoks.kode = nil; Task { await skall.fyllKode(ny, send: false) } }
             }
             .sensoryFeedback(.success, trigger: skall.ferdige.contains(.kode))
+            .sensoryFeedback(.warning, trigger: skall.avvik.count) { gammel, ny in ny > gammel }
         }
     }
 
@@ -591,6 +712,9 @@ struct FikenSkallView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     steg("Innlogget", ferdig: skall.ferdige.contains(.innlogget))
+                    if skall.belopStemmer && !skall.avvik.contains(where: { $0.hasPrefix("Beløp") }) {
+                        steg("Beløpet stemmer", ferdig: true)
+                    }
                     if skall.pdf != nil {
                         // PDF-en legges inn av seg selv på kjøpssiden; knappen er for å gjøre det på nytt
                         Button { Task { await skall.lastOppPDF() } } label: {
@@ -611,6 +735,15 @@ struct FikenSkallView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
+            }
+            ForEach(skall.avvik, id: \.self) { a in
+                Label(a, systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .accessibilityLabel("Stemmer ikke med fakturaen. " + a)
             }
             if let melding = skall.melding {
                 Text(melding).font(.footnote).foregroundStyle(.orange).padding(.horizontal, 12).padding(.bottom, 4)

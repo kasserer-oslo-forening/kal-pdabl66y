@@ -76,6 +76,8 @@ struct Opptak: Codable, Hashable, Identifiable {
     var mote_id: String?
     /// Saken opptaket ble tatt opp under (2.12.2026: vises rett under saken i sakslista)
     var sak_id: String?
+    /// «Claude følger med»: sjekker det som sies mot Tors arkiv og legger lapper i opptaket (2.12.2026)
+    var vakt: Bool?
     var talere: [String]?
     var kilde: String?
 
@@ -94,6 +96,7 @@ struct Opptak: Codable, Hashable, Identifiable {
         updated = try? c.decodeIfPresent(Double.self, forKey: .updated)
         mote_id = try? c.decodeIfPresent(String.self, forKey: .mote_id)
         sak_id = try? c.decodeIfPresent(String.self, forKey: .sak_id)
+        vakt = try? c.decodeIfPresent(Bool.self, forKey: .vakt)
         talere = try? c.decodeIfPresent([String].self, forKey: .talere)
         kilde = try? c.decodeIfPresent(String.self, forKey: .kilde)
     }
@@ -117,6 +120,7 @@ struct Opptak: Codable, Hashable, Identifiable {
          + notes.map { n in
             if n.erTaler { return OpptakLinje(id: n.id, t: n.t, tekst: String(n.text.dropFirst(7)), art: .taler) }
             if n.erSak { return OpptakLinje(id: n.id, t: n.t, tekst: n.text, art: .sak) }
+            if n.kind == "vakt" { return OpptakLinje(id: n.id, t: n.t, tekst: n.text, art: .vakt) }
             return OpptakLinje(id: n.id, t: n.t, tekst: n.text, art: n.kind == "q" ? .sporsmal : .notat)
          })
         .sorted { $0.t == $1.t ? $0.art.rekke < $1.art.rekke : $0.t < $1.t }
@@ -124,7 +128,7 @@ struct Opptak: Codable, Hashable, Identifiable {
 
     /// Teksten slik KI-en får den til referatet
     var tekstForReferat: String {
-        linjer.map { l in
+        linjer.filter { $0.art != .vakt }.map { l in
             let tid = Opptak.tid(l.t)
             switch l.art {
             case .tale: return "[\(tid)] \(l.tekst)"
@@ -132,6 +136,7 @@ struct Opptak: Codable, Hashable, Identifiable {
             case .sak: return "[\(tid)] --- \(l.tekst) ---"
             case .notat: return "[\(tid)] NOTAT: \(l.tekst)"
             case .sporsmal: return "[\(tid)] SPØRSMÅL: \(l.tekst)"
+            case .vakt: return ""
             }
         }.joined(separator: "\n")
     }
@@ -140,7 +145,7 @@ struct Opptak: Codable, Hashable, Identifiable {
 }
 
 struct OpptakLinje: Identifiable, Hashable {
-    enum Art: Hashable { case taler, sak, tale, notat, sporsmal
+    enum Art: Hashable { case taler, sak, tale, notat, sporsmal, vakt
         var rekke: Int {
             switch self {
             case .sak: return 0
@@ -148,6 +153,7 @@ struct OpptakLinje: Identifiable, Hashable {
             case .tale: return 2
             case .notat: return 3
             case .sporsmal: return 4
+            case .vakt: return 5
             }
         }
     }
@@ -594,6 +600,41 @@ final class OpptakStore {
         let bit = OpptakBit(id: UUID().uuidString, t: t, text: tekst)
         if aktivt?.id == id { endre { $0.segments.append(bit) } }
         else if var o = alle.first(where: { $0.id == id }) { o.segments.append(bit); lagre(o) }
+        if let o = (aktivt?.id == id ? aktivt : alle.first(where: { $0.id == id })), o.vakt == true {
+            Task { await sjekk(o, t: t) }
+        }
+    }
+
+    // MARK: Claude følger med (Edge-funksjonen mote-vakt: Haiku vakter, Sonnet sjekker funn)
+
+    func settVakt(_ på: Bool) { endre { $0.vakt = på } }
+
+    private struct VaktSvar: Decodable {
+        struct Lapp: Decodable { let lapp: String?; let pastand: String?; let status: String? }
+        let lapper: [Lapp]
+    }
+
+    /// Sender de siste bitene (ca. ett minutt) til vakta og legger lappene den gir i opptaket
+    private func sjekk(_ o: Opptak, t: Double) async {
+        let biter = o.segments.filter { $0.t >= t - 45 && $0.status != "fail" }.map(\.text).joined(separator: " ")
+        guard biter.count > 60 else { return }
+        let sak = o.notes.last(where: { $0.erSak && $0.t <= t })?.text.replacingOccurrences(of: "SAK ", with: "")
+        var b: [String: Any] = ["tekst": biter]
+        if let m = o.mote_id { b["mote_id"] = m }
+        if let sak { b["sak"] = sak }
+        do {
+            let data = try await API.shared.raw("functions/v1/mote-vakt", body: try JSONSerialization.data(withJSONObject: b), timeout: 90)
+            let svar = try JSONDecoder().decode(VaktSvar.self, from: data)
+            for l in svar.lapper {
+                guard let tekst = l.lapp, !tekst.isEmpty else { continue }
+                let notat = OpptakNotat(id: UUID().uuidString, t: t, text: tekst, kind: "vakt")
+                let f: (inout Opptak) -> Void = { op in
+                    // Samme påstand to ganger på rad gir bare én lapp
+                    if !op.notes.contains(where: { $0.kind == "vakt" && $0.text == tekst }) { op.notes.append(notat) }
+                }
+                if aktivt?.id == o.id { endre(f) } else if var x = alle.first(where: { $0.id == o.id }) { f(&x); lagre(x) }
+            }
+        } catch { /* vakta er et tillegg – opptaket går videre uansett */ }
     }
 
     // MARK: Referat (Gemini, som i Referat-appen)

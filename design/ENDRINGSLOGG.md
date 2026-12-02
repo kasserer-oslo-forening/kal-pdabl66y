@@ -138,3 +138,6 @@ Nyeste øverst.
 ## Møter iOS 0.7.4 / Mac 0.2.5 / artefakten (2.12.2026)
 - «Ta opp denne saken» i saken (iPhone): bruker møtets opptak og merker saken når opptaket starter, som «Vi er her». Opptaket vises da under saken.
 - Artefakten «Møter» har fått samme saksliste som appene: vedtatt grønt, standpunkt, notater per sak og møte, dokumenter, forrige møte, filter NLF/LO/SV, og opptak og referat rett under saken. Kilden ligger i `mote-web/artefakt.html`.
+
+## Møter iOS 0.8 / Mac 0.3 / artefakten (2.12.2026)
+- «Claude følger med» (av som standard, slås på per opptak under «Mer» / knapp i artefakten): det som sies sjekkes ca. hvert minutt mot Tors arkiv, og Claude legger en oransje lapp i transkripsjonen når et tall eller en opplysning ikke stemmer eller er ulik. Edge-funksjonen `mote-vakt` (Haiku vakter, Sonnet sjekker funn), søket `mote_arkiv_sok`.

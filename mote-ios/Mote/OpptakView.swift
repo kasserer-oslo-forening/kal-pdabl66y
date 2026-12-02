@@ -154,6 +154,9 @@ struct OpptakView: View {
                     Picker("Taletjeneste", selection: Binding(get: { o.tjeneste }, set: { o.tjeneste = $0 })) {
                         ForEach(Taletjeneste.allCases) { Text($0.navn).tag($0) }
                     }
+                    Toggle(isOn: Binding(get: { opptak?.vakt ?? false }, set: { o.settVakt($0) })) {
+                        Label("Claude følger med", systemImage: "eye")
+                    }
                     Button("OpenAI-nøkkel …", systemImage: "key") { nokkel = Nokkel.hent("openai"); visNokkel = true }
                     Divider()
                     Button(o.lagerReferat ? "Lager referat …" : "Lag referat", systemImage: "text.badge.star") {
@@ -241,6 +244,17 @@ private struct LinjeRad: View {
                 Text(Opptak.tid(linje.t)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 Text(linje.tekst).textSelection(.enabled)
             }
+        case .vakt:
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(Opptak.tid(linje.t)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Claude").font(.caption.bold()).foregroundStyle(.orange)
+                    Text(linje.tekst).textSelection(.enabled)
+                }
+                .padding(8)
+                .background(.orange.opacity(0.12), in: .rect(cornerRadius: 8))
+            }
+            .accessibilityElement(children: .combine)
         case .notat, .sporsmal:
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(Opptak.tid(linje.t)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)

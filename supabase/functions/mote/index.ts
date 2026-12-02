@@ -8,6 +8,7 @@
 //        Claude-kjøringene på abonnementet. Med api: true leser Sonnet det med API-nøkkelen (koster credits).
 //   POST /mote/forinn    { dokument_id, resultat, mote_id? }  Fører inn et ferdig tolket resultat (fra en Claude-kjøring).
 //   POST /mote/spor      { sporsmal, mote_id?, sak_id? }  KI-svar med møtet, saken og historikken som grunnlag.
+//   POST /mote/vakt      Første utgave av «Claude følger med». Bruk Edge-funksjonen mote-vakt i stedet.
 //
 // Innlogging: Tors Supabase-innlogging (is_owner()) eller x-mote-nokkel (vault «mote_nokkel», brukes av SQL-funksjonen
 // public.mote_send). Claude-nøkkelen ligger i ANTHROPIC_API_KEY (betalt per bruk, små beløp).
@@ -31,11 +32,15 @@ const iBakgrunnen = (p: Promise<unknown>) => {
   try { EdgeRuntime.waitUntil(p); } catch { /* lokal kjøring */ }
 };
 
-async function claude(system: string, melding: string, verktoy?: unknown, maks = 8000): Promise<any> {
+// Kostnad per million tokens (USD), for å kunne vise hva «Claude følger med» koster
+const PRIS: Record<string, [number, number]> = { "claude-haiku-5-5": [0.10, 0.50], "claude-sonnet-5-5": [2, 10] };
+let forbruk = { usd: 0, inn: 0, ut: 0 };
+
+async function claude(system: string, melding: string, verktoy?: unknown, maks = 8000, modell = MODELL): Promise<any> {
   const nokkel = Deno.env.get("ANTHROPIC_API_KEY");
   if (!nokkel) throw new Error("Claude er ikke satt opp (ANTHROPIC_API_KEY mangler)");
   const body: Record<string, unknown> = {
-    model: MODELL, max_tokens: maks, system,
+    model: modell, max_tokens: maks, system,
     messages: [{ role: "user", content: melding }],
   };
   if (verktoy) {
@@ -50,6 +55,9 @@ async function claude(system: string, melding: string, verktoy?: unknown, maks =
   });
   const j = await r.json();
   if (!r.ok) throw new Error(`Claude ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+  const p = PRIS[modell] ?? [2, 10], u = j.usage ?? {};
+  const inn = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) * 1.25 + (u.cache_read_input_tokens ?? 0) * 0.1;
+  forbruk = { usd: forbruk.usd + (inn * p[0] + (u.output_tokens ?? 0) * p[1]) / 1e6, inn: forbruk.inn + inn, ut: forbruk.ut + (u.output_tokens ?? 0) };
   if (verktoy) {
     const inn = j.content.find((c: { type: string }) => c.type === "tool_use")?.input;
     if (!inn) throw new Error("Claude svarte uten verktøyet");
@@ -412,6 +420,61 @@ async function spor(db: SupabaseClient, sporsmal: string, moteId?: string, sakId
   return lagret ?? { sporsmal, svar: tekst };
 }
 
+
+// ---------- «Claude følger med» (vakt) ----------
+const VAKT_FINN = `Du lytter på et møte i fagforening/politikk for Tor. Du får det som nettopp ble sagt (automatisk transkripsjon, kan ha feilhørte ord).
+Plukk ut påstander som kan sjekkes mot tidligere møter og dokumenter: tall og beløp, datoer, vedtak («vi har vedtatt», «det har vi aldri»), hvem som har gjort hva, og hva organisasjonen har ment før. Ikke meninger, høflighet eller prat.
+For hver påstand: gi 3–6 søkeord på norsk bokmål i grunnform, med både sammensatte ord og delene (f.eks. «vedlikeholdsetterslep», «etterslep», «vedlikehold»).
+Høyst 4 påstander. Ingen påstander er et helt vanlig svar. Bruk verktøyet «pastander».`;
+const VAKT_FINN_V = { name: "pastander", description: "Påstander som kan sjekkes", input_schema: { type: "object", properties: {
+  pastander: { type: "array", items: { type: "object", properties: {
+    pastand: { type: "string", description: "Påstanden, kort og presist, med tall" },
+    hvem: { type: "string", description: "Hvem som sa det, hvis det går fram" },
+    sokeord: { type: "array", items: { type: "string" } } }, required: ["pastand", "sokeord"] } } }, required: ["pastander"] } };
+const VAKT_SJEKK = `Du hjelper Tor å oppdage feil i det som sies i et møte. Du får påstander fra møtet og utdrag fra Tors eget arkiv (tidligere møter, vedtak, hans egne notater markert TORS NOTAT, dokumenter og referater).
+Vurder hver påstand bare mot utdragene. «motsier» bare når et utdrag sier noe annet om nøyaktig det samme (annet tall, annen dato, motsatt vedtak). Ulike år, ulike definisjoner eller ulik avgrensning: si det i forklaringen. «stemmer» når et utdrag bekrefter den. Ellers «ukjent».
+Skriv kort på norsk bokmål. Bruk verktøyet «vurdering».`;
+const VAKT_SJEKK_V = { name: "vurdering", description: "Vurdering av hver påstand", input_schema: { type: "object", properties: {
+  vurderinger: { type: "array", items: { type: "object", properties: {
+    nr: { type: "integer" }, status: { type: "string", enum: ["motsier", "stemmer", "ukjent"] },
+    forklaring: { type: "string" }, kilde_nr: { type: "integer", description: "Nummeret på utdraget det bygger på" },
+    lapp: { type: "string", description: "Én til to setninger Tor ser i referatet, f.eks. «Ronny: 130 mrd. Ditt notat fra FU 12. nov: 200 mrd. Kan være ulike år.»" } },
+    required: ["nr", "status"] } } }, required: ["vurderinger"] } };
+
+async function vakt(db: SupabaseClient, inn: { tekst: string; mote_id?: string; sak?: string; sonnet?: boolean }) {
+  forbruk = { usd: 0, inn: 0, ut: 0 };
+  const funnet = await claude(VAKT_FINN, (inn.sak ? `Saken nå: ${inn.sak}\n\n` : "") + `Nettopp sagt:\n${inn.tekst}`,
+    VAKT_FINN_V, 1500, "claude-haiku-5-5");
+  const pastander = (funnet.pastander ?? []).slice(0, 4);
+  if (!pastander.length) return { lapper: [], pastander: [], usd: forbruk.usd };
+  // Søk i arkivet for hver påstand
+  const utdrag: { nr: number; kilde: string; tittel: string; dato: string; tekst: string }[] = [];
+  for (const p of pastander) {
+    const { data } = await db.rpc("mote_arkiv_sok", { ord: p.sokeord, unntatt: inn.mote_id ?? null, n: 5 });
+    for (const d of data ?? []) {
+      if (utdrag.some((u) => u.tittel === d.tittel && u.tekst === d.tekst)) continue;
+      utdrag.push({ nr: utdrag.length + 1, kilde: d.kilde, tittel: d.tittel, dato: String(d.dato ?? "").slice(0, 10), tekst: d.tekst });
+    }
+  }
+  if (!utdrag.length) return { lapper: [], pastander, usd: forbruk.usd };
+  const melding = "PÅSTANDER FRA MØTET:\n" + pastander.map((p: any, i: number) => `${i + 1}. ${p.pastand}${p.hvem ? ` (${p.hvem})` : ""}`).join("\n") +
+    "\n\nUTDRAG FRA TORS ARKIV:\n" + utdrag.map((u) => `[${u.nr}] ${u.kilde} · ${u.tittel} · ${u.dato}\n${u.tekst}`).join("\n\n");
+  const v = await claude(VAKT_SJEKK, melding, VAKT_SJEKK_V, 2000, "claude-haiku-5-5");
+  let kandidater = (v.vurderinger ?? []).filter((x: any) => x.status === "motsier");
+  // Sonnet sjekker funnene før Tor ser dem (færre falske alarmer)
+  if (kandidater.length && inn.sonnet !== false) {
+    const s = await claude(VAKT_SJEKK + "\nDu er andre kontroll: vær streng, og vurder bare påstandene Haiku mente var motsagt.",
+      melding + "\n\nHAIKU MENTE DISSE ER MOTSAGT: " + kandidater.map((k: any) => k.nr).join(", "), VAKT_SJEKK_V, 2000, "claude-sonnet-5-5");
+    kandidater = (s.vurderinger ?? []).filter((x: any) => x.status === "motsier");
+  }
+  const lapper = kandidater.map((k: any) => {
+    const u = utdrag.find((x) => x.nr === k.kilde_nr);
+    return { pastand: pastander[k.nr - 1]?.pastand, lapp: k.lapp ?? k.forklaring, forklaring: k.forklaring,
+      kilde: u ? { type: u.kilde, tittel: u.tittel, dato: u.dato, utdrag: u.tekst } : null };
+  });
+  return { lapper, pastander, vurderinger: v.vurderinger, utdrag: utdrag.length, usd: Number(forbruk.usd.toFixed(5)) };
+}
+
 // ---------- Inngang ----------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -510,6 +573,10 @@ Deno.serve(async (req) => {
     if (handling === "spor") {
       if (!inn.sporsmal) return svar(400, { feil: "Mangler spørsmål" });
       return svar(200, await spor(db, inn.sporsmal, inn.mote_id, inn.sak_id));
+    }
+    if (handling === "vakt") {
+      if (!inn.tekst) return svar(400, { feil: "Mangler tekst" });
+      return svar(200, await vakt(db, inn));
     }
     return svar(404, { feil: "Ukjent handling" });
   } catch (e) {

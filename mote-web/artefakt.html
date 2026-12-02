@@ -80,6 +80,8 @@ button:disabled{opacity:.5;cursor:default}
 .boks{background:var(--soft);border-radius:10px;padding:10px 12px}
 .sum{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:16px;min-height:3em}
 .tom{color:var(--mut);padding:8px 0}
+.lapp{background:light-dark(#fff4e5,#3a2a12);border-radius:10px;padding:8px 12px;font-size:15px}
+.lapp b{display:block;font-size:13px;color:light-dark(#8a4b00,#ffb766)}
 .dok{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
 .dok:first-child{border-top:0}
 .dok small{color:var(--mut);font-size:14px}
@@ -117,6 +119,8 @@ a{color:var(--ind)}
     </div>
     <div class="partial" id="partial" aria-live="polite"></div>
     <div class="chips" id="talere" aria-label="Hvem snakker"></div>
+    <div class="row"><button class="chip" id="vaktBtn" aria-pressed="false">Claude følger med: av</button><span class="st" id="vaktSt"></span></div>
+    <div id="lapper" style="display:grid;gap:6px"></div>
     <form class="row" id="notatForm" autocomplete="off"><input id="notat" placeholder="Notat til det som sies nå" style="flex:1"><button>Legg til</button></form>
   </div>
   <div class="note hide" id="nodict"><b>Uten Claudes diktering:</b> trykk i tekstfeltet under Opptak og bruk mikrofonen på tastaturet, eller skriv selv.</div>
@@ -187,7 +191,7 @@ function feiltekst(e){const c=e&&(e.code||'');
 // Referat-opptak (felles format med appene) ↔ opptak her
 function fraReferat(d,updMs){
   const linjer=[...(d.segments||[]).filter(s=>s.text&&s.status!=='fail').map(s=>({t:s.t||0,x:s.text,r:2})),
-    ...(d.notes||[]).map(n=>({t:n.t||0,r:/^SAK /.test(n.text)?0:3,x:/^SAK /.test(n.text)?n.text:/^TALER: /.test(n.text)?n.text.slice(7)+' snakker':(n.kind==='q'?'SPØRSMÅL: ':'NOTAT: ')+n.text}))].sort((a,b)=>a.t-b.t||a.r-b.r);
+    ...(d.notes||[]).map(n=>({t:n.t||0,r:/^SAK /.test(n.text)?0:3,x:/^SAK /.test(n.text)?n.text:/^TALER: /.test(n.text)?n.text.slice(7)+' snakker':(n.kind==='vakt'?'CLAUDE: ':n.kind==='q'?'SPØRSMÅL: ':'NOTAT: ')+n.text}))].sort((a,b)=>a.t-b.t||a.r-b.r);
   const text=linjer.map(l=>'['+sekTil(l.t)+'] '+l.x).join('\n');
   const s=d.summary||null;let sum='';
   if(s){const del=[];if(s.summary)del.push(s.summary);
@@ -195,18 +199,18 @@ function fraReferat(d,updMs){
     liste('HOVEDPUNKTER',s.keyPoints);liste('BESLUTNINGER',s.decisions);
     liste('OPPGAVER',(s.tasks||[]).map(t=>[t.who,t.what,t.due].filter(Boolean).join(' – ')));liste('UAVKLART',s.open);sum=del.join('\n\n')}
   return{id:d.id,title:d.title||(s&&s.title)||'',text,summary:sum,date:d.created||new Date(updMs).toISOString(),updated:d.updated||updMs,
-    mote_id:d.mote_id||null,sak_id:d.sak_id||null,talere:d.talere||[],dur:d.dur||sisteSek(text),raw:d,rawText:text,rawSum:sum}
+    mote_id:d.mote_id||null,sak_id:d.sak_id||null,vakt:!!d.vakt,talere:d.talere||[],dur:d.dur||sisteSek(text),raw:d,rawText:text,rawSum:sum}
 }
 function tilReferat(m){
   const d=Object.assign({},m.raw||{});
   d.id=m.id;d.title=m.title||'';d.created=d.created||m.date;d.updated=m.updated||Date.now();
-  d.mote_id=m.mote_id||null;if(m.sak_id)d.sak_id=m.sak_id;d.talere=m.talere||[];d.kilde=d.kilde||'møtelogg';
+  d.mote_id=m.mote_id||null;if(m.sak_id)d.sak_id=m.sak_id;d.vakt=!!m.vakt;d.talere=m.talere||[];d.kilde=d.kilde||'møtelogg';
   if(!m.raw||m.text!==m.rawText){
     const seg=[],notes=[];
     String(m.text||'').split('\n').filter(l=>l.trim()).forEach((l,i)=>{
       const x=l.match(/^\[(\d+):(\d{2})\]\s*(.*)$/);const t=x?+x[1]*60+ +x[2]:0,tx=x?x[3]:l;
-      let n=tx.match(/^(NOTAT|SPØRSMÅL):\s*(.*)$/);
-      if(n)notes.push({id:m.id+'-n'+i,t,text:n[2],kind:n[1]==='SPØRSMÅL'?'q':'note'});
+      let n=tx.match(/^(NOTAT|SPØRSMÅL|CLAUDE):\s*(.*)$/);
+      if(n)notes.push({id:m.id+'-n'+i,t,text:n[2],kind:n[1]==='SPØRSMÅL'?'q':n[1]==='CLAUDE'?'vakt':'note'});
       else if(/^SAK /.test(tx))notes.push({id:m.id+'-n'+i,t,text:tx,kind:'note'});
       else if(/^\S+( \S+)? snakker$/.test(tx)&&(m.talere||[]).includes(tx.replace(/ snakker$/,'')))notes.push({id:m.id+'-n'+i,t,text:'TALER: '+tx.replace(/ snakker$/,''),kind:'note'});
       else seg.push({id:m.id+'-'+i,t,text:tx});
@@ -295,7 +299,7 @@ function visMote(){
   $('moteNotat').value=curMote&&curMote.notater||'';$('moteNotatSt').textContent='';
   velgFane(curMote?'saker':'opptak');fyllMote();if(curMote)visSaker();
 }
-function fyllMote(){$('text').value=cur.text;$('sum').textContent=cur.summary||'Trykk «Lag referat» når møtet er ferdig.';visTalere();visOppValg()}
+function fyllMote(){$('text').value=cur.text;$('sum').textContent=cur.summary||'Trykk «Lag referat» når møtet er ferdig.';visTalere();visOppValg();visVakt()}
 function visOppValg(){
   const liste=curMote?opptakFor(curMote):[];
   $('oppValg').innerHTML=liste.length>1||(liste.length&&!liste.some(o=>o.id===cur.id))?
@@ -435,6 +439,28 @@ function visNyTaler(){
     if(n){cur.talere=[...(cur.talere||[]).filter(x=>x!==n),n];taler=n;cur.updated=Date.now()}visTalere()});
 }
 
+/* Claude følger med (Edge-funksjonen mote-vakt via Supabase-koblingen) */
+let vaktTekst='',vaktTimer=null,vaktTravel=false;
+function visVakt(){const på=!!(cur&&cur.vakt);$('vaktBtn').textContent='Claude følger med: '+(på?'på':'av');$('vaktBtn').classList.toggle('on',på);$('vaktBtn').setAttribute('aria-pressed',String(på));
+  const l=String(cur&&cur.text||'').split('\n').filter(x=>/^\[\d+:\d{2}\] CLAUDE: /.test(x)).slice(-3);
+  $('lapper').innerHTML=l.map(x=>`<div class="lapp"><b>Claude ${esc(x.slice(1,6))}</b>${esc(x.replace(/^\[\d+:\d{2}\] CLAUDE: /,''))}</div>`).join('')}
+$('vaktBtn').addEventListener('click',()=>{if(!cur)return;cur.vakt=!cur.vakt;cur.updated=Date.now();visVakt();
+  $('vaktSt').textContent=cur.vakt?(mcp?'Sjekker det som sies mot arkivet ditt, ca. hvert minutt':'Trenger Supabase-koblingen'):'';persist()});
+async function vaktSjekk(){
+  if(!cur||!cur.vakt||!mcp||vaktTravel)return;const tekst=vaktTekst.trim();vaktTekst='';if(tekst.length<60)return;
+  vaktTravel=true;const kl0=listening||t0?stamp():sekTil(sisteSek(cur.text));
+  try{
+    const k=herSak&&curMote?(sakerCache[curMote.id]||[]).find(x=>x.id===herSak):null;
+    const body=b64(JSON.stringify({tekst,mote_id:curMote&&UUID.test(curMote.id)?curMote.id:undefined,sak:k?((k.nr?k.nr+' ':'')+k.tittel):undefined}));
+    const r=await hentJson(`select json_build_object('id',net.http_post(url:='https://oqdjxiokzjepznvhbvkn.supabase.co/functions/v1/mote-vakt',headers:=jsonb_build_object('content-type','application/json','x-mote-nokkel',(select decrypted_secret from vault.decrypted_secrets where name='mote_nokkel')),body:=convert_from(decode('${body}','base64'),'utf8')::jsonb,timeout_milliseconds:=90000))`);
+    for(let i=0;i<12;i++){await new Promise(f=>setTimeout(f,5000));
+      const s=await hentJson(`select json_build_object('ferdig',count(*)>0,'innhold',max(content)) from net._http_response where id=${Number(r.id)}`);
+      if(s.ferdig){const svar=JSON.parse(s.innhold||'{}');for(const l of svar.lapper||[]){if(l.lapp&&!cur.text.includes('CLAUDE: '+l.lapp)){const ta=$('text');ta.value+=(ta.value&&!ta.value.endsWith('\n')?'\n':'')+'['+kl0+'] CLAUDE: '+l.lapp;sync()}}visVakt();break}
+    }
+  }catch(e){$('vaktSt').textContent='Vakta svarte ikke denne gangen'}
+  vaktTravel=false;
+}
+
 /* notater og linjer */
 function leggLinje(tekst){
   const ta=$('text');const tid=listening||t0?stamp():sekTil(sisteSek(ta.value));
@@ -491,7 +517,7 @@ loadLocal();visListe();
   claude.use('mcp').then(m=>{mcp=m;if(!m){syncSt('Ikke koblet til Supabase i denne visningen');return}synk()}).catch(()=>syncSt('Ikke koblet til Supabase'));
   claude.use('dictation').then(d=>{dict=d;if(!d)return;
     d.onPartial(({text})=>{$('partial').textContent=text});
-    d.onFinal(({text})=>{if(!text||!text.trim()||!cur)return;$('partial').textContent='';leggLinje((taler?taler+': ':'')+text.trim())});
+    d.onFinal(({text})=>{if(!text||!text.trim()||!cur)return;$('partial').textContent='';leggLinje((taler?taler+': ':'')+text.trim());vaktTekst+=' '+(taler?taler+': ':'')+text.trim()});
     d.onState(({state,reason})=>{if(state==='idle'&&listening){setState(false,reason==='hidden'?'Pause: siden ble skjult. Trykk Start for å fortsette.':'Stoppet');persist()}});
   }).catch(()=>{});
   claude.use('sample').then(s=>{sample=s}).catch(()=>{});
@@ -503,6 +529,7 @@ loadLocal();visListe();
 })();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!listening)synk()});
 setInterval(()=>{if(listening)persist()},60000);
+setInterval(()=>{if(listening)vaktSjekk()},45000);
 }
 </script>
 </body>

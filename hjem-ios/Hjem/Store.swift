@@ -1,8 +1,12 @@
 import Foundation
 import SwiftUI
 import Security
+#if os(iOS)
 import UIKit
 import WidgetKit
+#else
+import AppKit
+#endif
 
 @MainActor
 final class Store: ObservableObject {
@@ -101,13 +105,25 @@ final class Store: ObservableObject {
     private static func jsonFelter(_ d: [String: Any]) -> Data? { try? JSONSerialization.data(withJSONObject: d) }
 
     func oppdaterSkjermlas() {
+        #if os(iOS)
         UIApplication.shared.isIdleTimerDisabled = erVegg
+        #endif
+    }
+
+    /// Om appen er i forgrunnen (beskjeder merkes som sett bare da)
+    private var appAktiv: Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .active
+        #else
+        NSApplication.shared.isActive
+        #endif
     }
 
     // MARK: Lasting
 
     /// Skriver handlelista, «husk i dag» og siste beskjed til widgeten når noe endrer seg.
     private func publiserWidget() {
+        #if os(iOS)
         let idag = Dato.idag
         var d = HjemWidgetData()
         d.handle = liste.filter { $0.liste == "handle" && !$0.done }.sorted { $0.created_at < $1.created_at }.map(\.tekst)
@@ -116,6 +132,7 @@ final class Store: ObservableObject {
         guard d != HjemWidgetData.les(), let data = try? JSONEncoder().encode(d) else { return }
         HjemWidgetData.skriv(data)
         WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     func last() async {
@@ -256,9 +273,9 @@ final class Store: ObservableObject {
     /// Merker beskjeder til meg som sett etter noen sekunder i forgrunnen.
     private func markerSett() async {
         let ids = beskjeder.filter { $0.sett_at == nil && erTilMeg($0) }.map(\.id)
-        guard !ids.isEmpty, UIApplication.shared.applicationState == .active else { return }
+        guard !ids.isEmpty, appAktiv else { return }
         try? await Task.sleep(for: .seconds(4))
-        guard UIApplication.shared.applicationState == .active else { return }
+        guard appAktiv else { return }
         let naa = Dato.iso()
         for id in ids {
             try? await API.shared.oppdater("hjem_beskjed", id: id, ["sett_at": naa, "updated_at": naa])

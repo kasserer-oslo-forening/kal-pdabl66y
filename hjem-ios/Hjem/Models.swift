@@ -1,6 +1,8 @@
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 struct ListeRad: Codable, Identifiable, Equatable {
     var id: String
@@ -167,6 +169,7 @@ extension Color {
     }
 }
 
+#if canImport(UIKit)
 extension UIColor {
     var hex: String {
         let c = resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
@@ -176,6 +179,7 @@ extension UIColor {
         return String(format: "#%02x%02x%02x", f(r), f(g), f(b))
     }
 }
+#endif
 
 
 // MARK: - Uten nett (30.11.2026)

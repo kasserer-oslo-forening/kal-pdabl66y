@@ -117,6 +117,32 @@ final class API: @unchecked Sendable {
         throw APIError.notLoggedIn
     }
 
+    /// Kall til Edge-funksjonen «hjem» (Home Assistant, julegavearket, album), f.eks. funksjon("ha-status").
+    @discardableResult
+    func funksjon(_ handling: String, _ body: [String: Any] = [:]) async throws -> Data {
+        guard let s = session else { throw APIError.notLoggedIn }
+        if s.expires_at - 60 < Date().timeIntervalSince1970 { try await refresh() }
+        for attempt in 0..<2 {
+            guard let token = session?.access_token else { throw APIError.notLoggedIn }
+            var req = URLRequest(url: Config.url.appendingPathComponent("functions/v1/hjem/" + handling))
+            req.httpMethod = "POST"
+            req.timeoutInterval = 40
+            req.setValue(Config.key, forHTTPHeaderField: "apikey")
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 401 && attempt == 0 { try await refresh(); continue }
+            guard (200..<300).contains(code) else {
+                let melding = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["feil"] as? String
+                throw APIError.http(code, melding ?? String(data: data, encoding: .utf8) ?? "")
+            }
+            return data
+        }
+        throw APIError.notLoggedIn
+    }
+
     func hent<T: Decodable>(_ type: T.Type, _ table: String, query: [URLQueryItem]) async throws -> T {
         let data = try await rest("GET", table, query: query)
         return try JSONDecoder().decode(T.self, from: data)

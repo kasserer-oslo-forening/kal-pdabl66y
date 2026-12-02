@@ -669,6 +669,7 @@ struct ProposedEvent: Equatable {
     /// Finnes møtet alt i kalenderen – ordrett, eller lagt inn for hånd med et litt annet navn? (Tor 2.12.2026)
     /// Samme dag og tid som overlapper, og navnet likt, det ene inneholder det andre eller de deler de fleste ordene.
     /// Samme start og slutt regnes også som samme møte.
+    @MainActor
     func checked(against calendar: CalendarStore) -> ProposedEvent {
         var p = self
         p.existingID = nil

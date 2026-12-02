@@ -1306,6 +1306,7 @@ private extension View {
 
 
 /// Husker sist utregnede samtaler, så lista ikke regnes ut på nytt for hver rad
+@MainActor
 final class ThreadCache {
     private var key = ""
     private var value: (rows: [MailItem], members: [String: [MailItem]]) = ([], [:])

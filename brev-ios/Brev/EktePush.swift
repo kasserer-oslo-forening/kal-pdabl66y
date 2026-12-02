@@ -116,8 +116,8 @@ final class EktePush: ObservableObject {
             try await PushAPI.rpc("brev_push_konto", ["p_konto": konto, "p_hemmelighet": hemmelighet])
         }
         try await PushAPI.rpc("brev_push_rydd", ["p_beholde": accounts.active.map(\.id.uuidString)])
-        let regler = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings.rules))
-        try await PushAPI.rpc("brev_push_regler", ["p_regler": regler])
+        // Regler går via RegelSynk, så regler laget på Macen ikke overskrives av en eldre liste her
+        await RegelSynk.synk(settings)
         sistSynket = Date()
     }
 

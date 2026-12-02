@@ -318,3 +318,6 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## 0.48
 - **Fiken-skallet er tatt bort** (Tor 2.12.2026: «dropp autoutfyllingen, gå for videresending eller full API»). Knappen «Betal via Fiken», arket med Fiken/Aritma, kodefeltet og «Send koden til Brev» er borte. Innloggingene til Fiken og Aritma slettes fra nøkkelringen, og økten fra nettsidene fjernes, første gang 0.48 starter. Tabellen `brev_sidekart` er slettet.
 - **Send til Fiken** (videresending til Fikens innboks-adresse) er som før.
+
+## 0.49
+- **Regler deles med Macen** (`RegelSynk`): regler du lager eller endrer på én enhet, kommer til den andre. Push-serveren bruker samme liste.

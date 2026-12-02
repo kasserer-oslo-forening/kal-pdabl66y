@@ -80,6 +80,8 @@ final class MacState: ObservableObject {
     @Published var composeContexts: [UUID: ComposeContext] = [:]
     /// E-post som skal utsettes (viser valg)
     @Published var snoozing: MailItem?
+    /// Ny regel fra en e-post (høyreklikk → «Lag regel for …»)
+    @Published var ruleDraft: MailRule?
 
     func newCompose(_ context: ComposeContext) -> UUID {
         let id = UUID()

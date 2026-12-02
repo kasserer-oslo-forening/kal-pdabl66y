@@ -7,6 +7,7 @@ struct MacSettingsView: View {
             Tab("Kontoer", systemImage: "at") { AccountsPane() }
             Tab("Generelt", systemImage: "gearshape") { GeneralPane() }
             Tab("Signatur", systemImage: "signature") { SignaturePane() }
+            Tab("Regler", systemImage: "wand.and.stars") { MacRulesPane() }
             Tab("Gjøreliste", systemImage: "checklist") { GjorelisteInnloggingView().formStyle(.grouped) }
         }
         .frame(width: 720, height: 520)
@@ -40,6 +41,15 @@ private struct GeneralPane: View {
                     Button("Slå på varsler for Brev") { Task { await notifications.requestPermission() } }
                 }
                 Text("Varsel om ny e-post slås på per konto under Kontoer. Brev sjekker hvert 2. minutt mens appen er åpen.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                TextField("Fiken-adressen til NLF Oslo", text: $settings.fikenAddress)
+                    .autocorrectionDisabled()
+            } header: {
+                Text("Fiken")
+            } footer: {
+                Text("Høyreklikk en faktura → Send til Fiken, eller trykk Fiken-knappen over e-posten. Brev videresender e-posten med vedleggene til denne adressen.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Sveip på styreflaten") {

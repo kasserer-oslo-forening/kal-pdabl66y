@@ -14,6 +14,9 @@ struct MacComposeView: View {
     /// «Lagre kladd» er trykket: kladden på Macen skal ikke slettes når vinduet lukkes
     @State private var keepLocal = false
     @FocusState private var focus: Field?
+    /// Adresseforslag mens du skriver, som på iPhone (Tor 2.12.2026)
+    @ObservedObject private var directory = ContactDirectory.shared
+    @State private var history: [(name: String, address: String)] = []
 
     private enum Field { case to, cc, subject, body }
 
@@ -41,10 +44,18 @@ struct MacComposeView: View {
         VStack(spacing: 0) {
             field("Til:") {
                 TextField("", text: $context.to).focused($focus, equals: .to)
+                    .onSubmit {
+                        // Retur velger det første forslaget
+                        if let første = forslag(for: context.to).first {
+                            context.to = ContactDirectory.complete(context.to, with: første)
+                        }
+                    }
                 if !showCc { Button("Kopi") { showCc = true }.buttonStyle(.link) }
             }
+            forslagsliste(for: .to, tekst: $context.to)
             if showCc {
                 field("Kopi:") { TextField("", text: $context.cc).focused($focus, equals: .cc) }
+                forslagsliste(for: .cc, tekst: $context.cc)
             }
             field("Emne:") { TextField("", text: $context.subject).focused($focus, equals: .subject) }
             if accounts.active.count > 1 {
@@ -117,6 +128,46 @@ struct MacComposeView: View {
             if context.insertedSignature == nil { applySignature() }
             focus = context.to.isEmpty ? .to : .body
         }
+        .task {
+            history = mail.peopleHistory()
+            await directory.refresh(accounts: accounts.active)
+        }
+    }
+
+    @ViewBuilder
+    private func forslagsliste(for felt: Field, tekst: Binding<String>) -> some View {
+        let treff = focus == felt ? forslag(for: tekst.wrappedValue) : []
+        if !treff.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(treff.prefix(6), id: \.address) { kontakt in
+                    Button {
+                        tekst.wrappedValue = ContactDirectory.complete(tekst.wrappedValue, with: kontakt)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Avatar(name: kontakt.name.isEmpty ? kontakt.address : kontakt.name, key: kontakt.address, size: 26)
+                            Text(kontakt.name.isEmpty ? kontakt.address : kontakt.name).fontWeight(.medium)
+                            if !kontakt.name.isEmpty { Text(kontakt.address).foregroundStyle(.secondary) }
+                            Spacer()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 5)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4)
+            .padding(.leading, 70)
+            .background(.background.secondary)
+            Divider()
+        }
+    }
+
+    private func forslag(for text: String) -> [ContactDirectory.Contact] {
+        let already = Set((context.to + "," + context.cc).split(whereSeparator: { ",; \n".contains($0) })
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")).lowercased() }
+            .filter { $0.contains("@") })
+        return directory.suggestions(for: text, history: history, exclude: already)
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {

@@ -177,6 +177,8 @@ struct InboxView: View {
                     mail.wakeScheduledSends()
                     // Standardsignatur på kontoer som ikke har egen (Tor 2.12.2026)
                     Task { await accounts.fillDefaultSignatures() }
+                    // Regler laget på Macen kommer hit, og omvendt (Tor 2.12.2026)
+                    Task { await RegelSynk.synk(settings) }
                     if !savedSearch.isEmpty {
                         searchScope = SearchScope(rawValue: savedSearchScope) ?? .current
                         searchText = savedSearch

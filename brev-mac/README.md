@@ -20,3 +20,10 @@ Kalender, gjøremål og vær kommer i neste steg.
 - Skrivevinduet lagres på Macen 1,5 sekunder etter at du sluttet å skrive (samme fil som på iPhone, `brev-kladder-lokal.json`).
 - Lukkes Brev, krasjer appen eller går Macen tom for strøm, åpnes skrivevinduene igjen neste gang Brev starter.
 - «Lagre kladd» uten nett: kladden lagres i Kladd på serveren når nettet er tilbake.
+
+## Regler, Fiken, samtaler, sveip og adresseforslag (0.9, Tor 2.12.2026)
+- **Regler**: Innstillinger → Regler (legg til, rediger, slå av/på, dra for rekkefølge), og høyreklikk en e-post → «Lag regel for <avsender> …». Reglene deles med iPhone via `brev_push_oppsett.regler` (`RegelSynk`): endret på én enhet → lastes opp; nyere på serveren → hentes ned.
+- **Send til Fiken**: høyreklikk en e-post, eller knappen i verktøylinja over en faktura. Fiken-adressen står under Innstillinger → Generelt (Brev spør om den første gang).
+- **Samtaler som én rad** (som på iPhone, innstillingen «Samle samtaler»), med antall ved datoen. Leseren viser hele samtalen øverst; klikk for å lese en annen e-post i den. Arkiver/slett gjelder hele samtalen.
+- **Sveip med to fingre** arkiverer (eller det du har valgt) med en gang når du sveiper langt nok – raden følger fingrene, ingen knapper først.
+- **Adresseforslag** i Til og Kopi mens du skriver (kontakter, Google-kontakter og folk du har skrevet med). Retur velger det første.

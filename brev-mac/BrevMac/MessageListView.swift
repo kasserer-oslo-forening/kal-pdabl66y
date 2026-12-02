@@ -10,6 +10,13 @@ struct MessageListView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var search = ""
     @State private var searchScope: SearchScope = .current
+    /// Sveip med to fingre: raden under pekeren følger fingrene, og slipper du langt nok ut,
+    /// skjer handlingen med en gang – uten at knapper kommer frem først (Tor 2.12.2026)
+    @State private var hovered: String?
+    @State private var sveip: CGFloat = 0
+    @State private var sveipId: String?
+    @State private var monitor: Any?
+    private let sveipGrense: CGFloat = 90
 
     private var isSearchActive: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -18,6 +25,18 @@ struct MessageListView: View {
     }
 
     private var isDrafts: Bool { mail.scope == .folder(.drafts) }
+
+    /// Samtaler som én rad, som på iPhone (Tor 2.12.2026). Ikke i søk, kladd og utsatt.
+    private var threads: (rows: [MailItem], members: [String: [MailItem]]) {
+        guard settings.groupThreads, !isSearchActive, !isDrafts, mail.scope != .snoozed else { return (items, [:]) }
+        return MailStore.collapseThreads(items)
+    }
+
+    /// Hele samtalen for de valgte radene (arkiver/slett/lest gjelder alle e-postene i den)
+    private func expanded(_ selected: [MailItem]) -> [MailItem] {
+        let members = threads.members
+        return selected.flatMap { members[$0.id] ?? [$0] }
+    }
     private var showsRecipient: Bool {
         if case .folder(let f) = mail.scope { return f.showsRecipient }
         return false
@@ -36,10 +55,11 @@ struct MessageListView: View {
                     Text(searchStatus).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            ForEach(DateSections.group(items, enabled: mail.scope != .snoozed)) { section in
+            let samtaler = threads
+            ForEach(DateSections.group(samtaler.rows, enabled: mail.scope != .snoozed)) { section in
                 Section {
                     ForEach(section.items) { item in
-                        row(item)
+                        row(item, count: samtaler.members[item.id]?.count ?? 1)
                     }
                 } header: {
                     if let title = section.title { Text(title) }
@@ -101,6 +121,11 @@ struct MessageListView: View {
             }
         }
         .overlay(alignment: .bottom) { MacUndoSendBar() }
+        .onAppear { startSveip() }
+        .onDisappear {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
         .onChange(of: state.selection) { _, ids in
             guard settings.markReadOnOpen, ids.count == 1, let id = ids.first, let item = mail.item(id),
                   !item.isSeen else { return }
@@ -111,21 +136,105 @@ struct MessageListView: View {
         }
     }
 
-    private func row(_ item: MailItem) -> some View {
+    private func row(_ item: MailItem, count: Int = 1) -> some View {
         MacMessageRow(item: item,
+                      count: count,
                       account: accounts.account(item.accountID),
                       showAccount: mail.accountFilter == nil && accounts.inboxAccounts.count > 1,
                       showRecipient: showsRecipient,
                       snoozedUntil: mail.snoozeDate(for: item))
+            .offset(x: sveipId == item.id ? sveip : 0)
+            .background(alignment: sveip < 0 ? .trailing : .leading) {
+                if sveipId == item.id, sveip != 0 {
+                    sveipBakgrunn(sveip < 0 ? settings.swipeLeftFirst : settings.swipeRightFirst,
+                                  klar: abs(sveip) >= sveipGrense)
+                }
+            }
+            .onHover { inne in
+                if inne { hovered = item.id } else if hovered == item.id { hovered = nil }
+            }
             .tag(item.id)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        swipeButton(settings.swipeLeftFirst, item)
-                        swipeButton(settings.swipeLeftSecond, item)
+    }
+
+    @ViewBuilder
+    private func sveipBakgrunn(_ action: SwipeAction, klar: Bool) -> some View {
+        let (navn, ikon, farge): (String, String, Color) = {
+            switch action {
+            case .archive: return ("Arkiver", "archivebox.fill", Theme.archive)
+            case .trash: return ("Slett", "trash.fill", .red)
+            case .toggleRead: return ("Lest/ulest", "envelope.open.fill", Theme.accent)
+            case .flag: return ("Fest", "pin.fill", Theme.flag)
+            case .snooze: return ("Utsett", "clock.fill", .purple)
+            default: return ("", "", .clear)
+            }
+        }()
+        Label(navn, systemImage: ikon)
+            .labelStyle(.iconOnly)
+            .font(.title3)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 18)
+            .frame(maxHeight: .infinity)
+            .background(farge.opacity(klar ? 1 : 0.55))
+            .scaleEffect(klar ? 1.08 : 1)
+            .animation(.snappy(duration: 0.15), value: klar)
+    }
+
+    private func utfør(_ action: SwipeAction, _ item: MailItem) {
+        let alle = expanded([item])
+        switch action {
+        case .archive: Task { for i in alle { await mail.archive(i) } }
+        case .trash: Task { for i in alle { await mail.trash(i) } }
+        case .toggleRead: Task { await mail.toggleSeen(item) }
+        case .flag: Task { await mail.toggleFlag(item) }
+        case .snooze: state.snoozing = item
+        default: break
+        }
+    }
+
+    /// Fanger sveip med to fingre på styreflaten over lista
+    private func startSveip() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { e in
+            guard e.hasPreciseScrollingDeltas else { return e }
+            // Momentum etter at fingrene slapp: svelg den bare hvis vi sveipet
+            if e.phase == [] {
+                return e.momentumPhase != [] && sveipId != nil ? nil : e
+            }
+            let fingre = e.isDirectionInvertedFromDevice ? e.scrollingDeltaX : -e.scrollingDeltaX
+            if e.phase == .began || e.phase == .mayBegin {
+                sveipId = nil
+                sveip = 0
+                return e
+            }
+            if e.phase == .changed {
+                if sveipId == nil {
+                    // Start bare når bevegelsen er tydelig sidelengs
+                    guard abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) * 1.5, abs(e.scrollingDeltaX) > 1,
+                          let id = hovered else { return e }
+                    sveipId = id
+                }
+                let ny = sveip + fingre
+                let action = ny < 0 ? settings.swipeLeftFirst : settings.swipeRightFirst
+                sveip = action == .none ? 0 : max(-220, min(220, ny))
+                return nil
+            }
+            if e.phase == .ended || e.phase == .cancelled {
+                if let id = sveipId {
+                    let action = sveip < 0 ? settings.swipeLeftFirst : settings.swipeRightFirst
+                    if e.phase == .ended, abs(sveip) >= sveipGrense, let item = mail.item(id) {
+                        withAnimation(.snappy) { sveip = sveip < 0 ? -600 : 600 }
+                        utfør(action, item)
+                        Task { try? await Task.sleep(for: .milliseconds(250)); sveipId = nil; sveip = 0 }
+                    } else {
+                        withAnimation(.snappy) { sveip = 0 }
+                        Task { try? await Task.sleep(for: .milliseconds(250)); sveipId = nil }
                     }
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        swipeButton(settings.swipeRightFirst, item)
-                        swipeButton(settings.swipeRightSecond, item)
-                    }
+                    return nil
+                }
+                return e
+            }
+            return sveipId == nil ? e : nil
+        }
     }
 
     @ViewBuilder
@@ -203,10 +312,10 @@ struct MessageListView: View {
         case .none:
             EmptyView()
         case .archive:
-            Button { Task { await mail.archive(item) } } label: { Label("Arkiver", systemImage: "archivebox.fill") }
+            Button { Task { for i in expanded([item]) { await mail.archive(i) } } } label: { Label("Arkiver", systemImage: "archivebox.fill") }
                 .tint(Theme.archive)
         case .trash:
-            Button(role: .destructive) { Task { await mail.trash(item) } } label: { Label("Slett", systemImage: "trash.fill") }
+            Button(role: .destructive) { Task { for i in expanded([item]) { await mail.trash(i) } } } label: { Label("Slett", systemImage: "trash.fill") }
         case .toggleRead:
             Button { Task { await mail.toggleSeen(item) } } label: {
                 Label(item.isSeen ? "Ulest" : "Lest", systemImage: item.isSeen ? "envelope.badge.fill" : "envelope.open.fill")
@@ -242,23 +351,32 @@ struct MessageListView: View {
                 }
             }
         }
-        if !selected.isEmpty {
-            Button(selected.allSatisfy(\.isSeen) ? "Merk som ulest" : "Merk som lest") {
-                let target = !selected.allSatisfy(\.isSeen)
-                Task { for i in selected where i.isSeen != target { await mail.toggleSeen(i) } }
+        if let item = selected.first, selected.count == 1 {
+            Divider()
+            Button("Lag regel for \(item.senderName) …") { state.ruleDraft = MailRule.forSender(of: item) }
+            if Fiken.looksLikeInvoice(item) || !settings.fikenAddress.isEmpty {
+                Button("Send til Fiken") { Task { await mail.sendToFiken(item) } }
             }
-            Button(selected.allSatisfy(\.isFlagged) ? "Løsne" : "Fest") {
-                let target = !selected.allSatisfy(\.isFlagged)
-                Task { for i in selected where i.isFlagged != target { await mail.toggleFlag(i) } }
+            Divider()
+        }
+        let alle = expanded(selected)
+        if !alle.isEmpty {
+            Button(alle.allSatisfy(\.isSeen) ? "Merk som ulest" : "Merk som lest") {
+                let target = !alle.allSatisfy(\.isSeen)
+                Task { for i in alle where i.isSeen != target { await mail.toggleSeen(i) } }
+            }
+            Button(alle.allSatisfy(\.isFlagged) ? "Løsne" : "Fest") {
+                let target = !alle.allSatisfy(\.isFlagged)
+                Task { for i in alle where i.isFlagged != target { await mail.toggleFlag(i) } }
             }
             Divider()
             Button("Arkiver") {
                 state.selection = []
-                Task { for i in selected { await mail.archive(i) } }
+                Task { for i in alle { await mail.archive(i) } }
             }
             Button("Slett", role: .destructive) {
                 state.selection = []
-                Task { for i in selected { await mail.trash(i) } }
+                Task { for i in alle { await mail.trash(i) } }
             }
         }
     }
@@ -276,6 +394,8 @@ struct MessageListView: View {
 
 struct MacMessageRow: View {
     let item: MailItem
+    /// Antall e-poster i samtalen (1 = ikke en samtale)
+    var count = 1
     let account: Account?
     var showAccount: Bool
     var showRecipient = false
@@ -310,6 +430,14 @@ struct MacMessageRow: View {
                         Label(SnoozeOption.describe(snoozedUntil), systemImage: "clock")
                             .font(.caption).foregroundStyle(.purple)
                     } else {
+                        if count > 1 {
+                            Text("\(count)")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 5)
+                                .background(.quaternary, in: Capsule())
+                                .accessibilityLabel("\(count) e-poster i samtalen")
+                        }
                         Text(DateText.list(item.date))
                             .font(.caption)
                             .foregroundStyle(.secondary)

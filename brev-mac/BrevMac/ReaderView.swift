@@ -30,6 +30,13 @@ struct ReaderView: View {
     @State private var message: Message?
     @State private var loadError: String?
 
+    /// Alle e-postene i samtalen denne e-posten hører til (bare denne hvis den står alene)
+    private var samtale: [MailItem] {
+        let alle = MailStore.collapseThreads(mail.visibleItems).members
+        if let funnet = alle.values.first(where: { $0.contains { $0.id == item.id } }) { return funnet }
+        return [item]
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -54,11 +61,18 @@ struct ReaderView: View {
             }
             ToolbarSpacer(.fixed)
             ToolbarItemGroup {
-                Button { remove { await mail.archive(item) } } label: {
+                if Fiken.looksLikeInvoice(item) {
+                    Button { Task { await mail.sendToFiken(item) } } label: {
+                        Label(Fiken.sentDate(item) == nil ? "Send til Fiken" : "Sendt til Fiken",
+                              systemImage: Fiken.sentDate(item) == nil ? "doc.text.magnifyingglass" : "checkmark.circle")
+                    }
+                    .help("Send fakturaen til Fiken")
+                }
+                Button { remove { for i in samtale { await mail.archive(i) } } } label: {
                     Label("Arkiver", systemImage: "archivebox")
                 }
                 .help("Arkiver (⌃⌘A)")
-                Button { remove { await mail.trash(item) } } label: {
+                Button { remove { for i in samtale { await mail.trash(i) } } } label: {
                     Label("Slett", systemImage: "trash")
                 }
                 .help("Slett (⌘⌫)")
@@ -120,6 +134,32 @@ struct ReaderView: View {
                             .foregroundStyle(acc.color)
                     }
                 }
+            }
+            // Resten av samtalen (lista viser den som én rad), nyeste først. Klikk for å lese.
+            if samtale.count > 1 {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(samtale.count) e-poster i samtalen").font(.caption).foregroundStyle(.secondary)
+                    ForEach(samtale) { del in
+                        Button {
+                            state.selection = [del.id]
+                        } label: {
+                            HStack {
+                                Image(systemName: del.id == item.id ? "envelope.open.fill" : "envelope")
+                                    .foregroundStyle(del.id == item.id ? Theme.accent : .secondary)
+                                Text(del.senderName).fontWeight(del.id == item.id ? .semibold : .regular)
+                                Text(del.preview ?? "").foregroundStyle(.secondary).lineLimit(1)
+                                Spacer()
+                                Text(DateText.list(del.date)).foregroundStyle(.secondary)
+                            }
+                            .font(.callout)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(del.id == item.id)
+                    }
+                }
+                .padding(10)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
             }
             if let suggestion = mail.suggestion(for: item.id) {
                 HStack {

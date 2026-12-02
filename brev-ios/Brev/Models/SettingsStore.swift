@@ -74,7 +74,13 @@ final class SettingsStore: ObservableObject {
     func setNotify(_ value: AccountNotify, for accountID: UUID) {
         mailNotifications[accountID.uuidString] = value
     }
-    @Published var rules: [MailRule] { didSet { save() } }
+    @Published var rules: [MailRule] {
+        didSet {
+            save()
+            // Når reglene sist ble endret her, så RegelSynk vet om de skal lastes opp (Tor 2.12.2026)
+            if rules != oldValue { UserDefaults.standard.set(Date(), forKey: "brev.reglerEndret") }
+        }
+    }
     @Published var filters: [SmartFilter] { didSet { save() } }
 
     private struct Stored: Codable {

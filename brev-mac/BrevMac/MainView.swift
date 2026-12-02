@@ -11,6 +11,7 @@ struct MainView: View {
     @MainActor private static var gjenopprettet = false
     @Environment(\.openSettings) private var openSettings
     @State private var columns = NavigationSplitViewVisibility.all
+    @State private var fikenAddress = ""
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
@@ -58,6 +59,26 @@ struct MainView: View {
         ) { item in
             snoozeButtons(for: item)
         }
+        .sheet(item: $state.ruleDraft) { rule in
+            MacRuleEditView(rule: rule, isNew: true)
+        }
+        // «Send til Fiken» uten adresse: spør om den, lagre den og send (som på iPhone)
+        .alert("Fiken-adressen til NLF Oslo", isPresented: Binding(
+            get: { mail.fikenAddressPrompt != nil },
+            set: { if !$0 { mail.fikenAddressPrompt = nil } })
+        ) {
+            TextField("navn@innboks.fiken.no", text: $fikenAddress)
+            Button("Send") {
+                let item = mail.fikenAddressPrompt
+                settings.fikenAddress = fikenAddress.trimmingCharacters(in: .whitespaces)
+                mail.fikenAddressPrompt = nil
+                if let item { Task { await mail.sendToFiken(item) } }
+            }
+            .disabled(!fikenAddress.contains("@"))
+            Button("Avbryt", role: .cancel) {}
+        } message: {
+            Text("Finn adressen i Fiken under Innboks. Brev husker den til neste gang.")
+        }
         .alert("Det gikk ikke", isPresented: Binding(
             get: { mail.actionError != nil },
             set: { if !$0 { mail.actionError = nil } })
@@ -88,6 +109,8 @@ struct MainView: View {
                 }
             }
             await NotificationManager.shared.refreshStatus()
+            // Reglene deles med iPhone via serveren (Tor 2.12.2026)
+            Task { await RegelSynk.synk(settings) }
             await refreshLoop()
         }
     }

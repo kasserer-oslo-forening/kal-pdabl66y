@@ -209,6 +209,21 @@ struct SaksMeny: View {
                 }
             }
 
+            if let m = mote {
+                ForEach(m.programDager()) { dag in
+                    Section(dag.tittel) {
+                        ForEach(dag.punkter) { l in
+                            let linket = (l.punkt.saker ?? []).compactMap { nr in saker.first { $0.nr == nr } }
+                            if let s = linket.first {
+                                ProgramRad(linje: l, saker: linket).tag(MacDetalj.sak(s.id))
+                            } else {
+                                ProgramRad(linje: l, saker: [])
+                            }
+                        }
+                    }
+                }
+            }
+
             Section {
                 ForEach(saker) { sak in
                     SakRad(sak: sak)

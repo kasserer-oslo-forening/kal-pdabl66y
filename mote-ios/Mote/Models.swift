@@ -51,13 +51,74 @@ struct Mote: Codable, Identifiable, Hashable {
     var mine_notater: String
     var forberedt: Bool
     var kilde: String?
+    /// Programmet (tidsplan) for møtet, vises som tidsinndelt saksliste til møtet er over (Tor 2.12.2026)
+    var tidsplan: [Programpunkt]?
 
     var startDato: Date? { Dato.les(start) }
+    var sluttDato: Date? { Dato.les(slutt) }
+
+    /// Programmet delt i dager, bare så lenge møtet ikke er over
+    func programDager(naa: Date = Date()) -> [Programdag] {
+        guard let plan = tidsplan, !plan.isEmpty, status != "avholdt" else { return [] }
+        let punkter = plan.compactMap { p in Dato.les(p.tid).map { (p, $0) } }.sorted { $0.1 < $1.1 }
+        guard let siste = punkter.last?.1 else { return [] }
+        let over = max(siste, sluttDato ?? siste).addingTimeInterval(30 * 60)
+        if naa > over { return [] }
+        let kal = Calendar.current
+        var dager: [Programdag] = []
+        for (p, d) in punkter {
+            if let i = dager.firstIndex(where: { kal.isDate($0.dato, inSameDayAs: d) }) { dager[i].punkter.append(.init(punkt: p, tid: d)) }
+            else { dager.append(Programdag(nr: dager.count + 1, dato: d, punkter: [.init(punkt: p, tid: d)])) }
+        }
+        // Punktet som pågår nå
+        if let naaIdx = punkter.lastIndex(where: { $0.1 <= naa }) {
+            let naaTid = punkter[naaIdx].1
+            for i in dager.indices { for j in dager[i].punkter.indices where dager[i].punkter[j].tid == naaTid { dager[i].punkter[j].naa = true } }
+        }
+        return dager
+    }
     var erKommende: Bool { status == "kommende" && (startDato ?? .distantFuture) > Date().addingTimeInterval(-6 * 3600) }
     var organKort: String { organ.components(separatedBy: ",").first ?? organ }
     var kategori: Organkategori { Organkategori(organ: organ) }
     /// Lenke til kilden (Gmail/Drive), bare når det er en ekte nettadresse.
     var kildeURL: URL? { kilde.flatMap(URL.init(string:)).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil } }
+}
+
+struct Programpunkt: Codable, Hashable {
+    var tid: String
+    var tekst: String
+    /// sak | pause | maltid | slutt
+    var type: String?
+    /// Nummeret på sakene i sakslista dette punktet gjelder
+    var saker: [String]?
+
+    var symbol: String {
+        switch type {
+        case "pause": "cup.and.saucer"
+        case "maltid": "fork.knife"
+        case "slutt": "moon"
+        default: "doc.text"
+        }
+    }
+    var erSak: Bool { (type ?? "sak") == "sak" }
+}
+
+struct Programdag: Identifiable, Hashable {
+    struct Linje: Identifiable, Hashable {
+        let punkt: Programpunkt
+        let tid: Date
+        var naa = false
+        var id: String { punkt.tid + punkt.tekst }
+        var klokke: String { let k = Calendar.current.dateComponents([.hour, .minute], from: tid); return String(format: "%02d:%02d", k.hour ?? 0, k.minute ?? 0) }
+    }
+    let nr: Int
+    let dato: Date
+    var punkter: [Linje]
+    var id: Int { nr }
+    var tittel: String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "EEEE d. MMMM"
+        return "Dag \(nr) · " + f.string(from: dato)
+    }
 }
 
 struct Endring: Codable, Hashable {

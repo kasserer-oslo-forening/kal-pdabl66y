@@ -87,6 +87,17 @@ struct MoteView: View {
                 }
             }
 
+            // Programmet med tider, pauser og måltider – så lenge møtet pågår eller er kommende (Tor 2.12.2026)
+            if let m = mote {
+                ForEach(m.programDager()) { dag in
+                    Section {
+                        ForEach(dag.punkter) { l in programRad(l) }
+                    } header: {
+                        Text(dag.tittel)
+                    }
+                }
+            }
+
             Section {
                 ForEach(saker) { sak in
                     sakMedOpptak(sak)
@@ -282,6 +293,21 @@ struct MoteView: View {
         #endif
     }
 
+    /// Ett punkt i programmet: klokkeslett til venstre, som i Kalender. Saker åpnes, pauser og måltider er bare tekst.
+    @ViewBuilder private func programRad(_ l: Programdag.Linje) -> some View {
+        let linket = (l.punkt.saker ?? []).compactMap { nr in saker.first { $0.nr == nr } }
+        let innhold = ProgramRad(linje: l, saker: linket)
+        if let s = linket.first {
+            #if os(macOS)
+            Button { macSak = s.id } label: { innhold.contentShape(Rectangle()) }.buttonStyle(.plain)
+            #else
+            NavigationLink(value: s.id) { innhold }
+            #endif
+        } else {
+            innhold
+        }
+    }
+
     @ViewBuilder private func sakMedOpptakIOS(_ sak: Sak) -> some View {
         NavigationLink(value: sak.id) { SakRad(sak: sak) }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -420,3 +446,34 @@ struct OpptakRad: View {
 }
 
 struct SakLenke: Identifiable, Hashable { let id: String }
+
+/// Ett punkt i møteprogrammet
+struct ProgramRad: View {
+    let linje: Programdag.Linje
+    let saker: [Sak]
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(linje.klokke)
+                .font(.subheadline.monospacedDigit().weight(linje.naa ? .bold : .regular))
+                .foregroundStyle(linje.naa ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .frame(width: 46, alignment: .leading)
+            if linje.punkt.erSak {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(linje.punkt.tekst).font(.body.weight(linje.naa ? .semibold : .regular))
+                    if !saker.isEmpty {
+                        Text(saker.map { "Sak " + ($0.nr ?? "") }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                Label(linje.punkt.tekst, systemImage: linje.punkt.symbol).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            if linje.naa {
+                Text("Nå").font(.caption.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 7).padding(.vertical, 2).background(.tint, in: .capsule)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

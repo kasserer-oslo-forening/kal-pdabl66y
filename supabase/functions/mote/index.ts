@@ -143,6 +143,9 @@ Regler:
   informasjon om en eksisterende sak, «endret» hvis saksliste/forslag er endret, «trukket» hvis saken er trukket/utsatt. endring_tekst: hva som er nytt, kort.
   eksisterende_sak_id: id-en hvis saken finnes fra før.
 - Er dokumentet bare et vedlegg til én sak, legg det som én sak med samme nr/tittel og endring «tillegg».
+- mote.tidsplan: hvis dokumentet har et program eller en dagsorden med klokkeslett: ett punkt per klokkeslett, i rekkefølge, med tid (ÅÅÅÅ-MM-DDTHH:MM, norsk tid,
+  riktig dag for flerdagersmøter), tekst (kort), type (sak, pause, maltid for lunsj/middag/frokost, slutt for «slutt dag 1» o.l.) og saker (nr på sakene i sakslista punktet gjelder).
+  Ingen klokkeslett i dokumentet: la tidsplan være tom.
 - dokument_sammendrag: 1–2 setninger om hva dokumentet er.
 - Ikke finn på noe. Står det ikke, la feltet være tomt.`;
 
@@ -159,6 +162,9 @@ const TOLK_VERKTOY = {
           tittel: { type: "string" }, organ: { type: "string" }, nummer: { type: "string" },
           start: { type: "string" }, slutt: { type: "string" }, sted: { type: "string" },
           avholdt: { type: "boolean", description: "true når dokumentet viser at møtet er holdt (protokoll)" },
+          tidsplan: { type: "array", description: "Programmet med klokkeslett, hvis dokumentet har det", items: { type: "object", properties: {
+            tid: { type: "string" }, tekst: { type: "string" }, type: { type: "string", enum: ["sak", "pause", "maltid", "slutt"] },
+            saker: { type: "array", items: { type: "string" } } }, required: ["tid", "tekst"] } },
         },
       },
       rolle: { type: "string", enum: ["innkalling", "saksliste", "sakspapir", "vedlegg", "tillegg", "endring", "protokoll", "annet"] },
@@ -249,6 +255,12 @@ async function forInn(db: SupabaseClient, dok: any, tekst: string, r: any, moteI
     if (m.avholdt || r.rolle === "protokoll") opp.status = "avholdt";
     if (m.sted) opp.sted = m.sted;
     if (Object.keys(opp).length) await db.from("mote_moter").update(opp).eq("id", mid);
+  }
+  // Programmet med klokkeslett (tidsplan)
+  if (Array.isArray(m.tidsplan) && m.tidsplan.length) {
+    // deno-lint-ignore no-explicit-any
+    const plan = m.tidsplan.map((p: any) => ({ tid: tid(p.tid), tekst: p.tekst, type: p.type ?? "sak", saker: p.saker ?? [] })).filter((p: any) => p.tid);
+    if (plan.length) await db.from("mote_moter").update({ tidsplan: plan }).eq("id", mid);
   }
 
   // 2. Sakene – skjær ut teksten for hver sak

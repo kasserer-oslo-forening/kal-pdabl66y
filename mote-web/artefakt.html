@@ -80,6 +80,12 @@ button:disabled{opacity:.5;cursor:default}
 .boks{background:var(--soft);border-radius:10px;padding:10px 12px}
 .sum{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:16px;min-height:3em}
 .tom{color:var(--mut);padding:8px 0}
+.prog{display:flex;gap:12px;align-items:baseline;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.prog.ikke{cursor:default;color:var(--mut)}
+.prog .kl{width:46px;flex:none;font-variant-numeric:tabular-nums;color:var(--mut);font-size:15px}
+.prog .pt{flex:1}.prog .pt small{display:block;color:var(--mut);font-size:13px}
+.prog.naa .kl{color:var(--ind);font-weight:700}.prog.naa .pt{font-weight:600}
+.naaM{flex:none;font-size:12px;font-weight:700;color:#fff;background:var(--ind);border-radius:999px;padding:1px 8px}
 .lapp{background:light-dark(#fff4e5,#3a2a12);border-radius:10px;padding:8px 12px;font-size:15px}
 .lapp b{display:block;font-size:13px;color:light-dark(#8a4b00,#ffb766)}
 .dok{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
@@ -230,7 +236,7 @@ async function lagreClaude(){if(ref){try{await ref.set({meetings})}catch(e){}}}
 async function synk(){
   if(!mcp||synker)return;synker=true;syncSt('Synker …');
   try{
-    moter=await hentJson(`select json_agg(json_build_object('id',id,'tittel',tittel,'organ',organ,'start',start,'slutt',slutt,'sted',sted,'sammendrag',sammendrag,'notater',mine_notater,'kilde',kilde) order by start) from mote_moter where start > now()-interval '400 days' and start < now()+interval '400 days'`);
+    moter=await hentJson(`select json_agg(json_build_object('id',id,'tittel',tittel,'organ',organ,'start',start,'slutt',slutt,'sted',sted,'sammendrag',sammendrag,'notater',mine_notater,'kilde',kilde,'status',status,'tidsplan',tidsplan) order by start) from mote_moter where start > now()-interval '400 days' and start < now()+interval '400 days'`);
     const rader=await hentJson(`select json_agg(json_build_object('id',id,'d',deleted,'u',extract(epoch from updated_at)*1000,'data',data)) from referat_sessions`);
     const fjern=new Set(),remote={};
     for(const r of rader){
@@ -357,6 +363,24 @@ function ikon(k){
   if(sp)return `<span class="ik sp" title="${esc(sp[1])}">${esc(sp[2][0])}</span>`;
   return `<span class="ik">${k.type==='orientering'?'i':'•'}</span>`;
 }
+// Programmet med tider, pauser og måltider – vises til møtet er over (som i appene)
+function programDager(m){
+  const plan=(m.tidsplan||[]).map(p=>({...p,d:new Date(p.tid)})).filter(p=>!isNaN(p.d)).sort((a,b)=>a.d-b.d);
+  if(!plan.length||m.status==='avholdt')return [];
+  const over=new Date(Math.max(plan[plan.length-1].d,m.slutt?new Date(m.slutt):0)+30*60000),naa=new Date();
+  if(naa>over)return [];
+  const naaP=[...plan].reverse().find(p=>p.d<=naa);
+  const dager=[];for(const p of plan){p.naa=naaP&&p.d.getTime()===naaP.d.getTime();const k=p.d.toDateString();let dg=dager.find(x=>x.k===k);if(!dg){dg={k,nr:dager.length+1,d:p.d,punkter:[]};dager.push(dg)}dg.punkter.push(p)}
+  return dager;
+}
+const IKON={};
+function programHtml(s){
+  return programDager(curMote).map(dg=>`<h2 style="font-size:17px;margin:18px 0 6px">Dag ${dg.nr} · ${esc(datoFmt(dg.d,{weekday:'long',day:'numeric',month:'long'}))}</h2>`+
+    dg.punkter.map(p=>{const kl=String(p.d.getHours()).padStart(2,'0')+':'+String(p.d.getMinutes()).padStart(2,'0');
+      const sk=(p.saker||[]).map(nr=>(s||[]).find(k=>k.nr===nr)).filter(Boolean);
+      const erSak=(p.type||'sak')==='sak';
+      return `<div class="prog${p.naa?' naa':''}${erSak?'':' ikke'}"${sk[0]?` data-apne="${esc(sk[0].id)}"`:''}><span class="kl">${esc(kl)}</span><span class="pt">${erSak?'':'<span aria-hidden="true">'+(IKON[p.type]||'')+'</span> '}${esc(p.tekst)}${sk.length?`<small>${sk.map(k=>'Sak '+esc(k.nr)).join(' · ')}</small>`:''}</span>${p.naa?'<span class="naaM">Nå</span>':''}</div>`}).join('')).join('');
+}
 function visSaker(){
   if(!curMote)return;
   const s=sakerCache[curMote.id],dok=dokCache[curMote.id]||[],opp=opptakFor(curMote);
@@ -368,7 +392,8 @@ function visSaker(){
   if(helt.length)h+=helt.map(o=>`<details class="sak"${apne.has('o'+o.id)?' open':''} data-key="o${esc(o.id)}"><summary><span class="ik" style="color:var(--rec)">●</span><span class="hode"><b>${o.summary?'Opptak og referat':'Opptak'} · ${esc(sekTil(o.dur||sisteSek(o.text)))}</b><span class="ut">Hele møtet</span></span></summary><div class="inn">${o.summary?`<p>${esc(o.summary)}</p>`:''}<div class="row"><button class="lenke" data-vis="${esc(o.id)}">Åpne opptaket</button></div></div></details>`).join('');
   if(!s){h+='<p class="tom">Henter sakslista …</p>'}
   else if(!s.length){h+='<p class="tom">Ingen saksliste ennå. Del sakspapirene til appen, så leser Claude dem inn.</p>'}
-  else h+=s.map(k=>{
+  else{const pr=programHtml(s);if(pr)h+=pr+'<h2 style="font-size:17px;margin:18px 0 6px">Saksliste</h2>';}
+  if(s&&s.length)h+=s.map(k=>{
     const mine=opp.filter(o=>gjelder(o,k)),vd=dok.filter(d=>d.sak_id===k.id);
     const linje=k.utfall?`<span class="ut${vedtatt(k)?' ok':''}">${esc(k.utfall)}</span>`:k.vedtak?`<span class="ut ok">Vedtak: ${esc(k.vedtak)}</span>`:k.sammendrag?`<span class="ut">${esc(k.sammendrag)}</span>`:'';
     const sp=`<div><span class="lbl">Mitt standpunkt</span><select data-sp="${esc(k.id)}"><option value="">Ikke valgt</option>${STANDPUNKT.map(x=>`<option value="${x[0]}"${k.standpunkt===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select></div>`;
@@ -393,6 +418,7 @@ function dokRad(d){
 }
 $('saker').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.key){d.open?apne.add(d.dataset.key):apne.delete(d.dataset.key)}},true);
 $('saker').addEventListener('click',e=>{
+  const ap=e.target.closest('[data-apne]');if(ap){apne.add(ap.dataset.apne);visSaker();const el=document.querySelector(`[data-key="${CSS.escape(ap.dataset.apne)}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
   const g=e.target.closest('[data-gaa]');if(g){if(listening)return;persist();aapneMote(moter.find(m=>m.id===g.dataset.gaa));return}
   const v=e.target.closest('[data-vis]');if(v){if(!listening)velgOpptak(v.dataset.vis);velgFane('opptak');return}
   const rf=e.target.closest('[data-ref]');if(rf){if(!listening)velgOpptak(rf.dataset.ref);velgFane('oppsummering');return}

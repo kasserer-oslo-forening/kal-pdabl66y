@@ -6,6 +6,8 @@ import AppKit
 struct MacBodyEditor: NSViewRepresentable {
     @Binding var text: String
     var rich: Bool
+    /// Markøren øverst i teksten med en gang vinduet åpnes (svar: bare begynn å skrive, Tor 2.12.2026)
+    var startFokus: Bool = false
     var onRichHTML: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -24,6 +26,14 @@ struct MacBodyEditor: NSViewRepresentable {
         scroll.drawsBackground = false
         tv.string = text
         context.coordinator.textView = tv
+        if startFokus {
+            // Vinduet må finnes før teksten kan få markøren
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                tv.window?.makeFirstResponder(tv)
+                tv.setSelectedRange(NSRange(location: 0, length: 0))
+                tv.scrollRangeToVisible(NSRange(location: 0, length: 0))
+            }
+        }
         return scroll
     }
 

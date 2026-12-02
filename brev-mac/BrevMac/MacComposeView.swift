@@ -95,7 +95,7 @@ struct MacComposeView: View {
             }
             if !context.attachments.isEmpty { vedleggsliste }
             if context.richText { MacFormatBar() }
-            MacBodyEditor(text: $context.body, rich: context.richText) { context.richHTML = $0 }
+            MacBodyEditor(text: $context.body, rich: context.richText, startFokus: !context.to.isEmpty) { context.richHTML = $0 }
                 .focused($focus, equals: .body)
         }
         .background(.background)
@@ -123,16 +123,13 @@ struct MacComposeView: View {
         }
         .navigationTitle(context.subject.isEmpty ? "Ny e-post" : context.subject)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button { send() } label: {
-                    Label("Send", systemImage: "paperplane.fill")
-                }
-                .keyboardShortcut(.return, modifiers: [.command, .shift])
-                .disabled(!canSend)
-                .help("Send (⇧⌘↩)")
+            ToolbarItem(placement: .navigation) {
+                Button { close() } label: { Label("Lukk", systemImage: "xmark") }
+                    .keyboardShortcut("w")
+                    .help("Lukk (⌘W)")
             }
             // Send senere: serveren sender til valgt tid, også når Macen er av (som på iPhone)
-            ToolbarItem(placement: .confirmationAction) {
+            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Section("Send senere") {
                         ForEach(SendLater.choices(), id: \.date) { valg in
@@ -177,10 +174,19 @@ struct MacComposeView: View {
                     .keyboardShortcut("a", modifiers: [.command, .shift])
                     .help("Legg ved filer (⇧⌘A) – eller dra dem inn i vinduet")
             }
-            ToolbarItem(placement: .cancellationAction) {
-                Button { close() } label: { Label("Lukk", systemImage: "xmark") }
-                    .keyboardShortcut("w")
-                    .help("Lukk (⌘W)")
+            ToolbarSpacer(.fixed)
+            ToolbarItem(placement: .primaryAction) {
+                // Send helt til høyre, tydelig og i appens farge (Tor 2.12.2026)
+                Button { send() } label: {
+                    Label("Send", systemImage: "paperplane.fill")
+                        .labelStyle(.titleAndIcon)
+                        .padding(.horizontal, 6)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Theme.accent)
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
+                .disabled(!canSend)
+                .help("Send (⇧⌘↩)")
             }
         }
         .sheet(isPresented: $velgTidspunkt) {

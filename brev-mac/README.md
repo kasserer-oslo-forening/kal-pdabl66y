@@ -66,3 +66,6 @@ Kalender, gjøremål og vær kommer i neste steg.
 ## Hurtigtaster og sitat (0.16, Tor 2.12.2026)
 - Innstillinger → Hurtigtaster: enkelttaster som i Spark (E arkiver, # eller Delete slett, R svar, A svar alle, F videresend, C ny, U lest/ulest, S fest, H utsett). Kan endres og slås av.
 - Svar: sitatet vises under teksten med en grønn strek (fold ut / fjern med knappene), og mottakeren får det som et vanlig sitat.
+
+## «Bare i …»-merke (0.17, Tor 2.12.2026)
+- E-post som vises fra en skjult innboks (fordi den ikke finnes i en annen innboks), får et oransje merke «Bare i <konto>» i lista. Samme som iPhone 0.57.

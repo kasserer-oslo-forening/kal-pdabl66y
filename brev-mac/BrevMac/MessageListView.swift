@@ -488,6 +488,9 @@ struct MacMessageRow: View {
                     .font(.callout)
                     .fontWeight(item.isSeen ? .regular : .medium)
                     .lineLimit(1)
+                if let account, account.inboxHidden, item.folder == "INBOX" {
+                    SkjultInnboksMerke(konto: account.label)
+                }
                 Text(item.preview ?? " ")
                     .font(.callout)
                     .foregroundStyle(.secondary)

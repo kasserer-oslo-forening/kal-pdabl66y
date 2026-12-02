@@ -1097,6 +1097,9 @@ struct MessageRow: View {
                     .font(.subheadline.weight(item.isSeen && ruleFailure == nil ? style.readWeight : style.subjectWeight))
                     .foregroundStyle(ruleFailure != nil ? Color.red : item.isSeen ? Color.secondary : Color.primary)
                     .lineLimit(1)
+                if let account, account.inboxHidden, item.folder == "INBOX" {
+                    SkjultInnboksMerke(konto: account.label)
+                }
                 if let ruleFailure {
                     Label(ruleFailure, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)

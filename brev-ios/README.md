@@ -342,3 +342,4 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## Ingen e-post skjules (0.56, Tor 2.12.2026)
 - «Vis innboksen» av betyr nå bare at **dubletter** skjules: e-post som ligger i en annen innboks også (f.eks. videresendt til Gmail). Alt som bare ligger i den kontoen, vises alltid og varsles.
 - Bakgrunn: fakturaer til tor@sparhell.no ble ikke vist fordi innboksen var skjult og videresendingen til Gmail ikke kom fram.
+- 0.57 / Mac 0.17: e-post som vises fra en skjult innboks, får et oransje merke «Bare i <konto>» i lista, så det synes at den ikke kom fram til den andre kontoen.

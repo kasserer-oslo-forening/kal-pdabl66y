@@ -1104,6 +1104,19 @@ final class MailStore: ObservableObject {
         }
     }
 
+    /// Retter en feil adresse i en e-post i utboksen og sender den (knappen «Bruk … og send», Tor 2.12.2026)
+    func rettAdresse(_ id: UUID, feil: String, riktig: String) {
+        guard let i = outbox.firstIndex(where: { $0.id == id }) else { return }
+        let bytt = { (liste: [EmailAddress]) in
+            liste.map { $0.address == feil ? EmailAddress(name: $0.name, address: riktig) : $0 }
+        }
+        outbox[i].recipients = bytt(outbox[i].recipients)
+        outbox[i].cc = bytt(outbox[i].cc)
+        outbox[i].bcc = bytt(outbox[i].bcc)
+        OutboxEntry.saveAll(outbox)
+        retryOutbox(id)
+    }
+
     /// E-posten kan ikke sendes slik den er: stopp nye forsøk, vis grunnen i Utboks og varsle med en gang
     private func stoppSending(_ id: UUID, grunn: String) {
         guard let index = outbox.firstIndex(where: { $0.id == id }) else { return }

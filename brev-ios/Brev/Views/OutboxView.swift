@@ -12,7 +12,9 @@ struct OutboxView: View {
         NavigationStack {
             List {
                 ForEach(mail.outbox) { entry in
-                    row(entry)
+                    // Trykk på e-posten for å rette den (Tor 2.12.2026: trykk gjorde ingenting)
+                    Button { if entry.delivered != true { edit(entry) } } label: { row(entry) }
+                        .buttonStyle(.plain)
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) { deleting = entry } label: {
                                 Label("Slett", systemImage: "trash")
@@ -125,9 +127,22 @@ struct OutboxView: View {
                     .foregroundStyle(.secondary)
             }
         } else if let error = entry.lastError {
-            Label("Ikke sendt: \(error)", systemImage: "exclamationmark.circle.fill")
-                .foregroundStyle(.red)
-                .lineLimit(3)
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Ikke sendt: \(error)", systemImage: "exclamationmark.circle.fill")
+                    .foregroundStyle(.red)
+                    .lineLimit(3)
+                // Åpenbar feil i adressen: rett og send med ett trykk
+                if let feil = AdresseSjekk.ugyldige((entry.recipients + entry.cc + entry.bcc).map(\.address)).first,
+                   let riktig = AdresseSjekk.forslag(feil) {
+                    Button { mail.rettAdresse(entry.id, feil: feil, riktig: riktig) } label: {
+                        Label("Bruk \(riktig) og send", systemImage: "paperplane.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                } else {
+                    Text("Trykk for å rette den").foregroundStyle(.secondary)
+                }
+            }
         } else if entry.attempts == 0 {
             Label("Sender …", systemImage: "paperplane")
                 .foregroundStyle(.secondary)

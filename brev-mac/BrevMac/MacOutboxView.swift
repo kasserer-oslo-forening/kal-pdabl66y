@@ -11,6 +11,8 @@ struct MacOutboxView: View {
         List {
             ForEach(mail.outbox) { entry in
                 row(entry)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { if entry.delivered != true { mail.editOutbox(entry.id) } }
                     .contextMenu {
                         Button { mail.retryOutbox(entry.id) } label: { Label("Send nå", systemImage: "paperplane") }
                         if entry.delivered != true {
@@ -93,9 +95,20 @@ struct MacOutboxView: View {
                     .foregroundStyle(.secondary)
             }
         } else if let error = entry.lastError {
-            Label("Ikke sendt: \(error)", systemImage: "exclamationmark.circle.fill")
-                .foregroundStyle(.red)
-                .lineLimit(3)
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Ikke sendt: \(error)", systemImage: "exclamationmark.circle.fill")
+                    .foregroundStyle(.red)
+                    .lineLimit(3)
+                HStack {
+                    if let feil = AdresseSjekk.ugyldige((entry.recipients + entry.cc + entry.bcc).map(\.address)).first,
+                       let riktig = AdresseSjekk.forslag(feil) {
+                        Button("Bruk \(riktig) og send") { mail.rettAdresse(entry.id, feil: feil, riktig: riktig) }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button("Rediger …") { mail.editOutbox(entry.id) }
+                }
+                .controlSize(.small)
+            }
         } else if entry.attempts == 0 {
             Label("Sender …", systemImage: "paperplane")
                 .foregroundStyle(.secondary)

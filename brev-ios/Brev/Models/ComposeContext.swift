@@ -42,6 +42,32 @@ struct ComposeContext: Identifiable {
     var richText = false
     /// HTML-utgaven av teksten når formatering er på
     var richHTML: String?
+    /// Sitatet i et svar ligger utenfor teksten du skriver, og vises med en grønn strek under (som Spark),
+    /// ikke som «>»-linjer (Tor 2.12.2026). Mottakeren får det som et vanlig sitat.
+    var sitatHode: String?
+    var sitat: String?
+    var sitatHTML: String?
+
+    /// Teksten som sendes som ren tekst: det du skrev + sitatet med «> » (standard for ren tekst)
+    var fulltekst: String {
+        guard let sitat, let sitatHode else { return body }
+        let sitert = sitat.components(separatedBy: .newlines).map { "> " + $0 }.joined(separator: "\n")
+        return body + "\n\n" + sitatHode + "\n" + sitert
+    }
+
+    /// HTML-utgaven som sendes: det du skrev, og sitatet i en blockquote med grønn strek. nil = bare ren tekst.
+    var epostHTML: String? {
+        let egen: String? = richText ? richHTML : nil
+        guard let sitat, let sitatHode else { return egen }
+        let tekst = egen ?? RikTekst.escape(body).replacingOccurrences(of: "\n", with: "<br>")
+        // HTML fra originalen brukes når den ikke peker på bilder vi ikke sender med
+        let innhold = sitatHTML.flatMap { $0.contains("cid:") ? nil : $0 }
+            ?? "<div style=\"white-space: pre-wrap\">" + RikTekst.escape(sitat) + "</div>"
+        return "<div style=\"font-family: -apple-system, Helvetica, Arial, sans-serif\">" + tekst + "</div><br>"
+            + "<div style=\"color: #6b7280\">" + RikTekst.escape(sitatHode) + "</div>"
+            + "<blockquote type=\"cite\" style=\"margin: 6px 0 0 0; padding-left: 12px; border-left: 3px solid #34c759\">"
+            + innhold + "</blockquote>"
+    }
 
     /// Åpner en lagret kladd for videre redigering
     static func fromDraft(_ item: MailItem, _ message: Message?) -> ComposeContext {
@@ -68,7 +94,10 @@ struct ComposeContext: Identifiable {
             c.cc = item.andreMottakere.map(\.address).joined(separator: ", ")
         }
         c.subject = prefixed("Sv: ", item.subject, skip: ["sv:", "re:", "svar:"])
-        c.body = "\n\n" + quote(item, message)
+        c.body = ""
+        c.sitatHode = "\(DateText.long.string(from: item.date)) skrev \(item.senderName):"
+        c.sitat = bodyText(message)
+        c.sitatHTML = message?.htmlBody.flatMap { $0.isEmpty ? nil : $0 }
         c.inReplyTo = item.info.messageId
         c.references = (item.info.references ?? []) + [item.info.messageId].compactMap { $0 }
         c.replyItem = item
@@ -118,14 +147,6 @@ struct ComposeContext: Identifiable {
         return message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? ""
     }
 
-    private static func quote(_ item: MailItem, _ message: Message?) -> String {
-        let intro = "\(DateText.long.string(from: item.date)) skrev \(item.senderName):"
-        let quoted = bodyText(message)
-            .components(separatedBy: .newlines)
-            .map { "> " + $0 }
-            .joined(separator: "\n")
-        return intro + "\n" + quoted
-    }
 }
 
 /// Hvor en kladd ligger på serveren

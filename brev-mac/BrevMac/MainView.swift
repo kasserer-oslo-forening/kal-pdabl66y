@@ -8,6 +8,38 @@ struct MainView: View {
     @EnvironmentObject var state: MacState
     @ObservedObject private var notifications = NotificationManager.shared
     @Environment(\.openWindow) private var openWindow
+    /// Hurtigtast uten ⌘ på e-posten som er markert
+    private func utfør(_ h: Hurtigtaster.Handling) {
+        let valgte = state.selection.compactMap { mail.item($0) }
+        let én = valgte.count == 1 ? valgte.first : nil
+        switch h {
+        case .nyEpost:
+            openWindow(id: "compose", value: state.newCompose(.new(accountID: mail.defaultAccountID)))
+        case .svar, .svarAlle, .videresend:
+            guard let item = én else { return }
+            Task {
+                let m = try? await mail.message(for: item)
+                let c: ComposeContext = h == .videresend ? .forward(item, m) : .reply(item, m, all: h == .svarAlle && !item.andreMottakere.isEmpty)
+                openWindow(id: "compose", value: state.newCompose(c))
+            }
+        case .utsett:
+            state.snoozing = én
+        case .arkiver, .slett, .lestUlest, .fest:
+            guard !valgte.isEmpty else { return }
+            if h == .arkiver || h == .slett { state.selection = [] }
+            Task {
+                for item in valgte {
+                    switch h {
+                    case .arkiver: await mail.archive(item)
+                    case .slett: await mail.trash(item)
+                    case .lestUlest: await mail.toggleSeen(item)
+                    default: await mail.toggleFlag(item)
+                    }
+                }
+            }
+        }
+    }
+
     @MainActor private static var gjenopprettet = false
     @Environment(\.openSettings) private var openSettings
     @State private var columns = NavigationSplitViewVisibility.all
@@ -134,6 +166,8 @@ struct MainView: View {
                 }
             }
             await NotificationManager.shared.refreshStatus()
+            // Enkelttaster som i Spark: E arkiverer osv. (Innstillinger → Hurtigtaster, Tor 2.12.2026)
+            Hurtigtaster.shared.start { utfør($0) }
             if !state.gjoreInnlogget && !accounts.accounts.isEmpty { state.visInnlogging = true }
             // Reglene deles med iPhone via serveren (Tor 2.12.2026)
             Task { await RegelSynk.synk(settings) }

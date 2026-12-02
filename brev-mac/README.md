@@ -62,3 +62,7 @@ Kalender, gjøremål og vær kommer i neste steg.
 - Vedleggene vises som store kort med forhåndsvisning øverst i e-posten, med antall og samlet størrelse og «Lagre alle».
 - Klikk markerer, **mellomrom** åpner Hurtigvisning (piltastene blar mellom vedleggene), dobbeltklikk åpner i standardprogrammet, og du kan dra et kort rett til Finder.
 - Bilder i e-posten (også kvitteringer tatt med mobilen) vises med en gang i full bredde under teksten, som i Spark.
+
+## Hurtigtaster og sitat (0.16, Tor 2.12.2026)
+- Innstillinger → Hurtigtaster: enkelttaster som i Spark (E arkiver, # eller Delete slett, R svar, A svar alle, F videresend, C ny, U lest/ulest, S fest, H utsett). Kan endres og slås av.
+- Svar: sitatet vises under teksten med en grønn strek (fold ut / fjern med knappene), og mottakeren får det som et vanlig sitat.

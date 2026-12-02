@@ -466,8 +466,8 @@ struct ComposeView: View {
             ccRecipients: Self.addresses(context.cc).map { EmailAddress(address: $0) },
             bccRecipients: Self.addresses(context.bcc).map { EmailAddress(address: $0) },
             subject: context.subject,
-            textBody: context.body,
-            htmlBody: context.richText ? context.richHTML : nil,
+            textBody: context.fulltekst,
+            htmlBody: context.epostHTML,
             attachments: context.attachments.isEmpty ? nil : context.attachments
         )
         var headers: [String: String] = [:]
@@ -572,6 +572,15 @@ struct ComposeView: View {
                      rich: context.richText,
                      onRichHTML: { context.richHTML = $0 })
             .padding(.horizontal, 4)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // Sitatet med grønn strek, ikke «>»-linjer (Tor 2.12.2026)
+                if let hode = context.sitatHode, let sitat = context.sitat {
+                    SitatBlokk(hode: hode, tekst: sitat, linjer: 1) {
+                        context.sitatHode = nil; context.sitat = nil; context.sitatHTML = nil
+                    }
+                    .overlay(alignment: .top) { Divider() }
+                }
+            }
     }
 
     // Utskilt fra body, så kompilatoren klarer typesjekken (2.12.2026)

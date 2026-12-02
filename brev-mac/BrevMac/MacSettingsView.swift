@@ -7,6 +7,7 @@ struct MacSettingsView: View {
             Tab("Kontoer", systemImage: "at") { AccountsPane() }
             Tab("Generelt", systemImage: "gearshape") { GeneralPane() }
             Tab("Signatur", systemImage: "signature") { SignaturePane() }
+            Tab("Hurtigtaster", systemImage: "keyboard") { HurtigtasterPane() }
             Tab("Regler", systemImage: "wand.and.stars") { MacRulesPane() }
             Tab("Filtre", systemImage: "line.3.horizontal.decrease.circle") { MacFiltersPane() }
             Tab("Gjøreliste", systemImage: "checklist") { GjorelisteInnloggingView().formStyle(.grouped) }

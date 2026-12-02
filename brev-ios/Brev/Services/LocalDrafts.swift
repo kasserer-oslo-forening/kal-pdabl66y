@@ -21,6 +21,9 @@ struct LocalDraft: Codable, Identifiable, Sendable {
     var updated: Date
     /// Skal lagres i Kladd på serveren når nettet er tilbake
     var saveToServer: Bool?
+    var sitatHode: String?
+    var sitat: String?
+    var sitatHTML: String?
 
     init(_ c: ComposeContext) {
         id = c.draftKey
@@ -31,6 +34,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
         draft = c.draft
         draftRef = c.draftRef
         insertedSignature = c.insertedSignature
+        sitatHode = c.sitatHode; sitat = c.sitat; sitatHTML = c.sitatHTML
         updated = Date()
     }
 
@@ -43,6 +47,7 @@ struct LocalDraft: Codable, Identifiable, Sendable {
         c.draft = draft
         c.draftRef = draftRef
         c.insertedSignature = insertedSignature
+        c.sitatHode = sitatHode; c.sitat = sitat; c.sitatHTML = sitatHTML
         c.accountResolved = true
         return c
     }
@@ -58,7 +63,8 @@ struct LocalDraft: Codable, Identifiable, Sendable {
             ccRecipients: split(cc).map { EmailAddress(address: $0) },
             bccRecipients: split(bcc ?? "").map { EmailAddress(address: $0) },
             subject: subject,
-            textBody: body
+            textBody: context.fulltekst,
+            htmlBody: context.epostHTML
         )
         var headers: [String: String] = [:]
         if let inReplyTo { headers["In-Reply-To"] = inReplyTo }

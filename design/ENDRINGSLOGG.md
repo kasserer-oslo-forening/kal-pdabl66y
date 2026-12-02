@@ -14,6 +14,7 @@ Nyeste øverst.
 
 | Dato | App | Endring | Hvorfor | Commit | Status |
 |---|---|---|---|---|---|
+| 02.12.2026 | Brev iOS + Mac | Svar: sitatet vises under teksten med en grønn strek (kan foldes ut og fjernes), ikke som «>»-linjer; sendes som HTML-sitat med grønn strek. Mac: ny innstillingsfane «Hurtigtaster» med enkelttaster som i Spark (E arkiver, # / Delete slett, R svar, A svar alle, F videresend, C ny, U lest/ulest, S fest, H utsett). | Tor: «>» ser gammeldags ut; ville ha E for arkiver og egen meny for hurtigtaster | se `git log` (Brev iOS 0.56 / Mac 0.16) | Aktiv |
 | 02.12.2026 | Brev Mac | Skrivevinduet: Send står helt til høyre som en tydelig farget knapp med tekst; Lukk (X) til venstre; markøren står øverst i teksten når du svarer. | Tor: Send-knappen var lite synlig, og han ville kunne begynne å skrive med en gang | se `git log -- brev-mac/` (Brev Mac 0.16) | Aktiv |
 | 02.12.2026 | Brev Mac | Bilder i e-posten vises med en gang i full bredde under teksten (også i ren tekst-e-post og cid-bilder). | Tor: «i Spark er bilder synlige med en gang» | se `git log -- brev-mac/` (Brev Mac 0.15) | Aktiv |
 | 02.12.2026 | Brev Mac | Vedlegg: små kapsler er byttet ut med store kort med forhåndsvisning (første side/bilde), filtype og størrelse, «N vedlegg · størrelse» og «Lagre alle». Klikk markerer, mellomrom åpner Hurtigvisning (piltaster blar), dobbeltklikk åpner, dra til Finder. | Tor: vedleggene var altfor lite synlige; ville ha forhåndsvisning som i Spark | se `git log -- brev-mac/` (Brev Mac 0.15) | Aktiv |

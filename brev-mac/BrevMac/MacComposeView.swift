@@ -97,6 +97,12 @@ struct MacComposeView: View {
             if context.richText { MacFormatBar() }
             MacBodyEditor(text: $context.body, rich: context.richText, startFokus: !context.to.isEmpty) { context.richHTML = $0 }
                 .focused($focus, equals: .body)
+            if let hode = context.sitatHode, let sitat = context.sitat {
+                Divider()
+                SitatBlokk(hode: hode, tekst: sitat) {
+                    context.sitatHode = nil; context.sitat = nil; context.sitatHTML = nil
+                }
+            }
         }
         .background(.background)
         // Dra filer inn i vinduet for å legge dem ved (Tor 2.12.2026)
@@ -335,8 +341,8 @@ struct MacComposeView: View {
             ccRecipients: ComposeView.addresses(context.cc).map { EmailAddress(address: $0) },
             bccRecipients: ComposeView.addresses(context.bcc).map { EmailAddress(address: $0) },
             subject: context.subject,
-            textBody: context.body,
-            htmlBody: context.richText ? context.richHTML : nil,
+            textBody: context.fulltekst,
+            htmlBody: context.epostHTML,
             attachments: context.attachments.isEmpty ? nil : context.attachments
         )
         var headers: [String: String] = [:]

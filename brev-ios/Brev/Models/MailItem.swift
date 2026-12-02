@@ -57,7 +57,8 @@ struct MailItem: Identifiable, Hashable, Sendable {
         Self.firstAddress(info.replyToAddresses) ?? sender
     }
 
-    /// Dine egne adresser (alle kontoene), så «Svar alle» ikke tar med deg selv (Tor 2.12.2026)
+    /// Dine egne adresser (alle kontoene), så «Svar alle» ikke tar med deg selv (Tor 2.12.2026).
+    /// Settes av AccountStore når kontolista endres.
     nonisolated(unsafe) static var egneAdresser: Set<String> = []
 
     /// Andre mottakere enn avsenderen og deg selv. Tom = «Svar alle» er det samme som «Svar».

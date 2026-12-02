@@ -148,7 +148,7 @@ enum FakturaAI {
 // MARK: - Nettleseren i skallet
 
 @MainActor
-final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
+final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     enum Steg: Int, CaseIterable { case logger, innlogget, betaling, kode }
     @Published var ferdige: Set<Steg> = []
     @Published var vert = ""
@@ -157,6 +157,10 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
     /// Faktura-PDF-en fra e-posten, som lastes opp under «Dokumentasjon» i Fiken (Tor 2.12.2026)
     var pdf: (data: Data, navn: String)?
     @Published var pdfLastetOpp = false
+    /// Nytt vindu som siden åpner (for eksempel godkjenning i banken). Vises i stedet for hovedsiden til det lukkes.
+    @Published var vindu: WKWebView?
+    /// Siden som vises nå: det nye vinduet hvis det er åpent, ellers Fiken
+    var aktiv: WKWebView { vindu ?? web }
 
     let web: WKWebView
     private var innloggetForsok: Set<String> = []
@@ -167,7 +171,45 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
         web = WKWebView(frame: .zero, configuration: config)
         super.init()
         web.navigationDelegate = self
+        web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
+    }
+
+    // MARK: Nye vinduer og dialoger (uten dette står «Godkjenn utbetaling» og spinner, Tor 2.12.2026)
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        // Samme konfigurasjon, så vinduet deler innlogging og kan snakke med Fiken-siden som åpnet det
+        let nytt = WKWebView(frame: .zero, configuration: configuration)
+        nytt.navigationDelegate = self
+        nytt.uiDelegate = self
+        nytt.allowsBackForwardNavigationGestures = true
+        vindu = nytt
+        return nytt
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        if webView === vindu { lukkVindu() }
+    }
+
+    func lukkVindu() {
+        vindu?.stopLoading()
+        vindu = nil
+        vert = web.url?.host() ?? ""
+        tittel = web.title ?? ""
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        melding = message
+        completionHandler()
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        // Tor har selv trykket knappen som spør; vis spørsmålet og svar ja
+        melding = message
+        completionHandler(true)
     }
 
     func start() {
@@ -176,9 +218,10 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView === aktiv else { return }
         vert = webView.url?.host() ?? ""
         tittel = webView.title ?? ""
-        Task { await etterLasting() }
+        Task { await etterLasting(webView) }
     }
 
     private func tjeneste(for vert: String) -> FikenInnlogging.Tjeneste? {
@@ -188,7 +231,7 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     /// Fyller inn brukernavn og passord på innloggingssider (én gang per side), og merker steg
-    private func etterLasting() async {
+    private func etterLasting(_ web: WKWebView) async {
         let side = (web.url?.absoluteString ?? "")
         let harPassord = (try? await web.evaluateJavaScript("!!document.querySelector('input[type=password]')")) as? Bool ?? false
         if !harPassord, tjeneste(for: vert) == .fiken { ferdige.insert(.innlogget) }
@@ -252,6 +295,30 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
         return false
     }
 
+    /// Trykker på Fikens «Gjenkjent: …»-forslag (leverandør, datoer, fakturanummer) etter at PDF-en er lest.
+    /// Hopper over felt som alt har en verdi. Gir antall forslag som ble trykket.
+    @discardableResult
+    func godtaForslag() async -> Int {
+        let js = """
+        (function() {
+          var n = 0;
+          var alle = document.querySelectorAll('button, [role=button], a');
+          Array.prototype.forEach.call(alle, function(el) {
+            var t = (el.innerText || '').trim();
+            if (!/^Gjenkjent:/i.test(t) || el.dataset.brevTrykket) return;
+            var boks = el.parentElement;
+            for (var i = 0; i < 4 && boks && !boks.querySelector('input'); i++) boks = boks.parentElement;
+            var felt = boks ? boks.querySelector('input') : null;
+            if (felt && felt.value && felt.value.trim()) { el.dataset.brevTrykket = '1'; return; }
+            el.dataset.brevTrykket = '1';
+            el.click(); n++;
+          });
+          return n;
+        })();
+        """
+        return (try? await web.evaluateJavaScript(js)) as? Int ?? 0
+    }
+
     /// Setter tekst i feltet du har trykket på i Fiken (beløp, KID, kontonummer …)
     func fyllInn(_ tekst: String) async {
         let js = """
@@ -264,7 +331,7 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
           return 'ok';
         })(\(Self.js(tekst)));
         """
-        let svar = (try? await web.evaluateJavaScript(js)) as? String
+        let svar = (try? await aktiv.evaluateJavaScript(js)) as? String
         melding = svar == "ok" ? nil : "Trykk først på feltet i Fiken, så på verdien."
     }
 
@@ -291,7 +358,7 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
           return 'ok';
         })(\(Self.js(kode)), \(send ? "true" : "false"));
         """
-        let svar = (try? await web.evaluateJavaScript(js)) as? String
+        let svar = (try? await aktiv.evaluateJavaScript(js)) as? String
         if svar == "ok", send { ferdige.insert(.kode) }
         melding = svar == "ok" ? nil : "Fant ikke kodefeltet på siden. Trykk på det, og prøv igjen."
     }
@@ -318,9 +385,9 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
           return JSON.stringify({ felt: felt.slice(0, 120), knapper: knapper.slice(0, 120), overskrifter: overskrifter.slice(0, 20) });
         })();
         """
-        guard let tekst = (try? await web.evaluateJavaScript(js)) as? String,
+        guard let tekst = (try? await aktiv.evaluateJavaScript(js)) as? String,
               let kart = try? JSONSerialization.jsonObject(with: Data(tekst.utf8)),
-              let url = web.url,
+              let url = aktiv.url,
               let tilgang = await GjorelisteInnlogging.tilgang(),
               let mål = URL(string: Secrets.supabaseURL + "/rest/v1/brev_sidekart") else { return false }
         var request = URLRequest(url: mål)
@@ -329,7 +396,7 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
         request.setValue("Bearer " + tilgang, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: [
-            "vert": url.host() ?? "", "sti": url.path(), "tittel": web.title ?? "", "kart": kart,
+            "vert": url.host() ?? "", "sti": url.path(), "tittel": aktiv.title ?? "", "kart": kart,
         ])
         let status = ((try? await URLSession.shared.data(for: request))?.1 as? HTTPURLResponse)?.statusCode ?? 0
         return (200..<300).contains(status)
@@ -390,7 +457,10 @@ struct FikenSkallView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Label("Lukk", systemImage: "xmark") }
+                    // Er et nytt vindu åpent (bankgodkjenning), lukker krysset bare det, som en fane i Safari
+                    Button { if skall.vindu != nil { skall.lukkVindu() } else { dismiss() } } label: {
+                        Label(skall.vindu != nil ? "Lukk vinduet" : "Lukk", systemImage: "xmark")
+                    }
                 }
                 if fase == .fiken {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -420,6 +490,11 @@ struct FikenSkallView: View {
                 while !Task.isCancelled && !skall.pdfLastetOpp {
                     try? await Task.sleep(for: .seconds(1.5))
                     await skall.lastOppPDF(bareHvisDokumentasjon: true)
+                }
+                // Når Fiken har lest PDF-en, kommer «Gjenkjent: …»-forslag. Trykk på dem i et halvt minutt.
+                for _ in 0..<20 where !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    await skall.godtaForslag()
                 }
             }
             .onChange(of: kodeBoks.kode) { _, ny in
@@ -543,7 +618,11 @@ struct FikenSkallView: View {
             if skall.vert.contains("aritma") || !kode.isEmpty {
                 kodeRad
             }
-            FikenWebView(web: skall.web)
+            if let vindu = skall.vindu {
+                FikenWebView(web: vindu).id(ObjectIdentifier(vindu))
+            } else {
+                FikenWebView(web: skall.web)
+            }
         }
     }
 

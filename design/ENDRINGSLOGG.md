@@ -90,3 +90,4 @@ Nyeste øverst.
 | 2.12.2026 | Møter | 0.2: «Ferdig» over tastaturet i notatfeltene. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.43: Fiken-skallet laster opp faktura-PDF-en på kjøpssiden av seg selv; ny knapp «Last opp PDF» i linja øverst. | `git revert` på commiten |
 | 2.12.2026 | Møter | 0.3: Filteret delt i hovedkategorier (NLF/LO/SV). Forrige møte i samme organ som egen post. Grønn hake for vedtatt og kort utfall per sak fra referatet. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.44: Fiken-skallet viser nye vinduer (bankgodkjenning) inne i skallet; krysset lukker vinduet først. Brev trykker på Fikens «Gjenkjent:»-forslag. | `git revert` på commiten |

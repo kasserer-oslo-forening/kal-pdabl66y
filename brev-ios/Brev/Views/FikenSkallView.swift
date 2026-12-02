@@ -325,6 +325,8 @@ struct FikenSkallView: View {
     @State private var feil: String?
     @State private var kode = ""
     @State private var kartSendt = false
+    /// Kort beskjed etter «Lagre siden for Claude»
+    @State private var kartMelding: String?
     @FocusState private var kodeFokus: Bool
 
     var body: some View {
@@ -353,12 +355,22 @@ struct FikenSkallView: View {
                 }
                 if fase == .fiken {
                     ToolbarItem(placement: .topBarTrailing) {
+                        // Lagrer hvordan siden er bygget (feltnavn og knapper, aldri verdier), så Claude kan
+                        // lage automatisk utfylling. Sier tydelig fra hva som skjedde (Tor 2.12.2026).
                         Button {
-                            Task { kartSendt = await skall.kartlegg() }
+                            Task {
+                                kartSendt = await skall.kartlegg()
+                                kartMelding = kartSendt ? "Siden er lagret for Claude. Gå videre til neste side og trykk igjen."
+                                                        : "Fikk ikke lagret siden. Prøv igjen."
+                                try? await Task.sleep(for: .seconds(4))
+                                kartSendt = false
+                                kartMelding = nil
+                            }
                         } label: {
-                            Label(kartSendt ? "Kartlagt" : "Kartlegg siden",
+                            Label(kartSendt ? "Lagret" : "Lagre siden for Claude",
                                   systemImage: kartSendt ? "checkmark.circle" : "map")
                         }
+                        .accessibilityHint("Lagrer hvordan siden er bygget, ikke det du har skrevet")
                     }
                 }
             }
@@ -445,6 +457,15 @@ struct FikenSkallView: View {
 
     private var fikenSide: some View {
         VStack(spacing: 0) {
+            if let kartMelding {
+                Label(kartMelding, systemImage: kartSendt ? "checkmark.circle.fill" : "exclamationmark.circle")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(kartSendt ? .green : .orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .transition(.opacity)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     steg("Innlogget", ferdig: skall.ferdige.contains(.innlogget))

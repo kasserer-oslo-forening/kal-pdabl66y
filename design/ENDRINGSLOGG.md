@@ -84,3 +84,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev | 0.42: Invitasjonen viser alltid året (i datoflisen og teksten), og «Møtet var for N dager siden» når det har vært. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.42: Teksten i skrivevinduet byttet fra SwiftUI TextEditor til UITextView (hoppet nedover ved hvert tegn når markøren sto øverst). Samme utseende og luft under teksten. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.42: Ditt svar vises nederst i samtalen med en gang (kort «Du» med status), som Spark. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.43: Fiken-skallet: «Kartlegg siden» heter «Lagre siden for Claude» og viser en linje med beskjed når siden er lagret. | `git revert` på commiten |

@@ -1,6 +1,7 @@
 import SwiftUI
 import Security
 import WidgetKit
+import WebKit
 
 @main
 struct BrevApp: App {
@@ -28,6 +29,24 @@ struct BrevApp: App {
         _weather = StateObject(wrappedValue: WeatherStore(settings: prefs))
         // Gjør Brev til mottaker av varseltrykk, og gir varselhandlingene (arkiver/svar) tilgang til kontoene
         NotificationManager.shared.configure(accounts: store, mail: mailStore)
+        Self.ryddFikenSkall()
+    }
+
+    /// Fiken-skallet er tatt bort (Tor 2.12.2026: videresending eller API i stedet for autoutfylling).
+    /// Slett innloggingene det lagret i nøkkelringen og økten fra Fiken og Aritma, én gang.
+    private static func ryddFikenSkall() {
+        let nøkkel = "brev.fikenSkallRyddet"
+        guard !UserDefaults.standard.bool(forKey: nøkkel) else { return }
+        Keychain.delete("skall.fiken")
+        Keychain.delete("skall.aritma")
+        Task { @MainActor in
+            let lager = WKWebsiteDataStore.default()
+            let typer = WKWebsiteDataStore.allWebsiteDataTypes()
+            let poster = await lager.dataRecords(ofTypes: typer)
+            let fiken = poster.filter { $0.displayName.contains("fiken") || $0.displayName.contains("aritma") }
+            await lager.removeData(ofTypes: typer, for: fiken)
+            UserDefaults.standard.set(true, forKey: nøkkel)
+        }
     }
 
     var body: some Scene {
@@ -44,8 +63,6 @@ struct BrevApp: App {
                 .background(Theme.background.ignoresSafeArea())
                 .fontDesign((Theme.FontStyle(rawValue: fontStyle) ?? .spark).design)
                 .id(darkStyle)   // tegner på nytt med den valgte mørke bakgrunnen
-                // brev://kode?k=123456 fra Snarveier: koden fra Aritma rett inn i Fiken-skallet
-                .onOpenURL { url in FikenKode.shared.ta(imot: url) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -83,7 +100,6 @@ struct RootView: View {
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var tasks: TaskStore
     @Environment(\.scenePhase) private var scenePhase
-    @ObservedObject private var fikenOkt = FikenOkt.shared
 
     var body: some View {
         Group {
@@ -93,10 +109,7 @@ struct RootView: View {
                 InboxView()
             }
         }
-        // «Betal via Fiken» vises herfra, så arket overlever at innboksen oppdateres (Tor 2.12.2026)
-        .sheet(item: $fikenOkt.item) { item in
-            FikenSkallView(item: item)
-        }
+
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !accounts.accounts.isEmpty {
                 Task { await refreshAll() }

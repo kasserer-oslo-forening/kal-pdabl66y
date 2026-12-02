@@ -314,3 +314,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Lim inn koden**: ved «Kode fra Aritma» er det en lim inn-knapp. Hold inne SMS-varselet → Kopier kode, og trykk på knappen; koden legges i Aritma uten spørsmål om tilgang. Godkjenn trykker du selv.
 - **Koden helt av seg selv**: Brev har handlingen «Send koden til Brev» i Snarveier. Automatiseringen må Tor lage selv (Apple lar ikke apper eller filer lage automatiseringer): Automatisering → + → Melding → Avsender «Aritma AS» → Kjør umiddelbart → handlingen «Send koden til Brev» med Meldingsinnhold. (`brev://kode?k=…` virker fortsatt.) iOS foreslår ikke alltid norske SMS-koder over tastaturet.
 - **Fiken-arket lukkes ikke av sveip**: å dra ned varslingssenteret ble tatt som «dra ned for å lukke» på arket. Nå lukkes Fiken-arket bare med krysset.
+
+## 0.48
+- **Fiken-skallet er tatt bort** (Tor 2.12.2026: «dropp autoutfyllingen, gå for videresending eller full API»). Knappen «Betal via Fiken», arket med Fiken/Aritma, kodefeltet og «Send koden til Brev» er borte. Innloggingene til Fiken og Aritma slettes fra nøkkelringen, og økten fra nettsidene fjernes, første gang 0.48 starter. Tabellen `brev_sidekart` er slettet.
+- **Send til Fiken** (videresending til Fikens innboks-adresse) er som før.

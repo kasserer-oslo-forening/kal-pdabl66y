@@ -99,3 +99,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev | 0.46: Fiken-arket vises fra RootView (lukkes ikke ved oppdatering); Aritma-innlogging i to steg; kodefeltet får fokus når banken ber om kode. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.47: Fiken-skallet trykker «Jeg har kjøpt noe» selv; lim inn-knapp ved kodefeltet. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.47: Fiken-arket kan ikke lukkes med sveip (bare krysset), så varslingssenteret ikke lukker det. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.48: Fiken-skallet («Betal via Fiken») er fjernet etter ønske fra Tor; «Send til Fiken» står igjen. | `git revert` på commiten |

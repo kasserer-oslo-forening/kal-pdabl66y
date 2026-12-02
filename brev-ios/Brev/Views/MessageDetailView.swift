@@ -1276,16 +1276,6 @@ struct FikenCard: View {
         let _ = mail.fikenSent
         Group {
             innhold
-            if Fiken.sentDate(item) != nil || !Fiken.isDismissed(item) {
-                // Ett trykk: Claude leser fakturaen, skallet åpner Fiken og logger inn (Tor 1.12.2026)
-                Button { FikenOkt.shared.item = item } label: {
-                    Label("Betal via Fiken", systemImage: "creditcard")
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(.green)
-            }
         }
     }
 

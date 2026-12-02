@@ -30,7 +30,8 @@ actor GoogleAuth {
         "com.googleusercontent.apps." + clientID.replacingOccurrences(of: ".apps.googleusercontent.com", with: "")
     }
     static var redirectURI: String { redirectScheme + ":/oauthredirect" }
-    static let scopes = "https://www.googleapis.com/auth/calendar openid email"
+    /// drive.file (2.12.2026): bare filer Almanakk selv lager eller laster opp (møtenotater, vedlegg) – ikke resten av Disk
+    static let scopes = "https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/drive.file openid email"
 
     private static let tokenURL = URL(string: "https://oauth2.googleapis.com/token")!
 

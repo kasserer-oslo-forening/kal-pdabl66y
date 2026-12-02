@@ -8,6 +8,7 @@ struct MacEventDetail: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.openURL) private var openURL
     @State private var regel: RecurrenceRule?
+    @State private var vedleggFeil: String?
 
     var body: some View {
         if let e = calendar.event(eventID) {
@@ -102,6 +103,32 @@ struct MacEventDetail: View {
                             .help(a.email)
                         }
                     }
+                }
+
+                // Vedlegg og møtenotater, som i Google Kalender (2.12.2026)
+                VStack(alignment: .leading, spacing: 6) {
+                    if !(e.vedlegg ?? []).isEmpty {
+                        Text("Vedlegg").font(.headline)
+                        if cal?.writable == true {
+                            MacVedleggListe(vedlegg: e.vedlegg ?? [], onFjern: { v in
+                                Task { vedleggFeil = await MacVedleggLagring.sett((e.vedlegg ?? []).filter { $0 != v }, på: e, calendar: calendar) }
+                            })
+                        } else {
+                            MacVedleggListe(vedlegg: e.vedlegg ?? [])
+                        }
+                    }
+                    if cal?.writable == true {
+                        MacVedleggKnapper(konto: calendar.googleAccounts.first { $0.id == cal?.accountID },
+                                          tittel: e.title, start: e.start, end: e.end, allDay: e.allDay,
+                                          sted: e.location ?? "", deltakere: e.attendees) { v in
+                            Task {
+                                let nå = calendar.event(e.id) ?? e
+                                vedleggFeil = await MacVedleggLagring.sett((nå.vedlegg ?? []) + [v], på: nå, calendar: calendar)
+                            }
+                        }
+                        .controlSize(.small)
+                    }
+                    if let vedleggFeil { Text(vedleggFeil).font(.caption).foregroundStyle(.red) }
                 }
 
                 if let notater = e.notes, !notater.isEmpty {

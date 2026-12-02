@@ -92,8 +92,14 @@ final class MacUI: ObservableObject {
     static let shared = MacUI()
 
     @Published var visning: Visning {
-        didSet { UserDefaults.standard.set(visning.rawValue, forKey: "almanakk.mac.visning") }
+        didSet {
+            UserDefaults.standard.set(visning.rawValue, forKey: "almanakk.mac.visning")
+            valgtForslag = nil
+        }
     }
+    /// Møteforslaget som vises i midten (nil = kalenderen)
+    @Published var valgtForslag: UUID?
+    @Published var nyttForslag = false
     /// Dagen som er valgt (styrer hvilken uke/måned som vises og dagslista i panelet)
     @Published var dato = CalendarMath.cal.startOfDay(for: Date())
     @Published var valgtHendelse: String?
@@ -115,9 +121,11 @@ final class MacUI: ObservableObject {
 
     func iDag() {
         dato = CalendarMath.cal.startOfDay(for: Date())
+        valgtForslag = nil
     }
 
     func bla(_ retning: Int) {
+        valgtForslag = nil
         switch visning {
         case .dag: dato = CalendarMath.add(.day, retning, to: dato)
         case .uke: dato = CalendarMath.add(.day, 7 * retning, to: dato)
@@ -173,6 +181,8 @@ struct AlmanakkCommands: Commands {
                 .keyboardShortcut("n")
             Button("Ny hendelse med skjema …") { ui.nyHendelse() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+            Button("Nytt møteforslag …") { ui.nyttForslag = true }
+                .keyboardShortcut("n", modifiers: [.command, .option])
         }
         CommandGroup(after: .textEditing) {
             Button("Søk") { ui.søkAktiv = true }

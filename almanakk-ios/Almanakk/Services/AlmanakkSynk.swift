@@ -141,6 +141,14 @@ final class AlmanakkSynk: ObservableObject {
 
     // MARK: Oversetting mellom enhetens nøkler og e-post-nøkler
 
+    /// «konto-UUID|kalender» → «e-post|kalender» (felles for alle enheter)
+    func serverNøkkel(_ nøkkel: String) -> String? { tilServer(nøkkel) }
+    /// «e-post|kalender» → nøkkelen på denne enheten
+    func lokalNøkkel(_ nøkkel: String) -> String? { fraServer(nøkkel) }
+
+    /// Tilgangsnøkkel til Supabase (for møteforslag); nil = ikke logget inn
+    func tilgang() async -> String? { await Innlogging.tilgang() }
+
     private func tilServer(_ nøkkel: String) -> String? {
         let deler = nøkkel.split(separator: "|", maxSplits: 1).map(String.init)
         guard deler.count == 2, let id = UUID(uuidString: deler[0]),

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Møteforslag – Almanakk</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --kort: #ffffff; --tekst: #1c1c1e; --svak: #6e6e73; --linje: rgba(60,60,67,.18);
+    --blaa: #2173f2; --ja: #34c759; --kanskje: #ff9f0a; --nei: #ff3b30; --ja-bg: rgba(52,199,89,.14);
+    --kanskje-bg: rgba(255,159,10,.16); --nei-bg: rgba(255,59,48,.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --kort: #1c1c1e; --tekst: #f5f5f7; --svak: #98989d; --linje: rgba(84,84,88,.6);
+      --blaa: #3d8bff; --ja-bg: rgba(48,209,88,.2); --kanskje-bg: rgba(255,159,10,.22); --nei-bg: rgba(255,69,58,.18); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--tekst);
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 8px 0 6px; letter-spacing: -.01em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--svak); font-weight: 600; margin: 28px 4px 8px; }
+  .meta { color: var(--svak); margin: 0 0 4px; }
+  .meta span + span::before { content: " · "; }
+  .beskrivelse { white-space: pre-wrap; margin: 12px 0 0; }
+  .kort { background: var(--kort); border-radius: 12px; overflow: hidden; }
+  .felt { display: flex; align-items: center; padding: 0 16px; min-height: 48px; border-bottom: .5px solid var(--linje); }
+  .felt:last-child { border-bottom: 0; }
+  .felt label { width: 92px; flex: none; color: var(--tekst); }
+  .felt input, .felt textarea { flex: 1; border: 0; background: transparent; color: var(--tekst); font: inherit; padding: 12px 0; outline: none; min-width: 0; }
+  .felt textarea { resize: vertical; min-height: 64px; }
+  .dag { padding: 10px 16px 6px; font-weight: 600; font-size: 15px; color: var(--svak); border-bottom: .5px solid var(--linje); background: var(--kort); }
+  .tid { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-bottom: .5px solid var(--linje); }
+  .tid:last-child { border-bottom: 0; }
+  .tid .naar { flex: 1; min-width: 0; }
+  .tid .klokke { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tid .hvem { font-size: 13px; color: var(--svak); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tid.best .klokke::after { content: "Flest ja"; font-size: 11px; font-weight: 600; color: var(--ja); background: var(--ja-bg); border-radius: 6px; padding: 2px 6px; margin-left: 8px; vertical-align: 2px; }
+  .valg { display: flex; background: var(--bg); border-radius: 9px; padding: 2px; flex: none; }
+  .valg button { border: 0; background: transparent; color: var(--svak); font-family: inherit; font-weight: 600; font-size: 14px; line-height: 1;
+    min-width: 44px; min-height: 36px; padding: 0 10px; border-radius: 7px; cursor: pointer; transition: background .15s, color .15s; }
+  .valg button[aria-pressed="true"].ja { background: var(--ja); color: #fff; }
+  .valg button[aria-pressed="true"].kanskje { background: var(--kanskje); color: #fff; }
+  .valg button[aria-pressed="true"].nei { background: var(--nei); color: #fff; }
+  .knapp { display: block; width: 100%; border: 0; border-radius: 12px; background: var(--blaa); color: #fff;
+    font-family: inherit; font-weight: 600; font-size: 17px; line-height: 1; padding: 16px; margin-top: 20px; cursor: pointer; }
+  .knapp:disabled { opacity: .5; cursor: default; }
+  .knapp.sekundaer { background: var(--kort); color: var(--blaa); margin-top: 10px; }
+  .melding { margin: 14px 4px 0; color: var(--svak); font-size: 15px; }
+  .melding.feil { color: var(--nei); }
+  .melding.ok { color: var(--ja); font-weight: 600; }
+  .tabell { overflow-x: auto; background: var(--kort); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { padding: 8px 10px; text-align: center; border-bottom: .5px solid var(--linje); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--kort); }
+  thead th { font-weight: 600; color: var(--svak); font-size: 12px; }
+  td.ja { color: var(--ja); font-weight: 700; } td.kanskje { color: var(--kanskje); font-weight: 700; } td.nei { color: var(--nei); }
+  tfoot td { font-weight: 700; border-bottom: 0; }
+  .avgjort { background: var(--kort); border-radius: 12px; padding: 20px 16px; }
+  .avgjort .stor { font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
+  .lenker { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
+  .lenker a { display: block; text-align: center; text-decoration: none; background: var(--bg); color: var(--blaa); font-weight: 600; border-radius: 10px; padding: 12px; }
+  .fot { color: var(--svak); font-size: 13px; text-align: center; margin-top: 40px; }
+  .tom { padding: 40px 16px; text-align: center; color: var(--svak); }
+</style>
+</head>
+<body>
+<main id="app"><p class="tom">Henter møteforslaget …</p></main>
+<script>
+(() => {
+  const URL_BASE = 'https://oqdjxiokzjepznvhbvkn.supabase.co/rest/v1/rpc/';
+  const NOKKEL = 'sb_publishable_PxQBW9-6M1Xm3YKiSWI6ow_1XNsT0YH';   // offentlig nøkkel; tilgangen styres av token i lenken
+  const token = new URLSearchParams(location.search).get('t') || '';
+  const app = document.getElementById('app');
+  const sone = 'Europe/Oslo';
+  let data = null, mine = {}, sender = false;
+
+  // Nøkkelen som gjør at du kan endre ditt eget svar (bare i denne nettleseren)
+  function minNokkel() {
+    const k = 'almanakk-forslag-' + token;
+    try {
+      let v = localStorage.getItem(k);
+      if (!v) { v = crypto.randomUUID().replace(/-/g, ''); localStorage.setItem(k, v); }
+      return v;
+    } catch (e) {
+      if (!window.__nokkel) window.__nokkel = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, '');
+      return window.__nokkel;
+    }
+  }
+  function husk(navn, epost) { try { localStorage.setItem('almanakk-forslag-navn', JSON.stringify({ navn, epost })); } catch (e) {} }
+  function husket() { try { return JSON.parse(localStorage.getItem('almanakk-forslag-navn') || 'null'); } catch (e) { return null; } }
+
+  async function rpc(navn, body) {
+    const r = await fetch(URL_BASE + navn, {
+      method: 'POST',
+      headers: { 'apikey': NOKKEL, 'Authorization': 'Bearer ' + NOKKEL, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const tekst = await r.text();
+    if (!r.ok) {
+      let m = 'Noe gikk galt (' + r.status + ').';
+      try { m = JSON.parse(tekst).message || m; } catch (e) {}
+      throw new Error(m);
+    }
+    return tekst ? JSON.parse(tekst) : null;
+  }
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dagF = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: sone });
+  const kortDagF = new Intl.DateTimeFormat('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: sone });
+  const klF = new Intl.DateTimeFormat('nb-NO', { hour: '2-digit', minute: '2-digit', timeZone: sone });
+  const dagNokkel = d => new Intl.DateTimeFormat('sv-SE', { timeZone: sone }).format(d);
+  const stor = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+  function varighetTekst(min) {
+    if (!min) return '';
+    const t = Math.floor(min / 60), m = min % 60;
+    return t === 0 ? m + ' min' : (m === 0 ? (t === 1 ? '1 time' : t + ' timer') : t + ' t ' + m + ' min');
+  }
+
+  async function last() {
+    if (token.length < 24) { app.innerHTML = '<p class="tom">Lenken er ufullstendig. Sjekk at du har kopiert hele adressen.</p>'; return; }
+    try {
+      data = await rpc('mf_hent', { p_token: token, p_nokkel: minNokkel() });
+    } catch (e) {
+      app.innerHTML = '<p class="tom">' + esc(e.message) + '</p>'; return;
+    }
+    if (!data) { app.innerHTML = '<p class="tom">Fant ikke møteforslaget. Det kan være slettet.</p>'; return; }
+    mine = (data.mitt && data.mitt.svar) ? { ...data.mitt.svar } : {};
+    tegn();
+  }
+
+  function hode() {
+    const meta = [];
+    if (data.arrangor) meta.push('<span>Fra ' + esc(data.arrangor) + '</span>');
+    if (data.varighet) meta.push('<span>' + varighetTekst(data.varighet) + '</span>');
+    if (data.sted) meta.push('<span>' + esc(data.sted) + '</span>');
+    let h = '<p class="meta" style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;font-weight:600">Møteforslag</p>'
+      + '<h1>' + esc(data.tittel) + '</h1><p class="meta">' + meta.join('') + '</p>';
+    if (data.beskrivelse) h += '<p class="beskrivelse">' + esc(data.beskrivelse) + '</p>';
+    if (data.frist && data.status === 'apen') h += '<p class="meta" style="margin-top:8px">Svar innen ' + esc(stor(dagF.format(new Date(data.frist)))) + ' kl. ' + klF.format(new Date(data.frist)) + '</p>';
+    return h;
+  }
+
+  function telling(id) {
+    let ja = 0, kanskje = 0; const navn = [];
+    for (const s of data.svar) {
+      if (s.meg) continue;
+      const v = s.svar[id];
+      if (v === 'ja') { ja++; navn.push(s.navn); } else if (v === 'kanskje') { kanskje++; navn.push(s.navn + ' (kanskje)'); }
+    }
+    if (mine[id] === 'ja') { ja++; navn.push('deg'); } else if (mine[id] === 'kanskje') { kanskje++; navn.push('deg (kanskje)'); }
+    return { ja, kanskje, navn };
+  }
+
+  function tegn() {
+    if (data.status === 'avgjort' && data.valgt) return tegnAvgjort();
+    if (data.status === 'avlyst') { app.innerHTML = hode() + '<p class="tom">Møteforslaget er avlyst.</p>' + fot(); return; }
+    const lukket = data.status !== 'apen' || (data.frist && new Date(data.frist) < new Date());
+    const tidligere = data.mitt || husket() || {};
+    let html = hode();
+    if (!lukket) {
+      html += '<h2>Deg</h2><div class="kort">'
+        + '<div class="felt"><label for="navn">Navn</label><input id="navn" autocomplete="name" maxlength="80" placeholder="Påkrevd" value="' + esc(tidligere.navn || '') + '"></div>'
+        + '<div class="felt"><label for="epost">E-post</label><input id="epost" type="email" autocomplete="email" maxlength="120" placeholder="For å få invitasjonen" value="' + esc(tidligere.epost || '') + '"></div>'
+        + '</div>';
+    }
+    // Tidene gruppert per dag
+    const beste = Math.max(0, ...data.tider.map(t => telling(t.id).ja));
+    const perDag = {};
+    for (const t of data.tider) (perDag[dagNokkel(new Date(t.start))] ||= []).push(t);
+    html += '<h2>' + (lukket ? 'Tidene' : 'Når passer det?') + '</h2><div class="kort">';
+    for (const dag of Object.keys(perDag).sort()) {
+      html += '<div class="dag">' + esc(stor(dagF.format(new Date(perDag[dag][0].start)))) + '</div>';
+      for (const t of perDag[dag]) {
+        const c = telling(t.id);
+        const svar = mine[t.id] || '';
+        html += '<div class="tid' + (beste > 0 && c.ja === beste ? ' best' : '') + '" data-id="' + esc(t.id) + '">'
+          + '<div class="naar"><div class="klokke">' + klF.format(new Date(t.start)) + '–' + klF.format(new Date(t.slutt)) + '</div>'
+          + '<div class="hvem">' + (c.ja + c.kanskje === 0 ? 'Ingen har svart ja ennå' : c.ja + ' ja' + (c.kanskje ? ', ' + c.kanskje + ' kanskje' : '') + ' · ' + esc(c.navn.join(', '))) + '</div></div>'
+          + (lukket ? '' : '<div class="valg" role="group" aria-label="Svar for ' + klF.format(new Date(t.start)) + '">'
+            + ['ja', 'kanskje', 'nei'].map(v => '<button type="button" class="' + v + '" data-v="' + v + '" aria-pressed="' + (svar === v) + '">' + { ja: 'Ja', kanskje: 'Kanskje', nei: 'Nei' }[v] + '</button>').join('')
+            + '</div>')
+          + '</div>';
+      }
+    }
+    html += '</div>';
+    if (!lukket) {
+      html += '<h2>Kommentar</h2><div class="kort"><div class="felt"><textarea id="kommentar" maxlength="500" placeholder="Valgfritt">' + esc(data.mitt?.kommentar || '') + '</textarea></div></div>'
+        + '<button class="knapp" id="send">' + (data.mitt ? 'Oppdater svaret' : 'Send svar') + '</button>'
+        + '<p class="melding" id="melding">' + (data.mitt ? 'Du har svart. Du kan endre svaret så lenge forslaget er åpent.' : '') + '</p>';
+    } else {
+      html += '<p class="melding">Forslaget er lukket for nye svar.</p>';
+    }
+    html += oversikt() + fot();
+    app.innerHTML = html;
+
+    app.querySelectorAll('.valg button').forEach(b => b.addEventListener('click', () => {
+      const id = b.closest('.tid').dataset.id;
+      mine[id] = mine[id] === b.dataset.v ? undefined : b.dataset.v;
+      if (!mine[id]) delete mine[id];
+      const navn = document.getElementById('navn')?.value, epost = document.getElementById('epost')?.value,
+            kom = document.getElementById('kommentar')?.value;
+      tegn();
+      if (navn != null) document.getElementById('navn').value = navn;
+      if (epost != null) document.getElementById('epost').value = epost;
+      if (kom != null) document.getElementById('kommentar').value = kom;
+    }));
+    document.getElementById('send')?.addEventListener('click', send);
+  }
+
+  function oversikt() {
+    const andre = data.svar.filter(s => !s.meg);
+    if (!andre.length && !data.mitt) return '';
+    const tider = data.tider;
+    let h = '<h2>Alle svar</h2><div class="tabell"><table><thead><tr><th></th>'
+      + tider.map(t => '<th>' + esc(kortDagF.format(new Date(t.start))) + '<br>' + klF.format(new Date(t.start)) + '</th>').join('') + '</tr></thead><tbody>';
+    for (const s of data.svar) {
+      const svar = s.meg ? mine : s.svar;
+      h += '<tr><td>' + esc(s.meg ? s.navn + ' (deg)' : s.navn) + (s.kommentar ? ' <span title="' + esc(s.kommentar) + '">💬</span>' : '') + '</td>'
+        + tider.map(t => { const v = svar[t.id]; return '<td class="' + (v || '') + '">' + ({ ja: '✓', kanskje: '(✓)', nei: '✕' }[v] || '–') + '</td>'; }).join('') + '</tr>';
+    }
+    h += '</tbody><tfoot><tr><td>Ja</td>' + tider.map(t => '<td>' + telling(t.id).ja + '</td>').join('') + '</tr></tfoot></table></div>';
+    return h;
+  }
+
+  async function send() {
+    if (sender) return;
+    const navn = document.getElementById('navn').value.trim();
+    const epost = document.getElementById('epost').value.trim();
+    const kommentar = document.getElementById('kommentar').value.trim();
+    const m = document.getElementById('melding');
+    if (!navn) { m.className = 'melding feil'; m.textContent = 'Skriv navnet ditt.'; document.getElementById('navn').focus(); return; }
+    if (!Object.keys(mine).length) { m.className = 'melding feil'; m.textContent = 'Svar på minst én av tidene.'; return; }
+    sender = true;
+    const knapp = document.getElementById('send'); knapp.disabled = true; knapp.textContent = 'Sender …';
+    try {
+      await rpc('mf_svar', { p_token: token, p_nokkel: minNokkel(), p_navn: navn, p_epost: epost || null, p_svar: mine, p_kommentar: kommentar || null });
+      husk(navn, epost);
+      await last();
+      const m2 = document.getElementById('melding');
+      if (m2) { m2.className = 'melding ok'; m2.textContent = 'Takk! Svaret ditt er lagret. Du kan endre det fra denne lenken.'; }
+    } catch (e) {
+      m.className = 'melding feil'; m.textContent = e.message;
+      knapp.disabled = false; knapp.textContent = 'Send svar';
+    } finally { sender = false; }
+  }
+
+  function tegnAvgjort() {
+    const s = new Date(data.valgt.start), e = new Date(data.valgt.slutt);
+    const z = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const detaljer = (data.beskrivelse || '') + '\n\nMøteforslag fra ' + (data.arrangor || 'Almanakk');
+    const g = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(data.tittel)
+      + '&dates=' + z(s) + '/' + z(e) + '&location=' + encodeURIComponent(data.sted || '') + '&details=' + encodeURIComponent(detaljer);
+    const o = (domene) => 'https://' + domene + '/calendar/0/deeplink/compose?subject=' + encodeURIComponent(data.tittel)
+      + '&startdt=' + encodeURIComponent(s.toISOString()) + '&enddt=' + encodeURIComponent(e.toISOString())
+      + '&location=' + encodeURIComponent(data.sted || '') + '&body=' + encodeURIComponent(detaljer) + '&path=%2Fcalendar%2Faction%2Fcompose&rru=addevent';
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Almanakk//Moteforslag//NB', 'BEGIN:VEVENT',
+      'UID:' + token + '@almanakk', 'DTSTAMP:' + z(new Date()), 'DTSTART:' + z(s), 'DTEND:' + z(e),
+      'SUMMARY:' + data.tittel.replace(/([,;\\])/g, '\\$1'), 'LOCATION:' + (data.sted || '').replace(/([,;\\])/g, '\\$1'),
+      'DESCRIPTION:' + detaljer.replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n'), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const icsUrl = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+    app.innerHTML = hode()
+      + '<h2>Tidspunktet er bestemt</h2><div class="avgjort">'
+      + '<div class="stor">' + esc(stor(dagF.format(s))) + '</div>'
+      + '<div style="font-size:20px;font-variant-numeric:tabular-nums">kl. ' + klF.format(s) + '–' + klF.format(e) + '</div>'
+      + (data.sted ? '<div class="meta" style="margin-top:6px">' + esc(data.sted) + '</div>' : '')
+      + '<div class="lenker">'
+      + '<a href="' + g + '" target="_blank" rel="noopener">Google Kalender</a>'
+      + '<a href="' + o('outlook.office.com') + '" target="_blank" rel="noopener">Outlook (jobb)</a>'
+      + '<a href="' + o('outlook.live.com') + '" target="_blank" rel="noopener">Outlook.com</a>'
+      + '<a href="' + icsUrl + '" download="mote.ics">Apple / .ics</a>'
+      + '</div></div>'
+      + '<p class="melding">Oppga du e-postadressen din, får du også en vanlig invitasjon på e-post.</p>'
+      + oversikt() + fot();
+  }
+
+  function fot() {
+    return '<p class="fot">Tidene vises i norsk tid' + (Intl.DateTimeFormat().resolvedOptions().timeZone !== sone ? ' (Europe/Oslo)' : '') + '. Møteforslag fra Almanakk.</p>';
+  }
+
+  last();
+})();
+</script>
+</body>
+</html>

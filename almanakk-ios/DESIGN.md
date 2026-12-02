@@ -20,3 +20,5 @@
 - Egen Mac-utgave i `almanakk-mac/` med samme bundle-ID. Samme regler for bånd, farger og ukenummer som på iPhone.
 - Mac-oppsett som Fantastical/Kalender: sidemeny (minikalender, sett, kalendere), kalenderen i midten, panel til høyre, verktøylinje med ‹ I dag › og Dag/Uke/Måned.
 - Innstillinger og kalendersett synkes mellom iPhone og Mac via Supabase (`almanakk_oppsett`). På iPhone: Innstillinger → Synk med Mac.
+- Møteforslag (Tor 2.12.2026): som Doodle, med svarside på GitHub Pages (`almanakk/forslag/`), «Holdt av»-hendelser og «Velg» som lager møtet. Mac først; iPhone kommer.
+- Vedlegg og møtenotater (Tor 2.12.2026): som i Google Kalender (Google-dokument i Disk, lagt ved hendelsen).

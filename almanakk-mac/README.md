@@ -28,3 +28,8 @@ passord som i Gjøreliste – én gang på Mac og én gang på iPhone (Innstilli
 Kalendernøklene lagres som «e-post|kalender-id», siden konto-ID-ene er forskjellige på hver enhet.
 
 Google-kontoene logges inn på Macen for seg (innloggingen ligger bare i nøkkelringen).
+
+## Møteforslag og vedlegg (0.10, Tor 2.12.2026)
+- **Møteforslag (som Doodle):** «Nytt møteforslag …» i sidemenyen eller ⌥⌘N. Velg tider selv eller trykk «Foreslå ledige tider» (ut fra kalenderen, innenfor valgt arbeidstid). Tidene holdes av i kalenderen som «Holdt av: …». Du får en lenke (`torsparhell.github.io/kal-pdabl66y/almanakk/forslag/?t=…`) som mottakerne svarer på uten innlogging – Ja/Kanskje/Nei, navn, e-post og kommentar, og de kan endre svaret. Oversikten i appen viser alle svar som i Doodle; «Velg» lager møtet i Google med invitasjon til alle som har oppgitt e-post, fjerner holdene, og svarsiden viser tiden med «Legg til i Google Kalender / Outlook / .ics». Krever innlogging under Innstillinger → Synk.
+- **Vedlegg og møtenotater:** vedlegg fra Google Kalender vises på hendelsen. «Lag møtenotater» lager et Google-dokument (saksliste, notater, vedtak, oppgaver) i Disk, deler det med deltakerne og legger det ved hendelsen. «Legg ved» tar en lenke fra Disk eller en fil fra Macen (lastes opp til mappen «Almanakk-vedlegg» i Disk). Alt vises likt i Google Kalender.
+- Disk-tilgangen er `drive.file` (bare filer Almanakk selv lager). Første gang: logg inn med Google på nytt (Innstillinger → Kontoer → Gi tilgang).

@@ -7,6 +7,7 @@ struct MainView: View {
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var weather: WeatherStore
     @ObservedObject var ui = MacUI.shared
+    @ObservedObject var forslag = MoteforslagStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -33,6 +34,7 @@ struct MainView: View {
             }
             .sheet(isPresented: $ui.hurtig) { MacHurtigView() }
             .sheet(isPresented: $ui.visSynkInnlogging) { SynkInnloggingArk() }
+            .sheet(isPresented: $ui.nyttForslag) { MacNyttForslag() }
             .confirmationDialog(slettTittel, isPresented: $ui.slettValgt, titleVisibility: .visible) {
                 if let e = valgt {
                     if e.recurring {
@@ -72,12 +74,14 @@ struct MainView: View {
                 await NotificationManager.shared.refreshStatus()
                 await weather.refreshIfNeeded()
                 await AlmanakkSynk.shared.synk()
+                await forslag.hent()
                 // Hent på nytt hvert 5. minutt mens appen er åpen
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(300))
                     await calendar.reload(around: ui.dato)
                     await weather.refreshIfNeeded()
                     await AlmanakkSynk.shared.synk()
+                    await forslag.hent()
                 }
             }
             .onChange(of: scenePhase) { _, fase in
@@ -85,6 +89,7 @@ struct MainView: View {
                     Task {
                         await calendar.reload(around: ui.dato)
                         await AlmanakkSynk.shared.synk()
+                        await forslag.hent()
                     }
                 }
             }
@@ -95,6 +100,8 @@ struct MainView: View {
     private var innhold: some View {
         if !ui.søk.trimmingCharacters(in: .whitespaces).isEmpty {
             MacSearchResults()
+        } else if let id = ui.valgtForslag, let f = forslag.forslag.first(where: { $0.id == id }) {
+            MacForslagDetalj(forslag: f)
         } else {
             switch ui.visning {
             case .maaned: MacMonthView()
@@ -251,7 +258,7 @@ struct Sidebar: View {
 
     var body: some View {
         List {
-            DatePicker("Dato", selection: Binding(get: { ui.dato }, set: { ui.dato = CalendarMath.cal.startOfDay(for: $0) }),
+            DatePicker("Dato", selection: Binding(get: { ui.dato }, set: { ui.dato = CalendarMath.cal.startOfDay(for: $0); ui.valgtForslag = nil }),
                        displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
@@ -263,6 +270,8 @@ struct Sidebar: View {
                 settRad(nil, navn: "Alle kalendere")
                 ForEach(settings.calendarSets) { set in settRad(set.id, navn: set.name) }
             }
+
+            MacForslagSeksjon()
 
             ForEach(calendar.googleAccounts) { konto in
                 Section(konto.email) {
@@ -365,6 +374,11 @@ struct SynkInnloggingArk: View {
             .padding([.horizontal, .bottom], 20)
         }
         .frame(width: 460, height: 440)
-        .onChange(of: synk.innloggetSom) { _, ny in if ny != nil { dismiss() } }
+        .onChange(of: synk.innloggetSom) { _, ny in
+            if ny != nil {
+                Task { await MoteforslagStore.shared.hent() }
+                dismiss()
+            }
+        }
     }
 }

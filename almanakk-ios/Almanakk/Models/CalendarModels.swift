@@ -38,6 +38,8 @@ struct CalEvent: Identifiable, Hashable, Sendable {
     var alertMinutes: Int? = nil
     /// Teams-, Meet-, Zoom- eller Webex-lenke for «Bli med» (0.9)
     var videoURL: URL? = nil
+    /// Vedlegg fra Google Kalender (Disk-dokumenter, møtenotater, filer) – Tor 2.12.2026
+    var vedlegg: [Vedlegg]? = nil
 
     var recurring: Bool { recurringEventID != nil }
 
@@ -109,13 +111,17 @@ struct EventDraft: Identifiable {
     var recurrence: RecurrenceRule?
     var attendees: [Attendee] = []
     var alertMinutes: Int? = nil
+    /// nil = vedleggene røres ikke ved lagring
+    var vedlegg: [Vedlegg]? = nil
 
     static func editing(_ e: CalEvent, recurrence: RecurrenceRule? = nil) -> EventDraft {
         // Heldags-hendelser lagres med slutt dagen etter; vis siste dag i skjemaet
         let end = e.allDay ? max(e.start, CalendarMath.add(.day, -1, to: e.end)) : e.end
-        return EventDraft(title: e.title, start: e.start, end: end, allDay: e.allDay,
+        var d = EventDraft(title: e.title, start: e.start, end: end, allDay: e.allDay,
                           location: e.location ?? "", notes: e.notes ?? "", existing: e,
                           recurrence: recurrence, attendees: e.attendees, alertMinutes: e.alertMinutes)
+        d.vedlegg = e.vedlegg
+        return d
     }
 
     static func at(_ day: Date) -> EventDraft {
@@ -338,5 +344,29 @@ extension Color {
             return base + (1 - base) * mix
         }
         self.init(red: c(v >> 16), green: c(v >> 8), blue: c(v))
+    }
+}
+
+/// Et vedlegg på en hendelse (Google Kalender: «attachments»)
+struct Vedlegg: Codable, Hashable, Identifiable, Sendable {
+    var tittel: String
+    var url: URL
+    var mimeType: String?
+    var ikon: URL?
+    var fileId: String?
+
+    var id: String { url.absoluteString }
+
+    /// SF Symbol ut fra filtypen
+    var symbol: String {
+        let m = mimeType ?? ""
+        if m.contains("document") || m.contains("word") || m.hasPrefix("text/") { return "doc.text" }
+        if m.contains("spreadsheet") || m.contains("excel") { return "tablecells" }
+        if m.contains("presentation") || m.contains("powerpoint") { return "rectangle.on.rectangle" }
+        if m.contains("pdf") { return "doc.richtext" }
+        if m.hasPrefix("image/") { return "photo" }
+        if m.hasPrefix("video/") { return "film" }
+        if m.hasPrefix("audio/") { return "waveform" }
+        return "paperclip"
     }
 }

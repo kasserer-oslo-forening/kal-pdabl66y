@@ -63,6 +63,15 @@ enum GoogleCalendarAPI {
         let reminders: RemindersDTO?
         let hangoutLink: String?
         let conferenceData: ConferenceDTO?
+        let attachments: [AttachmentDTO]?
+    }
+
+    private struct AttachmentDTO: Decodable {
+        let fileUrl: String?
+        let title: String?
+        let mimeType: String?
+        let iconLink: String?
+        let fileId: String?
     }
 
     private struct RemindersDTO: Decodable {
@@ -178,6 +187,16 @@ enum GoogleCalendarAPI {
             if let status = a.status { item["responseStatus"] = status }
             return item
         }
+        // Vedlegg (2.12.2026): bare når skjemaet har dem, ellers røres de ikke
+        if let vedlegg = draft.vedlegg {
+            body["attachments"] = vedlegg.map { v -> [String: Any] in
+                var a: [String: Any] = ["fileUrl": v.url.absoluteString, "title": v.tittel]
+                if let m = v.mimeType { a["mimeType"] = m }
+                if let i = v.ikon { a["iconLink"] = i.absoluteString }
+                if let f = v.fileId { a["fileId"] = f }
+                return a
+            }
+        }
         return body
     }
 
@@ -188,14 +207,14 @@ enum GoogleCalendarAPI {
             if let time = fields[key] as? [String: Any] { fields[key] = time.filter { !($0.value is NSNull) } }
         }
         let data = try await request(calendar.accountID, path: eventsPath(calendar),
-                                     query: [sendUpdates(send)],
+                                     query: [sendUpdates(send), URLQueryItem(name: "supportsAttachments", value: "true")],
                                      method: "POST", body: try JSONSerialization.data(withJSONObject: fields))
         return try decodeEvent(data, in: calendar)
     }
 
     static func patch(_ eventID: String, in calendar: GCalendar, fields: [String: Any], send: Bool) async throws -> CalEvent {
         let data = try await request(calendar.accountID, path: eventsPath(calendar) + "/" + encode(eventID),
-                                     query: [sendUpdates(send)],
+                                     query: [sendUpdates(send), URLQueryItem(name: "supportsAttachments", value: "true")],
                                      method: "PATCH", body: try JSONSerialization.data(withJSONObject: fields))
         return try decodeEvent(data, in: calendar)
     }
@@ -256,7 +275,14 @@ enum GoogleCalendarAPI {
                         recurringEventID: dto.recurringEventId,
                         attendees: attendees,
                         alertMinutes: varsel,
-                        videoURL: video)
+                        videoURL: video,
+                        vedlegg: dto.attachments.map { liste in
+                            liste.compactMap { a -> Vedlegg? in
+                                guard let u = a.fileUrl.flatMap(URL.init(string:)) else { return nil }
+                                return Vedlegg(tittel: a.title ?? u.lastPathComponent, url: u, mimeType: a.mimeType,
+                                               ikon: a.iconLink.flatMap(URL.init(string:)), fileId: a.fileId)
+                            }
+                        })
     }
 
     private static func parse(_ t: TimeDTO) -> Date? {

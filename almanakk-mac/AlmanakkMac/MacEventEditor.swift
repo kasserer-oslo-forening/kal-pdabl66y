@@ -82,6 +82,17 @@ struct MacEventEditor: View {
 
                 deltakere
 
+                Section("Vedlegg") {
+                    MacVedleggListe(vedlegg: draft.vedlegg ?? []) { v in
+                        draft.vedlegg = (draft.vedlegg ?? []).filter { $0 != v }
+                    }
+                    MacVedleggKnapper(konto: calendar.calendar(calendarKey).flatMap { c in calendar.googleAccounts.first { $0.id == c.accountID } },
+                                      tittel: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay,
+                                      sted: draft.location, deltakere: draft.attendees) { v in
+                        draft.vedlegg = (draft.vedlegg ?? []) + [v]
+                    }
+                }
+
                 Section("Notater") {
                     TextEditor(text: $draft.notes)
                         .font(.body)

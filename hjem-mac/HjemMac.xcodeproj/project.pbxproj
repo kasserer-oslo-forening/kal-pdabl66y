@@ -1,0 +1,193 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		18A7D1BF97804C39988E5772 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = API.swift; path = ../hjem-ios/Hjem/API.swift; sourceTree = "<group>";
+		};
+		4A52D5F3CCDF49C6BF4B8BCE = {
+			isa = PBXBuildFile; fileRef = 18A7D1BF97804C39988E5772;
+		};
+		D0B55D662D5F481191C43C86 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Models.swift; path = ../hjem-ios/Hjem/Models.swift; sourceTree = "<group>";
+		};
+		F1E03DE0DC2D4217BD0349B1 = {
+			isa = PBXBuildFile; fileRef = D0B55D662D5F481191C43C86;
+		};
+		3B7957AF1A374AC5A691453D = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Store.swift; path = ../hjem-ios/Hjem/Store.swift; sourceTree = "<group>";
+		};
+		5928FCD94E0F40F9B7837CD7 = {
+			isa = PBXBuildFile; fileRef = 3B7957AF1A374AC5A691453D;
+		};
+		C196A3AC7C0B4A7382BCC340 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Vaer.swift; path = ../hjem-ios/Hjem/Vaer.swift; sourceTree = "<group>";
+		};
+		A1595D742420452984B2FC88 = {
+			isa = PBXBuildFile; fileRef = C196A3AC7C0B4A7382BCC340;
+		};
+		E9FEA60569444E52A1000FA1 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Krasjrapport.swift; path = ../hjem-ios/Hjem/Krasjrapport.swift; sourceTree = "<group>";
+		};
+		9FF82FF94973471D81B5EC32 = {
+			isa = PBXBuildFile; fileRef = E9FEA60569444E52A1000FA1;
+		};
+		A379AB001FFA498CBAF4D148 = {
+			isa = PBXGroup; children = ( 18A7D1BF97804C39988E5772, D0B55D662D5F481191C43C86, 3B7957AF1A374AC5A691453D, C196A3AC7C0B4A7382BCC340, E9FEA60569444E52A1000FA1, ); name = Delt; sourceTree = "<group>";
+		};
+		2AF1FAF2E3944ADBB6567BFE = {
+			isa = PBXFileSystemSynchronizedRootGroup; path = HjemMac; sourceTree = "<group>";
+		};
+		5277CF019A654EC59507983D = {
+			isa = PBXGroup; children = ( 2AF1FAF2E3944ADBB6567BFE, A379AB001FFA498CBAF4D148, D873C96178644A8D9012798E, ); sourceTree = "<group>";
+		};
+		D873C96178644A8D9012798E = {
+			isa = PBXGroup; children = ( 3A442AA1CC9E471A86168340, ); name = Products; sourceTree = "<group>";
+		};
+		3A442AA1CC9E471A86168340 = {
+			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hjem.app; sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		9FFA9D3E7FAF4A8C8FFAA6CE = {
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 4A52D5F3CCDF49C6BF4B8BCE, F1E03DE0DC2D4217BD0349B1, 5928FCD94E0F40F9B7837CD7, A1595D742420452984B2FC88, 9FF82FF94973471D81B5EC32, ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		94A15CB509D94BD2A1EDD24E = {
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		74954346D88C424B8872C46C = {
+			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		ADD62F31B594472DBC8D6574 = {
+			isa = PBXNativeTarget; buildConfigurationList = 22289BEBA44B46B68A6A6149; buildPhases = ( 9FFA9D3E7FAF4A8C8FFAA6CE, 94A15CB509D94BD2A1EDD24E, 74954346D88C424B8872C46C, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( 2AF1FAF2E3944ADBB6567BFE, ); name = HjemMac; productName = Hjem; productReference = 3A442AA1CC9E471A86168340; productType = "com.apple.product-type.application";
+		};
+		71C20453D9684598B91CBF5C = {
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { ADD62F31B594472DBC8D6574 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = B961AB2B19E64485882E8BAF; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = 5277CF019A654EC59507983D; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = D873C96178644A8D9012798E; projectDirPath = ""; projectRoot = ""; targets = ( ADD62F31B594472DBC8D6574, );
+		};
+		B961AB2B19E64485882E8BAF = {
+			isa = XCConfigurationList; buildConfigurations = ( C017B1667313448083F3359E, 1234148114984F1AAF59BBDE, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		22289BEBA44B46B68A6A6149 = {
+			isa = XCConfigurationList; buildConfigurations = ( B80E2DEDB33D4FE89606AE31, BF7DB207D55848279C595568, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		C017B1667313448083F3359E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		1234148114984F1AAF59BBDE = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		B80E2DEDB33D4FE89606AE31 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "HjemMac/HjemMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Hjem;
+				INFOPLIST_KEY_NSLocationUsageDescription = "Brukes én gang for å vise været der dere bor.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Brukes én gang for å vise været der dere bor.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Hjem viser hva som skjer i dag og de neste dagene fra kalenderne dine.";
+				INFOPLIST_KEY_LSUIElement = NO;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.hjem;
+				PRODUCT_MODULE_NAME = HjemMac;
+				PRODUCT_NAME = Hjem;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		BF7DB207D55848279C595568 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "HjemMac/HjemMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Hjem;
+				INFOPLIST_KEY_NSLocationUsageDescription = "Brukes én gang for å vise været der dere bor.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Brukes én gang for å vise været der dere bor.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Hjem viser hva som skjer i dag og de neste dagene fra kalenderne dine.";
+				INFOPLIST_KEY_LSUIElement = NO;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.hjem;
+				PRODUCT_MODULE_NAME = HjemMac;
+				PRODUCT_NAME = Hjem;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+	};
+	rootObject = 71C20453D9684598B91CBF5C;
+}

@@ -154,6 +154,9 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var vert = ""
     @Published var tittel = ""
     @Published var melding: String?
+    /// Faktura-PDF-en fra e-posten, som lastes opp under «Dokumentasjon» i Fiken (Tor 2.12.2026)
+    var pdf: (data: Data, navn: String)?
+    @Published var pdfLastetOpp = false
 
     let web: WKWebView
     private var innloggetForsok: Set<String> = []
@@ -211,6 +214,42 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate {
         """
         _ = try? await web.evaluateJavaScript(js)
         if t == .aritma { ferdige.insert(.betaling) }
+    }
+
+    /// Legger faktura-PDF-en i opplastingsfeltet på siden (Dokumentasjon → Last opp), uten filvelger.
+    /// `bareHvisDokumentasjon`: brukes av den automatiske sjekken, så den bare slår til på kjøpssiden.
+    @discardableResult
+    func lastOppPDF(bareHvisDokumentasjon: Bool = false) async -> Bool {
+        guard let pdf, !(bareHvisDokumentasjon && pdfLastetOpp) else { return false }
+        let js = """
+        (function(b64, navn, krev) {
+          var inn = Array.prototype.slice.call(document.querySelectorAll('input[type=file]'));
+          if (!inn.length) return 'ingen';
+          var tekst = (document.body ? document.body.innerText : '');
+          if (krev && !/Dokumentasjon|Legg ved dokumentasjon/i.test(tekst)) return 'ikke kjøp';
+          var feltet = inn.find(function (i) { return !i.accept || /pdf|\\*/i.test(i.accept); }) || inn[0];
+          if (feltet.files && feltet.files.length) return 'har fil';
+          var bin = atob(b64), arr = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          var fil = new File([arr], navn, { type: 'application/pdf' });
+          var dt = new DataTransfer(); dt.items.add(fil);
+          feltet.files = dt.files;
+          feltet.dispatchEvent(new Event('input', { bubbles: true }));
+          feltet.dispatchEvent(new Event('change', { bubbles: true }));
+          return 'ok';
+        })(\(Self.js(pdf.data.base64EncodedString())), \(Self.js(pdf.navn)), \(bareHvisDokumentasjon ? "true" : "false"));
+        """
+        let svar = (try? await web.evaluateJavaScript(js)) as? String
+        if svar == "ok" {
+            pdfLastetOpp = true
+            melding = nil
+            return true
+        }
+        if !bareHvisDokumentasjon {
+            melding = svar == "ingen" ? "Fant ikke opplastingsfeltet på denne siden. Gå til kjøpet (Dokumentasjon) og trykk igjen."
+                : svar == "har fil" ? "Kjøpet har allerede et vedlegg." : "Fikk ikke lastet opp PDF-en."
+        }
+        return false
     }
 
     /// Setter tekst i feltet du har trykket på i Fiken (beløp, KID, kontonummer …)
@@ -375,6 +414,14 @@ struct FikenSkallView: View {
                 }
             }
             .task { await lesFakturaen() }
+            // Fiken bytter side uten å laste på nytt: se etter kjøpssiden hvert halvannet sekund og legg inn PDF-en der
+            .task(id: fase == .fiken) {
+                guard fase == .fiken else { return }
+                while !Task.isCancelled && !skall.pdfLastetOpp {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    await skall.lastOppPDF(bareHvisDokumentasjon: true)
+                }
+            }
             .onChange(of: kodeBoks.kode) { _, ny in
                 if let ny { kode = ny; kodeBoks.kode = nil; Task { await skall.fyllKode(ny, send: false) } }
             }
@@ -469,6 +516,17 @@ struct FikenSkallView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     steg("Innlogget", ferdig: skall.ferdige.contains(.innlogget))
+                    if skall.pdf != nil {
+                        // PDF-en legges inn av seg selv på kjøpssiden; knappen er for å gjøre det på nytt
+                        Button { Task { await skall.lastOppPDF() } } label: {
+                            Label(skall.pdfLastetOpp ? "PDF lastet opp" : "Last opp PDF",
+                                  systemImage: skall.pdfLastetOpp ? "checkmark.circle.fill" : "doc.badge.arrow.up")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(skall.pdfLastetOpp ? .green : Theme.accent)
+                    }
                     verdi("Beløp", felt.belopTekst)
                     if let kid = felt.kid, !kid.isEmpty { verdi("KID", kid) }
                     if !felt.kontoTekst.isEmpty { verdi("Konto", felt.kontoTekst) }
@@ -546,7 +604,10 @@ struct FikenSkallView: View {
                 ($0.filename?.lowercased().hasSuffix(".pdf") ?? false) || $0.contentType.lowercased().hasPrefix("application/pdf")
             }
             var tekst = ""
-            if let pdf, let data = pdf.decodedData(), let doc = PDFDocument(data: data) { tekst = doc.string ?? "" }
+            if let pdf, let data = pdf.decodedData() {
+                skall.pdf = (data, pdf.suggestedFilename)
+                if let doc = PDFDocument(data: data) { tekst = doc.string ?? "" }
+            }
             if tekst.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 tekst = message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? ""
             }

@@ -88,3 +88,4 @@ Nyeste øverst.
 | 2.12.2026 | Møter | 0.2: Møtelista viser datoen stort til venstre (ukedag + dag), «Nylig» øverst, kommende møter per måned, historikken under «Tidligere møter». | `git revert` på commiten |
 | 2.12.2026 | Møter | 0.2: Trykk på ikonet i sakslista gir meny for å ta stilling rett der. | `git revert` på commiten |
 | 2.12.2026 | Møter | 0.2: «Ferdig» over tastaturet i notatfeltene. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.43: Fiken-skallet laster opp faktura-PDF-en på kjøpssiden av seg selv; ny knapp «Last opp PDF» i linja øverst. | `git revert` på commiten |

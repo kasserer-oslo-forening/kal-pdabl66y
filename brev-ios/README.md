@@ -289,3 +289,4 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## 0.43
 - **Rettet**: gamle sendte e-poster (f.eks. fra 2012) dukket opp i innboks-lista med «Fetch failed: No body structure received». En ny regel ble brukt på alt Brev hadde lastet, også Sendt og søketreff; det som ikke lot seg arkivere, ble lagt i innboks-lista. Nå gjelder «Bruk også på disse nå» bare e-post i innboksen, innboks-lista tar bare e-post fra innboksen, og umulige arkiveringer tas ut av køen.
 - **Fiken-skallet**: kart-knappen heter nå «Lagre siden for Claude» og sier fra med en linje når siden er lagret. Den lagrer bare hvordan siden er bygget (feltnavn og knapper), aldri det du skriver.
+- **Fiken: PDF-en lastes opp av seg selv**. Når du står på et kjøp i Fiken (delen «Dokumentasjon»), legger Brev faktura-PDF-en fra e-posten inn i «Last opp» uten filvelger. Knappen «Last opp PDF» øverst gjør det på nytt; den blir grønn («PDF lastet opp») når det er gjort.

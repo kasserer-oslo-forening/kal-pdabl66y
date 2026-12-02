@@ -83,6 +83,7 @@ struct RootView: View {
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var tasks: TaskStore
     @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var fikenOkt = FikenOkt.shared
 
     var body: some View {
         Group {
@@ -91,6 +92,10 @@ struct RootView: View {
             } else {
                 InboxView()
             }
+        }
+        // «Betal via Fiken» vises herfra, så arket overlever at innboksen oppdateres (Tor 2.12.2026)
+        .sheet(item: $fikenOkt.item) { item in
+            FikenSkallView(item: item)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !accounts.accounts.isEmpty {

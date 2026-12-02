@@ -53,6 +53,16 @@ struct FikenInnloggingView: View {
     }
 }
 
+// MARK: - Fiken-økten
+
+/// Fiken-arket vises fra toppen av appen, ikke fra e-posten. Da lukkes det ikke når innboksen
+/// oppdateres (for eksempel når du drar ned varslingssenteret og kommer tilbake) (Tor 2.12.2026).
+@MainActor
+final class FikenOkt: ObservableObject {
+    static let shared = FikenOkt()
+    @Published var item: MailItem?
+}
+
 // MARK: - Koden fra Aritma (Snarveier → brev://kode?k=123456)
 
 @MainActor
@@ -169,7 +179,6 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     var aktiv: WKWebView { vindu ?? web }
 
     let web: WKWebView
-    private var innloggetForsok: Set<String> = []
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -236,33 +245,79 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         return nil
     }
 
-    /// Fyller inn brukernavn og passord på innloggingssider (én gang per side), og merker steg
+    /// Innloggingsforsøk per tjeneste, så et feil passord ikke gir en evig løkke
+    private var innloggingsforsok: [String: Int] = [:]
+    /// Aritma (eller Fiken) står og venter på koden fra SMS
+    @Published var venterPaKode = false
+
+    /// Fyller inn brukernavn og passord – også når de står på hver sin side, som hos Aritma
+    /// («Finn bruker» → Fortsett → passord). Kjøres etter hver lasting og hvert halvannet sekund (Tor 2.12.2026).
     private func etterLasting(_ web: WKWebView) async {
-        let side = (web.url?.absoluteString ?? "")
-        let harPassord = (try? await web.evaluateJavaScript("!!document.querySelector('input[type=password]')")) as? Bool ?? false
-        if !harPassord, tjeneste(for: vert) == .fiken { ferdige.insert(.innlogget) }
-        guard harPassord, let t = tjeneste(for: vert), let konto = FikenInnlogging.hent(t),
-              !innloggetForsok.contains(side) else { return }
-        innloggetForsok.insert(side)
-        ferdige.insert(.logger)
+        await loggInn(web)
+    }
+
+    func loggInn(_ web: WKWebView? = nil) async {
+        let web = web ?? aktiv
+        let vert = web.url?.host() ?? ""
+        let t = tjeneste(for: vert)
         let js = """
         (function(u, p) {
+          function synlig(el) { return el && el.offsetParent !== null && !el.disabled; }
           function sett(el, v) {
-            var d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-            d.set.call(el, v); el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true}));
+            el.focus();
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+            el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true}));
+            el.dataset.brevFylt = '1';
           }
-          var pw = document.querySelector('input[type=password]'); if (!pw) return 'ingen';
-          var rot = pw.form || document;
-          var u1 = rot.querySelector('input[type=email], input[autocomplete=username], input[name*=user i], input[name*=mail i], input[id*=user i], input[type=text]');
-          if (u1 && !u1.value) sett(u1, u);
-          if (!pw.value) sett(pw, p);
-          var knapp = rot.querySelector('button[type=submit], input[type=submit]') || rot.querySelector('button');
-          if (knapp) setTimeout(function() { knapp.click(); }, 300);
-          return 'ok';
-        })(\(Self.js(konto.bruker)), \(Self.js(konto.passord)));
+          var alle = Array.prototype.filter.call(document.querySelectorAll('input'), synlig);
+          var kode = alle.find(function(i) {
+            var t = (i.name || '') + (i.id || '') + (i.placeholder || '') + (i.getAttribute('aria-label') || '') + (i.autocomplete || '');
+            return /one-time-code|kode|code|otp|verif|sms/i.test(t);
+          });
+          var pw = alle.find(function(i) { return i.type === 'password'; });
+          var bruker = alle.find(function(i) {
+            if (i === kode || i.type === 'password' || /hidden|checkbox|radio|file|submit|search/.test(i.type)) return false;
+            var t = (i.name || '') + (i.id || '') + (i.placeholder || '') + (i.autocomplete || '') + (i.getAttribute('aria-label') || '');
+            var l = i.id ? document.querySelector('label[for="' + i.id + '"]') : i.closest('label');
+            t += l ? l.innerText : '';
+            return i.type === 'email' || /user|bruker|mail|login|e-post/i.test(t);
+          });
+          // Brukernavn alene fylles bare på en tydelig innloggingsside (ikke e-postfelt i et kjøpsskjema)
+          var innlogging = /logg inn|logge inn|innlogging|finn bruker|sign in|log in/i.test(document.body ? document.body.innerText : '');
+          if (!pw && (!innlogging || alle.length > 4)) bruker = null;
+          if (!pw && !bruker) return kode ? 'kode' : 'ingen';
+          var fylt = false;
+          if (bruker && !bruker.value && !bruker.dataset.brevFylt) { sett(bruker, u); fylt = true; }
+          if (pw && !pw.value && !pw.dataset.brevFylt) { sett(pw, p); fylt = true; }
+          if (!fylt) return pw ? 'har passord' : 'har bruker';
+          var felt = pw || bruker;
+          var rot = felt.form || document;
+          var knapp = rot.querySelector('button[type=submit], input[type=submit]') ||
+            Array.prototype.find.call(rot.querySelectorAll('button'), function(b) { return /fortsett|logg inn|neste|continue|sign in/i.test(b.innerText); }) ||
+            rot.querySelector('button');
+          if (knapp) setTimeout(function() { knapp.click(); }, 400);
+          return pw ? 'passord' : 'bruker';
+        })(BRUKER, PASSORD);
         """
-        _ = try? await web.evaluateJavaScript(js)
-        if t == .aritma { ferdige.insert(.betaling) }
+        // Uten lagret konto: bare se etter kodefeltet
+        let forsok = innloggingsforsok.filter { $0.key.hasPrefix(vert) }.values.reduce(0, +)
+        guard let t, let konto = FikenInnlogging.hent(t), forsok < 6 else {
+            let svar = (try? await web.evaluateJavaScript(js.replacingOccurrences(of: "BRUKER, PASSORD", with: "'', ''"))) as? String
+            venterPaKode = svar == "kode"
+            return
+        }
+        let svar = (try? await web.evaluateJavaScript(js
+            .replacingOccurrences(of: "BRUKER, PASSORD", with: "\(Self.js(konto.bruker)), \(Self.js(konto.passord))"))) as? String ?? ""
+        venterPaKode = svar == "kode"
+        if svar == "ingen", t == .fiken { ferdige.insert(.innlogget) }
+        if svar == "bruker" || svar == "passord" {
+            let nøkkel = vert + svar
+            let n = (innloggingsforsok[nøkkel] ?? 0) + 1
+            innloggingsforsok[nøkkel] = n
+            ferdige.insert(.logger)
+            if t == .aritma { ferdige.insert(.betaling) }
+            if n > 3 { melding = "Innloggingen hos \(t == .aritma ? "Aritma" : "Fiken") ser ikke ut til å gå gjennom. Sjekk brukernavn og passord." }
+        }
     }
 
     /// Legger faktura-PDF-en i opplastingsfeltet på siden (Dokumentasjon → Last opp), uten filvelger.
@@ -679,6 +734,7 @@ struct FikenSkallView: View {
                 // fakturaen, og dobbeltsjekk det Fiken viser (Tor 2.12.2026: «Fiken kan ta feil, spesielt summen»)
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1.5))
+                    await skall.loggInn()
                     await skall.velgForetak()
                     if !skall.pdfLastetOpp {
                         await skall.lastOppPDF(bareHvisDokumentasjon: true)
@@ -696,6 +752,11 @@ struct FikenSkallView: View {
                 if let ny { kode = ny; kodeBoks.kode = nil; Task { await skall.fyllKode(ny, send: false) } }
             }
             .sensoryFeedback(.success, trigger: skall.ferdige.contains(.kode))
+            // Når banken spør etter koden: fokus i kodefeltet, så tastaturet viser koden fra Meldinger
+            // (virker også med «Ikke forstyrr», der varselet ikke vises) (Tor 2.12.2026)
+            .onChange(of: skall.venterPaKode) { _, venter in
+                if venter && kode.isEmpty { kodeFokus = true }
+            }
             .sensoryFeedback(.warning, trigger: skall.avvik.count) { gammel, ny in ny > gammel }
         }
     }
@@ -823,7 +884,7 @@ struct FikenSkallView: View {
             if let melding = skall.melding {
                 Text(melding).font(.footnote).foregroundStyle(.orange).padding(.horizontal, 12).padding(.bottom, 4)
             }
-            if skall.vert.contains("aritma") || !kode.isEmpty {
+            if skall.vert.contains("aritma") || skall.venterPaKode || !kode.isEmpty {
                 kodeRad
             }
             if let vindu = skall.vindu {

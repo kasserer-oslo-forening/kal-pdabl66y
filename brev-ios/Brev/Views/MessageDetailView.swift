@@ -1267,7 +1267,6 @@ struct FikenCard: View {
     let files: [MessagePart]
     @EnvironmentObject var mail: MailStore
     @State private var sending = false
-    @State private var betaler = false
 
     private static let time: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "d. MMM 'kl.' HH:mm"; return f
@@ -1279,7 +1278,7 @@ struct FikenCard: View {
             innhold
             if Fiken.sentDate(item) != nil || !Fiken.isDismissed(item) {
                 // Ett trykk: Claude leser fakturaen, skallet åpner Fiken og logger inn (Tor 1.12.2026)
-                Button { betaler = true } label: {
+                Button { FikenOkt.shared.item = item } label: {
                     Label("Betal via Fiken", systemImage: "creditcard")
                         .frame(maxWidth: .infinity, minHeight: 30)
                 }
@@ -1287,9 +1286,6 @@ struct FikenCard: View {
                 .buttonBorderShape(.capsule)
                 .tint(.green)
             }
-        }
-        .sheet(isPresented: $betaler) {
-            FikenSkallView(item: item)
         }
     }
 

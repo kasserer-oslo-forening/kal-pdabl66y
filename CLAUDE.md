@@ -83,7 +83,7 @@ Trenger en app en innlogging for å virke fullt ut (for eksempel gjøreliste-kon
 
 ## Bygg og TestFlight
 - Hver app har en workflow som bygger og sender til TestFlight når noe i appens mappe endres på `main`. Den kan også kjøres manuelt (Actions → Run workflow).
-- **Byggemaskin:** Hver Apple-workflow starter med jobben `velg-maskin` (på `ubuntu-latest`), som bruker MacBooken (se under) hvis den er på og ledig, ellers GitHub sin `xcode-27`. Apple krever iOS 27 SDK fra april 2027, og `macos-26` har bare Xcode 26.6.
+- **Byggemaskin:** Hver Apple-workflow starter med jobben `velg-maskin` (på `ubuntu-latest`), som kjører `.github/scripts/velg-maskin.py`: bygget går dit det blir ferdig først, MacBooken (se under) eller GitHub sin `xcode-27`. Er Macen opptatt, venter jobben (opptil 25 min) så lenge «ventetid + byggetid på Macen» er kortere enn «kø + byggetid på GitHub», ut fra målte byggetider per workflow. Apple krever iOS 27 SDK fra april 2027, og `macos-26` har bare Xcode 26.6.
 - **Xcode-versjon (Tor 2.12.2026):** Xcode 27.1 eller nyere, aldri beta. Steget «Velg Xcode» velger den nyeste ikke-beta Xcode på maskinen som er 27.1 eller høyere (via `DEVELOPER_DIR`, ikke `sudo xcode-select`, så det virker på Macen), skriver valgt Xcode- og SDK-versjon i loggen, og stopper bare hvis ingen slik finnes eller iOS SDK er under 27.1.
 - Signering skjer automatisk med App Store Connect-nøkkelen. Hemmelighetene er felles: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`.
 - Byggnummeret settes fra `github.run_number`. Endre `MARKETING_VERSION` ved en ny versjon.
@@ -102,8 +102,8 @@ Trenger en app en innlogging for å virke fullt ut (for eksempel gjøreliste-kon
    - Si fra til Tor bare når en versjon er i TestFlight eller noe trenger ham, kort, med versjonsnummer.
 
 ## MacBooken som byggemaskin (fra 2.12.2026)
-- Self-hosted runner **`torsmbp`** (etiketter `self-hosted`, `macOS`, `ARM64`) på Tors M5 MacBook Pro, installert som tjeneste (starter når Tor logger inn).
-- `velg-maskin` spør GitHub-API-et med hemmeligheten `RUNNER_TOKEN` (fine-grained token, «Administration: read» på repoet) om `torsmbp` er `online` og ikke `busy`. Mangler tokenet eller feiler sjekken, brukes GitHub – bygget stopper aldri av den grunn.
+- Self-hosted runnere **`torsmbp`** og **`torsmbp-2`** (etiketter `self-hosted`, `macOS`, `ARM64`) på Tors M5 MacBook Pro (16 GB), installert som tjenester (starter når Tor logger inn). To bygg kan kjøre samtidig (Tor 2.12.2026); maskinvalget teller alle runnere som heter `torsmbp*`.
+- `velg-maskin` spør GitHub-API-et med hemmeligheten `RUNNER_TOKEN` (fine-grained token, «Administration: read» på repoet) om runnerne er `online`/`busy`, og leser køen og tidligere byggetider. Mangler tokenet eller feiler sjekken, brukes GitHub – bygget stopper aldri av den grunn.
 - **Sikkerhet (repoet er offentlig):** Workflowene starter bare på `push` og `workflow_dispatch`, aldri på `pull_request` eller `pull_request_target`. Legg aldri inn en jobb som kan kjøre fremmed kode på Macen.
 - Rydd ikke DerivedData på Macen mellom bygg; det er det som gjør den rask. Steget «Rydd arkiv og eksport» sletter arkiv og eksport etter hvert bygg.
 - Bruk aldri `sudo` i Apple-workflowene (Macen har ikke passordløs sudo).

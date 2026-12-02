@@ -26,34 +26,25 @@ concurrency:
 
 jobs:
   velg-maskin:
-    # Macen (runneren torsmbp) hvis den er på og ledig, ellers GitHub (xcode-27).
-    # Feiler sjekken eller mangler RUNNER_TOKEN, brukes GitHub – bygget stopper aldri av den grunn.
+    # Bygger der det blir ferdig først: MacBooken (torsmbp*) eller GitHub (xcode-27). Er Macen opptatt,
+    # venter jobben her så lenge det lønner seg. Feiler noe, brukes GitHub – bygget stopper aldri av den grunn.
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 30
     outputs:
       runs_on: ${{ steps.v.outputs.runs_on }}
       mac: ${{ steps.v.outputs.mac }}
     steps:
-      - name: Velg Mac eller GitHub
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Velg Mac eller GitHub (estimat og kø, .github/scripts/velg-maskin.py)
         id: v
         env:
           GH_TOKEN: ${{ secrets.RUNNER_TOKEN }}
-        run: |
-          set +e +o pipefail
-          valg='"xcode-27"'; mac=false; status=""
-          if [ -n "$GH_TOKEN" ]; then
-            svar=$(curl -fsS --max-time 15 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/runners?per_page=100")
-            status=$(printf '%s' "$svar" | jq -r '.runners[]? | select(.name=="torsmbp") | "\(.status) \(.busy)"' | head -1)
-            [ "$status" = "online false" ] && { valg='["self-hosted","macOS","ARM64"]'; mac=true; }
-          else
-            echo "::notice::Hemmeligheten RUNNER_TOKEN mangler – bygger på GitHub."
-          fi
-          echo "torsmbp: ${status:-ukjent} → mac=$mac"
-          echo "runs_on=$valg" >> "$GITHUB_OUTPUT"
-          echo "mac=$mac" >> "$GITHUB_OUTPUT"
-          if [ "$mac" = true ]; then echo "Byggemaskin: MacBooken (torsmbp)" >> "$GITHUB_STEP_SUMMARY"; else echo "Byggemaskin: GitHub (xcode-27)" >> "$GITHUB_STEP_SUMMARY"; fi
-          exit 0
+          REPO: ${{ github.repository }}
+          WORKFLOW: mote-mac.yml
+          RUN_ID: ${{ github.run_id }}
+        run: python3 .github/scripts/velg-maskin.py
 
   testflight:
     needs: velg-maskin

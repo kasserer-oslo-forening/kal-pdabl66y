@@ -13,7 +13,7 @@ enum MacListe: Hashable {
     /// Listene med fast plass (⌘1–⌘7).
     static let faste: [MacListe] = [.idag, .gjoremal, .husarbeid, .senereIDag, .imorgen, .senere, .gjort]
 
-    var title: String {
+    @MainActor var title: String {
         switch self {
         case .idag: return "I dag"
         case .gjoremal: return "Gjøremål"

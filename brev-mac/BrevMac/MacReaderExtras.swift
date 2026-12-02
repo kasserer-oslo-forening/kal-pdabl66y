@@ -372,7 +372,7 @@ struct MacTaskSheet: View {
             await tasks.loadSetupIfNeeded()
             draft.title = item.subject
             let body = message?.textBody ?? ""
-            if let forslag = await TaskStore.draft(subject: item.subject, body: body, sender: item.senderName,
+            if let forslag = await TaskDrafter.draft(subject: item.subject, body: body, sender: item.senderName,
                                                    received: item.date, projects: tasks.projects) {
                 draft = forslag
                 if let d = forslag.due { hasDue = true; due = d }

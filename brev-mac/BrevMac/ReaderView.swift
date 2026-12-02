@@ -38,10 +38,26 @@ struct ReaderView: View {
     @EnvironmentObject var settings: SettingsStore
 
     /// Alle e-postene i samtalen denne e-posten hører til (bare denne hvis den står alene)
+    /// Med e-poster fra Sendt, så svarene dine (også fra Spark eller Gmail) står i samtalen (Tor 2.12.2026).
+    /// Nyeste først.
     private var samtale: [MailItem] {
         let alle = MailStore.collapseThreads(mail.visibleItems).members
-        if let funnet = alle.values.first(where: { $0.contains { $0.id == item.id } }) { return funnet }
-        return [item]
+        var liste = alle.values.first(where: { $0.contains { $0.id == item.id } }) ?? [item]
+        var sett = Set(liste.map { $0.info.messageId?.description ?? $0.id })
+        for t in mail.thread(for: item) where sett.insert(t.info.messageId?.description ?? t.id).inserted {
+            liste.append(t)
+        }
+        return liste.sorted { $0.date > $1.date }
+    }
+
+    private static func erMin(_ i: MailItem) -> Bool {
+        MailItem.egneAdresser.contains(i.senderAddress.lowercased())
+    }
+
+    /// Det nyeste i samtalen, når det er nyere enn e-posten du ser på (f.eks. svaret ditt)
+    private var nyereISamtalen: MailItem? {
+        guard let nyeste = samtale.first, nyeste.id != item.id, nyeste.date > item.date else { return nil }
+        return nyeste
     }
 
     var body: some View {
@@ -123,6 +139,8 @@ struct ReaderView: View {
         }
         .sheet(isPresented: $lagerGjøremål) { MacTaskSheet(item: item, message: message) }
         .task {
+            // Sendt hentes (på nytt hvis gammel), så svarene dine står i samtalen
+            Task { await mail.preloadSentIfNeeded() }
             do {
                 let loaded = try await mail.message(for: item)
                 message = loaded
@@ -138,6 +156,28 @@ struct ReaderView: View {
             Text(item.subject)
                 .font(.title2.weight(.semibold))
                 .textSelection(.enabled)
+            // Øverst og godt synlig: har du (eller noen andre) svart etter denne? (Tor 2.12.2026)
+            if let nyere = nyereISamtalen {
+                Button { state.selection = [nyere.id] } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: Self.erMin(nyere) ? "arrowshape.turn.up.left.circle.fill" : "envelope.badge.fill")
+                            .font(.title2)
+                            .foregroundStyle(Self.erMin(nyere) ? Color.green : Theme.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Self.erMin(nyere) ? "Du svarte \(DateText.list(nyere.date))" : "Nyere svar fra \(nyere.senderName) \(DateText.list(nyere.date))")
+                                .font(.callout.weight(.semibold))
+                            Text(nyere.preview ?? nyere.subject).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Spacer()
+                        Text("Vis").font(.callout.weight(.medium)).foregroundStyle(Theme.accent)
+                    }
+                    .padding(10)
+                    .background((Self.erMin(nyere) ? Color.green : Theme.accent).opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
             HStack(alignment: .top, spacing: 10) {
                 Avatar(name: item.senderName, key: item.senderAddress.isEmpty ? item.senderName : item.senderAddress, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
@@ -193,9 +233,9 @@ struct ReaderView: View {
                                 state.selection = [del.id]
                             } label: {
                                 HStack {
-                                    Image(systemName: del.id == item.id ? "envelope.open.fill" : "envelope")
-                                        .foregroundStyle(del.id == item.id ? Theme.accent : .secondary)
-                                    Text(del.senderName).fontWeight(del.id == item.id ? .semibold : .regular)
+                                    Image(systemName: Self.erMin(del) ? "paperplane.fill" : del.id == item.id ? "envelope.open.fill" : "envelope")
+                                        .foregroundStyle(Self.erMin(del) ? Color.green : del.id == item.id ? Theme.accent : .secondary)
+                                    Text(Self.erMin(del) ? "Du" : del.senderName).fontWeight(del.id == item.id || Self.erMin(del) ? .semibold : .regular)
                                     Text(del.preview ?? "").foregroundStyle(.secondary).lineLimit(1)
                                     Spacer()
                                     if svevendeDel != del.id {

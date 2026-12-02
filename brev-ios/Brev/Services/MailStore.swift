@@ -563,15 +563,23 @@ final class MailStore: ObservableObject {
     }
 
     /// Henter Sendt i bakgrunnen (uten lastevisning), så egne svar kommer med i samtalen
+    /// Hentes på nytt når den er over halvannet minutt gammel, så svar du har sendt fra andre
+    /// programmer (Spark, Gmail) også kommer med i samtalen (Tor 2.12.2026)
     func preloadSentIfNeeded() async {
-        guard folderItems[.sent] == nil else { return }
-        folderItems[.sent] = []
+        if folderItems[.sent] != nil, Date().timeIntervalSince(sendtHentet) < 90 { return }
+        guard !henterSendt else { return }
+        henterSendt = true
+        defer { henterSendt = false }
+        if folderItems[.sent] == nil { folderItems[.sent] = [] }
         var fetched: [MailItem] = []
         for account in accounts.active {
             if let svc = service(account.id), let mails = try? await svc.fetchFolder(.sent, limit: 60) { fetched += mails }
         }
+        sendtHentet = Date()
         folderItems[.sent] = fetched.sorted { $0.date > $1.date }
     }
+    private var sendtHentet = Date.distantPast
+    private var henterSendt = false
 
     /// Lista med én rad per samtale (Tor 2.12.2026): nyeste e-post vises, med alle i samtalen bak.
     /// Samme regler som `thread(for:)`: Message-ID/References/In-Reply-To, eller samme emne når én av dem er et svar.

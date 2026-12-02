@@ -126,6 +126,8 @@ class HjemModell : ViewModel() {
 
     fun settHvem(v: String) { hvem = v; Api.prefs.edit().putString("hvem", v).apply() }
     fun settVisning(v: String) { visning = v; Api.prefs.edit().putString("visning", v).apply() }
+    var varsler by mutableStateOf(Varsler.pa)
+    fun settVarsler(ctx: android.content.Context, på: Boolean) { varsler = på; Varsler.sett(ctx, på) }
 
     suspend fun last() {
         if (!innlogget) return

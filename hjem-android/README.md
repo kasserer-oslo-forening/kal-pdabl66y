@@ -16,3 +16,7 @@ Samme data og strekformat for tegninger som iPhone-appen og nettsiden.
 - Siste lister, beskjeder og posisjon ligger på enheten. Endringer uten nett legges i en kø som sendes når nettet er tilbake.
 - Kortet «Uten nett» øverst viser hvor gamle dataene er og hvor mange endringer som venter.
 - `allowBackup` er slått av, så innloggingen ikke følger med i Androids sikkerhetskopi.
+
+## Varsler (0.3, 2.12.2026)
+- Android har ikke push fra serveren. Appen sjekker i stedet hvert 15. minutt i bakgrunnen (WorkManager) og varsler om nye beskjeder til deg og ting andre har lagt på listene siden sist.
+- Slås av og på i Innstillinger. Veggskjerm og e-ink varsler ikke. Android 13+ spør om lov til varsler første gang.

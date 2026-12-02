@@ -1,5 +1,11 @@
 package no.sparhell.hjem
 
+import androidx.compose.ui.platform.LocalContext
+
+import androidx.compose.material3.Switch
+
+import androidx.compose.foundation.selection.toggleable
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -458,6 +464,7 @@ fun TegneArk(m: HjemModell, lukk: () -> Unit) {
 
 @Composable
 fun InnstillingerDialog(m: HjemModell, lukk: () -> Unit) {
+    val ctx = LocalContext.current
     AlertDialog(
         onDismissRequest = lukk,
         confirmButton = { TextButton(onClick = lukk) { Text("Ferdig") } },
@@ -470,7 +477,20 @@ fun InnstillingerDialog(m: HjemModell, lukk: () -> Unit) {
                 Spacer(Modifier.heightIn(min = 12.dp))
                 Text("Visning", style = MaterialTheme.typography.titleSmall)
                 listOf("auto" to "Vanlig", "vegg" to "Veggskjerm", "eink" to "E-ink-skjerm").forEach { (k, n) ->
-                    ValgRad(n, m.visning == k) { m.settVisning(k) }
+                    ValgRad(n, m.visning == k) { m.settVisning(k); Varsler.planlegg(ctx) }
+                }
+                Spacer(Modifier.heightIn(min = 12.dp))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(value = m.varsler, onValueChange = { m.settVarsler(ctx, it) }, role = Role.Switch),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Varsel om nye beskjeder og ting på listene")
+                        Text("Sjekkes omtrent hvert 15. minutt", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = m.varsler, onCheckedChange = null)
                 }
                 Spacer(Modifier.heightIn(min = 12.dp))
                 Text("Innlogget som ${Api.epost ?: ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

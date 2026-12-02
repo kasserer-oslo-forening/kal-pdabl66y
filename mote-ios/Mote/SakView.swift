@@ -88,7 +88,7 @@ struct SakView: View {
         }
         .navigationTitle(sak.map { $0.nr.map { "Sak \($0)" } ?? "Sak" } ?? "Sak")
         .navigationSubtitle(sak?.tittel ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .innebygdTittel()
         .scrollDismissesKeyboard(.interactively)
         .task {
             if sak == nil, let m = store.saker.first(where: { $0.value.contains { $0.id == sakId } })?.key { await store.lastMote(m) }
@@ -96,11 +96,13 @@ struct SakView: View {
             if let s = sak, !s.lest { store.oppdaterSak(s, ["lest": true]) }
         }
         .toolbar {
+            #if os(iOS)
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Ferdig") { skriver = false }.bold()
             }
-            ToolbarItemGroup(placement: .bottomBar) {
+            #endif
+            ToolbarItemGroup(placement: .nede) {
                 Button("Spør om saken", systemImage: "sparkles") { kiStart = nil; ki = true }
             }
         }

@@ -1,0 +1,156 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		1AB0A5BA876056A5D04012DF = {
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { C2BEB87CEAE015084932F4E0 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 129541018955E99CE9EC687C; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = 90555A15B781E1F2F8142A93; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = 594FA4FA05EA4573C76191E3; projectDirPath = ""; projectRoot = ""; targets = ( C2BEB87CEAE015084932F4E0, );
+		};
+		129541018955E99CE9EC687C = {
+			isa = XCConfigurationList; buildConfigurations = ( B3C06E163A5E2CD4C81FB423, D699613A49A5150E0AC501D7, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		9D746D8FEDFB116B0943C8C5 = {
+			isa = XCConfigurationList; buildConfigurations = ( AACCDC73E4EA0C66EFED410F, 46CF8012B54F9255164B9EAF, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		B3C06E163A5E2CD4C81FB423 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D699613A49A5150E0AC501D7 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		AACCDC73E4EA0C66EFED410F = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "MoteMac/MoteMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MoteMacInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Møter";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.mote;
+				PRODUCT_NAME = Mote;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		46CF8012B54F9255164B9EAF = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "MoteMac/MoteMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MoteMacInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Møter";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.mote;
+				PRODUCT_NAME = Mote;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		C2BEB87CEAE015084932F4E0 = {
+			isa = PBXNativeTarget; buildConfigurationList = 9D746D8FEDFB116B0943C8C5; buildPhases = ( 07F0B7AB8F5DA3DC0EECA023, B428536F59BB55399DA3C34F, 8B690EAAA7786CDDF0B804D3, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( E6EDA450CD90996B14742F0E, 7BE64E317FAAC0183BA84D4C, ); name = MoteMac; productName = Mote; productReference = 72266B3EFA7B850622D4AC21; productType = "com.apple.product-type.application";
+		};
+		72266B3EFA7B850622D4AC21 = {
+			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mote.app; sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		594FA4FA05EA4573C76191E3 = {
+			isa = PBXGroup; children = ( 72266B3EFA7B850622D4AC21, ); name = Products; sourceTree = "<group>";
+		};
+		90555A15B781E1F2F8142A93 = {
+			isa = PBXGroup; children = ( E6EDA450CD90996B14742F0E, 7BE64E317FAAC0183BA84D4C, 594FA4FA05EA4573C76191E3, ); sourceTree = "<group>";
+		};
+		E6EDA450CD90996B14742F0E = {
+			isa = PBXFileSystemSynchronizedRootGroup; path = MoteMac; sourceTree = "<group>";
+		};
+		E209215E1699B8EDC707A8DF = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = ( Assets.xcassets, MoteApp.swift, ); target = C2BEB87CEAE015084932F4E0;
+		};
+		7BE64E317FAAC0183BA84D4C = {
+			isa = PBXFileSystemSynchronizedRootGroup; exceptions = ( E209215E1699B8EDC707A8DF, ); name = Felles; path = "../mote-ios/Mote"; sourceTree = "<group>";
+		};
+		07F0B7AB8F5DA3DC0EECA023 = {
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		B428536F59BB55399DA3C34F = {
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		8B690EAAA7786CDDF0B804D3 = {
+			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+	};
+	rootObject = 1AB0A5BA876056A5D04012DF;
+}

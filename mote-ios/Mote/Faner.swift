@@ -67,7 +67,7 @@ struct TaStillingView: View {
             .navigationTitle("Ta stilling")
             .navigationDestination(for: String.self) { SakView(sakId: $0) }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .oppe) {
                     Toggle(isOn: $bareUten) { Label("Bare uten standpunkt", systemImage: "line.3.horizontal.decrease") }
                         .toggleStyle(.button)
                 }

@@ -31,3 +31,7 @@ Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobi
 - **Sakslista etter møtet:** grønn hake = vedtatt, og under tittelen en kort oppsummering av hva som skjedde (fra referatet/protokollen). I saken: «Vedtak» med grønn hake og «Fra referatet».
 - **Lasting:** «Henter sakslista …» mens den lastes, i stedet for «Ingen saksliste ennå».
 - **Dokumenter** som ikke kan hentes, åpner e-posten i stedet, ellers kommer en melding.
+
+## Mac-appen (2.12.2026, Tor)
+- `mote-mac` bruker de samme skjermene som iPhone-appen. Endrer du iPhone-appen, endres Mac-appen også.
+- Bruk `.oppe` / `.nede` fra `Plattform.swift` for verktøylinja (gir `.topBarTrailing` / `.bottomBar` på iPhone).

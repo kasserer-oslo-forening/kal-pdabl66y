@@ -129,11 +129,13 @@ struct MoteView: View {
             notater = mote?.mine_notater ?? ""
         }
         .toolbar {
+            #if os(iOS)
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Ferdig") { skriver = false }.bold()
             }
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            #endif
+            ToolbarItemGroup(placement: .oppe) {
                 Menu("Mer", systemImage: "ellipsis.circle") {
                     Button(oppsummerer ? "Oppsummerer …" : "Lag sammendrag på nytt", systemImage: "text.badge.star") {
                         Task { oppsummerer = true; await store.oppsummer(moteId); oppsummerer = false }
@@ -148,7 +150,7 @@ struct MoteView: View {
                     }
                 }
             }
-            ToolbarItemGroup(placement: .bottomBar) {
+            ToolbarItemGroup(placement: .nede) {
                 Button("Spør Claude", systemImage: "sparkles") { kiStart = nil; visKI = true }
                 Button("Legg til dokument", systemImage: "doc.badge.plus") { velgFil = true }
             }
@@ -172,6 +174,18 @@ struct MoteView: View {
             }
         }
         .sensoryFeedback(.selection, trigger: saker.map(\.mitt_standpunkt))
+        // Dra filer inn i møtet (Mac og iPad), som «Legg til dokument».
+        .dropDestination(for: URL.self) { urler, _ in
+            let filer = urler.filter(\.isFileURL)
+            guard !filer.isEmpty else { return false }
+            Task {
+                lasterOpp = true
+                defer { lasterOpp = false }
+                for f in filer { try? await store.lastOpp(fil: f, moteId: moteId) }
+                await store.lastMote(moteId)
+            }
+            return true
+        }
     }
 
     @State private var lagreOppgave: Task<Void, Never>?

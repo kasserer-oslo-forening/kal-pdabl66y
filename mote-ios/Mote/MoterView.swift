@@ -56,7 +56,7 @@ struct MoterView: View {
             .navigationSubtitle(filterNavn)
             .refreshable { await store.lastMoter() }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .oppe) {
                     Menu("Vis", systemImage: "line.3.horizontal.decrease.circle") {
                         Picker("Møter", selection: $visning.animation()) {
                             Label("Kommende", systemImage: "calendar").tag(Visning.kommende)
@@ -77,12 +77,13 @@ struct MoterView: View {
                         }
                     }
                 }
-                ToolbarItem(placement: .bottomBar) {
+                ToolbarItem(placement: .nede) {
                     Button("Nytt møte", systemImage: "plus") { nyttMote = true }
                         .buttonStyle(.borderedProminent)
                 }
             }
             .sheet(isPresented: $nyttMote) { NyttMoteArk { valgt = $0 } }
+            .onReceive(NotificationCenter.default.publisher(for: .nyttMote)) { _ in nyttMote = true }
         } detail: {
             if let valgt, store.mote(valgt) != nil {
                 NavigationStack { MoteView(moteId: valgt) }.id(valgt)
@@ -196,7 +197,7 @@ struct NyttMoteArk: View {
                 TextField("Sted", text: $sted)
             }
             .navigationTitle("Nytt møte")
-            .navigationBarTitleDisplayMode(.inline)
+            .innebygdTittel()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { lukk() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -211,6 +212,7 @@ struct NyttMoteArk: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .macArk()
     }
 }
 

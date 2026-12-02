@@ -19,9 +19,7 @@ struct LoginView: View {
                 }
                 Section {
                     TextField("E-post", text: $epost)
-                        .textContentType(.emailAddress)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
+                        .epostFelt()
                         .autocorrectionDisabled()
                     SecureField("Passord", text: $passord)
                         .textContentType(.password)
@@ -238,7 +236,7 @@ struct KIArk: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(tittel)
-            .navigationBarTitleDisplayMode(.inline)
+            .innebygdTittel()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Lukk", systemImage: "xmark") { lukk() }
@@ -251,6 +249,7 @@ struct KIArk: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .macArk()
     }
 
     private func send(_ q: String) async {
@@ -296,7 +295,7 @@ struct ImportArk: View {
                 if let feil { Section { Text(feil).foregroundStyle(.red) } }
             }
             .navigationTitle("Legg til sakspapir")
-            .navigationBarTitleDisplayMode(.inline)
+            .innebygdTittel()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { lukk() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -317,5 +316,6 @@ struct ImportArk: View {
             }
             .task { if store.moter.isEmpty { await store.lastMoter() } }
         }
+        .macArk()
     }
 }

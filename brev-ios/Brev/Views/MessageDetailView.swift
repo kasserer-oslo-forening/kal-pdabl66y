@@ -311,6 +311,18 @@ struct MessageDetailView: View {
                         }
                     }
                     Section {
+                        // Skriv ut, eller lagre som PDF fra utskriftsvinduet (Del → Arkiver i Filer) (Tor 2.12.2026)
+                        Button {
+                            let c = UIPrintInteractionController.shared
+                            let info = UIPrintInfo.printInfo()
+                            info.jobName = item.subject
+                            info.outputType = .general
+                            c.printInfo = info
+                            c.printFormatter = UIMarkupTextPrintFormatter(markupText: Utskrift.html(item, message))
+                            c.present(animated: true)
+                        } label: { Label("Skriv ut / lagre som PDF", systemImage: "printer") }
+                    }
+                    Section {
                         Button { moving = item } label: { Label("Flytt til mappe", systemImage: "folder") }
                         Button(role: .destructive) {
                             act(on: item, leaving: .trash) { await mail.trash(item) }

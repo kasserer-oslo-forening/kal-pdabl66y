@@ -324,3 +324,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **«Fetch failed: No body structure received» rettet**: får ikke Brev hentet en e-post på UID-en den har (flyttet, arkivert, gammel søkeindeks), letes den opp på Message-ID i mappen, innboksen, arkivet og Sendt. Gjelder både iPhone og Mac.
 - Avmeldingen (`Unsubscriber`) ligger nå i `Services/` og brukes av begge appene.
 - **Smarte filtre deles med Macen** via `brev_push_oppsett.filtre` (RPC `brev_push_filtre`), sammen med reglene.
+
+## 0.50 (Mac 0.11)
+- **Påminn meg hvis ingen svarer**: i klokke-menyen ved Send velger du «Om 1 dag / 3 dager / 1 uke» før du sender. Har ingen svart innen da (ingen e-post som viser til den du sendte), får du et varsel, og øverst i innboksen står «Ingen svar fra …» med «Følg opp» (nytt svar i samme samtale). Sveip: Ferdig eller utsett. Kommer det svar, forsvinner påminnelsen av seg selv. (`Services/Oppfolging.swift`)
+- **Send og arkiver**: i samme meny når du svarer – svaret sendes og samtalen arkiveres (Mac: ⌥⌘↩).
+- **Formatering**: knappen «Formatering» (Aa) slår på fet, kursiv, understreket og punktliste (linje over tastaturet; Mac: ⌘B/⌘I/⌘U og knapper over teksten). Standard er ren tekst. Med formatering sendes e-posten både som ren tekst og HTML (`Services/RikTekst.swift`).
+- **Skriv ut / lagre som PDF**: i «…»-menyen i e-posten (iPhone: utskriftsvinduet, Del → Arkiver i Filer). Mac: skriver-knappen eller ⌘P, og «Lagre som PDF …».

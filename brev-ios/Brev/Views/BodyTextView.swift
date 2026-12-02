@@ -10,6 +10,10 @@ struct BodyTextView: UIViewRepresentable {
     var cursorAtStart: Bool
     /// Ruller du i teksten (fingeren drar), kalles denne – toppen foldes da sammen
     var onUserScroll: () -> Void = {}
+    /// Formatert tekst: fet, kursiv, understreket (av som standard, Tor 2.12.2026)
+    var rich = false
+    /// HTML-utgaven av teksten når formatering er på
+    var onRichHTML: (String) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -28,11 +32,22 @@ struct BodyTextView: UIViewRepresentable {
         view.autocapitalizationType = .sentences
         view.dataDetectorTypes = []
         view.text = text
+        context.coordinator.textView = view
+        apply(rich: rich, to: view, context.coordinator)
         return view
+    }
+
+    private func apply(rich: Bool, to view: UITextView, _ c: Coordinator) {
+        guard view.allowsEditingTextAttributes != rich || (rich && view.inputAccessoryView == nil) else { return }
+        view.allowsEditingTextAttributes = rich
+        view.inputAccessoryView = rich ? c.formatBar() : nil
+        if view.isFirstResponder { view.reloadInputViews() }
+        if rich { c.changed(view) }
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
+        apply(rich: rich, to: view, context.coordinator)
         if view.text != text {
             let selected = view.selectedRange
             view.text = text
@@ -56,9 +71,42 @@ struct BodyTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: BodyTextView
         var placedCursor = false
+        weak var textView: UITextView?
         init(_ parent: BodyTextView) { self.parent = parent }
 
-        func textViewDidChange(_ textView: UITextView) { parent.text = textView.text }
+        func textViewDidChange(_ textView: UITextView) { changed(textView) }
+
+        func changed(_ textView: UITextView) {
+            parent.text = textView.text
+            if parent.rich { parent.onRichHTML(RikTekst.html(textView.attributedText)) }
+        }
+
+        /// Linja over tastaturet når formatering er på: fet, kursiv, understreket og punktliste
+        func formatBar() -> UIToolbar {
+            let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+            func knapp(_ symbol: String, _ navn: String, _ gjør: @escaping (UITextView) -> Void) -> UIBarButtonItem {
+                let item = UIBarButtonItem(image: UIImage(systemName: symbol), primaryAction: UIAction { [weak self] _ in
+                    guard let self, let tv = self.textView else { return }
+                    gjør(tv)
+                    self.changed(tv)
+                })
+                item.accessibilityLabel = navn
+                return item
+            }
+            bar.items = [
+                knapp("bold", "Fet") { $0.toggleBoldface(nil) },
+                knapp("italic", "Kursiv") { $0.toggleItalics(nil) },
+                knapp("underline", "Understreket") { $0.toggleUnderline(nil) },
+                knapp("list.bullet", "Punktliste") { tv in
+                    let ns = tv.text as NSString
+                    let start = ns.lineRange(for: NSRange(location: tv.selectedRange.location, length: 0)).location
+                    tv.textStorage.insert(NSAttributedString(string: "• ", attributes: tv.typingAttributes), at: start)
+                    tv.selectedRange = NSRange(location: tv.selectedRange.location + 2, length: 0)
+                },
+                .flexibleSpace(),
+            ]
+            return bar
+        }
         func textViewDidBeginEditing(_ textView: UITextView) {
             if !parent.isFocused { parent.isFocused = true }
             if parent.cursorAtStart && !placedCursor {

@@ -34,6 +34,14 @@ struct ComposeContext: Identifiable {
     /// Svar: e-posten det svares på, og gjøremålet som hukes av når svaret er sendt (Tor 1.12.2026)
     var replyItem: MailItem?
     var completeTaskID: String?
+    /// «Påminn meg hvis ingen svarer» innen dette tidspunktet (Tor 2.12.2026)
+    var followUp: Date?
+    /// «Send og arkiver»: samtalen det svares på, arkiveres når svaret er sendt
+    var archiveAfterSend = false
+    /// Formatert tekst (fet, kursiv …). Av som standard: ren tekst (Tor 2.12.2026)
+    var richText = false
+    /// HTML-utgaven av teksten når formatering er på
+    var richHTML: String?
 
     /// Åpner en lagret kladd for videre redigering
     static func fromDraft(_ item: MailItem, _ message: Message?) -> ComposeContext {

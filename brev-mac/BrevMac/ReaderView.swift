@@ -85,6 +85,14 @@ struct ReaderView: View {
                     Label(item.isFlagged ? "Løsne" : "Fest", systemImage: item.isFlagged ? "pin.slash" : "pin")
                 }
                 .help(item.isFlagged ? "Løsne" : "Fest")
+                Menu {
+                    Button("Skriv ut …") { Task { await MacUtskrift.skrivUt(item, message) } }
+                        .keyboardShortcut("p")
+                    Button("Lagre som PDF …") { Task { await MacUtskrift.lagrePDF(item, message) } }
+                } label: {
+                    Label("Skriv ut", systemImage: "printer")
+                }
+                .help("Skriv ut eller lagre som PDF (⌘P)")
                 Button { state.ruleBuilderItem = item } label: {
                     Label("Lag regel", systemImage: "wand.and.stars")
                 }

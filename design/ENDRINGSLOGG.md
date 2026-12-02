@@ -104,3 +104,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev Mac | 0.9: Regler (innstillinger + høyreklikk), Send til Fiken, samtaler som én rad, sveip som handler med en gang, adresseforslag i Til/Kopi. | `git revert` på commiten |
 | 2.12.2026 | Brev Mac | 0.9: invitasjoner, kalenderforslag, vedlegg, avmelding, gjøremål, navnekilde, Bcc, Send senere, vedleggsvarsel og Utboks – som på iPhone. | `git revert` på commiten |
 | 2.12.2026 | Brev Mac | 0.10: Lag regel med Claudes forslag, smarte filtre i sidemenyen og innstillinger, månedskalender (⌥⌘K). | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.50 / Mac 0.11: Påminn meg hvis ingen svarer (klokke-menyen + rader øverst i innboksen), Send og arkiver, Formatering (av som standard), Skriv ut / PDF. | `git revert` på commiten |

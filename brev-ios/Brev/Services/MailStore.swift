@@ -768,6 +768,18 @@ final class MailStore: ObservableObject {
             entry.draftFolder = ref.folder
         }
         entry.completesTaskID = context.completeTaskID
+        // Påminn meg hvis ingen svarer (Tor 2.12.2026)
+        if let due = context.followUp, let mid = entry.messageID {
+            let first = entry.recipients.first
+            OppfolgingStore.shared.add(Oppfolging(messageID: mid, accountID: accountID, subject: entry.subject,
+                                                  to: first.map { NameBook.display($0) } ?? "mottakeren",
+                                                  toAddress: first?.address ?? "", due: due))
+        }
+        // Send og arkiver: samtalen du svarte på, går ut av innboksen (Tor 2.12.2026)
+        if context.archiveAfterSend, let original = context.replyItem {
+            let samtale = Self.collapseThreads(items).members.values.first { $0.contains { $0.id == original.id } } ?? [original]
+            Task { for i in samtale where i.folder == "INBOX" { await archive(i) } }
+        }
         // Send senere: ligger i Utboks til tidspunktet, uten angreboble
         if let sendAt, sendAt > Date() {
             entry.sendAfter = sendAt
@@ -1328,6 +1340,8 @@ final class MailStore: ObservableObject {
         items = (fetched.map { var i = $0; i.preview = previews[i.id]; return i } + kept.filter { $0.folder == "INBOX" })
             .filter { !queued.contains($0.id) && !kopier.contains($0.info.messageId?.description ?? "") }
             .sorted { $0.date > $1.date }
+        // Har noen svart på det du ba om påminnelse for? Da tas påminnelsen bort (Tor 2.12.2026)
+        OppfolgingStore.shared.check(against: fetched)
 
         // Husk høyeste UID per konto, så bakgrunnssjekken bare varsler om e-post som kom etterpå
         for (id, list) in Dictionary(grouping: fetched, by: \.accountID) {

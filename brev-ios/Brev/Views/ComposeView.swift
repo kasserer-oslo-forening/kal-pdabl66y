@@ -140,7 +140,8 @@ struct ComposeView: View {
                     if !context.attachments.isEmpty { attachmentStrip }
                     // Svar og videresending: markøren øverst, over sitatet (Tor 1.12.2026)
                     BodyTextView(text: $context.body, isFocused: $bodyFocused,
-                                 cursorAtStart: context.draft == nil && !context.body.isEmpty) {
+                                 cursorAtStart: context.draft == nil && !context.body.isEmpty,
+                                 rich: context.richText, onRichHTML: { context.richHTML = $0 }) {
                         // Ruller du i teksten, foldes toppen sammen igjen
                         let open = headerOpen || !(bodyFocused || scrolledAway)
                         if open {
@@ -237,8 +238,29 @@ struct ComposeView: View {
                                 Label("Velg tidspunkt …", systemImage: "calendar.badge.clock")
                             }
                         }
+                        // Påminnelse hvis ingen svarer (Tor 2.12.2026). Velges før du sender.
+                        Section("Påminn meg hvis ingen svarer") {
+                            ForEach(OppfolgingStore.choices(), id: \.date) { valg in
+                                Button {
+                                    context.followUp = valg.date
+                                } label: {
+                                    Label(valg.title, systemImage: Self.sameDay(context.followUp, valg.date) ? "checkmark" : "bell")
+                                }
+                            }
+                            if context.followUp != nil {
+                                Button { context.followUp = nil } label: { Label("Ingen påminnelse", systemImage: "bell.slash") }
+                            }
+                        }
+                        if context.replyItem != nil {
+                            Section {
+                                Button {
+                                    context.archiveAfterSend = true
+                                    send()
+                                } label: { Label("Send og arkiver", systemImage: "archivebox") }
+                            }
+                        }
                     } label: {
-                        Label("Send senere", systemImage: "clock")
+                        Label("Send senere", systemImage: context.followUp != nil ? "bell.badge" : "clock")
                     }
                     .disabled(!canSend)
                 }
@@ -250,6 +272,15 @@ struct ComposeView: View {
                     } label: {
                         Label("Legg ved", systemImage: "paperclip")
                     }
+                    // Formatering (fet, kursiv …) – av som standard, ren tekst (Tor 2.12.2026)
+                    Button {
+                        context.richText.toggle()
+                        if !context.richText { context.richHTML = nil }
+                    } label: {
+                        Label(context.richText ? "Ren tekst" : "Formatering",
+                              systemImage: context.richText ? "textformat.alt" : "textformat")
+                    }
+                    .accessibilityHint(context.richText ? "Slår av formatering" : "Fet, kursiv og understreket")
                     Button { minimize() } label: {
                         Label("Minimer", systemImage: "arrow.down.right.and.arrow.up.left")
                     }
@@ -489,6 +520,7 @@ struct ComposeView: View {
             bccRecipients: Self.addresses(context.bcc).map { EmailAddress(address: $0) },
             subject: context.subject,
             textBody: context.body,
+            htmlBody: context.richText ? context.richHTML : nil,
             attachments: context.attachments.isEmpty ? nil : context.attachments
         )
         var headers: [String: String] = [:]
@@ -563,6 +595,11 @@ struct ComposeView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+    }
+
+    static func sameDay(_ a: Date?, _ b: Date) -> Bool {
+        guard let a else { return false }
+        return Calendar.current.isDate(a, inSameDayAs: b)
     }
 
     static func addresses(_ text: String) -> [String] {

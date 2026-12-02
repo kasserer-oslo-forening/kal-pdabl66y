@@ -42,7 +42,11 @@ struct BrevMacApp: App {
                 }
         }
         .defaultSize(width: 1280, height: 800)
-        .commands { BrevCommands(mail: mail, state: state, settings: settings) }
+        .commands {
+            BrevCommands(mail: mail, state: state, settings: settings)
+            // Format-menyen (⌘B, ⌘I, ⌘U) for formatert tekst i skrivevinduet
+            TextFormattingCommands()
+        }
 
         // Månedskalenderen, som på iPhone (Tor 2.12.2026)
         Window("Kalender", id: "kalender") {

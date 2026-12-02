@@ -16,6 +16,7 @@ struct MessageListView: View {
     @State private var sveip: CGFloat = 0
     @State private var sveipId: String?
     @State private var monitor: Any?
+    @ObservedObject private var oppfolging = OppfolgingStore.shared
     private let sveipGrense: CGFloat = 90
 
     private var isSearchActive: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -53,6 +54,35 @@ struct MessageListView: View {
                 HStack(spacing: 6) {
                     if mail.isSearching { ProgressView().controlSize(.small) }
                     Text(searchStatus).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            // Påminn meg hvis ingen svarer: det som har gått ut uten svar (Tor 2.12.2026)
+            if !isSearchActive, mail.scope == .all, !oppfolging.due.isEmpty {
+                Section("Venter på svar") {
+                    ForEach(oppfolging.due) { o in
+                        HStack(spacing: 10) {
+                            Image(systemName: "bell.badge").foregroundStyle(.orange)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Ingen svar fra \(o.to)").fontWeight(.medium).lineLimit(1)
+                                Text(o.subject.isEmpty ? "(uten emne)" : o.subject)
+                                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                            Button("Følg opp") {
+                                openWindow(id: "compose", value: state.newCompose(o.composeContext))
+                                oppfolging.snooze(o.id, until: Date().addingTimeInterval(3 * 86400))
+                            }
+                            Menu {
+                                Button("Om 2 dager") { oppfolging.snooze(o.id, until: Date().addingTimeInterval(2 * 86400)) }
+                                Button("Om 1 uke") { oppfolging.snooze(o.id, until: Date().addingTimeInterval(7 * 86400)) }
+                                Divider()
+                                Button("Ferdig – trenger ikke svar") { oppfolging.remove(o.id) }
+                            } label: { Image(systemName: "ellipsis.circle") }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                        }
+                        .padding(.vertical, 3)
+                    }
                 }
             }
             let samtaler = threads

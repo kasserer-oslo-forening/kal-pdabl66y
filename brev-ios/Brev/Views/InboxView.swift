@@ -5,6 +5,7 @@ struct InboxView: View {
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var settings: SettingsStore
     @State private var compose: ComposeContext?
+    @ObservedObject private var oppfolging = OppfolgingStore.shared
     @State private var showSettings = false
     @State private var showOutbox = false
     @State private var fikenAddressDraft = ""
@@ -261,6 +262,45 @@ struct InboxView: View {
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 2, trailing: 16))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Theme.background)
+            }
+            // Påminn meg hvis ingen svarer: det som har gått ut uten svar (Tor 2.12.2026)
+            if !isSearchActive {
+                ForEach(oppfolging.due) { o in
+                    HStack(spacing: 10) {
+                        Image(systemName: "bell.badge")
+                            .font(.title3)
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Ingen svar fra \(o.to)")
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                            Text(o.subject.isEmpty ? "(uten emne)" : o.subject)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        Button("Følg opp") {
+                            compose = o.composeContext
+                            oppfolging.snooze(o.id, until: Date().addingTimeInterval(3 * 86400))
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                    }
+                    .frame(minHeight: 44)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button { oppfolging.remove(o.id) } label: { Label("Ferdig", systemImage: "checkmark") }
+                            .tint(.green)
+                    }
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button { oppfolging.snooze(o.id, until: Date().addingTimeInterval(2 * 86400)) } label: {
+                            Label("Om 2 dager", systemImage: "clock")
+                        }
+                        .tint(.purple)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Sveip mot venstre for Ferdig, mot høyre for å utsette")
+                }
             }
             // Utboks: e-post som venter på nett. Trykk = åpne Utboks, sveip = slett.
             ForEach(mail.outbox.filter { $0.id != mail.pendingSend?.entryID }) { entry in

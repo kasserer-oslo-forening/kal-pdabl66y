@@ -1,6 +1,8 @@
 import SwiftUI
 import SwiftMail
 import UniformTypeIdentifiers
+import WebKit
+import PDFKit
 
 // Det iPhone-appen har over e-posten, nå også på Macen (Tor 2.12.2026: «gjør den feature complete»):
 // invitasjoner med svar og kalenderdagen, kalenderforslag, vedlegg, avmelding og gjøremål.
@@ -438,5 +440,90 @@ struct MacSenderName: View {
             return "Navnet står i e-posten, slik avsenderen (eller adresseboka deres) har skrevet det. Gi adressen ditt eget navn her, så brukes det overalt i Brev."
         }
         return "E-posten har bare adressen, uten navn. Gi den et navn her."
+    }
+}
+
+// MARK: - Skriv ut og lagre som PDF
+
+
+/// Lager en PDF av e-posten (med Fra/Til/Dato øverst) i en usynlig nettleser (Tor 2.12.2026)
+@MainActor
+final class MacUtskrift: NSObject, WKNavigationDelegate {
+    private var web: WKWebView?
+    private var ferdig: CheckedContinuation<Void, Never>?
+
+    static func pdf(_ item: MailItem, _ message: Message?) async -> Data? {
+        let u = MacUtskrift()
+        return await u.lag(Utskrift.html(item, message))
+    }
+
+    private func lag(_ html: String) async -> Data? {
+        let config = WKWebViewConfiguration()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        // A4-bredde i punkter, så sidebruddene blir riktige
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 595, height: 842), configuration: config)
+        view.navigationDelegate = self
+        web = view
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            ferdig = c
+            view.loadHTMLString(html, baseURL: nil)
+        }
+        let data = try? await view.pdf(configuration: WKPDFConfiguration())
+        web = nil
+        // WKWebView lager én lang side; del den i A4-sider
+        guard let data, let doc = PDFDocument(data: data) else { return data }
+        return Self.iSider(doc) ?? data
+    }
+
+    private static func iSider(_ doc: PDFDocument) -> Data? {
+        guard let side = doc.page(at: 0) else { return nil }
+        let full = side.bounds(for: .mediaBox)
+        let høyde: CGFloat = 842
+        guard full.height > høyde else { return nil }
+        let ut = PDFDocument()
+        var y = full.maxY
+        var n = 0
+        while y > full.minY {
+            guard let kopi = side.copy() as? PDFPage else { break }
+            let boks = CGRect(x: full.minX, y: max(full.minY, y - høyde), width: full.width, height: min(høyde, y - full.minY))
+            kopi.setBounds(boks, for: .mediaBox)
+            kopi.setBounds(boks, for: .cropBox)
+            ut.insert(kopi, at: n)
+            n += 1
+            y -= høyde
+        }
+        return ut.dataRepresentation()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        // Litt tid til bildene
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            ferdig?.resume()
+            ferdig = nil
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        ferdig?.resume()
+        ferdig = nil
+    }
+
+    /// Skriv ut (utskriftsvinduet har også «Lagre som PDF»)
+    static func skrivUt(_ item: MailItem, _ message: Message?) async {
+        guard let data = await pdf(item, message), let doc = PDFDocument(data: data) else { return }
+        let info = NSPrintInfo.shared
+        info.jobDisposition = .spool
+        doc.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true)?.run()
+    }
+
+    static func lagrePDF(_ item: MailItem, _ message: Message?) async {
+        guard let data = await pdf(item, message) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        let navn = item.subject.replacingOccurrences(of: "/", with: "-").prefix(80)
+        panel.nameFieldStringValue = "\(navn).pdf"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        try? data.write(to: url)
     }
 }

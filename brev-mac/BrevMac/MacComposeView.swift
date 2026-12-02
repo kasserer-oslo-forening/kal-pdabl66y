@@ -92,11 +92,9 @@ struct MacComposeView: View {
                 }
             }
             if !context.attachments.isEmpty { vedleggsliste }
-            TextEditor(text: $context.body)
-                .font(.body)
+            if context.richText { MacFormatBar() }
+            MacBodyEditor(text: $context.body, rich: context.richText) { context.richHTML = $0 }
                 .focused($focus, equals: .body)
-                .scrollContentBackground(.hidden)
-                .padding(12)
         }
         .background(.background)
         // Dra filer inn i vinduet for å legge dem ved (Tor 2.12.2026)
@@ -134,16 +132,43 @@ struct MacComposeView: View {
             // Send senere: serveren sender til valgt tid, også når Macen er av (som på iPhone)
             ToolbarItem(placement: .confirmationAction) {
                 Menu {
-                    ForEach(SendLater.choices(), id: \.date) { valg in
-                        Button { send(at: valg.date) } label: { Label(valg.title, systemImage: valg.icon) }
+                    Section("Send senere") {
+                        ForEach(SendLater.choices(), id: \.date) { valg in
+                            Button { send(at: valg.date) } label: { Label(valg.title, systemImage: valg.icon) }
+                        }
+                        Button("Velg tidspunkt …") { velgTidspunkt = true }
                     }
-                    Divider()
-                    Button("Velg tidspunkt …") { velgTidspunkt = true }
+                    // Påminn meg hvis ingen svarer (Tor 2.12.2026). Velges før du sender.
+                    Section("Påminn meg hvis ingen svarer") {
+                        ForEach(OppfolgingStore.choices(), id: \.date) { valg in
+                            Toggle(valg.title, isOn: Binding(
+                                get: { context.followUp.map { Calendar.current.isDate($0, inSameDayAs: valg.date) } ?? false },
+                                set: { context.followUp = $0 ? valg.date : nil }))
+                        }
+                    }
+                    if context.replyItem != nil {
+                        Section {
+                            Button("Send og arkiver") {
+                                context.archiveAfterSend = true
+                                send()
+                            }
+                            .keyboardShortcut(.return, modifiers: [.command, .option])
+                        }
+                    }
                 } label: {
-                    Label("Send senere", systemImage: "clock")
+                    Label("Send senere", systemImage: context.followUp != nil ? "bell.badge" : "clock")
                 }
                 .disabled(!canSend)
                 .help("Send senere")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Toggle(isOn: Binding(get: { context.richText }, set: {
+                    context.richText = $0
+                    if !$0 { context.richHTML = nil }
+                })) {
+                    Label("Formatering", systemImage: "textformat")
+                }
+                .help("Formatering: fet, kursiv og understreket (⌘B, ⌘I, ⌘U). Av = ren tekst.")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { velgerFiler = true } label: { Label("Legg ved", systemImage: "paperclip") }
@@ -290,6 +315,7 @@ struct MacComposeView: View {
             bccRecipients: ComposeView.addresses(context.bcc).map { EmailAddress(address: $0) },
             subject: context.subject,
             textBody: context.body,
+            htmlBody: context.richText ? context.richHTML : nil,
             attachments: context.attachments.isEmpty ? nil : context.attachments
         )
         var headers: [String: String] = [:]

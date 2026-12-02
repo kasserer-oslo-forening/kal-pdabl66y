@@ -557,6 +557,7 @@ struct ComposeView: View {
     }
 
     private var bodyEditor: some View {
+        VStack(spacing: 0) {
         BodyTextView(text: $context.body, isFocused: $bodyFocused,
                      cursorAtStart: context.draft == nil && !context.body.isEmpty,
                      onUserScroll: {
@@ -572,15 +573,14 @@ struct ComposeView: View {
                      rich: context.richText,
                      onRichHTML: { context.richHTML = $0 })
             .padding(.horizontal, 4)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                // Sitatet med grønn strek, ikke «>»-linjer (Tor 2.12.2026)
-                if let hode = context.sitatHode, let sitat = context.sitat {
-                    SitatBlokk(hode: hode, tekst: sitat, linjer: 1) {
-                        context.sitatHode = nil; context.sitat = nil; context.sitatHTML = nil
-                    }
-                    .overlay(alignment: .top) { Divider() }
+            // Sitatet med grønn strek under teksten, ikke «>»-linjer (Tor 2.12.2026)
+            if let hode = context.sitatHode, let sitat = context.sitat {
+                Divider()
+                SitatBlokk(hode: hode, tekst: sitat, linjer: 1) {
+                    context.sitatHode = nil; context.sitat = nil; context.sitatHTML = nil
                 }
             }
+        }
     }
 
     // Utskilt fra body, så kompilatoren klarer typesjekken (2.12.2026)

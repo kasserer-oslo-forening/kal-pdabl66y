@@ -427,6 +427,24 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         if svar == "ok" || svar == "fant ikke" { foretakValgtPå.insert(side) }
     }
 
+    private var kjopStartet = false
+
+    /// På forsiden til foretaket: trykk «Jeg har kjøpt noe», så kjøpsskjemaet åpnes med en gang.
+    /// Bare én gang, og bare før PDF-en er lastet opp (Tor 2.12.2026).
+    func startKjop() async {
+        guard !kjopStartet, !pdfLastetOpp, vindu == nil, tjeneste(for: web.url?.host() ?? "") == .fiken else { return }
+        let js = """
+        (function() {
+          var k = Array.prototype.find.call(document.querySelectorAll('a, button, [role=button]'),
+            function(el) { return /^\\s*Jeg har kjøpt noe\\s*$/i.test(el.innerText || ''); });
+          if (!k) return false;
+          k.click();
+          return true;
+        })();
+        """
+        if (try? await web.evaluateJavaScript(js)) as? Bool == true { kjopStartet = true }
+    }
+
     /// Sammenligner én verdi i Fiken med fakturaen. Gir en advarsel hvis de er ulike, ellers nil.
     /// `stemmer` settes når beløpet er sjekket og er likt.
     private func sjekk(_ p: Post, mot f: FakturaFelt, stemmer: inout Bool) -> String? {
@@ -736,6 +754,7 @@ struct FikenSkallView: View {
                     try? await Task.sleep(for: .seconds(1.5))
                     await skall.loggInn()
                     await skall.velgForetak()
+                    await skall.startKjop()
                     if !skall.pdfLastetOpp {
                         await skall.lastOppPDF(bareHvisDokumentasjon: true)
                         etterOpplasting = 0
@@ -927,6 +946,20 @@ struct FikenSkallView: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+            // Kopier koden fra varselet (hold inne → Kopier kode), og lim den inn her uten spørsmål om tilgang
+            if kode.isEmpty {
+                PasteButton(payloadType: String.self) { tekster in
+                    guard let t = tekster.first, let r = t.range(of: #"\d{4,8}"#, options: .regularExpression) else { return }
+                    let ny = String(t[r])
+                    Task { @MainActor in
+                        kode = ny
+                        await skall.fyllKode(ny, send: false)
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.capsule)
+                .frame(minHeight: 44)
+            }
             Button {
                 Task { await skall.fyllKode(kode, send: true) }
             } label: {

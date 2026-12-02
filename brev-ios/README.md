@@ -308,3 +308,8 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Fiken-arket forsvinner ikke lenger**: det vises nå fra toppen av appen. Før lukket det seg når innboksen ble oppdatert, for eksempel etter at du dro ned varslingssenteret.
 - **Aritma-innloggingen i to steg**: «Finn bruker» → Fortsett → passord fylles ut og sendes av seg selv (maks noen forsøk, så det ikke går i ring ved feil passord). Brukernavn alene fylles bare på tydelige innloggingssider.
 - **Koden fra SMS**: når banken ber om koden, får feltet «Kode fra Aritma» fokus av seg selv, så tastaturet viser koden fra Meldinger. Det virker også med «Ikke forstyrr», der selve varselet ikke vises.
+
+## 0.47
+- **Fiken går rett til nytt kjøp**: etter at foretaket er valgt, trykker Brev «Jeg har kjøpt noe» (én gang, før PDF-en er lastet opp).
+- **Lim inn koden**: ved «Kode fra Aritma» er det en lim inn-knapp. Hold inne SMS-varselet → Kopier kode, og trykk på knappen; koden legges i Aritma uten spørsmål om tilgang. Godkjenn trykker du selv.
+- **Koden helt av seg selv** krever en automatisering i Snarveier: Automatisering → Melding → Avsender «Aritma AS» → Kjør umiddelbart → handling «Åpne URL-er» med `brev://kode?k=` + Meldingsinnhold. iOS foreslår ikke alltid norske SMS-koder over tastaturet.

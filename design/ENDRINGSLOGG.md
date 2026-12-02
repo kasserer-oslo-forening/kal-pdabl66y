@@ -97,3 +97,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev | 0.45: Kalenderuka (som ved invitasjoner) vises også under kalenderforslag fra e-post. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.46: Fiken-skallet: 0,00 er ikke et avvik; «Funnet beløp» trykkes, ellers fyller Brev inn bruttobeløpet selv. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.46: Fiken-arket vises fra RootView (lukkes ikke ved oppdatering); Aritma-innlogging i to steg; kodefeltet får fokus når banken ber om kode. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.47: Fiken-skallet trykker «Jeg har kjøpt noe» selv; lim inn-knapp ved kodefeltet. | `git revert` på commiten |

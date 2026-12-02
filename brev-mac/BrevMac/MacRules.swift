@@ -140,7 +140,7 @@ extension MailRule {
 
 // MARK: Byggeklosser (som på iPhone, tilpasset Mac)
 
-private struct MacAccountPicker: View {
+struct MacAccountPicker: View {
     @Binding var accountID: UUID?
     @EnvironmentObject var accounts: AccountStore
 
@@ -152,7 +152,7 @@ private struct MacAccountPicker: View {
     }
 }
 
-private struct MacConditionsSection: View {
+struct MacConditionsSection: View {
     @Binding var match: RuleMatch
     @Binding var conditions: [RuleCondition]
 
@@ -197,7 +197,7 @@ private struct MacConditionsSection: View {
     }
 }
 
-private struct MacRuleActionsSection: View {
+struct MacRuleActionsSection: View {
     @Binding var rule: MailRule
     let folders: [String]
     var loadFolders: () async -> Void

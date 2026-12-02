@@ -44,6 +44,19 @@ struct BrevMacApp: App {
         .defaultSize(width: 1280, height: 800)
         .commands { BrevCommands(mail: mail, state: state, settings: settings) }
 
+        // Månedskalenderen, som på iPhone (Tor 2.12.2026)
+        Window("Kalender", id: "kalender") {
+            MacCalendarView()
+                .environmentObject(accounts)
+                .environmentObject(settings)
+                .environmentObject(calendar)
+                .tint(Theme.accent)
+                .preferredColorScheme(colorScheme)
+                .frame(minWidth: 900, minHeight: 600)
+        }
+        .defaultSize(width: 1200, height: 800)
+        .keyboardShortcut("k", modifiers: [.command, .option])
+
         // Dobbeltklikk på en e-post åpner den i eget vindu, som i Apple Mail (Tor 2.12.2026)
         WindowGroup("E-post", id: "reader", for: String.self) { $id in
             if let id, let item = mail.item(id) {
@@ -111,6 +124,8 @@ final class MacState: ObservableObject {
     @Published var snoozing: MailItem?
     /// Ny regel fra en e-post (høyreklikk → «Lag regel for …»)
     @Published var ruleDraft: MailRule?
+    /// «Lag regel» med Claudes forslag, fra en e-post
+    @Published var ruleBuilderItem: MailItem?
 
     func newCompose(_ context: ComposeContext) -> UUID {
         let id = UUID()
@@ -125,6 +140,8 @@ enum SidebarItem: Hashable {
     case unread, pinned, snoozed
     /// Utboks: det som venter på å bli sendt eller er planlagt (vises i stedet for lista)
     case outbox
+    /// Smart filter (egen postkasse)
+    case filter(UUID)
     case folder(SpecialFolder)     // alle kontoer
     case accountFolder(UUID, SpecialFolder)
 
@@ -135,6 +152,7 @@ enum SidebarItem: Hashable {
         case .pinned: return .flagged
         case .snoozed: return .snoozed
         case .outbox: return .all
+        case .filter(let id): return .filter(id)
         case .folder(let f), .accountFolder(_, let f): return .folder(f)
         }
     }

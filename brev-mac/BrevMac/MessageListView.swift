@@ -355,7 +355,7 @@ struct MessageListView: View {
         }
         if let item = selected.first, selected.count == 1 {
             Divider()
-            Button("Lag regel for \(item.senderName) …") { state.ruleDraft = MailRule.forSender(of: item) }
+            Button("Lag regel for \(item.senderName) …") { state.ruleBuilderItem = item }
             if Fiken.looksLikeInvoice(item) || !settings.fikenAddress.isEmpty {
                 Button("Send til Fiken") { Task { await mail.sendToFiken(item) } }
             }

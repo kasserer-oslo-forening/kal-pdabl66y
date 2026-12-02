@@ -68,6 +68,9 @@ struct MainView: View {
         .sheet(item: $state.ruleDraft) { rule in
             MacRuleEditView(rule: rule, isNew: true)
         }
+        .sheet(item: $state.ruleBuilderItem) { item in
+            MacRuleBuilderView(item: item)
+        }
         // «Send til Fiken» uten adresse: spør om den, lagre den og send (som på iPhone)
         .alert("Fiken-adressen til NLF Oslo", isPresented: Binding(
             get: { mail.fikenAddressPrompt != nil },
@@ -158,6 +161,8 @@ struct SidebarView: View {
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var state: MacState
+    @EnvironmentObject var settings: SettingsStore
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         List(selection: $state.sidebar) {
@@ -166,9 +171,22 @@ struct SidebarView: View {
                 row(.unread, "Ulest", "envelope.badge")
                 row(.pinned, "Festet", "pin")
                 row(.snoozed, "Utsatt", "clock")
+                Button { openWindow(id: "kalender") } label: {
+                    Label { Text("Kalender") } icon: { Image(systemName: "calendar").foregroundStyle(Theme.accent) }
+                }
+                .buttonStyle(.plain)
+                .help("Åpne månedskalenderen (⌥⌘K)")
                 if !mail.outbox.isEmpty {
                     row(.outbox, "Utboks", "tray.and.arrow.up",
                         count: mail.outbox.filter { $0.delivered != true }.count)
+                }
+            }
+            if !settings.filters.isEmpty {
+                Section("Filtre") {
+                    ForEach(settings.filters) { f in
+                        row(.filter(f.id), f.name.isEmpty ? "Filter" : f.name, f.icon,
+                            count: mail.items(in: .filter(f.id)).filter { !$0.isSeen }.count)
+                    }
                 }
             }
             Section("Mapper") {

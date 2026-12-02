@@ -323,3 +323,4 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Regler deles med Macen** (`RegelSynk`): regler du lager eller endrer på én enhet, kommer til den andre. Push-serveren bruker samme liste.
 - **«Fetch failed: No body structure received» rettet**: får ikke Brev hentet en e-post på UID-en den har (flyttet, arkivert, gammel søkeindeks), letes den opp på Message-ID i mappen, innboksen, arkivet og Sendt. Gjelder både iPhone og Mac.
 - Avmeldingen (`Unsubscriber`) ligger nå i `Services/` og brukes av begge appene.
+- **Smarte filtre deles med Macen** via `brev_push_oppsett.filtre` (RPC `brev_push_filtre`), sammen med reglene.

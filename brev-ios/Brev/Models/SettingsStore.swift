@@ -81,7 +81,12 @@ final class SettingsStore: ObservableObject {
             if rules != oldValue { UserDefaults.standard.set(Date(), forKey: "brev.reglerEndret") }
         }
     }
-    @Published var filters: [SmartFilter] { didSet { save() } }
+    @Published var filters: [SmartFilter] {
+        didSet {
+            save()
+            if filters != oldValue { UserDefaults.standard.set(Date(), forKey: "brev.reglerEndret") }
+        }
+    }
 
     private struct Stored: Codable {
         var markReadOnOpen = false

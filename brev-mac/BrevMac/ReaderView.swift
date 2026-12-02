@@ -85,6 +85,10 @@ struct ReaderView: View {
                     Label(item.isFlagged ? "Løsne" : "Fest", systemImage: item.isFlagged ? "pin.slash" : "pin")
                 }
                 .help(item.isFlagged ? "Løsne" : "Fest")
+                Button { state.ruleBuilderItem = item } label: {
+                    Label("Lag regel", systemImage: "wand.and.stars")
+                }
+                .help("Lag en regel for e-poster som denne – Claude foreslår mønsteret")
                 Button { lagerGjøremål = true } label: {
                     Label("Gjøremål", systemImage: "checklist")
                 }

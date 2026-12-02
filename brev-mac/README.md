@@ -41,3 +41,8 @@ Kalender, gjøremål og vær kommer i neste steg.
   - Utboks i sidemenyen når noe venter eller er planlagt (Send nå, Rediger, Slett).
   - Standardsignaturene hentes som på iPhone.
 - **Dobbeltklikk** på en e-post åpner den i eget vindu (arkiver/slett der lukker vinduet).
+
+## Smarte regler, filtre og kalender (0.10, Tor 2.12.2026)
+- **Lag regel med Claude**: høyreklikk en e-post → «Lag regel for …», eller tryllestav-knappen over e-posten. Claude ser på e-posten og lignende e-poster og foreslår mønster, eller å utvide en regel du har. Raske valg: hele domenet, emnet, mottakeren, bare med vedlegg. Viser hvor mange e-poster som treffes.
+- **Smarte filtre**: egne postkasser i sidemenyen (Filtre), lages under Innstillinger → Filtre. Deles med iPhone via serveren (`brev_push_oppsett.filtre`).
+- **Månedskalender**: «Kalender» i sidemenyen eller ⌥⌘K. Alle Google-kalenderne med farger, dagen til høyre, ⌘← / ⌘→ for måned, ⌘T for i dag, og «Bare mine kalendere».

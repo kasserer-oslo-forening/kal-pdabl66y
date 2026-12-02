@@ -24,9 +24,11 @@ struct BodyTextView: UIViewRepresentable {
         view.adjustsFontForContentSizeCategory = true
         view.backgroundColor = .clear
         view.textColor = .label
-        view.textContainerInset = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
-        // Luft under siste linje, så du kan rulle teksten et stykke opp (som Spark)
-        view.contentInset.bottom = 240
+        // Luft under siste linje, så du kan rulle teksten et stykke opp (som Spark). Lufta ligger i selve
+        // teksten (textContainerInset), ikke i contentInset: UIKit regner contentInset som skjult område, og
+        // med tastaturet oppe på den ytre skjermen var det nesten ikke plass igjen til markøren – teksten ble
+        // rullet opp og ut av syne for hvert tegn (Tor 2.12.2026).
+        view.textContainerInset = UIEdgeInsets(top: 8, left: 12, bottom: 240, right: 12)
         view.keyboardDismissMode = .interactive
         view.alwaysBounceVertical = true
         view.autocapitalizationType = .sentences

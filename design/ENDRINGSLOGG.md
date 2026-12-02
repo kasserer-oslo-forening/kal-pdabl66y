@@ -116,3 +116,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev Mac | 0.11: Innloggingsark ved oppstart og fast linje nederst i sidemenyen når gjøreliste-innloggingen mangler. Ny regel i CLAUDE.md: innlogging skal synes. | `git revert` på commiten |
 | 2.12.2026 | Almanakk | iOS 0.9.1 og Mac 0.9: Mac-utgave (almanakk-mac/), synk av innstillinger og kalendersett mellom iPhone og Mac (iPhone: ny rad «Synk med Mac» i Innstillinger), norsk fritekst-tolk (Hurtigtolk, brukes på Mac). | `git revert` på commiten |
 | 2.12.2026 | Almanakk | Mac 0.10 / iOS 0.9.2: møteforslag som Doodle (svarside almanakk/forslag/, Supabase mote_forslag*), vedlegg og møtenotater via Google Disk (drive.file). iPhone-skjermene for dette kommer senere; iPhone viser vedlegg i modellen men ikke i kortet ennå. | `git revert` på commiten |
+| 2.12.2026 | Møter | 0.5: Skann sakspapirer på papir med kameraet («Legg til dokument» → «Skann papir»). | `git revert` på commiten |

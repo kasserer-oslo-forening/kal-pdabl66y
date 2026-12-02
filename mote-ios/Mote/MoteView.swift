@@ -11,6 +11,7 @@ struct MoteView: View {
     @State private var kiStart: String?
     @State private var velgFil = false
     @State private var lasterOpp = false
+    @State private var skann = false
     @State private var oppsummerer = false
     @FocusState private var skriver: Bool
 
@@ -115,6 +116,11 @@ struct MoteView: View {
                     Button("Åpne kilden", systemImage: "arrow.up.right.square") { openURL(u) }
                 }
                 Button("Legg til dokument", systemImage: "doc.badge.plus") { velgFil = true }
+                #if os(iOS)
+                if DokumentSkanner.kanSkanne {
+                    Button("Skann papir med kameraet", systemImage: "doc.viewfinder") { skann = true }
+                }
+                #endif
                 if lasterOpp { HStack { ProgressView(); Text("Laster opp …").foregroundStyle(.secondary) } }
             }
         }
@@ -152,7 +158,16 @@ struct MoteView: View {
             }
             ToolbarItemGroup(placement: .nede) {
                 Button("Spør Claude", systemImage: "sparkles") { kiStart = nil; visKI = true }
+                #if os(iOS)
+                Menu("Legg til dokument", systemImage: "doc.badge.plus") {
+                    if DokumentSkanner.kanSkanne {
+                        Button("Skann papir", systemImage: "doc.viewfinder") { skann = true }
+                    }
+                    Button("Velg fil", systemImage: "folder") { velgFil = true }
+                }
+                #else
                 Button("Legg til dokument", systemImage: "doc.badge.plus") { velgFil = true }
+                #endif
             }
         }
         .sheet(isPresented: $visKI) {
@@ -174,6 +189,24 @@ struct MoteView: View {
             }
         }
         .sensoryFeedback(.selection, trigger: saker.map(\.mitt_standpunkt))
+        #if os(iOS)
+        // Skann sakspapirer på papir: PDF + tekst lest av på telefonen, så leser Claude dem inn som andre dokumenter.
+        .fullScreenCover(isPresented: $skann) {
+            DokumentSkanner { skanning in
+                skann = false
+                guard let skanning else { return }
+                Task {
+                    lasterOpp = true
+                    defer { lasterOpp = false }
+                    if let r = await skanning.lagPDFogTekst() {
+                        try? await store.lastOpp(fil: r.fil, moteId: moteId, rolle: "saksliste", tekst: r.tekst)
+                    }
+                    await store.lastMote(moteId)
+                }
+            }
+            .ignoresSafeArea()
+        }
+        #endif
         // Dra filer inn i møtet (Mac og iPad), som «Legg til dokument».
         .dropDestination(for: URL.self) { urler, _ in
             let filer = urler.filter(\.isFileURL)

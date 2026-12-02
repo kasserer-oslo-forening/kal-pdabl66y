@@ -35,3 +35,8 @@ Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobi
 ## Mac-appen (2.12.2026, Tor)
 - `mote-mac` bruker de samme skjermene som iPhone-appen. Endrer du iPhone-appen, endres Mac-appen også.
 - Bruk `.oppe` / `.nede` fra `Plattform.swift` for verktøylinja (gir `.topBarTrailing` / `.bottomBar` på iPhone).
+
+## Skann papir (2.12.2026, 0.5, bestilt av Tor)
+- «Legg til dokument» i verktøylinja er en meny: «Skann papir» (systemets dokumentskanner, som i Notater) og «Velg fil».
+- I møtet og saken: egen rad «Skann papir med kameraet» under «Legg til dokument»/«Legg til vedlegg».
+- Skanningen blir en PDF, og teksten leses av på telefonen (Vision) før opplasting.

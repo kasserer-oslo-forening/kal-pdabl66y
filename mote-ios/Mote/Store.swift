@@ -235,7 +235,8 @@ final class Store {
     // MARK: Dokumenter
 
     /// Laster opp en fil (fra «Del» eller Filer), lagrer originalen og lar KI føre den inn i riktig møte og sak.
-    func lastOpp(fil: URL, moteId: String?, sakId: String? = nil, rolle: String = "sakspapir") async throws {
+    /// `tekst`: ferdig avlest tekst (fra skanning på telefonen), så serveren slipper å lese den av selv.
+    func lastOpp(fil: URL, moteId: String?, sakId: String? = nil, rolle: String = "sakspapir", tekst: String? = nil) async throws {
         let tilgang = fil.startAccessingSecurityScopedResource()
         defer { if tilgang { fil.stopAccessingSecurityScopedResource() } }
         let data = try Data(contentsOf: fil)
@@ -250,6 +251,7 @@ final class Store {
                                   "rolle": rolle, "status": "ny", "mottatt": Dato.skriv(.now)]
         if let moteId { rad["mote_id"] = moteId }
         if let sakId { rad["sak_id"] = sakId }
+        if let tekst, !tekst.isEmpty { rad["tekst_md"] = tekst }
         try await api.insert("mote_dokumenter", rad)
         var t: [String: Any] = ["dokument_id": id]
         if let moteId { t["mote_id"] = moteId }

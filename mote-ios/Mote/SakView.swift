@@ -9,6 +9,7 @@ struct SakView: View {
     @State private var kiStart: String?
     @State private var visHele = false
     @State private var velgFil = false
+    @State private var skann = false
     @State private var lagre: Task<Void, Never>?
     @FocusState private var skriver: Bool
 
@@ -81,6 +82,11 @@ struct SakView: View {
                 Section("Dokumenter til saken") {
                     ForEach(vedlegg) { DokumentRad(dok: $0) }
                     Button("Legg til vedlegg eller egen info", systemImage: "paperclip") { velgFil = true }
+                    #if os(iOS)
+                    if DokumentSkanner.kanSkanne {
+                        Button("Skann papir med kameraet", systemImage: "doc.viewfinder") { skann = true }
+                    }
+                    #endif
                 }
             } else {
                 ContentUnavailableView("Fant ikke saken", systemImage: "questionmark.folder")
@@ -114,6 +120,21 @@ struct SakView: View {
                 "Hvilke spørsmål bør jeg stille i møtet?",
             ], startSporsmal: kiStart).environment(store)
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $skann) {
+            DokumentSkanner { skanning in
+                skann = false
+                guard let skanning, let s = sak else { return }
+                Task {
+                    if let r = await skanning.lagPDFogTekst() {
+                        try? await store.lastOpp(fil: r.fil, moteId: s.mote_id, sakId: s.id, rolle: "eget", tekst: r.tekst)
+                    }
+                    await store.lastMote(s.mote_id)
+                }
+            }
+            .ignoresSafeArea()
+        }
+        #endif
         .fileImporter(isPresented: $velgFil, allowedContentTypes: [.pdf, .plainText, .data], allowsMultipleSelection: true) { res in
             guard case .success(let filer) = res, let s = sak else { return }
             Task {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Små tilpasninger så de samme skjermene kan brukes både på iPhone og i Mac-appen (mote-mac).
+// Små tilpasninger så de samme skjermene kan brukes både på iPhone og i Mac-appen (mote-mac, se mote-mac/README.md).
 // På iPhone gir de nøyaktig det samme som før.
 
 extension ToolbarItemPlacement {

@@ -743,6 +743,9 @@ struct FikenSkallView: View {
                 }
             }
             .task { await lesFakturaen() }
+            // Dra-ned-for-å-lukke er av: når du drar ned varslingssenteret fra toppen av skjermen, tok arket det
+            // som et sveip og lukket seg, så alt du hadde gjort forsvant (Tor 2.12.2026). Lukk med krysset.
+            .interactiveDismissDisabled(fase == .fiken)
             // Fiken bytter side uten å laste på nytt: se etter kjøpssiden hvert halvannet sekund og legg inn PDF-en der
             .task(id: fase == .fiken) {
                 guard fase == .fiken else { return }

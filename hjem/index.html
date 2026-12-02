@@ -617,7 +617,7 @@ R.sparing=(f,el,hoyre)=>{
   if(s.feil){el.innerHTML=`<div class="tom">${esc(s.feil)}</div>`;return}
   const total=s.kontoer.reduce((a,k)=>a+(+k.saldo),0);
   hoyre.textContent=kr(total);
-  const mal=f.cfg.mal||[];
+  const mal=(f.cfg.mal&&f.cfg.mal.length)?f.cfg.mal:(D.innst?.sparemal?.mal||[]);
   let h=s.kontoer.map(k=>`<div class="konto"><span>${esc(k.navn)}</span><b>${kr(+k.saldo)}</b></div>`).join("");
   h+=mal.filter(m=>+m.belop>0).map(m=>{
     const k=m.konto==="alle"?null:s.kontoer.find(x=>x.id===m.konto);

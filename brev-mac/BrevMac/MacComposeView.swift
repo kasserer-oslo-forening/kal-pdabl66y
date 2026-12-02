@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftMail
+import UniformTypeIdentifiers
 
 /// Skrivevindu (eget vindu per e-post, som i Apple Mail)
 struct MacComposeView: View {
@@ -17,6 +18,8 @@ struct MacComposeView: View {
     /// Adresseforslag mens du skriver, som på iPhone (Tor 2.12.2026)
     @ObservedObject private var directory = ContactDirectory.shared
     @State private var history: [(name: String, address: String)] = []
+    @State private var velgerFiler = false
+    @State private var slipperFil = false
 
     private enum Field { case to, cc, subject, body }
 
@@ -73,6 +76,7 @@ struct MacComposeView: View {
                     Spacer()
                 }
             }
+            if !context.attachments.isEmpty { vedleggsliste }
             TextEditor(text: $context.body)
                 .font(.body)
                 .focused($focus, equals: .body)
@@ -80,6 +84,28 @@ struct MacComposeView: View {
                 .padding(12)
         }
         .background(.background)
+        // Dra filer inn i vinduet for å legge dem ved (Tor 2.12.2026)
+        .onDrop(of: [.fileURL], isTargeted: $slipperFil) { providers in
+            for p in providers {
+                _ = p.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url else { return }
+                    Task { @MainActor in leggVed([url]) }
+                }
+            }
+            return true
+        }
+        .overlay {
+            if slipperFil {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 3, dash: [8]))
+                    .overlay(Label("Slipp for å legge ved", systemImage: "paperclip").font(.title3).foregroundStyle(Theme.accent))
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .fileImporter(isPresented: $velgerFiler, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { leggVed(urls) }
+        }
         .navigationTitle(context.subject.isEmpty ? "Ny e-post" : context.subject)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -89,6 +115,11 @@ struct MacComposeView: View {
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
                 .disabled(!canSend)
                 .help("Send (⇧⌘↩)")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button { velgerFiler = true } label: { Label("Legg ved", systemImage: "paperclip") }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                    .help("Legg ved filer (⇧⌘A) – eller dra dem inn i vinduet")
             }
             ToolbarItem(placement: .cancellationAction) {
                 Button { close() } label: { Label("Lukk", systemImage: "xmark") }
@@ -199,7 +230,8 @@ struct MacComposeView: View {
             recipients: ComposeView.addresses(context.to).map { EmailAddress(address: $0) },
             ccRecipients: ComposeView.addresses(context.cc).map { EmailAddress(address: $0) },
             subject: context.subject,
-            textBody: context.body
+            textBody: context.body,
+            attachments: context.attachments.isEmpty ? nil : context.attachments
         )
         var headers: [String: String] = [:]
         if let reply = context.inReplyTo { headers["In-Reply-To"] = reply.description }
@@ -223,8 +255,53 @@ struct MacComposeView: View {
     private func finish() {
         // Sendt, slettet eller lagret: kladden på Macen trengs ikke lenger (lagret kladd ligger i køen til den er på serveren)
         if !keepLocal { LocalDrafts.remove(context.draftKey) }
-        state.composeContexts[windowID] = nil
-        dismissWindow()
+        // Lukk vinduet først. Før ble innholdet fjernet først, og da sto et tomt vindu igjen (Tor 2.12.2026).
+        dismissWindow(id: "compose", value: windowID)
+        let id = windowID
+        let state = state
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            state.composeContexts[id] = nil
+        }
+    }
+
+    private var vedleggsliste: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(context.attachments.enumerated()), id: \.offset) { index, fil in
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc")
+                        Text(fil.filename).lineLimit(1)
+                        Text(ByteCountFormatter.string(fromByteCount: Int64(fil.data.count), countStyle: .file))
+                            .foregroundStyle(.secondary)
+                        Button {
+                            context.attachments.remove(at: index)
+                        } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.borderless)
+                        .help("Fjern vedlegget")
+                    }
+                    .font(.callout)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.quaternary, in: Capsule())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private func leggVed(_ urls: [URL]) {
+        for url in urls {
+            let tilgang = url.startAccessingSecurityScopedResource()
+            defer { if tilgang { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else { continue }
+            let type = UTType(filenameExtension: url.pathExtension)
+            context.attachments.append(Attachment(filename: url.lastPathComponent,
+                                                  mimeType: type?.preferredMIMEType ?? "application/octet-stream",
+                                                  data: data))
+        }
     }
 }
 

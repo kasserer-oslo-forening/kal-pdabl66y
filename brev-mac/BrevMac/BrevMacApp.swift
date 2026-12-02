@@ -48,6 +48,9 @@ struct BrevMacApp: App {
                     .environmentObject(state)
                     .tint(Theme.accent)
                     .preferredColorScheme(colorScheme)
+            } else {
+                // Vinduet er ferdig (sendt, lagret eller slettet): lukk det i stedet for å vise et tomt vindu
+                TomtSkrivevindu(id: id)
             }
         }
         .defaultSize(width: 680, height: 560)
@@ -113,5 +116,20 @@ enum SidebarItem: Hashable {
         case .accountFolder(let id, _): return id
         default: return nil
         }
+    }
+}
+
+/// Lukker et skrivevindu som ikke har noe innhold (lenger)
+private struct TomtSkrivevindu: View {
+    let id: UUID?
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .onAppear {
+                if let id { dismissWindow(id: "compose", value: id) } else { dismiss() }
+            }
     }
 }

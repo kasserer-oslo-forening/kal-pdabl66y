@@ -27,3 +27,5 @@ Kalender, gjøremål og vær kommer i neste steg.
 - **Samtaler som én rad** (som på iPhone, innstillingen «Samle samtaler»), med antall ved datoen. Leseren viser hele samtalen øverst; klikk for å lese en annen e-post i den. Arkiver/slett gjelder hele samtalen.
 - **Sveip med to fingre** arkiverer (eller det du har valgt) med en gang når du sveiper langt nok – raden følger fingrene, ingen knapper først.
 - **Adresseforslag** i Til og Kopi mens du skriver (kontakter, Google-kontakter og folk du har skrevet med). Retur velger det første.
+- **Skrivevinduet lukkes** når du sender, lagrer eller sletter (før sto et tomt vindu igjen).
+- **Vedlegg**: binders-knappen (⇧⌘A) eller dra filer inn i vinduet. Vedleggene vises over teksten og kan fjernes.

@@ -3,8 +3,10 @@
 //
 // Møte-appen (mote-ios) og Claude-kjøringene bruker den til:
 //   POST /mote/last-opp  { filnavn, mime, base64, mote_id?, rolle?, kilde?, avsender?, mottatt?, tekst_md?, tolk? }
-//        Lagrer originalen i bøtta «mote», lager en rad i mote_dokumenter og tolker den (i bakgrunnen).
-//   POST /mote/tolk      { dokument_id, mote_id? }   Leser dokumentet og fører det inn i riktig møte og sak.
+//        Lagrer originalen i bøtta «mote», henter ut teksten og legger dokumentet i kø (api: true = tolk med API-et).
+//   POST /mote/tolk      { dokument_id, mote_id?, api? }  Uten api: legger dokumentet i kø (status «ny», tekst hentet ut) for
+//        Claude-kjøringene på abonnementet. Med api: true leser Sonnet det med API-nøkkelen (koster credits).
+//   POST /mote/forinn    { dokument_id, resultat, mote_id? }  Fører inn et ferdig tolket resultat (fra en Claude-kjøring).
 //   POST /mote/spor      { sporsmal, mote_id?, sak_id? }  KI-svar med møtet, saken og historikken som grunnlag.
 //
 // Innlogging: Tors Supabase-innlogging (is_owner()) eller x-mote-nokkel (vault «mote_nokkel», brukes av SQL-funksjonen
@@ -441,7 +443,8 @@ Deno.serve(async (req) => {
         status: inn.tolk === false ? "ferdig" : "ny",
       }).select("*").single();
       if (error) throw error;
-      if (inn.tolk !== false) {
+      if (inn.tolk !== false && inn.api) {
+        // Bare når noen ber om det: tolk med API-nøkkelen (koster credits)
         if (inn.vent) await tolk(db, dok.id, inn.mote_id);
         else iBakgrunnen(tolk(db, dok.id, inn.mote_id).catch((e) => console.error("tolk", e)));
       } else if (bytes && !inn.tekst_md) {
@@ -449,6 +452,28 @@ Deno.serve(async (req) => {
         await db.from("mote_dokumenter").update({ tekst_md: t }).eq("id", dok.id);
       }
       return svar(200, { dokument_id: dok.id, sti });
+    }
+    if (handling === "tolk" && !inn.api) {
+      // Standard: legg i kø. Claude-kjøringene (abonnementet) leser køen og kaller /forinn.
+      const { data: d } = await db.from("mote_dokumenter").select("id,tekst_md,sti,mime,filnavn").eq("id", inn.dokument_id).single();
+      if (d && !d.tekst_md && d.sti) {
+        const { data: fil } = await db.storage.from("mote").download(d.sti);
+        if (fil) await db.from("mote_dokumenter").update({ tekst_md: await tekstFraFil(new Uint8Array(await fil.arrayBuffer()), d.mime ?? "", d.filnavn) }).eq("id", d.id);
+      }
+      await db.from("mote_dokumenter").update({ status: "ny", feil: null, mote_id: inn.mote_id ?? undefined }).eq("id", inn.dokument_id);
+      return svar(202, { ok: true, ko: true });
+    }
+    if (handling === "forinn") {
+      // { dokument_id, resultat } – resultatet fra en Claude-kjøring (samme form som verktøyet «dokument»)
+      const { data: dok } = await db.from("mote_dokumenter").select("*").eq("id", inn.dokument_id).single();
+      if (!dok) return svar(404, { feil: "Fant ikke dokumentet" });
+      try {
+        await forInn(db, dok, dok.tekst_md ?? "", inn.resultat, inn.mote_id);
+      } catch (e) {
+        await db.from("mote_dokumenter").update({ status: "feilet", feil: "forinn: " + String((e as Error).message ?? e) }).eq("id", dok.id);
+        throw e;
+      }
+      return svar(200, { ok: true });
     }
     if (handling === "tolk") {
       if (inn.vent) { await tolk(db, inn.dokument_id, inn.mote_id); return svar(200, { ok: true }); }

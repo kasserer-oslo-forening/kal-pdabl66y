@@ -37,3 +37,9 @@ Med gratis Apple-ID må appen installeres på nytt fra Xcode hver 7. dag. Møten
 - Opptaket går alltid i bakgrunnen og med låst skjerm (lydmodus), og teksten kommer underveis.
 - Når opptaket er stoppet og appen legges ned eller lukkes, gjør iOS ferdig transkripsjonen med en bakgrunnsjobb (`BGProcessingTask`, `no.sparhell.motelogg.transkriber`) så snart det er nett. Appen ber også om litt ekstra tid rett etter at den legges ned.
 - iOS bestemmer selv når bakgrunnsjobben kjører (oftest innen noen minutter når telefonen har nett). Åpner du appen, fortsetter det med en gang.
+
+## Avspilling, pause og mindre lyd (1.3, 2.12.2026)
+- **Lyden tas opp som AAC** (16 kHz mono, 32 kbit/s), ca. 14 MB i timen. Et konferansedøgn på 8 timer tar rundt 115 MB, mot 920 MB med WAV før. Virker ikke AAC på telefonen, brukes WAV som før. Tar Gemini ikke imot AAC, gjøres biten om til WAV på telefonen og sendes på nytt.
+- **Behold lyden:** Innstillinger → Opptak: 30 dager, 90 dager (standard), 1 år eller alltid. Der står også hvor mye plass lyden tar. Lyd som ikke er transkribert, slettes aldri.
+- **Avspilling:** i et lagret opptak (og i opptaksskjermen når opptaket er stoppet): spill/pause, 15 sek. tilbake/fram, fart (1×–2×) og glidebryter. Trykk på tidsmerket ved teksten for å høre det stedet. Minuttet som spilles, er markert. Spiller videre i bakgrunnen og kan styres fra låseskjermen. Lyden finnes bare på telefonen som tok opptaket.
+- **Pause:** knappen der Start sto. Biten som tas opp, sendes til transkripsjon, klokka står stille, og Live Activity forsvinner til du trykker Fortsett. Tidsmerkene hopper over pausen, så avspillingen stemmer med teksten.

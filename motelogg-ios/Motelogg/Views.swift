@@ -283,13 +283,25 @@ struct OpptakSkjerm: View {
                                         .background(Circle().fill(Color.red))
                                 }
                                 .accessibilityLabel("Start opptak")
+                            } else if rec.isPaused {
+                                // Pause (1.3): stor knapp for å fortsette der Start sto
+                                Button { Task { await rec.fortsett() } } label: {
+                                    Text("Fortsett")
+                                        .font(.subheadline.bold()).foregroundStyle(.white)
+                                        .frame(width: 82, height: 82)
+                                        .background(Circle().fill(Color.red))
+                                }
+                                .accessibilityLabel("Fortsett opptaket")
                             } else {
-                                Image(systemName: "waveform")
-                                    .font(.largeTitle)
-                                    .foregroundStyle(.red)
-                                    .symbolEffect(.variableColor.iterative, isActive: rec.isRecording)
-                                    .frame(width: 82, height: 82)
-                                    .accessibilityHidden(true)
+                                Button { rec.pause() } label: {
+                                    Image(systemName: "pause.fill")
+                                        .font(.largeTitle)
+                                        .foregroundStyle(.red)
+                                        .symbolEffect(.pulse, isActive: rec.isRecording)
+                                        .frame(width: 82, height: 82)
+                                        .background(Circle().stroke(Color.red, lineWidth: 3))
+                                }
+                                .accessibilityLabel("Pause opptaket")
                             }
                             VStack(alignment: .leading) {
                                 Text(stamp(rec.elapsed)).font(.largeTitle.monospacedDigit().bold())
@@ -297,6 +309,9 @@ struct OpptakSkjerm: View {
                             }
                         }
                         if let e = rec.lastError ?? Transkripsjon.shared.sisteFeil { Text(e).foregroundStyle(.red).font(.callout) }
+                        if !rec.isRecording && Transkripsjon.shared.harLyd(rec.session.id) {
+                            LydSpiller(opptak: rec.session.id, tittel: rec.session.title)
+                        }
 
                         // Når opptaket er stoppet, er sammendraget det viktigste: det står da øverst (Tor 1.12.2026)
                         if !rec.isRecording && (summarizing || rec.session.summary != nil || summaryError != nil) {
@@ -304,7 +319,9 @@ struct OpptakSkjerm: View {
                         }
                         Text("Transkripsjon").font(.headline)
                         TranscriptView(session: $rec.session, live: rec.liveMinute, anchor: $anchor,
-                                       placeholder: "Teksten kommer omtrent hvert \(Int(chunkSeconds)). sekund. Du kan låse skjermen.")
+                                       placeholder: "Teksten kommer omtrent hvert \(Int(chunkSeconds)). sekund. Du kan låse skjermen.",
+                                       spillFra: !rec.isRecording && Transkripsjon.shared.harLyd(rec.session.id)
+                                           ? { t in Task { await Avspiller.shared.spill(rec.session.id, tittel: rec.session.title, fra: t) } } : nil)
 
                         if rec.isRecording || !(summarizing || rec.session.summary != nil || summaryError != nil) {
                             SummaryView(session: rec.session, busy: summarizing, error: summaryError) { Task { await summarize() } }
@@ -357,6 +374,7 @@ struct OpptakSkjerm: View {
             ToolbarItem(placement: .topBarTrailing) { ModelMenu(model: $model) }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: rec.isRecording)
+        .sensoryFeedback(.impact(weight: .light), trigger: rec.isPaused)
         .task {
             if autostart && !rec.isRecording && !rec.session.hasContent { await startRecording() }
         }
@@ -395,6 +413,9 @@ struct SessionDetail: View {
                 VStack(alignment: .leading, spacing: 14) {
                     TextField("Tittel", text: binding.title).font(.title2.bold())
                     Text("\(s.date.formatted(date: .long, time: .shortened)) · \(stamp(s.dur))").foregroundStyle(.secondary)
+                    if Transkripsjon.shared.harLyd(id) && store.opptaker?.session.id != id {
+                        LydSpiller(opptak: id, tittel: s.title)
+                    }
                     SummaryView(session: s, busy: summarizing, error: summaryError) { Task { await summarize() } }
                     HStack {
                         Text("Transkripsjon").font(.headline)
@@ -408,7 +429,9 @@ struct SessionDetail: View {
                                 .font(.footnote)
                         }
                     }
-                    TranscriptView(session: binding, live: nil, anchor: $anchor, placeholder: "Ingen tekst.")
+                    TranscriptView(session: binding, live: nil, anchor: $anchor, placeholder: "Ingen tekst.",
+                                   spillFra: Transkripsjon.shared.harLyd(id) && !store.opptakPagar
+                                       ? { t in Task { await Avspiller.shared.spill(id, tittel: s.title, fra: t) } } : nil)
                 }
                 .padding()
             }
@@ -453,9 +476,13 @@ struct TranscriptView: View {
     var live: Int?
     @Binding var anchor: Int?
     var placeholder: String
+    /// Trykk på tidsmerket spiller av fra der (1.3). nil = ingen lyd på telefonen.
+    var spillFra: ((Double) -> Void)? = nil
 
     var body: some View {
         let blocks = session.blocks(live: live)
+        let a = Avspiller.shared
+        let spillerMinutt: Int? = a.opptak == session.id && (a.spiller || a.tid > 0) ? Int(a.tid / 60) : nil
         if blocks.isEmpty {
             Text(placeholder).foregroundStyle(.secondary)
         } else {
@@ -463,9 +490,20 @@ struct TranscriptView: View {
                 ForEach(blocks) { b in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .top, spacing: 10) {
-                            Text(stamp(Double(b.id * 60)))
-                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                .frame(width: 44, alignment: .leading)
+                            if let spillFra {
+                                Button { spillFra(Double(b.id * 60)) } label: {
+                                    Text(stamp(Double(b.id * 60)))
+                                        .font(.caption.monospacedDigit())
+                                        .frame(width: 44, height: 44, alignment: .topLeading)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Spill av fra \(stamp(Double(b.id * 60)))")
+                            } else {
+                                Text(stamp(Double(b.id * 60)))
+                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                    .frame(width: 44, alignment: .leading)
+                            }
                             VStack(alignment: .leading) {
                                 let text = b.segs.map { $0.status == "fail" ? "[en bit kunne ikke transkriberes]" : $0.text }.joined(separator: " ")
                                 if !text.isEmpty { Text(text).textSelection(.enabled) }
@@ -476,7 +514,8 @@ struct TranscriptView: View {
                             Spacer(minLength: 0)
                         }
                         .padding(8)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(anchor == b.id ? Color.blue.opacity(0.15) : Color.clear))
+                        .background(RoundedRectangle(cornerRadius: 8).fill(anchor == b.id ? Color.blue.opacity(0.15)
+                                                                          : spillerMinutt == b.id ? Color.red.opacity(0.10) : Color.clear))
                         .contentShape(Rectangle())
                         .onTapGesture { anchor = (anchor == b.id || b.id == live) ? nil : b.id }
 
@@ -672,6 +711,8 @@ struct SettingsView: View {
     @AppStorage("chunkSeconds") private var chunkSeconds = 60.0
     @AppStorage("vocab") private var vocab = ""
     @AppStorage("skipLogin") private var skipLogin = false
+    @AppStorage("lydDager") private var lydDager = 90
+    @State private var lydPlass = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -695,13 +736,93 @@ struct SettingsView: View {
                 Section {
                     TextField("Ord og navn, komma mellom", text: $vocab, axis: .vertical)
                 } header: { Text("Ord og navn") } footer: { Text("Hjelper transkripsjonen å skrive navn og fagord riktig.") }
-                Section("Opptak") {
+                Section {
                     Stepper("Sekunder per bit: \(Int(chunkSeconds))", value: $chunkSeconds, in: 10...120, step: 10)
+                    Picker("Behold lyden", selection: $lydDager) {
+                        Text("30 dager").tag(30)
+                        Text("90 dager").tag(90)
+                        Text("1 år").tag(365)
+                        Text("Alltid").tag(0)
+                    }
+                    .onChange(of: lydDager) { _, _ in Transkripsjon.shared.ryddGammelLyd(); lydPlass = Self.plass() }
+                    LabeledContent("Lyd på telefonen", value: lydPlass)
+                } header: { Text("Opptak") } footer: {
+                    Text("Lyden lagres komprimert, omtrent 14 MB i timen. Et konferansedøgn på 8 timer tar rundt 115 MB.")
                 }
             }
             .navigationTitle("Innstillinger")
             .toolbar { Button("Ferdig") { Task { await store.pushSettings() }; dismiss() } }
+            .onAppear { lydPlass = Self.plass() }
         }
+    }
+
+    private static func plass() -> String {
+        ByteCountFormatter.string(fromByteCount: Transkripsjon.lydStorrelse(), countStyle: .file)
+    }
+}
+
+// MARK: - Avspilling (1.3)
+
+struct LydSpiller: View {
+    let opptak: String
+    let tittel: String
+    @Environment(SessionStore.self) private var store
+
+    var body: some View {
+        let a = Avspiller.shared
+        let aktiv = a.opptak == opptak
+        let tid = aktiv ? a.tid : 0
+        let lengde = aktiv ? a.lengde : 0
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                Button { a.hopp(-15) } label: { Image(systemName: "gobackward.15").frame(width: 44, height: 44) }
+                    .disabled(!aktiv)
+                    .accessibilityLabel("15 sekunder tilbake")
+                Button {
+                    if aktiv { a.veksle() } else { Task { await a.spill(opptak, tittel: tittel) } }
+                } label: {
+                    Image(systemName: aktiv && a.spiller ? "pause.fill" : "play.fill")
+                        .font(.title2)
+                        .frame(width: 44, height: 44)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .accessibilityLabel(aktiv && a.spiller ? "Pause avspillingen" : "Spill av opptaket")
+                Button { a.hopp(15) } label: { Image(systemName: "goforward.15").frame(width: 44, height: 44) }
+                    .disabled(!aktiv)
+                    .accessibilityLabel("15 sekunder fram")
+                Spacer()
+                if a.laster && !aktiv { ProgressView() }
+                Menu {
+                    Picker("Fart", selection: Binding(get: { a.fart }, set: { a.fart = $0 })) {
+                        Text("1×").tag(Float(1))
+                        Text("1,25×").tag(Float(1.25))
+                        Text("1,5×").tag(Float(1.5))
+                        Text("2×").tag(Float(2))
+                    }
+                } label: {
+                    Text(a.fart == 1 ? "1×" : a.fart.formatted(.number.precision(.fractionLength(0...2))) + "×")
+                        .font(.subheadline.monospacedDigit().bold())
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel("Avspillingsfart")
+            }
+            .buttonStyle(.borderless)
+            .tint(.red)
+            Slider(value: Binding(get: { tid }, set: { a.sok(til: $0) }), in: 0...max(lengde, 1))
+                .disabled(!aktiv)
+                .tint(.red)
+                .accessibilityLabel("Posisjon i opptaket")
+            HStack {
+                Text(stamp(tid))
+                Spacer()
+                Text(aktiv ? "−" + stamp(max(0, lengde - tid)) : "Trykk på et tidsmerke for å høre stedet")
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            if let f = a.feil, !aktiv { Text(f).font(.footnote).foregroundStyle(.red) }
+        }
+        .disabled(store.opptakPagar)
+        .sensoryFeedback(.selection, trigger: a.spiller)
     }
 }
 

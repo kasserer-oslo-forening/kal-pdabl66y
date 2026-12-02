@@ -10,7 +10,7 @@ import Security
 // Lyden skal aldri gå tapt. Hver bit lagres i Application Support (`referat-lyd/<opptak>/`), og køen ligger på
 // disk (`referat-ko.json`). Uten nett, ved feil eller hvis appen lukkes, ligger bitene der til de er transkribert:
 // køen prøves på nytt når nettet kommer tilbake, når appen åpnes og med økende pause (opptil 5 minutter).
-// Lyden beholdes i 30 dager, så et opptak kan transkriberes på nytt («Transkriber på nytt»).
+// Lyden beholdes i 90 dager (kan endres i Innstillinger), så et opptak kan spilles av og transkriberes på nytt.
 
 @MainActor
 @Observable
@@ -27,7 +27,7 @@ final class Transkripsjon {
         var stopp: Bool?         // feil som ikke skyldes nett (f.eks. nøkkel mangler): prøves igjen hvert 10. minutt
     }
 
-    /// Ferdig transkriberte biter. Brukes til «Transkriber på nytt» (beholdes i 30 dager).
+    /// Ferdig transkriberte biter. Brukes til avspilling og «Transkriber på nytt».
     struct Bit: Codable, Hashable { var opptak: String; var fil: String; var at: Double; var ferdig: Date }
 
     private(set) var jobber: [Jobb] = []
@@ -75,15 +75,39 @@ final class Transkripsjon {
     }
 
     /// Ny fil for en bit i et opptak (i lydmappa, ikke tmp)
-    static func nyFil(opptak: String) -> (url: URL, relativ: String) {
+    static func nyFil(opptak: String, filtype: String = "aac") -> (url: URL, relativ: String) {
         let dir = lydmappe.appendingPathComponent(opptak, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let navn = "\(opptak)/\(UUID().uuidString).wav"
+        let navn = "\(opptak)/\(UUID().uuidString).\(filtype)"
         return (lydmappe.appendingPathComponent(navn), navn)
     }
 
     func ventende(_ opptak: String) -> Int { jobber.filter { $0.opptak == opptak && $0.stopp != true }.count }
     func harLyd(_ opptak: String) -> Bool { arkiv.contains { $0.opptak == opptak } || jobber.contains { $0.opptak == opptak } }
+
+    /// Lydbitene til et opptak i riktig rekkefølge (for avspilling). Bare filer som finnes på telefonen.
+    func lydbiter(_ opptak: String) -> [(at: Double, url: URL)] {
+        let alle = arkiv.filter { $0.opptak == opptak }.map { ($0.at, $0.fil) } + jobber.filter { $0.opptak == opptak }.map { ($0.at, $0.fil) }
+        var sett = Set<String>()
+        return alle.filter { sett.insert($0.1).inserted }
+            .map { (at: $0.0, url: Self.lydmappe.appendingPathComponent($0.1)) }
+            .filter { FileManager.default.fileExists(atPath: $0.url.path) }
+            .sorted { $0.at < $1.at }
+    }
+
+    /// Hvor mye plass lyden tar på telefonen (byte)
+    static func lydStorrelse() -> Int64 {
+        guard let e = FileManager.default.enumerator(at: lydmappe, includingPropertiesForKeys: [.fileSizeKey]) else { return 0 }
+        var sum: Int64 = 0
+        for case let u as URL in e { sum += Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        return sum
+    }
+
+    /// Hvor lenge lyden beholdes etter at den er transkribert (Innstillinger → Opptak). 0 = alltid.
+    static var behold: Int {
+        let d = UserDefaults.standard
+        return d.object(forKey: "lydDager") == nil ? 90 : d.integer(forKey: "lydDager")
+    }
 
     func leggTil(relativ: String, opptak: String, at: Double) {
         jobber.append(Jobb(opptak: opptak, fil: relativ, at: at))
@@ -177,7 +201,7 @@ final class Transkripsjon {
                 jobber.removeAll { $0.id == j.id }; lagre(); continue
             }
             do {
-                let text = data.count > 4000 ? try await Gemini.transcribe(wav: data) : ""
+                let text = data.count > 4000 ? try await Self.transkriber(data, url: url) : ""
                 if !text.isEmpty { leverer(Seg(id: newId(), t: j.at, text: text), opptak: j.opptak) }
                 else { fjernFeilmerke(opptak: j.opptak, at: j.at) }
                 jobber.removeAll { $0.id == j.id }
@@ -238,9 +262,20 @@ final class Transkripsjon {
         store?.upsert(s)
     }
 
-    /// Sletter lyd for biter som ble transkribert for mer enn 30 dager siden (aldri lyd som venter)
-    private func ryddGammelLyd() {
-        let grense = Date().addingTimeInterval(-30 * 86400)
+    /// AAC sendes som den er. Avviser Gemini formatet, gjøres biten om til WAV på telefonen og sendes igjen.
+    private static func transkriber(_ data: Data, url: URL) async throws -> String {
+        guard url.pathExtension.lowercased() != "wav" else { return try await Gemini.transcribe(lyd: data, mime: "audio/wav") }
+        do {
+            return try await Gemini.transcribe(lyd: data, mime: "audio/aac")
+        } catch let e as ServiceError where e.status == 400 {
+            return try await Gemini.transcribe(lyd: try Lydfil.wav(fra: url), mime: "audio/wav")
+        }
+    }
+
+    /// Sletter lyd for biter som ble transkribert for lenger siden enn valgt (aldri lyd som venter)
+    func ryddGammelLyd() {
+        guard Self.behold > 0 else { return }
+        let grense = Date().addingTimeInterval(-Double(Self.behold) * 86400)
         let gamle = arkiv.filter { $0.ferdig < grense }
         for b in gamle where !jobber.contains(where: { $0.fil == b.fil }) {
             try? FileManager.default.removeItem(at: Self.lydmappe.appendingPathComponent(b.fil))

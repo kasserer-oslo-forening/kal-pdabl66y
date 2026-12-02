@@ -143,9 +143,10 @@ struct MoteView: View {
         .navigationDestination(for: String.self) { SakView(sakId: $0) }
         .navigationDestination(for: MoteLenke.self) { MoteView(moteId: $0.id) }
         .navigationDestination(for: OpptakLenke.self) { OpptakView(moteId: $0.moteId) }
-        .refreshable { await store.lastMote(moteId) }
+        .refreshable { await store.lastMote(moteId); await OpptakStore.shared.hent() }
         .scrollDismissesKeyboard(.interactively)
         .task(id: moteId) {
+            Task { await OpptakStore.shared.hent() }
             await store.lastMote(moteId)
             notater = mote?.mine_notater ?? ""
         }

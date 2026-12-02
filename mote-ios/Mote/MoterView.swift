@@ -64,7 +64,8 @@ struct MoterView: View {
             }
             .navigationTitle(visning == .kommende ? "Møter" : "Tidligere møter")
             .navigationSubtitle(filterNavn)
-            .refreshable { await store.lastMoter() }
+            .refreshable { await store.lastMoter(); await OpptakStore.shared.hent() }
+            .task { await OpptakStore.shared.hent() }
             .toolbar {
                 ToolbarItem(placement: .oppe) {
                     Menu("Vis", systemImage: "line.3.horizontal.decrease.circle") {

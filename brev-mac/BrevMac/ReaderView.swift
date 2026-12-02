@@ -60,7 +60,8 @@ struct ReaderView: View {
                 Button { compose { .reply(item, $0, all: true) } } label: {
                     Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
                 }
-                .help("Svar alle (⇧⌘R)")
+                .help(item.andreMottakere.isEmpty ? "Bare du fikk denne e-posten" : "Svar alle (⇧⌘R)")
+                .disabled(item.andreMottakere.isEmpty)
                 Button { compose { .forward(item, $0) } } label: {
                     Label("Videresend", systemImage: "arrowshape.turn.up.right")
                 }
@@ -146,7 +147,16 @@ struct ReaderView: View {
                     }
                     .textSelection(.enabled)
                     if !item.toLine.isEmpty {
-                        Text("Til: \(item.toLine)").font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        Text("Til: \(item.toLine)").font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                    }
+                    // Kopi og antall andre mottakere synlig, så du ser om «Svar alle» når flere (Tor 2.12.2026)
+                    if !item.ccLine.isEmpty {
+                        Text("Kopi: \(item.ccLine)").font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                    }
+                    if !item.andreMottakere.isEmpty {
+                        Label("Sendt til \(item.andreMottakere.count) til foruten deg", systemImage: "person.2")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(Theme.accent)
                     }
                 }
                 Spacer()
@@ -234,38 +244,51 @@ struct ReaderView: View {
         .padding(20)
     }
 
-    private var content: some View {
-        innhold
-            .overlay(alignment: .bottom) {
-                if message != nil { svarKnapper }
-            }
-    }
+    private var content: some View { innhold }
 
-    /// Svar / Svar alle / Videresend nederst i e-posten, som en flytende glasskapsel (Tor 2.12.2026, som i Spark)
+    /// Svar / Svar alle / Videresend helt nederst i e-posten, etter teksten, som i Spark (Tor 2.12.2026).
+    /// De ruller med teksten og dekker aldri tekst eller lenker. «Svar alle» bare når andre også fikk den.
     private var svarKnapper: some View {
-        GlassEffectContainer {
-            HStack(spacing: 4) {
-                Button { compose { .reply(item, $0, all: false) } } label: {
-                    Label("Svar", systemImage: "arrowshape.turn.up.left")
-                }
+        HStack(spacing: 8) {
+            Button { compose { .reply(item, $0, all: false) } } label: {
+                Label("Svar", systemImage: "arrowshape.turn.up.left")
+            }
+            if !item.andreMottakere.isEmpty {
                 Button { compose { .reply(item, $0, all: true) } } label: {
                     Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
                 }
-                Button { compose { .forward(item, $0) } } label: {
-                    Label("Videresend", systemImage: "arrowshape.turn.up.right")
-                }
             }
-            .buttonStyle(.glass)
-            .controlSize(.large)
+            Button { compose { .forward(item, $0) } } label: {
+                Label("Videresend", systemImage: "arrowshape.turn.up.right")
+            }
         }
-        .padding(.bottom, 14)
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+    }
+
+    /// Samme knapper inne i HTML-e-posten (WKWebView ruller selv, så de må ligge i siden)
+    private var svarKnapperHTML: String {
+        var k = [("svar", "↩︎ Svar")]
+        if !item.andreMottakere.isEmpty { k.append(("svaralle", "↩︎↩︎ Svar alle")) }
+        k.append(("videresend", "↪︎ Videresend"))
+        return "<div class=\"brev-svar\">" + k.map { "<a href=\"brev-handling:\($0.0)\">\($0.1)</a>" }.joined() + "</div>"
     }
 
     @ViewBuilder
     private var innhold: some View {
         if let message {
             if let html = message.htmlBody, !html.isEmpty {
-                MacHTMLView(html: html) { url in
+                MacHTMLView(html: html, bunn: svarKnapperHTML) { url in
+                    if url.scheme == "brev-handling" {
+                        switch url.absoluteString.replacingOccurrences(of: "brev-handling:", with: "") {
+                        case "svar": compose { .reply(item, $0, all: false) }
+                        case "svaralle": compose { .reply(item, $0, all: true) }
+                        default: compose { .forward(item, $0) }
+                        }
+                        return true
+                    }
                     // Avmeldingslenker håndteres i bakgrunnen, som på iPhone
                     guard Unsubscriber.isUnsubscribe(url, info: item.info) else { return false }
                     Task { await Unsubscriber.shared.unsubscribe(item, info: item.info, clicked: url) }
@@ -273,11 +296,13 @@ struct ReaderView: View {
                 }
             } else {
                 ScrollView {
-                    Text(message.textBody ?? "")
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(20)
-                        .padding(.bottom, 60)
+                    VStack(spacing: 0) {
+                        Text(message.textBody ?? "")
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(20)
+                        svarKnapper
+                    }
                 }
             }
         } else if let loadError {
@@ -340,6 +365,8 @@ struct ReaderView: View {
 /// HTML-e-post. Lenker åpnes i nettleseren, ikke i appen. Skript er slått av.
 struct MacHTMLView: NSViewRepresentable {
     let html: String
+    /// HTML som legges til helt nederst (svar-knappene)
+    var bunn: String = ""
     /// Klikk på lenke: true = håndtert her (f.eks. avmelding), false = åpnes i nettleseren
     var onLink: (URL) -> Bool = { _ in false }
     @Environment(\.colorScheme) private var scheme
@@ -357,22 +384,28 @@ struct MacHTMLView: NSViewRepresentable {
 
     func updateNSView(_ view: WKWebView, context: Context) {
         context.coordinator.onLink = onLink
-        guard context.coordinator.loaded != html else { return }
-        context.coordinator.loaded = html
-        view.loadHTMLString(Self.wrap(html), baseURL: nil)
+        let side = Self.wrap(html, bunn: bunn)
+        guard context.coordinator.loaded != side else { return }
+        context.coordinator.loaded = side
+        view.loadHTMLString(side, baseURL: nil)
     }
 
-    private static func wrap(_ html: String) -> String {
+    private static func wrap(_ html: String, bunn: String) -> String {
         """
         <!doctype html><html><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
           :root { color-scheme: light; }
-          body { font: -apple-system-body; font-size: 14px; margin: 20px 20px 80px; word-wrap: break-word; background: #fff; color: #111; }
+          body { font: -apple-system-body; font-size: 14px; margin: 20px; word-wrap: break-word; background: #fff; color: #111; }
+          .brev-svar { all: initial; display: flex !important; justify-content: center; gap: 8px; margin: 28px 0 12px !important;
+                       clear: both; font: 13px -apple-system, sans-serif; }
+          .brev-svar a { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; font: 500 13px -apple-system, sans-serif;
+                         color: #0a63d6 !important; background: rgba(10, 99, 214, 0.10); }
+          .brev-svar a:hover { background: rgba(10, 99, 214, 0.18); }
           img { max-width: 100% !important; height: auto !important; }
           table { max-width: 100% !important; }
           blockquote { border-left: 3px solid #ccd; margin-left: 0; padding-left: 10px; color: #556; }
-        </style></head><body>\(html)</body></html>
+        </style></head><body>\(html)\(bunn)</body></html>
         """
     }
 

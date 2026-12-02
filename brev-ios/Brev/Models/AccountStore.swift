@@ -2,7 +2,9 @@ import Foundation
 
 @MainActor
 final class AccountStore: ObservableObject {
-    @Published private(set) var accounts: [Account] = []
+    @Published private(set) var accounts: [Account] = [] {
+        didSet { MailItem.egneAdresser = Set(accounts.map { $0.email.lowercased() }) }
+    }
     private let key = "brev.accounts"
 
     /// Kontolista synkes mellom iPhone og Mac via iCloud-nøkkelringen (fra 0.24).

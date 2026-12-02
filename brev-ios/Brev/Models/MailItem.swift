@@ -57,6 +57,26 @@ struct MailItem: Identifiable, Hashable, Sendable {
         Self.firstAddress(info.replyToAddresses) ?? sender
     }
 
+    /// Dine egne adresser (alle kontoene), så «Svar alle» ikke tar med deg selv (Tor 2.12.2026)
+    nonisolated(unsafe) static var egneAdresser: Set<String> = []
+
+    /// Andre mottakere enn avsenderen og deg selv. Tom = «Svar alle» er det samme som «Svar».
+    var andreMottakere: [EmailAddress] {
+        let avsender = (replyAddress?.address ?? senderAddress).lowercased()
+        var sett = Set<String>()
+        return (Self.all(info.toAddresses) + Self.all(info.ccAddresses)).filter { a in
+            let x = a.address.lowercased()
+            guard x != avsender, !Self.egneAdresser.contains(x), !sett.contains(x) else { return false }
+            sett.insert(x)
+            return true
+        }
+    }
+
+    /// Kopi-mottakerne, til overskriften
+    var ccLine: String {
+        Self.all(info.ccAddresses).map { $0.name ?? $0.address }.joined(separator: ", ")
+    }
+
     var toLine: String {
         Self.all(info.toAddresses).map { $0.name ?? $0.address }.joined(separator: ", ")
     }

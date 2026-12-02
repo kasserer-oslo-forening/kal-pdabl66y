@@ -284,9 +284,11 @@ struct MessageDetailView: View {
                 }
 
                 Menu {
-                    Section {
-                        Button { compose = .reply(target, message, all: true) } label: {
-                            Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
+                    if !target.andreMottakere.isEmpty {   // bare når andre også fikk den (Tor 2.12.2026)
+                        Section {
+                            Button { compose = .reply(target, message, all: true) } label: {
+                                Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
+                            }
                         }
                     }
                     Section {
@@ -417,8 +419,10 @@ private struct MessageCard: View {
                             Button { compose = .reply(item, message, all: false) } label: {
                                 Label("Svar", systemImage: "arrowshape.turn.up.left")
                             }
-                            Button { compose = .reply(item, message, all: true) } label: {
-                                Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
+                            if !item.andreMottakere.isEmpty {
+                                Button { compose = .reply(item, message, all: true) } label: {
+                                    Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
+                                }
                             }
                             Button { compose = .forward(item, message) } label: {
                                 Label("Videresend", systemImage: "arrow.right")

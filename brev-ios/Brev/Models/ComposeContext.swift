@@ -64,10 +64,8 @@ struct ComposeContext: Identifiable {
         var c = ComposeContext(accountID: item.accountID)
         c.to = item.replyAddress?.address ?? item.senderAddress
         if all {
-            let others = (MailItem.all(item.info.toAddresses) + MailItem.all(item.info.ccAddresses))
-                .map(\.address)
-                .filter { $0.caseInsensitiveCompare(c.to) != .orderedSame }
-            c.cc = others.joined(separator: ", ")
+            // Uten deg selv og uten avsenderen (Tor 2.12.2026)
+            c.cc = item.andreMottakere.map(\.address).joined(separator: ", ")
         }
         c.subject = prefixed("Sv: ", item.subject, skip: ["sv:", "re:", "svar:"])
         c.body = "\n\n" + quote(item, message)

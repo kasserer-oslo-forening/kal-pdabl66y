@@ -14,6 +14,7 @@ Nyeste øverst.
 
 | Dato | App | Endring | Hvorfor | Commit | Status |
 |---|---|---|---|---|---|
+| 02.12.2026 | Brev Mac | Svar-knappene er flyttet fra flytende kapsel til helt nederst i e-posten (ruller med teksten). «Svar alle» vises bare når andre også fikk e-posten (verktøylinja: grå). Overskriften viser Kopi og «Sendt til N til foruten deg». | Tor: kapselen dekket tekst og lenker; Svar alle sto der selv om bare han fikk e-posten | se `git log -- brev-mac/` (Brev Mac 0.15) | Aktiv |
 | 02.12.2026 | Møter | Opptak og referat flyttet inn i Møter: rad over sakslista, opptaksskjerm med talere, notater og «Vi er her», «Vi er her» i saken, «Opptak uten møte» i møtelista | Tor: Referat og Møter skal være én app | se `git log -- mote-ios/` | Aktiv |
 | 02.12.2026 | Brev Mac | Leseruten: flytende glasskapsel nederst med Svar / Svar alle / Videresend. Samtalelista: Svar- og Videresend-knapp på raden musa står over. | Tor: lettere å svare på og videresende enkelt-e-poster i tråder, som i Spark | se `git log -- brev-mac/` (Brev Mac 0.12) | Aktiv |
 | 02.12.2026 | Møter | Møtelista: raden «Uten nett – viser det som er lagret …» når serveren ikke svarer. | Sakspapirene skal kunne leses uten dekning | se `git log -- mote-ios/` (Møter 0.4) | Aktiv |

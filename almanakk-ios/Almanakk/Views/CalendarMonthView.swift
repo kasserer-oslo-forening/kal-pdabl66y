@@ -125,7 +125,8 @@ struct CalendarMonthView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Gå til i dag")
             Spacer()
-            if calendar.isLoading { ProgressView().controlSize(.small) }
+            // Ingen snurrende sirkel her: den gjorde linja høyere og dyttet hele kalenderen
+            // ned et halvt sekund hver gang appen ble åpnet (Tor 2.12.2026). Oppdateringen skjer stille.
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)

@@ -86,6 +86,18 @@ button:disabled{opacity:.4;cursor:default}
 .dok small{color:var(--mut);font-size:15px}
 a{color:var(--ind)}
 .groupe{border-radius:10px;overflow:hidden}
+.seg{display:flex;gap:2px;background:var(--soft);border-radius:9px;padding:2px;margin:0 0 14px}
+.seg button{flex:1;min-height:40px;border-radius:7px;color:var(--ink);font-size:15px;font-weight:500}
+.seg button[aria-checked=true]{background:var(--kort);box-shadow:0 1px 3px #0003;font-weight:600}
+/* Mac-visning: møtelista som sidemeny til venstre, møtet til høyre (som Mac-appen) */
+body.mac .wrap{max-width:none;padding:0;display:grid;grid-template-columns:340px minmax(0,1fr);align-items:start}
+body.mac #vListe{position:sticky;top:0;height:100vh;overflow:auto;padding:16px 14px 40px;background:light-dark(#ececf0,#161618);border-right:.5px solid var(--line)}
+body.mac #vListe h1{font-size:22px}
+body.mac #vListe .list li{padding:8px 12px}
+body.mac #vListe .list li.valgt{background:var(--ind);color:#fff}
+body.mac #vListe .list li.valgt small,body.mac #vListe .list li.valgt .dato small,body.mac #vListe .list li.valgt .rel{color:#e8e8ff}
+body.mac #vMote,body.mac #vTom{padding:16px 32px 60px;max-width:900px;width:100%}
+body.mac #tilbake{display:none}
 @media(max-width:600px){.sak .inn{padding-left:16px}}
 .prog{display:flex;gap:12px;align-items:baseline;padding:11px 16px;background:var(--kort);border-top:.5px solid var(--line);cursor:pointer}
 h2+.prog{border-top:0;border-radius:10px 10px 0 0}
@@ -104,6 +116,11 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
 <!-- MØTELISTE -->
 <section id="vListe">
   <div class="top"><h1>Møter</h1><span class="st" id="syncSt">Kobler til …</span></div>
+  <div class="seg" role="radiogroup" aria-label="Visning" id="visningValg">
+    <button role="radio" data-vis="auto" aria-checked="true">Automatisk</button>
+    <button role="radio" data-vis="mobil" aria-checked="false">Mobil</button>
+    <button role="radio" data-vis="mac" aria-checked="false">Mac</button>
+  </div>
   <div class="row"><input id="sok" placeholder="Søk i møter og opptak" style="flex:1;min-width:200px">
     <select id="kat" aria-label="Vis møter fra"><option value="">Alle møter</option><option value="NLF">NLF og Osloforeningen</option><option value="LO">LO</option><option value="SV">SV</option><option value="Annet">Annet</option></select></div>
   <h2>Nylig</h2>
@@ -117,6 +134,7 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
 </section>
 
 <!-- ETT MØTE -->
+<section id="vTom" class="hide"><p class="tom" style="margin-top:80px;text-align:center;background:none">Velg et møte</p></section>
 <section id="vMote" class="hide">
   <div class="row"><button id="tilbake">‹ Møter</button><span class="st" id="tilbakeSt"></span></div>
   <h1 id="mTittel" style="margin-top:12px"></h1>
@@ -267,7 +285,7 @@ function rad(m,opp){
   const d=new Date(m.start),idag=dagStart(d).getTime()===dagStart(new Date()).getTime();
   const tid=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   const r=d>=dagStart(new Date())?relativ(d):'';
-  return `<li data-mote="${esc(m.id)}"><div class="dato${idag?' idag':''}"><small>${esc(datoFmt(d,{weekday:'short'}).replace('.',''))}</small><b>${esc(d.getDate())}</b><small>${esc(datoFmt(d,{month:'short'}).replace('.',''))}</small></div>
+  return `<li data-mote="${esc(m.id)}"${curMote&&curMote.id===m.id&&erMac()?' class="valgt"':''}><div class="dato${idag?' idag':''}"><small>${esc(datoFmt(d,{weekday:'short'}).replace('.',''))}</small><b>${esc(d.getDate())}</b><small>${esc(datoFmt(d,{month:'short'}).replace('.',''))}</small></div>
   <div class="t"><b>${esc(m.tittel)}</b><small>${esc([organKort(m.organ),tid].filter(Boolean).join(' · '))}</small></div>${opp?'<span class="merke">● opptak</span>':''}${r?`<span class="rel">${esc(r)}</span>`:''}</li>`;
 }
 function visListe(){
@@ -285,7 +303,10 @@ function visListe(){
   $('lLose').innerHTML=lose.map(o=>`<li data-opp="${esc(o.id)}"><div class="t"><b>${esc(o.title||'Uten navn')}</b><small>${esc(datoFmt(o.date,{dateStyle:'medium',timeStyle:'short'}))}</small></div></li>`).join('')||'<li class="tom">Ingen.</li>';
 }
 document.addEventListener('click',e=>{
-  const li=e.target.closest('[data-mote]');if(li&&!$('vListe').classList.contains('hide')){aapneMote(moter.find(m=>m.id===li.dataset.mote));return}
+  const li=e.target.closest('[data-mote]');if(li&&!$('vListe').classList.contains('hide')){
+    if(listening&&curMote&&curMote.id!==li.dataset.mote){syncSt('Stopp opptaket før du bytter møte');return}
+    if(curMote&&curMote.id!==li.dataset.mote)persist();
+    aapneMote(moter.find(m=>m.id===li.dataset.mote));return}
   const lo=e.target.closest('[data-opp]');if(lo&&!$('vListe').classList.contains('hide')){const o=meetings.find(x=>x.id===lo.dataset.opp);if(o){curMote=null;cur={...o};visMote()}}
 });
 $('sok').addEventListener('input',visListe);
@@ -301,7 +322,7 @@ function aapneMote(m){
   cur=finnes?{...finnes}:nyttOpptak(m);visMote();hentSaker(m);
 }
 function visMote(){
-  $('vListe').classList.add('hide');$('vMote').classList.remove('hide');window.scrollTo(0,0);
+  if(!erMac())$('vListe').classList.add('hide');$('vTom').classList.add('hide');$('vMote').classList.remove('hide');window.scrollTo(0,0);visListe();
   $('mTittel').textContent=curMote?curMote.tittel:(cur.title||'Opptak uten møte');
   $('mMeta').textContent=curMote?[curMote.organ,datoFmt(curMote.start,{dateStyle:'full',timeStyle:'short'}),curMote.sted].filter(Boolean).join(' · '):'';
   t0=0;taler='';$('clock').textContent=sekTil(sisteSek(cur.text));$('state').textContent='Klar';
@@ -539,9 +560,23 @@ $('sumBtn').addEventListener('click',async()=>{
   $('sumBtn').disabled=false;
 });
 
+/* ---------- visning: Mobil eller Mac ---------- */
+let visning='auto';try{visning=localStorage.getItem('mote-visning')||'auto'}catch(e){}
+function erMac(){return visning==='mac'||(visning==='auto'&&window.innerWidth>=900)}
+function brukVisning(){
+  document.body.classList.toggle('mac',erMac());
+  document.querySelectorAll('#visningValg button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.vis===visning)));
+  const iMote=!$('vMote').classList.contains('hide');
+  if(erMac()){$('vListe').classList.remove('hide');$('vTom').classList.toggle('hide',iMote)}
+  else{$('vTom').classList.add('hide');$('vListe').classList.toggle('hide',iMote)}
+  visListe();
+}
+$('visningValg').addEventListener('click',e=>{const b=e.target.closest('[data-vis]');if(!b)return;visning=b.dataset.vis;try{localStorage.setItem('mote-visning',visning)}catch(err){}brukVisning()});
+window.addEventListener('resize',()=>{if(visning==='auto')brukVisning()});
+
 /* ---------- oppstart ---------- */
 try{$('kat').value=localStorage.getItem('mote-kat')||''}catch(e){}
-loadLocal();visListe();
+loadLocal();brukVisning();
 (async()=>{
   if(!window.claude||!window.claude.use){syncSt('Ikke koblet til i denne visningen');return}
   claude.use('mcp').then(m=>{mcp=m;if(!m){syncSt('Ikke koblet til Supabase i denne visningen');return}synk()}).catch(()=>syncSt('Ikke koblet til Supabase'));

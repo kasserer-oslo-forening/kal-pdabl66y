@@ -92,3 +92,4 @@ Nyeste øverst.
 | 2.12.2026 | Møter | 0.3: Filteret delt i hovedkategorier (NLF/LO/SV). Forrige møte i samme organ som egen post. Grønn hake for vedtatt og kort utfall per sak fra referatet. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.44: Fiken-skallet viser nye vinduer (bankgodkjenning) inne i skallet; krysset lukker vinduet først. Brev trykker på Fikens «Gjenkjent:»-forslag. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.44: Fiken-skallet dobbeltsjekker beløp, datoer, fakturanummer, konto og KID mot fakturaen og viser avvik i rødt øverst; «Beløpet stemmer» når det stemmer. | `git revert` på commiten |
+| 2.12.2026 | Brev | 0.45: Fiken-skallet velger foretaket Lokomotivpersonalets Forening Oslo selv; dobbeltsjekken gjelder bare kjøpssiden og betalingsvinduet. | `git revert` på commiten |

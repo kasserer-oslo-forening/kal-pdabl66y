@@ -326,7 +326,7 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         if (!el.value || /hidden|checkbox|radio|file|password|submit/.test(el.type)) return;
         ut.push({ kilde: 'felt', etikett: etikettFor(el), verdi: el.value });
       });
-      var ord = /^(Beløp|Sum|Totalt|Total|Å betale|Til bankkonto|Kontonummer|KID|Forfallsdato|Forfall|Fakturanummer|Fakturadato)$/i;
+      var ord = /^(Beløp|Å betale|Til bankkonto|Kontonummer|KID|Forfallsdato|Forfall|Fakturanummer|Fakturadato)$/i;
       Array.prototype.forEach.call(document.querySelectorAll('th, td, dt, dd, span, div, p, strong, b, label'), function(el) {
         if (el.children.length > 1) return;
         var t = (el.innerText || '').trim();
@@ -345,6 +345,31 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     private func samle() async -> [Post] {
         guard let tekst = (try? await aktiv.evaluateJavaScript(Self.samleJS)) as? String else { return [] }
         return (try? JSONDecoder().decode([Post].self, from: Data(tekst.utf8))) ?? []
+    }
+
+    /// Foretaket Brev betaler fra i Fiken (Tor 2.12.2026). «Klubb Cargonet Oslo» har samme org.nr., så navnet må stemme helt.
+    static let foretak = "Lokomotivpersonalets Forening Oslo"
+    private var foretakValgtPå: Set<String> = []
+
+    /// På «Mine foretak»: trykk på foretaket med en gang. Gjøres én gang per side, så du kan bytte selv.
+    func velgForetak() async {
+        let side = aktiv.url?.absoluteString ?? ""
+        guard !foretakValgtPå.contains(side) else { return }
+        let js = """
+        (function(navn) {
+          var tekst = document.body ? document.body.innerText : '';
+          var orgnr = tekst.match(/\\b\\d{9}\\b/g) || [];
+          if (orgnr.length < 3) return 'ikke liste';
+          var treff = Array.prototype.find.call(document.querySelectorAll('a, button, [role=button], [role=link], li, tr, div, span, p'),
+            function(el) { return (el.innerText || '').trim().replace(/\\s+/g, ' ') === navn && !el.closest('h1, h2, h3'); });
+          if (!treff) return 'fant ikke';
+          var mål = treff.closest('a, button, [role=button], [role=link], li, tr') || treff;
+          mål.click();
+          return 'ok';
+        })(\(Self.js(Self.foretak)));
+        """
+        let svar = (try? await aktiv.evaluateJavaScript(js)) as? String
+        if svar == "ok" || svar == "fant ikke" { foretakValgtPå.insert(side) }
     }
 
     /// Sammenligner én verdi i Fiken med fakturaen. Gir en advarsel hvis de er ulike, ellers nil.
@@ -410,6 +435,14 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     /// Dobbeltsjekker alt Fiken viser (forslag, felt og oppsummeringen før godkjenning) mot fakturaen.
     func kontroller() async {
         guard let f = fasit else { return }
+        // Bare på kjøpssiden og i betalingsvinduet. Forsiden viser saldo og andre summer som ikke er fakturaen.
+        let påKjøp = (try? await aktiv.evaluateJavaScript(
+            "/Leverandør|Godkjenn utbetaling|Til bankkonto|Send betaling/i.test(document.body ? document.body.innerText : '')")) as? Bool ?? false
+        guard påKjøp else {
+            if !avvik.isEmpty { avvik = [] }
+            if belopStemmer { belopStemmer = false }
+            return
+        }
         var stemmer = false
         var funnet: [String] = []
         for p in await samle() {
@@ -612,6 +645,7 @@ struct FikenSkallView: View {
                 // fakturaen, og dobbeltsjekk det Fiken viser (Tor 2.12.2026: «Fiken kan ta feil, spesielt summen»)
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1.5))
+                    await skall.velgForetak()
                     if !skall.pdfLastetOpp { await skall.lastOppPDF(bareHvisDokumentasjon: true) }
                     else { await skall.godtaForslag() }
                     await skall.kontroller()

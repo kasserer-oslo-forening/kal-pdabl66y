@@ -295,3 +295,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Fiken: «Godkjenn utbetaling» virker**. Knappen åpner et nytt vindu (banken). Før sto den bare og spant; nå åpnes vinduet inne i skallet. Krysset lukker vinduet først, deretter skallet. Varsler og spørsmål fra siden vises i den oransje linja.
 - **Fiken: forslagene godtas av seg selv, men bare når de stemmer**. Når PDF-en er lastet opp og Fiken viser «Gjenkjent: …», trykker Brev på forslagene som stemmer med fakturaen Claude leste. Felt du alt har fylt ut, røres ikke.
 - **Fiken dobbeltsjekkes** (Tor: «Fiken kan ta feil, spesielt summen»). Brev sammenligner hele veien det Fiken viser – forslag, utfylte felt og oppsummeringen før «Godkjenn utbetaling» – med fakturaen: beløp, forfall, fakturadato, fakturanummer, kontonummer og KID. Er noe ulikt, står det i rødt øverst («Beløp: Fiken sier …, fakturaen sier …») og telefonen gir en varselvibrasjon. Stemmer beløpet, står «Beløpet stemmer» med grønt hake.
+
+## 0.45
+- **Fiken velger riktig foretak selv**: på «Mine foretak» trykker Brev på «Lokomotivpersonalets Forening Oslo» (navnet må stemme helt, siden Klubb Cargonet Oslo har samme org.nr.). Det skjer én gang per side, så du kan bytte selv etterpå.
+- **Rettet**: dobbeltsjekken viste «Beløp: Fiken sier 3 094 832 kr» på forsiden. Nå sjekker Brev bare på kjøpssiden og i betalingsvinduet, og bare rader som heter «Beløp» eller «Å betale» (ikke «Sum»/«Totalt»).

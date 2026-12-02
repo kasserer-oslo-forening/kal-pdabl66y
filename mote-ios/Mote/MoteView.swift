@@ -98,7 +98,7 @@ struct MoteView: View {
         .navigationDestination(for: String.self) { SakView(sakId: $0) }
         .refreshable { await store.lastMote(moteId) }
         .scrollDismissesKeyboard(.interactively)
-        .task {
+        .task(id: moteId) {
             await store.lastMote(moteId)
             notater = mote?.mine_notater ?? ""
         }

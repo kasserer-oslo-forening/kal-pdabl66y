@@ -50,6 +50,7 @@ struct MoterView: View {
         } detail: {
             if let valgt, store.mote(valgt) != nil {
                 NavigationStack { MoteView(moteId: valgt) }.id(valgt)
+                    .task(id: valgt) { await store.lastMote(valgt) }
             } else {
                 ContentUnavailableView("Velg et møte", systemImage: "doc.text.magnifyingglass")
             }

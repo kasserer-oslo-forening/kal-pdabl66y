@@ -35,6 +35,7 @@ final class Store {
         } catch { feil = error.localizedDescription }
     }
 
+    /// Saker og dokumenter hentes hver for seg, så en feil i den ene ikke tømmer den andre.
     func lastMote(_ id: String) async {
         do {
             let s: [Sak] = try decode(try await api.rest("GET", "mote_saker", query: [
@@ -42,14 +43,16 @@ final class Store {
                 URLQueryItem(name: "mote_id", value: "eq.\(id)"),
                 URLQueryItem(name: "order", value: "rekkefolge")]))
             saker[id] = s
+        } catch { feil = "Saker: \(error.localizedDescription)" }
+        do {
             let d: [Dokument] = try decode(try await api.rest("GET", "mote_dokumenter", query: [
                 URLQueryItem(name: "select", value: Dokument.kolonner),
                 URLQueryItem(name: "mote_id", value: "eq.\(id)"),
                 URLQueryItem(name: "order", value: "mottatt.desc")]))
             dokumenter[id] = d
-            if let m: [Mote] = try? await api.select("mote_moter", [URLQueryItem(name: "id", value: "eq.\(id)")]),
-               let ny = m.first, let i = moter.firstIndex(where: { $0.id == id }) { moter[i] = ny }
-        } catch { feil = error.localizedDescription }
+        } catch { feil = "Dokumenter: \(error.localizedDescription)" }
+        if let m: [Mote] = try? await api.select("mote_moter", [URLQueryItem(name: "id", value: "eq.\(id)")]),
+           let ny = m.first, let i = moter.firstIndex(where: { $0.id == id }) { moter[i] = ny }
     }
 
     func mote(_ id: String) -> Mote? { moter.first { $0.id == id } }

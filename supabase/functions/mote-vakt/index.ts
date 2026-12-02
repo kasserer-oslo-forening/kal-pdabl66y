@@ -51,6 +51,10 @@ const FINN_V = { name: "pastander", description: "Påstander som kan sjekkes", i
     sokeord: { type: "array", items: { type: "string" } } }, required: ["pastand", "sokeord"] } } }, required: ["pastander"] } };
 
 const SJEKK = `Du hjelper Tor å oppdage feil i det som sies i et møte. Du får påstander fra møtet og utdrag fra Tors eget arkiv (tidligere møter, vedtak, hans egne notater markert TORS NOTAT, dokumenter og referater).
+Tor er med i flere organisasjoner: NLF (Norsk Lokomotivmannsforbund) og Osloforeningen (Lokomotivpersonalets Forening Oslo, lokallag i NLF), LO (regionrådene) og SV (Lillestrøm SV, Akershus SV, Landsstyret). Hvert utdrag er merket med organet det kommer fra, og møtet nå har sitt organ.
+- «Vi», «organisasjonen» og «forbundet» i møtet betyr organisasjonen møtet hører til. Det en annen organisasjon har sagt eller vedtatt, er ikke det samme – det bekrefter eller motsier ikke hva denne organisasjonen har gjort.
+- Fakta (tall, datoer, hendelser) gjelder uansett hvor de står, og kan brukes på tvers. Tor tar gjerne med seg innspill mellom NLF og SV.
+- Bruker du et utdrag fra en annen organisasjon, si hvilken i lappen (f.eks. «I SV: …»).
 Vurder hver påstand bare mot utdragene:
 - «motsier»: et utdrag sier klart noe annet om det samme (annet tall, annen dato, motsatt vedtak).
 - «ulikt»: arkivet har et annet tall eller en annen opplysning om samme tema, men det kan ha en forklaring (ulike år, definisjoner, avgrensning). Tor vil vite om det: si kort hva som kan forklare forskjellen.
@@ -68,23 +72,28 @@ const vis = (x: any) => x.status === "motsier" || x.status === "ulikt";
 
 async function vakt(db: SupabaseClient, inn: { tekst: string; mote_id?: string; sak?: string; sonnet?: boolean }) {
   const forbruk = { usd: 0 };
-  const f = await claude(HAIKU, FINN, (inn.sak ? `Saken nå: ${inn.sak}\n\n` : "") + `Nettopp sagt:\n${inn.tekst}`, FINN_V, forbruk);
+  let moteNa = "";
+  if (inn.mote_id) {
+    const { data: m } = await db.from("mote_moter").select("tittel,organ,start").eq("id", inn.mote_id).maybeSingle();
+    if (m) moteNa = `MØTET NÅ: ${m.tittel} · organ: ${m.organ} · ${String(m.start ?? "").slice(0, 10)}\n`;
+  }
+  const f = await claude(HAIKU, FINN, moteNa + (inn.sak ? `Saken nå: ${inn.sak}\n\n` : "") + `Nettopp sagt:\n${inn.tekst}`, FINN_V, forbruk);
   const pastander = (f.pastander ?? []).slice(0, 4);
   if (!pastander.length) return { lapper: [], pastander: [], usd: forbruk.usd };
 
-  const utdrag: { nr: number; kilde: string; tittel: string; dato: string; tekst: string }[] = [];
+  const utdrag: { nr: number; kilde: string; tittel: string; organ: string; dato: string; tekst: string }[] = [];
   for (const p of pastander) {
     const { data } = await db.rpc("mote_arkiv_sok", { ord: p.sokeord, unntatt: inn.mote_id ?? null, n: 5 });
     for (const d of data ?? []) {
       if (utdrag.some((u) => u.tittel === d.tittel && u.tekst === d.tekst)) continue;
-      utdrag.push({ nr: utdrag.length + 1, kilde: d.kilde, tittel: d.tittel, dato: String(d.dato ?? "").slice(0, 10), tekst: d.tekst });
+      utdrag.push({ nr: utdrag.length + 1, kilde: d.kilde, tittel: d.tittel, organ: d.organ ?? "ukjent organ", dato: String(d.dato ?? "").slice(0, 10), tekst: d.tekst });
     }
   }
   if (!utdrag.length) return { lapper: [], pastander, utdrag: 0, usd: forbruk.usd };
 
   // deno-lint-ignore no-explicit-any
-  const melding = "PÅSTANDER FRA MØTET:\n" + pastander.map((p: any, i: number) => `${i + 1}. ${p.pastand}${p.hvem ? ` (${p.hvem})` : ""}`).join("\n") +
-    "\n\nUTDRAG FRA TORS ARKIV:\n" + utdrag.map((u) => `[${u.nr}] ${u.kilde} · ${u.tittel} · ${u.dato}\n${u.tekst}`).join("\n\n");
+  const melding = moteNa + "PÅSTANDER FRA MØTET:\n" + pastander.map((p: any, i: number) => `${i + 1}. ${p.pastand}${p.hvem ? ` (${p.hvem})` : ""}`).join("\n") +
+    "\n\nUTDRAG FRA TORS ARKIV:\n" + utdrag.map((u) => `[${u.nr}] ${u.kilde} · ${u.organ} · ${u.tittel} · ${u.dato}\n${u.tekst}`).join("\n\n");
   const v = await claude(HAIKU, SJEKK, melding, SJEKK_V, forbruk);
   let kandidater = (v.vurderinger ?? []).filter(vis);
   let sonnet = null;
@@ -94,8 +103,8 @@ async function vakt(db: SupabaseClient, inn: { tekst: string; mote_id?: string; 
     const nr = new Set(kandidater.map((k: any) => k.nr));
     // deno-lint-ignore no-explicit-any
     const kilder = new Set(kandidater.map((k: any) => k.kilde_nr));
-    const kort = "PÅSTANDER FRA MØTET:\n" + pastander.map((p: any, i: number) => nr.has(i + 1) ? `${i + 1}. ${p.pastand}${p.hvem ? ` (${p.hvem})` : ""}` : "").filter(Boolean).join("\n") +
-      "\n\nUTDRAG FRA TORS ARKIV:\n" + utdrag.filter((u) => kilder.has(u.nr)).map((u) => `[${u.nr}] ${u.kilde} · ${u.tittel} · ${u.dato}\n${u.tekst}`).join("\n\n");
+    const kort = moteNa + "PÅSTANDER FRA MØTET:\n" + pastander.map((p: any, i: number) => nr.has(i + 1) ? `${i + 1}. ${p.pastand}${p.hvem ? ` (${p.hvem})` : ""}` : "").filter(Boolean).join("\n") +
+      "\n\nUTDRAG FRA TORS ARKIV:\n" + utdrag.filter((u) => kilder.has(u.nr)).map((u) => `[${u.nr}] ${u.kilde} · ${u.organ} · ${u.tittel} · ${u.dato}\n${u.tekst}`).join("\n\n");
     sonnet = await claude(SONNET, SJEKK + "\nDu er andre kontroll. Fjern det som bygger på feil lesing av utdragene eller handler om noe annet. Behold «ulikt» når tallene faktisk er ulike.", kort, SJEKK_V, forbruk);
     kandidater = (sonnet.vurderinger ?? []).filter(vis);
   }
@@ -103,7 +112,7 @@ async function vakt(db: SupabaseClient, inn: { tekst: string; mote_id?: string; 
   const lapper = kandidater.map((k: any) => {
     const u = utdrag.find((x) => x.nr === k.kilde_nr);
     return { pastand: pastander[k.nr - 1]?.pastand, status: k.status, lapp: k.lapp ?? k.forklaring, forklaring: k.forklaring,
-      kilde: u ? { type: u.kilde, tittel: u.tittel, dato: u.dato, utdrag: u.tekst } : null };
+      kilde: u ? { type: u.kilde, tittel: u.tittel, organ: u.organ, dato: u.dato, utdrag: u.tekst } : null };
   });
   return { lapper, pastander, haiku: v.vurderinger, sonnet: sonnet?.vurderinger ?? null, utdrag: utdrag.length, usd: Number(forbruk.usd.toFixed(5)) };
 }

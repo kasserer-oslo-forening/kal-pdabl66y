@@ -130,6 +130,7 @@ struct SakView: View {
                         try? await store.lastOpp(fil: r.fil, moteId: s.mote_id, sakId: s.id, rolle: "eget", tekst: r.tekst)
                     }
                     await store.lastMote(s.mote_id)
+                    await store.ventPaaTolking(s.mote_id)
                 }
             }
             .ignoresSafeArea()
@@ -140,6 +141,7 @@ struct SakView: View {
             Task {
                 for f in filer { try? await store.lastOpp(fil: f, moteId: s.mote_id, sakId: s.id, rolle: "eget") }
                 await store.lastMote(s.mote_id)
+                await store.ventPaaTolking(s.mote_id)
             }
         }
     }

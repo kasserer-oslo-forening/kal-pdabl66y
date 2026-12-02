@@ -186,6 +186,7 @@ struct MoteView: View {
                 defer { lasterOpp = false }
                 for f in filer { try? await store.lastOpp(fil: f, moteId: moteId) }
                 await store.lastMote(moteId)
+                await store.ventPaaTolking(moteId)
             }
         }
         .sensoryFeedback(.selection, trigger: saker.map(\.mitt_standpunkt))
@@ -202,6 +203,7 @@ struct MoteView: View {
                         try? await store.lastOpp(fil: r.fil, moteId: moteId, rolle: "saksliste", tekst: r.tekst)
                     }
                     await store.lastMote(moteId)
+                    await store.ventPaaTolking(moteId)
                 }
             }
             .ignoresSafeArea()
@@ -216,6 +218,7 @@ struct MoteView: View {
                 defer { lasterOpp = false }
                 for f in filer { try? await store.lastOpp(fil: f, moteId: moteId) }
                 await store.lastMote(moteId)
+                await store.ventPaaTolking(moteId)
             }
             return true
         }

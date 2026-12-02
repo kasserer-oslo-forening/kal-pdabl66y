@@ -235,6 +235,16 @@ final class Store {
     // MARK: Dokumenter
 
     /// Laster opp en fil (fra «Del» eller Filer), lagrer originalen og lar KI føre den inn i riktig møte og sak.
+    /// Etter opplasting: hent møtet på nytt hvert 5. sekund til Claude har lest dokumentene (høyst 2 minutter).
+    func ventPaaTolking(_ moteId: String) async {
+        for _ in 0..<24 {
+            try? await Task.sleep(for: .seconds(5))
+            await lastMote(moteId)
+            let venter = (dokumenter[moteId] ?? []).contains { $0.status == "ny" || $0.status == "behandles" }
+            if !venter { break }
+        }
+    }
+
     /// `tekst`: ferdig avlest tekst (fra skanning på telefonen), så serveren slipper å lese den av selv.
     func lastOpp(fil: URL, moteId: String?, sakId: String? = nil, rolle: String = "sakspapir", tekst: String? = nil) async throws {
         let tilgang = fil.startAccessingSecurityScopedResource()
@@ -253,7 +263,9 @@ final class Store {
         if let sakId { rad["sak_id"] = sakId }
         if let tekst, !tekst.isEmpty { rad["tekst_md"] = tekst }
         try await api.insert("mote_dokumenter", rad)
-        var t: [String: Any] = ["dokument_id": id]
+        // Det du legger inn selv (skannet, delt eller valgt fil) leses inn med en gang med API-et (Tor 2.12.2026).
+        // Dokumenter fra e-post o.l. går fortsatt i køen og leses av de daglige kjøringene.
+        var t: [String: Any] = ["dokument_id": id, "api": true]
         if let moteId { t["mote_id"] = moteId }
         _ = try await api.raw("functions/v1/mote/tolk", body: try JSONSerialization.data(withJSONObject: t))
     }

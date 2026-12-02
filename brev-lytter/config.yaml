@@ -1,0 +1,16 @@
+name: Brev-lytter
+version: "0.1.0"
+slug: brev_lytter
+description: Gir Brev varsel i det øyeblikket en e-post kommer (IMAP IDLE), og kjører reglene med en gang.
+url: https://github.com/torsparhell/kal-pdabl66y/tree/main/brev-lytter
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+startup: application
+boot: auto
+options:
+  nokkel: ""
+schema:
+  nokkel: password

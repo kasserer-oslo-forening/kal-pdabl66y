@@ -662,14 +662,31 @@ Deno.serve(async (req) => {
     const r = await push("0".repeat(64), { aps: { alert: "test" } }, "test");
     return new Response(JSON.stringify(r), { headers: { "content-type": "application/json" } });
   }
-  const enheter: string[] = data.enheter ?? [];
-  const regler: Regel[] = data.regler ?? [];
-  const egenkopi: string[] = (data.egenkopi ?? []).map((e: { mid: string }) => e.mid);
+  // Én kjøring om gangen: cron hvert minutt og lytteren hjemme (IMAP IDLE) kan vekke samtidig.
+  // Kommer et kall mens en kjøring pågår, tar den pågående én runde til (Tor 2.12.2026).
+  const { data: fikk } = await db.rpc("brev_push_start", { p_nokkel: nøkkel });
+  if (!fikk) return new Response(JSON.stringify({ opptatt: true }), { headers: { "content-type": "application/json" } });
   const logg: string[] = [];
-  await Promise.all((data.kontoer as Konto[]).map((k) => sjekk(k, enheter, regler, egenkopi, nøkkel, logg)));
-  // Send senere: det som har passert tidspunktet sendes nå
-  const { data: planlagte, error: pfeil } = await db.rpc("brev_planlagt_hent", { p_nokkel: nøkkel });
-  if (pfeil) logg.push(`planlagt: ${pfeil.message}`);
-  for (const p of (planlagte ?? []) as Planlagt[]) await sendPlanlagt(p, data.kontoer as Konto[], enheter, nøkkel, logg);
-  return new Response(JSON.stringify({ enheter: enheter.length, logg }), { headers: { "content-type": "application/json" } });
+  // Hent på nytt etter at låsen er tatt, så siste UID er fersk (ellers kunne et varsel komme to ganger)
+  const fersk = await db.rpc("brev_push_hent", { p_nokkel: nøkkel });
+  let runder = 0, enheter: string[] = data.enheter ?? [];
+  let neste = fersk.error ? data : fersk.data;
+  while (true) {
+    runder++;
+    enheter = neste.enheter ?? [];
+    const regler: Regel[] = neste.regler ?? [];
+    const egenkopi: string[] = (neste.egenkopi ?? []).map((e: { mid: string }) => e.mid);
+    await Promise.all((neste.kontoer as Konto[]).map((k) => sjekk(k, enheter, regler, egenkopi, nøkkel, logg)));
+    // Send senere: det som har passert tidspunktet sendes nå
+    const { data: planlagte, error: pfeil } = await db.rpc("brev_planlagt_hent", { p_nokkel: nøkkel });
+    if (pfeil) logg.push(`planlagt: ${pfeil.message}`);
+    for (const p of (planlagte ?? []) as Planlagt[]) await sendPlanlagt(p, neste.kontoer as Konto[], enheter, nøkkel, logg);
+    const { data: igjen } = await db.rpc("brev_push_slutt", { p_nokkel: nøkkel });
+    if (!igjen) break;
+    if (runder >= 5) { await db.rpc("brev_push_slutt", { p_nokkel: nøkkel }); break; }   // slipp låsen
+    const ny = await db.rpc("brev_push_hent", { p_nokkel: nøkkel });
+    if (ny.error) break;
+    neste = ny.data;
+  }
+  return new Response(JSON.stringify({ enheter: enheter.length, runder, logg }), { headers: { "content-type": "application/json" } });
 });

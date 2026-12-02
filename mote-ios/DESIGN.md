@@ -52,3 +52,5 @@ Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobi
 
 ## Mac: sakslista i menyen (Tor 2.12.2026)
 Når et møte åpnes på Mac, blir sakslista menyen til venstre (med «Alle møter» / ⌘[ tilbake øverst). Klikk på en sak åpner saken med alle detaljer til høyre. «Om møtet» øverst viser møteinfo, forrige møte, notater og dokumenter. Opptak og referat står rett under saken de hører til. iPhone er som før.
+
+Tor 2.12.2026 (samme dag): dette er nå ett av to valg. Det andre, og standard, er at saken folder seg ut i sakslista med alle bitene under tittelen (kort fortalt, forslag, vedtak, referat, standpunkt, opptak, notater, saksframstilling, dokumenter). Valget gjøres per møte med «Visning» i verktøylinja, og standarden står i Innstillinger (⌘,). På Mac åpnes opptak og «Åpne saken» i et eget ark over møtet.

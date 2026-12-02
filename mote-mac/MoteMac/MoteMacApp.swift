@@ -100,6 +100,16 @@ struct MacInnstillinger: View {
                 .disabled(!innlogget)
             }
             Section {
+                Picker("Vis sakene", selection: Binding(get: { MacVisning.shared.standard }, set: { MacVisning.shared.standard = $0 })) {
+                    ForEach(SakVisning.allCases) { Text($0.navn).tag($0) }
+                }
+                .pickerStyle(.radioGroup)
+            } header: {
+                Text("Saksliste")
+            } footer: {
+                Text("Standard for alle møter. Du kan velge noe annet for ett møte med «Visning» i verktøylinja i møtet.")
+            }
+            Section {
                 Text("Møter på Macen og iPhonen bruker de samme dataene. Standpunkt, notater og nye dokumenter synkes med en gang.")
                     .foregroundStyle(.secondary)
             }

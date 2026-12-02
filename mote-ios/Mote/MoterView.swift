@@ -15,8 +15,12 @@ struct MoterView: View {
 
     #if os(macOS)
     /// Mac (Tor 2.12.2026): når et møte åpnes, blir sakslista menyen til venstre, og saken åpnes til høyre.
-    @State private var aapent: String?
     @State private var detalj: MacDetalj?
+    /// Møtet som har sakslista i menyen (bare når visningen for møtet er «meny»)
+    private var aapent: String? {
+        guard let v = valgt, v != Self.utenMote, MacVisning.shared.visning(for: v) == .meny else { return nil }
+        return v
+    }
     #endif
 
     var body: some View {
@@ -38,7 +42,11 @@ struct MoterView: View {
         }
         .onChange(of: valgt) { _, ny in
             guard let ny, ny != Self.utenMote else { return }
-            withAnimation { aapent = ny; detalj = .oversikt(ny) }
+            withAnimation { detalj = .oversikt(ny) }
+        }
+        .onChange(of: aapent) { _, ny in
+            // Byttet til «folder seg ut i lista»: vis møtet til høyre, ikke en enkelt sak
+            if ny == nil, let v = valgt, v != Self.utenMote { detalj = .oversikt(v) }
         }
         #else
         NavigationSplitView {
@@ -58,7 +66,7 @@ struct MoterView: View {
 
     #if os(macOS)
     private func lukkMote() {
-        withAnimation { aapent = nil; valgt = nil }
+        withAnimation { valgt = nil }
     }
     #endif
 

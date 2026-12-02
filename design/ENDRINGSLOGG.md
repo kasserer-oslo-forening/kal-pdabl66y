@@ -127,3 +127,7 @@ Nyeste øverst.
 ## Møter Mac 0.2.3 / iOS 0.7.3 (2.12.2026)
 - Mac: når et møte åpnes, blir sakslista menyen til venstre, og saken/opptaket/møteinfo vises til høyre (Tor ba om det). «Alle møter» (⌘[) går tilbake til møtelista.
 - Klokkeslett i møtelista vises som 10:00, ikke 10:0.
+
+## Møter Mac 0.2.4 (2.12.2026)
+- Valg per møte («Visning» i verktøylinja): sakslista i menyen til venstre, eller sakene folder seg ut i lista med alle detaljene under tittelen. Standard (folder seg ut) settes i Innstillinger.
+- Opptak åpnes i et eget ark på Mac.

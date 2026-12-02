@@ -15,6 +15,10 @@ struct MoteView: View {
     @State private var lasterOpp = false
     @State private var skann = false
     @State private var oppsummerer = false
+    #if os(macOS)
+    @State private var macOpptak: OpptakLenke?
+    @State private var macSak: String?
+    #endif
     @FocusState private var skriver: Bool
 
     private var mote: Mote? { store.mote(moteId) }
@@ -72,16 +76,14 @@ struct MoteView: View {
             Section {
                 let opp = OpptakStore.shared.opptak(forMote: moteId).filter { !$0.gjelderEn(av: saker) }
                 if OpptakStore.shared.erAktivt(forMote: moteId), OpptakStore.shared.aktivt?.sak_id == nil {
-                    NavigationLink { OpptakView(moteId: moteId) } label: {
+                    opptakLenke(OpptakLenke(moteId: moteId)) {
                         Label("Opptak pågår · \(Opptak.tid(OpptakStore.shared.sekunder))", systemImage: "record.circle").foregroundStyle(.red)
                     }
                 } else if opp.isEmpty {
-                    NavigationLink { OpptakView(moteId: moteId) } label: {
-                        Label("Ta opp møtet", systemImage: "waveform")
-                    }
+                    opptakLenke(OpptakLenke(moteId: moteId)) { Label("Ta opp møtet", systemImage: "waveform") }
                 }
                 ForEach(opp) { o in
-                    NavigationLink { OpptakView(moteId: moteId, opptakId: o.id) } label: { OpptakRad(opptak: o) }
+                    opptakLenke(OpptakLenke(moteId: moteId, opptakId: o.id)) { OpptakRad(opptak: o) }
                 }
             }
 
@@ -146,6 +148,11 @@ struct MoteView: View {
                 Button("Ferdig") { skriver = false }.bold()
             }
             #endif
+            #if os(macOS)
+            if !sakslisteIMenyen {
+                ToolbarItem(placement: .primaryAction) { SakVisningMeny(moteId: moteId) }
+            }
+            #endif
             ToolbarItemGroup(placement: .oppe) {
                 Menu("Mer", systemImage: "ellipsis.circle") {
                     Button(oppsummerer ? "Oppsummerer …" : "Lag sammendrag på nytt", systemImage: "text.badge.star") {
@@ -175,6 +182,18 @@ struct MoteView: View {
                 #endif
             }
         }
+        #if os(macOS)
+        .sheet(item: $macOpptak) { l in
+            NavigationStack { OpptakView(moteId: l.moteId, opptakId: l.opptakId, sakId: l.sakId) }
+                .frame(minWidth: 560, minHeight: 620)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Lukk") { macOpptak = nil } } }
+        }
+        .sheet(item: Binding(get: { macSak.map { SakLenke(id: $0) } }, set: { macSak = $0?.id })) { l in
+            NavigationStack { SakView(sakId: l.id) }
+                .frame(minWidth: 560, minHeight: 620)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Lukk") { macSak = nil } } }
+        }
+        #endif
         .sheet(isPresented: $visKI) {
             KIArk(moteId: moteId, sakId: nil, tittel: "Spør om møtet", forslag: [
                 "Hva er de viktigste sakene, og hva må jeg ta stilling til?",
@@ -233,6 +252,37 @@ struct MoteView: View {
 
     /// Saken, og rett under den opptaket og referatet fra saken
     @ViewBuilder private func sakMedOpptak(_ sak: Sak) -> some View {
+        #if os(macOS)
+        // Mac, visningen «folder seg ut i lista»: alt om saken rett under tittelen (Tor 2.12.2026)
+        DisclosureGroup {
+            SakUtvidet(sak: sak, aapneOpptak: { macOpptak = $0 }, aapneSak: { macSak = sak.id })
+        } label: {
+            SakRad(sak: sak)
+        }
+        .contextMenu {
+            ForEach(Standpunkt.allCases) { s in
+                Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
+            }
+            Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
+                store.oppdaterSak(sak, ["lest": !sak.lest])
+            }
+        }
+        #else
+        sakMedOpptakIOS(sak)
+        #endif
+    }
+
+    /// Åpner et opptak: på Mac i et eget vindu over møtet, på iPhone som neste skjerm
+    @ViewBuilder private func opptakLenke<L: View>(_ l: OpptakLenke, @ViewBuilder label: () -> L) -> some View {
+        #if os(macOS)
+        Button { macOpptak = l } label: { label().frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+        #else
+        NavigationLink { OpptakView(moteId: l.moteId, opptakId: l.opptakId, sakId: l.sakId) } label: { label() }
+        #endif
+    }
+
+    @ViewBuilder private func sakMedOpptakIOS(_ sak: Sak) -> some View {
         NavigationLink(value: sak.id) { SakRad(sak: sak) }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 if sak.skalVedtas {
@@ -368,3 +418,5 @@ struct OpptakRad: View {
         }
     }
 }
+
+struct SakLenke: Identifiable, Hashable { let id: String }

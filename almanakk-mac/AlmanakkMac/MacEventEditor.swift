@@ -71,7 +71,14 @@ struct MacEventEditor: View {
                     }
                 }
 
-                Section("Kalender") { kalenderVelger }
+                Section("Kalender og varsel") {
+                    kalenderVelger
+                    Picker("Varsel", selection: $draft.alertMinutes) {
+                        ForEach([nil, -1, 0, 5, 10, 15, 30, 60, 120, 1440] as [Int?], id: \.self) { m in
+                            Text(CalEvent.varselTekst(m)).tag(m)
+                        }
+                    }
+                }
 
                 deltakere
 

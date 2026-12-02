@@ -64,12 +64,18 @@ struct MacEventDetail: View {
                     .help("Åpne i Kart")
                 }
 
-                if let lenke = Self.møtelenke(e) {
+                if let lenke = e.videoURL ?? Self.møtelenke(e) {
                     Button { openURL(lenke) } label: {
                         Label("Bli med i møtet", systemImage: "video")
                     }
                     .buttonStyle(.borderedProminent)
                     .help(lenke.absoluteString)
+                }
+
+                if e.alertMinutes != nil {
+                    Label("Varsel: " + CalEvent.varselTekst(e.alertMinutes), systemImage: "bell")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
 
                 HStack(spacing: 8) {

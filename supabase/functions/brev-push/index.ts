@@ -347,7 +347,7 @@ async function sendPlanlagt(p: Planlagt, kontoer: Konto[], enheter: string[], n�
     // Varselet må aldri gjøre at e-posten regnes som ikke sendt (da ville den blitt sendt to ganger)
     for (const t of enheter) {
       try {
-        await push(t, { aps: { alert: { title: "Sendt", body: `«${emne}» er sendt.` }, "thread-id": "brev-sendt" },
+        await push(t, { aps: { alert: { title: "Sendt", body: `«${emne}» er sendt.` }, "thread-id": "brev" },
           planlagtSendt: p.id }, "sendt-" + p.id);
       } catch { /* */ }
     }
@@ -467,7 +467,7 @@ async function sjekk(k: Konto, enheter: string[], regler: Regel[], egenkopi: str
           aps: {
             alert: k.forhandsvisning ? { title: navn, body: emne } : { title: navn, body: `Ny e-post til ${k.etikett}` },
             ...(k.lyd ? { sound: "default" } : {}),
-            "thread-id": k.konto_id.toUpperCase(),
+            "thread-id": "brev",   // alle Brev-varsler i én stabel (Tor 2.12.2026)
             category: "brev.mail",
             // Vekker Brev i bakgrunnen, så e-posten (med bildene) lastes ned før du åpner den (Tor 1.12.2026)
             "content-available": 1,

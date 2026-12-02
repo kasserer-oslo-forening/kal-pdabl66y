@@ -122,7 +122,7 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             content.body = "Ny e-post til \(account.label)"
         }
         if prefs.sound { content.sound = .default }
-        content.threadIdentifier = account.id.uuidString
+        content.threadIdentifier = "brev"   // alle Brev-varsler i én stabel (Tor 2.12.2026)
         content.categoryIdentifier = Self.mailCategory
         var info: [String: Any] = [
             "itemID": mail.id,

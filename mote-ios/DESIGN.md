@@ -40,3 +40,12 @@ Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobi
 - «Legg til dokument» i verktøylinja er en meny: «Skann papir» (systemets dokumentskanner, som i Notater) og «Velg fil».
 - I møtet og saken: egen rad «Skann papir med kameraet» under «Legg til dokument»/«Legg til vedlegg».
 - Skanningen blir en PDF, og teksten leses av på telefonen (Vision) før opplasting.
+
+## Opptak og referat (2.12.2026, 0.7 – Tor: «slå sammen Referat inn i Møter, alt i ett»)
+- **Møtet** har en egen rad «Ta opp møtet» / «Opptak (mm:ss)» / «Opptak pågår» over sakslista. Den åpner opptaksskjermen for møtet.
+- **Opptaksskjermen** (`OpptakView`): klokke og status øverst, «Hvem snakker» (talerknapper, «Legg til», langt trykk = fjern), notatfelt («Notat til det som sies nå …», får tidspunktet), «Vi er her – velg saken møtet er på», referatet, transkripsjonen og andre opptak.
+- **Søylen:** «Stopp» øverst og krever bekreftelse (aldri der tommelen hviler). «Ta opp»/«Fortsett opptak» (rød, prominent) nederst; under opptak er «Notat» nederst. «Mer» øverst: taletjeneste, OpenAI-nøkkel, lag referat, del, nytt opptak.
+- **I saken:** under opptak av møtet står «Vi er her» nederst i søylen (sammen med «Spør om saken»).
+- **Møtelista:** egen rad «Opptak uten møte» nederst, for opptak som ikke hører til et møte.
+- **Taletjeneste** velges i «Mer»: Apple (på enheten, gratis), Gemini (nøkkelen deles med Referat via referat_settings) eller OpenAI (nøkkel i nøkkelringen). En tjeneste som gjenkjenner talere kan legges til senere.
+- **Lagring:** opptakene ligger i `referat_sessions` (samme format som Referat-appen og Møter-artefakten i Claude), med `mote_id` og `talere`. Referatet lages med Gemini.

@@ -11,6 +11,7 @@ struct MoterView: View {
     @State private var visning = Visning.kommende
 
     enum Visning: String { case kommende, tidligere }
+    static let utenMote = "opptak-uten-mote"
 
     var body: some View {
         NavigationSplitView {
@@ -45,6 +46,11 @@ struct MoterView: View {
                             ForEach(liste) { m in MoteRad(mote: m).tag(m.id) }
                         }
                     }
+                }
+                // Opptak som ikke hører til et møte (Referat flyttet inn i Møter 2.12.2026)
+                Section {
+                    Label(OpptakStore.shared.erAktivt(forMote: nil) ? "Opptak uten møte · pågår" : "Opptak uten møte (\(OpptakStore.shared.utenMote.count))",
+                          systemImage: "waveform").tag(Self.utenMote)
                 }
                 if store.moter.isEmpty && !store.laster {
                     ContentUnavailableView("Ingen møter ennå", systemImage: "calendar",
@@ -89,7 +95,9 @@ struct MoterView: View {
             .sheet(isPresented: $nyttMote) { NyttMoteArk { valgt = $0 } }
             .onReceive(NotificationCenter.default.publisher(for: .nyttMote)) { _ in nyttMote = true }
         } detail: {
-            if let valgt, store.mote(valgt) != nil {
+            if valgt == Self.utenMote {
+                NavigationStack { OpptakView(moteId: nil) }
+            } else if let valgt, store.mote(valgt) != nil {
                 NavigationStack { MoteView(moteId: valgt) }.id(valgt)
                     .task(id: valgt) { await store.lastMote(valgt) }
             } else {

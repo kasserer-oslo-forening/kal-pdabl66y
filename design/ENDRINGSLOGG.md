@@ -14,6 +14,7 @@ Nyeste øverst.
 
 | Dato | App | Endring | Hvorfor | Commit | Status |
 |---|---|---|---|---|---|
+| 02.12.2026 | Møter | Opptak og referat flyttet inn i Møter: rad over sakslista, opptaksskjerm med talere, notater og «Vi er her», «Vi er her» i saken, «Opptak uten møte» i møtelista | Tor: Referat og Møter skal være én app | se `git log -- mote-ios/` | Aktiv |
 | 02.12.2026 | Brev Mac | Leseruten: flytende glasskapsel nederst med Svar / Svar alle / Videresend. Samtalelista: Svar- og Videresend-knapp på raden musa står over. | Tor: lettere å svare på og videresende enkelt-e-poster i tråder, som i Spark | se `git log -- brev-mac/` (Brev Mac 0.12) | Aktiv |
 | 02.12.2026 | Møter | Møtelista: raden «Uten nett – viser det som er lagret …» når serveren ikke svarer. | Sakspapirene skal kunne leses uten dekning | se `git log -- mote-ios/` (Møter 0.4) | Aktiv |
 | 02.12.2026 | Gjøreliste | iPhone: tittel og notat kan skrives rett i detaljene, søkefelt (dra ned) i lista og på den indre skjermen. Nettsiden: «Endre tekst» i en åpen oppgave og feltet «Søk i oppgavene» i Nå. | Gjennomgangen av grunnfunksjoner (Tor ba om å fortsette med listen) | se `git log -- gjoreliste-ios/ gjoreliste/` (Gjøreliste 1.3) | Aktiv |

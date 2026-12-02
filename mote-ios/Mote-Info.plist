@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Møter tar opp møtet så det kan bli tekst og referat.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Møter gjør opptaket om til tekst med Apples talegjenkjenning når du velger den.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Møter bruker kameraet til å skanne sakspapirer du har fått på papir.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

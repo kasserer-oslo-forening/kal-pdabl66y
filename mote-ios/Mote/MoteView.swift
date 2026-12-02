@@ -65,6 +65,20 @@ struct MoteView: View {
                 }
             }
 
+            // Opptak og referat (Referat flyttet inn i Møter 2.12.2026)
+            Section {
+                NavigationLink(value: OpptakLenke(moteId: moteId)) {
+                    let opp = OpptakStore.shared.opptak(forMote: moteId)
+                    if OpptakStore.shared.erAktivt(forMote: moteId) {
+                        Label("Opptak pågår · \(Opptak.tid(OpptakStore.shared.sekunder))", systemImage: "record.circle").foregroundStyle(.red)
+                    } else if let o = opp.first {
+                        Label(o.summary?.summary != nil ? "Opptak og referat" : "Opptak (\(Opptak.tid(o.dur)))", systemImage: "waveform")
+                    } else {
+                        Label("Ta opp møtet", systemImage: "waveform")
+                    }
+                }
+            }
+
             Section {
                 ForEach(saker) { sak in
                     NavigationLink(value: sak.id) { SakRad(sak: sak) }
@@ -128,6 +142,7 @@ struct MoteView: View {
         .navigationSubtitle(mote?.organ ?? "")
         .navigationDestination(for: String.self) { SakView(sakId: $0) }
         .navigationDestination(for: MoteLenke.self) { MoteView(moteId: $0.id) }
+        .navigationDestination(for: OpptakLenke.self) { OpptakView(moteId: $0.moteId) }
         .refreshable { await store.lastMote(moteId) }
         .scrollDismissesKeyboard(.interactively)
         .task(id: moteId) {

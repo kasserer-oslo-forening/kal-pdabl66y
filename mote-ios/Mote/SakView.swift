@@ -11,6 +11,7 @@ struct SakView: View {
     @State private var velgFil = false
     @State private var skann = false
     @State private var lagre: Task<Void, Never>?
+    @State private var viErHerTrykket = 0
     @FocusState private var skriver: Bool
 
     private var sak: Sak? { store.sak(sakId) }
@@ -109,9 +110,13 @@ struct SakView: View {
             }
             #endif
             ToolbarItemGroup(placement: .nede) {
+                if let s = sak, OpptakStore.shared.erAktivt(forMote: s.mote_id) {
+                    Button("Vi er her", systemImage: "mappin.and.ellipse") { OpptakStore.shared.viErHer(s); viErHerTrykket += 1 }
+                }
                 Button("Spør om saken", systemImage: "sparkles") { kiStart = nil; ki = true }
             }
         }
+        .sensoryFeedback(.success, trigger: viErHerTrykket)
         .sheet(isPresented: $ki) {
             KIArk(moteId: sak?.mote_id, sakId: sakId, tittel: sak?.tittel ?? "Spør om saken", forslag: [
                 "Forklar saken kort og enkelt",

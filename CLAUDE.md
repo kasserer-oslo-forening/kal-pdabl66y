@@ -17,6 +17,7 @@ Flere Claude-chatter jobber i dette repoet samtidig, gjerne én per app. Jobb ba
 | Møter (sakspapirer) | `mote-ios/` | – | `mote-ios.yml` | `no.sparhell.mote` |
 
 Hjem har også en Android-app i `hjem-android/` (workflow `hjem-android.yml`, APK som GitHub-release `hjem-android`).
+Gjøreliste har også en Mac-app i `gjoreliste-mac/` (workflow `gjoreliste-mac.yml`, samme bundle-ID). Den deler `API`, `Ko`, `Score`, `Store`, `Krasjrapport` og `Shared/` med iPhone-appen – hold dem plattformnøytrale (`Haptikk` i stedet for UIKit-kall).
 Jobb har også en Android-app i `jobb-android/` (workflow `jobb-android.yml`, APK som GitHub-release `jobb-android`). Den bruker skriptene i `jobb-ios/Jobb/Scripts` direkte.
 
 Vaner (habittracker for Elisabeth) er bare Android: `vaner-android/`, pakkenavn `no.sparhell.vaner`, workflow `vaner-android.yml` (AAB som GitHub-release `vaner-android`, lastes opp i Google Play Console → Intern testing).

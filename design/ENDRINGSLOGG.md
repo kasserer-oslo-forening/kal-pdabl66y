@@ -106,3 +106,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev Mac | 0.10: Lag regel med Claudes forslag, smarte filtre i sidemenyen og innstillinger, månedskalender (⌥⌘K). | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.50 / Mac 0.11: Påminn meg hvis ingen svarer (klokke-menyen + rader øverst i innboksen), Send og arkiver, Formatering (av som standard), Skriv ut / PDF. | `git revert` på commiten |
 | 2.12.2026 | Brev | 0.50: Delingsutvidelse «Del til Brev» (no.sparhell.brev.share). | `git revert` på commiten |
+| 2.12.2026 | Gjøreliste (Mac) | Ny Mac-app: tre kolonner som Påminnelser (poengtopp og lister | oppgaver | oppgaven), samme lister, score og innstillinger som iPhone, dra-og-slipp, sveip på styreflaten, høyreklikk-meny, husarbeid-kjeder i verktøylinja, angre-boble og ⌘Z, søk, menyer og hurtigtaster, innstillinger i ⌘,. | Slett `gjoreliste-mac/` og workflowen |

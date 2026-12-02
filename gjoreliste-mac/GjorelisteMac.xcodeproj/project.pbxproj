@@ -1,0 +1,191 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		8B96E8B509EB4F09ADBCC99D = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = API.swift; path = ../gjoreliste-ios/Gjoreliste/API.swift; sourceTree = "<group>";
+		};
+		99C97BCAC63C4E47AB99763A = {
+			isa = PBXBuildFile; fileRef = 8B96E8B509EB4F09ADBCC99D;
+		};
+		EB300020B90445F380EB44DB = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Ko.swift; path = ../gjoreliste-ios/Gjoreliste/Ko.swift; sourceTree = "<group>";
+		};
+		0425047AE0214580B323BD7F = {
+			isa = PBXBuildFile; fileRef = EB300020B90445F380EB44DB;
+		};
+		20716CC8F4E2431D81D39758 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Score.swift; path = ../gjoreliste-ios/Gjoreliste/Score.swift; sourceTree = "<group>";
+		};
+		E531035F9BB249188EC2A0C6 = {
+			isa = PBXBuildFile; fileRef = 20716CC8F4E2431D81D39758;
+		};
+		9A1D249C708C4BC79D87DFEB = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Store.swift; path = ../gjoreliste-ios/Gjoreliste/Store.swift; sourceTree = "<group>";
+		};
+		975BC598201248F8A1E33ECA = {
+			isa = PBXBuildFile; fileRef = 9A1D249C708C4BC79D87DFEB;
+		};
+		0A20D9662F45408E9FBFB7C2 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Krasjrapport.swift; path = ../gjoreliste-ios/Gjoreliste/Krasjrapport.swift; sourceTree = "<group>";
+		};
+		4B57E6FB903546D0BEA6B41F = {
+			isa = PBXBuildFile; fileRef = 0A20D9662F45408E9FBFB7C2;
+		};
+		918C57F6EB0246CD928D7C46 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetShared.swift; path = ../gjoreliste-ios/Shared/WidgetShared.swift; sourceTree = "<group>";
+		};
+		096DD476664B449FA7598D79 = {
+			isa = PBXBuildFile; fileRef = 918C57F6EB0246CD928D7C46;
+		};
+		125BFA8764F94B92AFC3524F = {
+			isa = PBXGroup; children = ( 8B96E8B509EB4F09ADBCC99D, EB300020B90445F380EB44DB, 20716CC8F4E2431D81D39758, 9A1D249C708C4BC79D87DFEB, 0A20D9662F45408E9FBFB7C2, 918C57F6EB0246CD928D7C46, ); name = Delt; sourceTree = "<group>";
+		};
+		E8867DBD69194F7090AC0326 = {
+			isa = PBXFileSystemSynchronizedRootGroup; path = GjorelisteMac; sourceTree = "<group>";
+		};
+		D3A3DA1B2CCE42D9B39E7644 = {
+			isa = PBXGroup; children = ( E8867DBD69194F7090AC0326, 125BFA8764F94B92AFC3524F, E10BBE9AD2904ED2A710EB5C, ); sourceTree = "<group>";
+		};
+		E10BBE9AD2904ED2A710EB5C = {
+			isa = PBXGroup; children = ( 227EF1EFB79B4709BE70BBEB, ); name = Products; sourceTree = "<group>";
+		};
+		227EF1EFB79B4709BE70BBEB = {
+			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gjoreliste.app; sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		E48A4A0E5F534BE788750842 = {
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 99C97BCAC63C4E47AB99763A, 0425047AE0214580B323BD7F, E531035F9BB249188EC2A0C6, 975BC598201248F8A1E33ECA, 4B57E6FB903546D0BEA6B41F, 096DD476664B449FA7598D79, ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA4FCE940951494AA573B8C6 = {
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		3F02691B8FC643B4909A76B3 = {
+			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		21372B7B9ECF4FDC868B6675 = {
+			isa = PBXNativeTarget; buildConfigurationList = 46E444701B7B438F8983CAEB; buildPhases = ( E48A4A0E5F534BE788750842, AA4FCE940951494AA573B8C6, 3F02691B8FC643B4909A76B3, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( E8867DBD69194F7090AC0326, ); name = GjorelisteMac; productName = "Gjøreliste"; productReference = 227EF1EFB79B4709BE70BBEB; productType = "com.apple.product-type.application";
+		};
+		BFCB8DE099A148FAAEEDA2B5 = {
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 21372B7B9ECF4FDC868B6675 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 139CD2D288D241DCB9A637BA; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = D3A3DA1B2CCE42D9B39E7644; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = E10BBE9AD2904ED2A710EB5C; projectDirPath = ""; projectRoot = ""; targets = ( 21372B7B9ECF4FDC868B6675, );
+		};
+		139CD2D288D241DCB9A637BA = {
+			isa = XCConfigurationList; buildConfigurations = ( A6687228A31A4269A96A7CFB, DB9E11AA5F1A4987AEA97D09, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		46E444701B7B438F8983CAEB = {
+			isa = XCConfigurationList; buildConfigurations = ( 12942F068AB045B98AB625D1, 3306C7F9B85D4F7887ACA148, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		A6687228A31A4269A96A7CFB = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		DB9E11AA5F1A4987AEA97D09 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		12942F068AB045B98AB625D1 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "GjorelisteMac/GjorelisteMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Gjøreliste";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste;
+				PRODUCT_MODULE_NAME = GjorelisteMac;
+				PRODUCT_NAME = Gjoreliste;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		3306C7F9B85D4F7887ACA148 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "GjorelisteMac/GjorelisteMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Gjøreliste";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste;
+				PRODUCT_MODULE_NAME = GjorelisteMac;
+				PRODUCT_NAME = Gjoreliste;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+	};
+	rootObject = BFCB8DE099A148FAAEEDA2B5;
+}

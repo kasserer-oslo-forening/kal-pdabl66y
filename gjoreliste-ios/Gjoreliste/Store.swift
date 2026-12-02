@@ -1,10 +1,32 @@
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 import WidgetKit
 import UserNotifications
 
 // MARK: - Modeller (samme kolonner som i Supabase)
+
+/// Haptikk på iPhone, styreflaten på Mac. Delt mellom iPhone- og Mac-appen.
+enum Haptikk {
+    static func valg() {
+        #if os(iOS)
+        UISelectionFeedbackGenerator().selectionChanged()
+        #else
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        #endif
+    }
+    static func suksess() {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #else
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        #endif
+    }
+}
 
 struct Src: Codable, Hashable {
     var k: String?; var at: String?; var who: String?; var q: String?; var t: String?; var url: String?
@@ -305,7 +327,7 @@ final class Store: ObservableObject {
         guard let cur = tasks.first(where: { $0.id == t.id }), imp(cur) != v else { return }
         freezeOrder()
         var n = cur; n.imp = v
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptikk.valg()
         await apply(n, undoText: "Viktighet \(v).", prev: cur)
     }
     /// Full (1), halv (0.5) eller av (0) for en del av scoren på denne oppgaven.
@@ -555,7 +577,7 @@ final class Store: ObservableObject {
         } else {
             n.done = true; n.done_at = Day.nowISO()
         }
-        if !fromReminders { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        if !fromReminders { Haptikk.suksess() }
         let left = openList().filter { $0.id != t.id && bucket($0) == 0 }.count
         let msg = (left == 0 && bucket(cur) == 0) ? "Alt som hastet i dag er gjort." : (praise.randomElement() ?? "Bra.")
         await apply(n, undoText: fromReminders ? nil : "\(msg) +\(pts(cur)) poeng", prev: cur)
@@ -579,7 +601,7 @@ final class Store: ObservableObject {
     }
     func undo(_ item: UndoItem) async {
         undoItem = nil
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptikk.valg()
         if let a = item.action { await a(); return }
         if let cid = item.choreId { await removeChore(cid); return }
         if let prev = item.prev { await apply(prev, undoText: nil, prev: prev) }
@@ -595,7 +617,7 @@ final class Store: ObservableObject {
         let id = UUID().uuidString.lowercased()
         let taskId = Self.choreTask[chore]
         chores.insert(ChoreEntry(id: id, chore: chore, at: Day.nowISO(), task_id: taskId, log_day: today), at: 0)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Haptikk.suksess()
         await iKo(.settInn("chore_log", id, ["id": id, "chore": chore, "task_id": nn(taskId), "log_day": today]))
         let text = Self.choreInfo[chore]?.done ?? "Registrert."
         if let tid = taskId, let t = tasks.first(where: { $0.id == tid }) {
@@ -863,7 +885,7 @@ extension Store {
         let entry = ChoreEntry(id: id, chore: stepId, at: Day.nowISO(), task_id: tody?.id, log_day: today,
                                run: runId, kind: kind, pts: p, label: step.task + (kind == "clean" ? " (var allerede ren)" : ""))
         guard await saveChore(entry) else { return }
-        if kind == "done" || kind == "clean" { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        if kind == "done" || kind == "clean" { Haptikk.suksess() }
         var gained = p
         if let t = tody {
             var n = t

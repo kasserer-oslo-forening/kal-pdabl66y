@@ -3,6 +3,7 @@ import EventKit
 
 struct InnstillingerView: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var varsler = Varsler.shared
     @Environment(\.dismiss) private var dismiss
     @State private var henter = false
 
@@ -37,6 +38,15 @@ struct InnstillingerView: View {
                     Text("Været")
                 } footer: {
                     Text("Trykk her mens du er hjemme. Posisjonen deles av alle enhetene. Værdata fra MET Norway (yr).")
+                }
+
+                Section {
+                    Toggle("Nye beskjeder og ting på listene", isOn: $varsler.pa)
+                    if let f = varsler.feil { Text(f).font(.footnote).foregroundStyle(.red) }
+                } header: {
+                    Text("Varsler")
+                } footer: {
+                    Text("Du får varsel når noen legger igjen en beskjed til deg eller legger noe på handle- eller huskelista. Det du legger til selv, varsles ikke.")
                 }
 
                 KalenderValg()

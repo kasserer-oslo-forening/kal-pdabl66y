@@ -18,3 +18,8 @@ Appen er laget i App Store Connect under navnet «bumhjem» (29.11.2026). På hj
 
 ## Veggskjerm på iPad (30.11.2026)
 iPaden viser store fliser: klokke, vær, husk i dag, siste beskjed, kalender (i dag og i morgen) og handleliste. Kalenderen hentes fra kalenderne som er lagt inn på iPaden selv (Innstillinger → Kalender → Kontoer). Første gang spør appen om tilgang til kalenderen.
+
+## Varsler (0.3, 2.12.2026)
+- Innstillinger → Varsler → «Nye beskjeder og ting på listene» (på som standard på iPhone, av på iPad/veggskjerm).
+- Telefonen lagrer push-tokenet og hvem som bruker den i `hjem_push_enheter`. Triggerne `hjem_push_beskjed` og `hjem_push_liste` kaller Edge-funksjonen `hjem-push` (kode i `supabase/functions/hjem-push/`), som sender med APNs (samme nøkler som Brev).
+- Beskjeder varsles til den de er til (eller alle andre enn avsenderen når de er til «Alle»). Listeting varsles til alle andre enn den som la dem til. Ingen banner mens appen er åpen.

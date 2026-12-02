@@ -3,6 +3,7 @@ import AppIntents
 
 @main
 struct HjemApp: App {
+    @UIApplicationDelegateAdaptor(HjemAppDelegate.self) private var appDelegate
     @StateObject var store = Store.shared
     @Environment(\.scenePhase) var fase
 
@@ -25,6 +26,7 @@ struct HjemApp: App {
             .task(id: fase) {
                 guard fase == .active else { return }
                 store.oppdaterSkjermlas()
+                Varsler.shared.start()
                 while !Task.isCancelled {
                     await store.last()
                     try? await Task.sleep(for: .seconds(20))

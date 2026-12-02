@@ -24,7 +24,10 @@ final class Store: ObservableObject {
 
     /// Hvem som bruker denne enheten («Tor» eller «Elisabeth»).
     @Published var hvem: String = UserDefaults.standard.string(forKey: "hvem") ?? "Tor" {
-        didSet { UserDefaults.standard.set(hvem, forKey: "hvem") }
+        didSet {
+            UserDefaults.standard.set(hvem, forKey: "hvem")
+            Task { await Varsler.shared.oppdater() }   // varslene følger den som bruker enheten
+        }
     }
     /// «auto» eller «vegg». Veggskjerm holder skjermen på.
     @Published var visning: String = UserDefaults.standard.string(forKey: "visning") ?? "auto" {

@@ -65,6 +65,13 @@ struct MessageDetailView: View {
                             }
                             .id(mailItem.id)
                         }
+                        // Svaret ditt nederst med en gang, mens det sendes og etterpå (som Spark, Tor 2.12.2026)
+                        let ids = Set(thread.compactMap { $0.info.messageId?.description })
+                        ForEach(mail.outgoing(inThreadWith: ids, except: ids)) { entry in
+                            OutgoingCard(entry: entry)
+                                .id(entry.id.uuidString)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
                     }
                 }
                 .padding(.horizontal, 12)
@@ -72,6 +79,12 @@ struct MessageDetailView: View {
             }
             .background(Theme.readerBackground)
             .task { await load(proxy) }
+            // Nytt svar i samtalen: rull ned til det
+            .onChange(of: mail.outbox.map(\.id)) { old, new in
+                if let added = new.first(where: { !old.contains($0) }) {
+                    withAnimation(.snappy) { proxy.scrollTo(added.uuidString, anchor: .bottom) }
+                }
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
@@ -1363,6 +1376,67 @@ struct ReplyButton<Label: View>: View {
                 }
             } label: { label() }
             .accessibilityLabel("Svar eller svar alle")
+        }
+    }
+}
+
+
+/// Svaret du nettopp skrev, nederst i samtalen: «Sender …» / «Sendes om 4 s» / «Sendt»
+struct OutgoingCard: View {
+    let entry: OutboxEntry
+    @EnvironmentObject var mail: MailStore
+
+    /// Det du skrev selv (uten sitatet under)
+    private var ownText: String {
+        var text = entry.textBody
+        for marker in ["\n> ", "---------- Videresendt e-post ----------"] {
+            if let r = text.range(of: marker) { text = String(text[..<r.lowerBound]) }
+        }
+        if let r = text.range(of: #"\n[^\n]* skrev [^\n]*:\n"#, options: .regularExpression) {
+            text = String(text[..<r.lowerBound])
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Du").font(.headline)
+                Spacer(minLength: 4)
+                status.font(.footnote)
+            }
+            let to = (entry.recipients + entry.cc).map { NameBook.display($0) }
+            if !to.isEmpty {
+                Text("Til: " + to.joined(separator: ", "))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+            }
+            Text(ownText)
+                .font(.body)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if entry.delivered == true {
+            Label("Sendt", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        } else if let error = entry.lastError {
+            Label("Ikke sendt: \(error)", systemImage: "exclamationmark.circle.fill").foregroundStyle(.red).lineLimit(1)
+        } else if entry.scheduled == true, let at = entry.sendAfter {
+            Label(at.formatted(.dateTime.weekday().hour().minute()), systemImage: "clock").foregroundStyle(Theme.accent)
+        } else if let after = entry.sendAfter, after > Date() {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Label("Sendes om \(max(0, Int(after.timeIntervalSince(context.date).rounded(.up)))) s", systemImage: "clock")
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            Label("Sender …", systemImage: "paperplane").foregroundStyle(.secondary)
         }
     }
 }

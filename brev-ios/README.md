@@ -283,3 +283,5 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Samtaler i leseren**: sammenfoldede e-poster sier hva de er: «Ditt svar på invitasjonen: Ja», «Du videresendte til …», «Du til …: tekst» eller begynnelsen av teksten. Alle e-postene i samtalen hentes når du åpner den.
 - **Invitasjoner viser alltid året** (også i år), og møter som har vært får «Møtet var for N dager siden» i oransje.
 - **Skrivevinduet**: teksten er nå et ekte UITextView. Feltet hopper ikke lenger nedover når du skriver øverst over sitatet, og det er fortsatt luft under siste linje.
+- **Svaret ditt i samtalen med en gang** (som Spark): nederst i samtalen står kortet «Du» med teksten og «Sendes om 4 s» / «Sender …» / «Sendt».
+- **Standardsignaturer**: ligger i Supabase-tabellen `brev_signaturer` (ikke i koden – repoet er offentlig). Kontoer uten egen signatur får den derfra når Brev starter: kasserer@ den fulle foreningssignaturen, de andre «Mvh / Tor Sparhell».

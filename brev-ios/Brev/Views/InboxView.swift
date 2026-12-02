@@ -175,6 +175,8 @@ struct InboxView: View {
                 if !didInitialRefresh {
                     didInitialRefresh = true
                     mail.wakeScheduledSends()
+                    // Standardsignatur på kontoer som ikke har egen (Tor 2.12.2026)
+                    Task { await accounts.fillDefaultSignatures() }
                     if !savedSearch.isEmpty {
                         searchScope = SearchScope(rawValue: savedSearchScope) ?? .current
                         searchText = savedSearch

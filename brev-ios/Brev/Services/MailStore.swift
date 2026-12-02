@@ -981,6 +981,21 @@ final class MailStore: ObservableObject {
         reopenCompose = c
     }
 
+    /// Det som er sendt i denne økten (til samtalevisningen)
+    @Published private(set) var recentlySent: [OutboxEntry] = []
+
+    /// Dine svar i en samtale som er på vei ut eller nettopp sendt, og som ikke ligger i samtalen ennå
+    func outgoing(inThreadWith ids: Set<String>, except present: Set<String>) -> [OutboxEntry] {
+        guard !ids.isEmpty else { return [] }
+        return (outbox + recentlySent).filter { e in
+            if let mid = e.messageID, present.contains(mid) { return false }
+            let refs = ((e.headers?["References"] ?? "") + " " + (e.headers?["In-Reply-To"] ?? ""))
+                .split(separator: " ").map(String.init)
+            return refs.contains { ids.contains($0) }
+        }
+        .sorted { $0.created < $1.created }
+    }
+
     func removeFromOutbox(_ id: UUID, cancelServer: Bool = true) {
         // Planlagt på serveren: ta den bort der også (den sendes ikke)
         if cancelServer, let serverID = outbox.first(where: { $0.id == id })?.serverID {
@@ -1028,6 +1043,11 @@ final class MailStore: ObservableObject {
                 // Kopien i Sendt prøves på nytt fra utboksen til den er lagret (e-posten er allerede sendt)
                 try await svc.saveSentCopy(email)
             }
+            // Svaret står i samtalen med en gang, også før Sendt er hentet på nytt (som Spark, Tor 2.12.2026)
+            var done = entry
+            done.delivered = true
+            recentlySent.append(done)
+            if recentlySent.count > 30 { recentlySent.removeFirst(recentlySent.count - 30) }
             removeFromOutbox(entry.id)
             if let uid = entry.draftUID, let folder = entry.draftFolder, let svc = service(entry.accountID) {
                 try? await svc.deleteDraft(uid, in: folder)

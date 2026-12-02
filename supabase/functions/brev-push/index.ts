@@ -257,6 +257,18 @@ function stille(regler: Regel[], konto: string, e: Epost): boolean {
   });
 }
 
+// Første regel som passer (samme rekkefølge som i Brev). Serveren utfører den selv når den bare
+// flytter/arkiverer/sletter/merker som lest, så e-posten er borte før appen åpnes (Tor 2.12.2026).
+function førsteRegel(regler: Regel[], konto: string, e: Epost): Regel | null {
+  return regler.find((r) => {
+    if (!r.enabled) return false;
+    if (r.accountID && r.accountID.toLowerCase() !== konto.toLowerCase()) return false;
+    const aktive = (r.conditions ?? []).filter((c) => (c.value ?? "").trim());
+    if (!aktive.length) return false;
+    return r.match === "any" ? aktive.some((c) => treffer(c, e)) : aktive.every((c) => treffer(c, e));
+  }) ?? null;
+}
+
 // ---------- APNs ----------
 let apnsJwt: { jwt: string; laget: number } | null = null;
 const b64url = (b: Uint8Array | string) =>
@@ -467,6 +479,35 @@ async function papirkurv(imap: Imap): Promise<string | null> {
   return reserve;
 }
 
+async function arkivmappe(imap: Imap, gmail: boolean): Promise<string> {
+  const liste = await imap.cmd('LIST "" "*"');
+  let reserve: string | null = null;
+  for (const s of liste) {
+    const m = s.tekst.match(/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (.+)$/i);
+    if (!m) continue;
+    let navn = m[2].trim();
+    if (navn.startsWith("\u0000")) navn = s.literaler[Number(navn.split("\u0000")[1])];
+    navn = navn.replace(/^"(.*)"$/, "$1").replace(/\\(.)/g, "$1");
+    if (gmail ? /\\All/i.test(m[1]) : /\\Archive/i.test(m[1])) return navn;
+    if (/^(INBOX[./])?(Archive|Arkiv|Archives)$/i.test(navn)) reserve = navn;
+  }
+  if (reserve) return reserve;
+  try { await imap.cmd(`CREATE ${q("Archive")}`); } catch { /* finnes kanskje */ }
+  return "Archive";
+}
+
+/** Flytter en bunke e-post fra innboksen i én kommando (med reserve for servere uten MOVE) */
+async function flytt(imap: Imap, uids: number[], mappe: string) {
+  if (!uids.length) return;
+  const sett = uids.join(",");
+  try { await imap.cmd(`UID MOVE ${sett} ${q(mappe)}`); }
+  catch {
+    await imap.cmd(`UID COPY ${sett} ${q(mappe)}`);
+    await imap.cmd(`UID STORE ${sett} +FLAGS.SILENT (\\Deleted)`);
+    try { await imap.cmd(`UID EXPUNGE ${sett}`); } catch { /* serveren mangler UIDPLUS */ }
+  }
+}
+
 async function sjekk(k: Konto, enheter: string[], regler: Regel[], egenkopi: string[], nøkkel: string, logg: string[]) {
   const imap = new Imap();
   let siste: number | null = k.siste_uid, validitet: number | null = k.uidvalidity;
@@ -508,19 +549,52 @@ async function sjekk(k: Konto, enheter: string[], regler: Regel[], egenkopi: str
       // Første gang (eller innboksen er bygget på nytt): start fra nå, ingen varsler for gammel e-post
       siste = Math.max(0, neste - 1);
       validitet = v;
-    } else if (k.varsle && neste - 1 > siste) {
+    } else if (neste - 1 > siste) {
       const svar = await imap.cmd(`UID FETCH ${siste + 1}:* (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM REPLY-TO TO CC SUBJECT MESSAGE-ID REFERENCES IN-REPLY-TO DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING)])`);
       const nye: { uid: number; h: Record<string, string> }[] = [];
       let høyest = siste;
+      // Regler som bare flytter, arkiverer, sletter eller merker som lest, utføres her med en gang,
+      // samlet i én kommando per handling (Tor 2.12.2026). Regler med videresending, stjerne eller vedlegg tar appen.
+      const arkiver: number[] = [], slett: number[] = [], lest: number[] = [];
+      const flyttes = new Map<string, number[]>();
       for (const s of svar) {
         const uid = Number(s.tekst.match(/UID (\d+)/i)?.[1] ?? 0);
         if (!uid || uid <= siste) continue;
         høyest = Math.max(høyest, uid);
+        const h = overskrifter(s.literaler[0] ?? "");
+        const fra = adresser(h["from"])[0] ?? { navn: "", adresse: "" };
+        const e: Epost = {
+          fraNavn: fra.navn, fraAdresse: fra.adresse, emne: (h["subject"] ?? "").trim() || "(Uten emne)",
+          mottakere: [...adresser(h["to"]), ...adresser(h["cc"])].flatMap((a) => [a.adresse, a.navn]),
+        };
+        const r = førsteRegel(regler, k.konto_id, e);
+        const handlinger = r ? (r.actions && r.actions.length ? r.actions : [r.action]) : [];
+        if (r && !r.hasAttachment && !handlinger.includes("forward") && !handlinger.includes("flag")) {
+          if (handlinger.includes("trash")) { slett.push(uid); continue; }
+          if (handlinger.includes("move") && r.folder) {
+            flyttes.set(r.folder, [...(flyttes.get(r.folder) ?? []), uid]); continue;
+          }
+          if (handlinger.includes("archive")) { arkiver.push(uid); continue; }
+          if (handlinger.includes("markRead")) lest.push(uid);
+        }
         if (/\\Seen/i.test(s.tekst.match(/FLAGS \(([^)]*)\)/i)?.[1] ?? "")) continue;
-        nye.push({ uid, h: overskrifter(s.literaler[0] ?? "") });
+        nye.push({ uid, h });
       }
       siste = høyest;
-      for (const { uid, h } of nye.slice(-5)) {
+      try {
+        if (lest.length) await imap.cmd(`UID STORE ${lest.join(",")} +FLAGS.SILENT (\\Seen)`);
+        if (arkiver.length) await flytt(imap, arkiver, await arkivmappe(imap, k.type === "gmail"));
+        if (slett.length) {
+          const kurv = await papirkurv(imap);
+          if (kurv) await flytt(imap, slett, kurv);
+        }
+        for (const [mappe, uids] of flyttes) await flytt(imap, uids, mappe);
+        const antall = arkiver.length + slett.length + [...flyttes.values()].flat().length;
+        if (antall) logg.push(`${k.etikett}: regler tok ${antall} e-post(er) ut av innboksen`);
+      } catch (err) {
+        logg.push(`${k.etikett}: regel feilet: ${String((err as Error)?.message ?? err).slice(0, 200)}`);
+      }
+      for (const { uid, h } of (k.varsle ? nye : []).slice(-5)) {
         const fra = adresser(h["from"])[0] ?? { navn: "", adresse: "" };
         const svarTil = adresser(h["reply-to"])[0]?.adresse ?? fra.adresse;
         const mid = (h["message-id"] ?? "").trim();

@@ -278,31 +278,29 @@ struct ReaderView: View {
 
     @ViewBuilder
     private var innhold: some View {
-        if let message {
-            if let html = message.htmlBody, !html.isEmpty {
-                MacHTMLView(html: html, bunn: svarKnapperHTML) { url in
-                    if url.scheme == "brev-handling" {
-                        switch url.absoluteString.replacingOccurrences(of: "brev-handling:", with: "") {
-                        case "svar": compose { .reply(item, $0, all: false) }
-                        case "svaralle": compose { .reply(item, $0, all: true) }
-                        default: compose { .forward(item, $0) }
-                        }
-                        return true
+        if let message, let html = Self.visning(item.id, message) {
+            MacHTMLView(html: html, bunn: svarKnapperHTML) { url in
+                if url.scheme == "brev-handling" {
+                    switch url.absoluteString.replacingOccurrences(of: "brev-handling:", with: "") {
+                    case "svar": compose { .reply(item, $0, all: false) }
+                    case "svaralle": compose { .reply(item, $0, all: true) }
+                    default: compose { .forward(item, $0) }
                     }
-                    // Avmeldingslenker håndteres i bakgrunnen, som på iPhone
-                    guard Unsubscriber.isUnsubscribe(url, info: item.info) else { return false }
-                    Task { await Unsubscriber.shared.unsubscribe(item, info: item.info, clicked: url) }
                     return true
                 }
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        Text(message.textBody ?? "")
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(20)
-                        svarKnapper
-                    }
+                // Avmeldingslenker håndteres i bakgrunnen, som på iPhone
+                guard Unsubscriber.isUnsubscribe(url, info: item.info) else { return false }
+                Task { await Unsubscriber.shared.unsubscribe(item, info: item.info, clicked: url) }
+                return true
+            }
+        } else if let message {
+            ScrollView {
+                VStack(spacing: 0) {
+                    Text(message.textBody ?? "")
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(20)
+                    svarKnapper
                 }
             }
         } else if let loadError {
@@ -325,6 +323,53 @@ struct ReaderView: View {
     }
 
     /// Vedleggene, uten kalenderfilen (den vises som invitasjonskortet) og uten bilder inne i teksten
+    /// HTML som skal vises. Bilder i e-posten vises med en gang, som i Spark (Tor 2.12.2026):
+    /// cid:-bilder legges inn i teksten, og bilder som ikke står noe sted i teksten (f.eks. kvitteringer tatt
+    /// med mobilen) vises i full bredde under teksten. Ren tekst med bilder gjøres om til HTML. nil = ren tekst uten bilder.
+    /// Mellomlagret per e-post, så bildene ikke kodes på nytt hver gang visningen tegnes (f.eks. ved musepekeren)
+    @MainActor private static var visningCache: [String: String?] = [:]
+    @MainActor static func visning(_ id: String, _ message: Message) -> String? {
+        if let ferdig = visningCache[id] { return ferdig }
+        let html = visningsHTML(message)
+        if visningCache.count > 30 { visningCache.removeAll() }
+        visningCache[id] = html
+        return html
+    }
+
+    static func visningsHTML(_ message: Message) -> String? {
+        let html = message.htmlBody.flatMap { $0.isEmpty ? nil : $0 }
+        let bilder = message.attachments.filter { $0.contentType.lowercased().hasPrefix("image/") }
+        var brukt = Set<String>()
+        var ut = html ?? ""
+        if html != nil, ut.contains("cid:") {
+            for part in bilder + message.cids {
+                guard let raw = part.contentId, let data = part.decodedData() else { continue }
+                let id = raw.trimmingCharacters(in: CharacterSet(charactersIn: "<> "))
+                guard ut.contains("cid:" + id) else { continue }
+                let type = part.contentType.split(separator: ";").first.map(String.init) ?? "image/png"
+                ut = ut.replacingOccurrences(of: "cid:" + id, with: "data:\(type);base64," + data.base64EncodedString())
+                brukt.insert(id)
+            }
+        }
+        let løse = bilder.filter { part in
+            guard let id = part.contentId?.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) else { return true }
+            return !brukt.contains(id)
+        }
+        guard html != nil || !løse.isEmpty else { return nil }
+        if html == nil {
+            let tekst = (message.textBody ?? "")
+                .replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+            ut = "<div style=\"white-space: pre-wrap\">\(tekst)</div>"
+        }
+        for part in løse {
+            guard let data = part.decodedData() else { continue }
+            let type = part.contentType.split(separator: ";").first.map(String.init) ?? "image/jpeg"
+            ut += "<div class=\"brev-bilde\"><img src=\"data:\(type);base64,\(data.base64EncodedString())\"></div>"
+        }
+        return ut
+    }
+
     private func vedlegg(_ message: Message) -> [MessagePart] {
         message.attachments.filter { !Self.erKalender($0) && ($0.filename != nil || $0.disposition?.lowercased() == "attachment") }
     }
@@ -403,6 +448,8 @@ struct MacHTMLView: NSViewRepresentable {
                          color: #0a63d6 !important; background: rgba(10, 99, 214, 0.10); }
           .brev-svar a:hover { background: rgba(10, 99, 214, 0.18); }
           img { max-width: 100% !important; height: auto !important; }
+          .brev-bilde { margin: 16px 0 !important; }
+          .brev-bilde img { display: block; width: 100%; border-radius: 8px; }
           table { max-width: 100% !important; }
           blockquote { border-left: 3px solid #ccd; margin-left: 0; padding-left: 10px; color: #556; }
         </style></head><body>\(html)\(bunn)</body></html>

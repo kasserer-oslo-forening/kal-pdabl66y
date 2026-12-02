@@ -61,3 +61,4 @@ Kalender, gjøremål og vær kommer i neste steg.
 ## Vedlegg (0.15, Tor 2.12.2026)
 - Vedleggene vises som store kort med forhåndsvisning øverst i e-posten, med antall og samlet størrelse og «Lagre alle».
 - Klikk markerer, **mellomrom** åpner Hurtigvisning (piltastene blar mellom vedleggene), dobbeltklikk åpner i standardprogrammet, og du kan dra et kort rett til Finder.
+- Bilder i e-posten (også kvitteringer tatt med mobilen) vises med en gang i full bredde under teksten, som i Spark.

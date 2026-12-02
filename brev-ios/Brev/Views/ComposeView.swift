@@ -139,19 +139,7 @@ struct ComposeView: View {
                     }
                     if !context.attachments.isEmpty { attachmentStrip }
                     // Svar og videresending: markøren øverst, over sitatet (Tor 1.12.2026)
-                    BodyTextView(text: $context.body, isFocused: $bodyFocused,
-                                 cursorAtStart: context.draft == nil && !context.body.isEmpty,
-                                 rich: context.richText, onRichHTML: { context.richHTML = $0 }) {
-                        // Ruller du i teksten, foldes toppen sammen igjen
-                        let open = headerOpen || !(bodyFocused || scrolledAway)
-                        if open {
-                            withAnimation(reduceMotion ? nil : .snappy) {
-                                headerOpen = false
-                                scrolledAway = true
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 4)
+                    bodyEditor
                     }
                     }
                 }
@@ -543,6 +531,24 @@ struct ComposeView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+    }
+
+    private var bodyEditor: some View {
+        BodyTextView(text: $context.body, isFocused: $bodyFocused,
+                     cursorAtStart: context.draft == nil && !context.body.isEmpty,
+                     onUserScroll: {
+                         // Ruller du i teksten, foldes toppen sammen igjen
+                         let open = headerOpen || !(bodyFocused || scrolledAway)
+                         if open {
+                             withAnimation(reduceMotion ? nil : .snappy) {
+                                 headerOpen = false
+                                 scrolledAway = true
+                             }
+                         }
+                     },
+                     rich: context.richText,
+                     onRichHTML: { context.richHTML = $0 })
+            .padding(.horizontal, 4)
     }
 
     // Utskilt fra body, så kompilatoren klarer typesjekken (2.12.2026)

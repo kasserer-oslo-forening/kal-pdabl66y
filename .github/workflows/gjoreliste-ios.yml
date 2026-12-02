@@ -189,6 +189,8 @@ jobs:
           # MacBooken: et gammelt sertifikat «for denne maskinen» uten privatnøkkel stopper Xcode – trekk det tilbake.
           if grep -q "signing certificate for this machine" "$RUNNER_TEMP/archive.log"; then
             python3 .github/scripts/mac-signering.py trekk-tilbake $(grep -oE 'serial number "[0-9A-Fa-f]+"' "$RUNNER_TEMP/archive.log" | grep -oE '[0-9A-Fa-f]{8,}' | sort -u)
+            # Sertifikatet «for denne maskinen» står ikke i loggen; trekk tilbake utviklersertifikater eldre enn 10 min.
+            python3 .github/scripts/mac-signering.py trekk-tilbake-eldre 10
           fi
           # La codesign bruke nøkkelen uten å spørre («User interaction is not allowed»).
           security unlock-keychain -p "$BYGG_KC_PW" "$BYGG_KC"

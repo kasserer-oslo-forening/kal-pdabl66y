@@ -7,10 +7,13 @@ så sertifikatet trekkes tilbake etter bygget. Da er Macen ren til neste gang.
 
   mac-signering.py trekk-tilbake <serienummer> ...   – trekker tilbake utviklersertifikater med disse serienumrene
   mac-signering.py trekk-tilbake-nokkelring <fil>    – trekker tilbake utviklersertifikatene som ligger i nøkkelringen
+  mac-signering.py trekk-tilbake-eldre <minutter>    – trekker tilbake utviklersertifikater eldre enn så mange minutter
+                                                       (når Xcode sier at Macen har et sertifikat uten nøkkel; et bygg på
+                                                       GitHub trenger bare sitt eget sertifikat i noen minutter mens det signerer)
 
 Bare utviklersertifikater røres, aldri distribusjon. Skriptet feiler aldri bygget.
 """
-import json, os, re, subprocess, sys, time, urllib.request
+import datetime as dt, json, os, re, subprocess, sys, time, urllib.request
 
 TYPER = {"DEVELOPMENT", "IOS_DEVELOPMENT", "MAC_APP_DEVELOPMENT"}
 API = "https:" + "//api.appstoreconnect.apple.com/v1"
@@ -49,6 +52,21 @@ def trekk_tilbake(serier):
             print(f"Trakk tilbake: {a['name']} ({a['serialNumber']})")
 
 
+def trekk_tilbake_eldre(minutter):
+    tok = token()
+    data = kall("GET", "/certificates?limit=200&fields[certificates]=certificateType,name,expirationDate", tok)["data"]
+    # Sertifikater varer ett år, så laget-tidspunktet er utløpsdato minus ett år (som i rydd-sertifikater.py).
+    grense = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=365) - dt.timedelta(minutes=minutter)
+    for c in data:
+        a = c["attributes"]
+        if a["certificateType"] not in TYPER:
+            continue
+        utl = dt.datetime.fromisoformat(a["expirationDate"].replace("Z", "+00:00"))
+        if utl <= grense:
+            kall("DELETE", f"/certificates/{c['id']}", tok)
+            print(f"Trakk tilbake (eldre enn {minutter} min): {a['name']}")
+
+
 def serier_i_nokkelring(fil):
     pem = subprocess.run(["security", "find-certificate", "-a", "-p", fil], capture_output=True, text=True).stdout
     serier = []
@@ -63,6 +81,8 @@ def serier_i_nokkelring(fil):
 try:
     if len(sys.argv) >= 2 and sys.argv[1] == "trekk-tilbake":
         trekk_tilbake(sys.argv[2:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "trekk-tilbake-eldre":
+        trekk_tilbake_eldre(int(sys.argv[2]))
     elif len(sys.argv) == 3 and sys.argv[1] == "trekk-tilbake-nokkelring":
         trekk_tilbake(serier_i_nokkelring(sys.argv[2]))
     else:

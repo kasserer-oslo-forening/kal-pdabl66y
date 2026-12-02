@@ -233,5 +233,7 @@ struct SidebarView: View {
         }
         .badge(count)
         .tag(item)
+        // Klikk i sidemenyen avslutter søket og går dit, også når mappen alt er valgt (Tor 2.12.2026)
+        .simultaneousGesture(TapGesture().onEnded { state.avsluttSøk += 1 })
     }
 }

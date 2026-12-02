@@ -130,6 +130,8 @@ final class MacState: ObservableObject {
     @Published var ruleDraft: MailRule?
     /// «Lag regel» med Claudes forslag, fra en e-post
     @Published var ruleBuilderItem: MailItem?
+    /// Økes når du klikker i sidemenyen (også på mappen du står i), så søket avsluttes
+    @Published var avsluttSøk = 0
 
     func newCompose(_ context: ComposeContext) -> UUID {
         let id = UUID()

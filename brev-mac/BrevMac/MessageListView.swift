@@ -27,6 +27,13 @@ struct MessageListView: View {
 
     private var isDrafts: Bool { mail.scope == .folder(.drafts) }
 
+    private func avsluttSøk() {
+        guard !search.isEmpty else { return }
+        search = ""
+        mail.clearSearch()
+        state.selection = []
+    }
+
     /// Samtaler som én rad, som på iPhone (Tor 2.12.2026). Ikke i søk, kladd og utsatt.
     private var threads: (rows: [MailItem], members: [String: [MailItem]]) {
         guard settings.groupThreads, !isSearchActive, !isDrafts, mail.scope != .snoozed else { return (items, [:]) }
@@ -154,6 +161,8 @@ struct MessageListView: View {
         }
         .overlay(alignment: .bottom) { MacUndoSendBar() }
         .onAppear { startSveip() }
+        .onChange(of: state.avsluttSøk) { _, _ in avsluttSøk() }
+        .onChange(of: state.sidebar) { _, _ in avsluttSøk() }
         .onDisappear {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil

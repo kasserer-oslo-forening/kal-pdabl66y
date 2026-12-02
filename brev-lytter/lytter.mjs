@@ -58,7 +58,7 @@ const q = (s) => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 
 /** Én innboks: logg inn, velg INBOX, IDLE. Kobler til på nytt ved feil, og fornyer IDLE hvert 20. minutt. */
 class Innboks {
-  constructor(k) { this.k = k; this.stopp = false; this.sock = null; }
+  constructor(k) { this.k = k; this.stopp = false; this.sock = null; this.tilkoblet = false; this.feil = null; this.feilSiden = null; }
 
   async kjør() {
     let pause = 5000;
@@ -67,6 +67,9 @@ class Innboks {
         await this.økt();
         pause = 5000;
       } catch (e) {
+        this.tilkoblet = false;
+        this.feil = `${this.k.etikett}: ${e.message}`;
+        this.feilSiden ??= Date.now();
         if (this.stopp) break;
         logg(`${this.k.etikett}: ${e.message} – prøver igjen om ${pause / 1000} s`);
         await vent(pause);
@@ -124,6 +127,9 @@ class Innboks {
             await send(`LOGIN ${q(k.brukernavn)} ${q(k.hemmelighet ?? "")}`).catch(() => { throw new Error("innloggingen ble avvist"); });
           }
           await send("SELECT INBOX");
+          this.tilkoblet = true;
+          this.feil = null;
+          this.feilSiden = null;
           logg(`${k.etikett}: lytter`);
           // Gmail-tilgangen varer en time: start en ny økt etter 50 minutter
           const øktSlutt = Date.now() + (k.type === "gmail" ? 50 : 24 * 60) * 60_000;
@@ -161,6 +167,17 @@ async function oppdaterKontoer() {
   }
   logg(`${aktive.size} innboks(er)`);
 }
+
+// Livstegn hvert 5. minutt. Kommer det ikke (Home Assistant nede), eller lytter den ikke på alle innboksene,
+// sender brev-vakt deg et varsel (Tor 2.12.2026).
+setInterval(async () => {
+  const alle = [...aktive.values()];
+  // En innboks regnes som nede først når den har vært uten forbindelse i over 5 minutter (korte brudd er vanlige)
+  const nede = alle.filter((i) => !i.tilkoblet && i.feilSiden && Date.now() - i.feilSiden > 5 * 60_000);
+  const feil = nede.map((i) => i.feil).filter(Boolean).join("; ") || null;
+  try { await rpc("brev_lytter_puls", { p_tilkoblet: alle.length - nede.length, p_totalt: alle.length, p_feil: feil }); }
+  catch (e) { logg("livstegn feilet:", e.message); }
+}, 5 * 60_000);
 
 logg("Brev-lytteren starter");
 while (true) {

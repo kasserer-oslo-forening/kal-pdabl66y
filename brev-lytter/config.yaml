@@ -1,5 +1,5 @@
 name: Brev-lytter
-version: "0.1.0"
+version: "0.2.0"
 slug: brev_lytter
 description: Gir Brev varsel i det øyeblikket en e-post kommer (IMAP IDLE), og kjører reglene med en gang.
 url: https://github.com/torsparhell/kal-pdabl66y/tree/main/brev-lytter

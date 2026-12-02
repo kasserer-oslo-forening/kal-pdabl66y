@@ -44,9 +44,10 @@ struct RuleBuilderView: View {
             .filter { seen.insert($0.id).inserted }
     }
 
-    /// E-post som passer regelen nå
+    /// E-post som passer regelen nå – bare i innboksen. Regler gjelder innboksen; Sendt, Arkiv og søketreff
+    /// skal aldri røres (2.12.2026: gamle sendte e-poster fra 2012 havnet i innboks-lista)
     private var hits: [MailItem] {
-        loaded.filter { rule.applies(to: $0) }.sorted { $0.date > $1.date }
+        loaded.filter { $0.folder == "INBOX" && rule.applies(to: $0) }.sorted { $0.date > $1.date }
     }
 
     /// Regelen Claude vil utvide, hvis den finnes

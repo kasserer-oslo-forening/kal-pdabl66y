@@ -52,6 +52,13 @@ final class MailStore: ObservableObject {
             items = cached.items
             folderItems = cached.folders
         }
+        // Innboks-lista har bare e-post fra innboksen (rydder bort det en feil la der 2.12.2026)
+        items.removeAll { $0.folder != "INBOX" }
+        // «Arkiver» på e-post som ikke ligger i innboksen (f.eks. Sendt) kan aldri lykkes – ta dem ut av køen
+        if pendingActions.contains(where: { $0.kind == .archive && $0.folder != "INBOX" }) {
+            pendingActions.removeAll { $0.kind == .archive && $0.folder != "INBOX" }
+            PendingAction.saveAll(pendingActions)
+        }
         hiddenByRule = ruleRemovals(items)   // ikke vis det en regel skal ta ut, mens lista åpnes
         BodyDisk.prune()
         if !outbox.isEmpty || !pendingActions.isEmpty || LocalDrafts.all().contains(where: { $0.saveToServer == true }) { startNetworkWatch() }
@@ -1318,7 +1325,7 @@ final class MailStore: ObservableObject {
         // før regelen er kjørt (Tor 1.12.2026)
         let ruleTaken = ruleRemovals(fetched)
         hiddenByRule.formUnion(ruleTaken)
-        items = (fetched.map { var i = $0; i.preview = previews[i.id]; return i } + kept)
+        items = (fetched.map { var i = $0; i.preview = previews[i.id]; return i } + kept.filter { $0.folder == "INBOX" })
             .filter { !queued.contains($0.id) && !kopier.contains($0.info.messageId?.description ?? "") }
             .sorted { $0.date > $1.date }
 
@@ -1624,7 +1631,7 @@ final class MailStore: ObservableObject {
                     || folderItems.values.contains { $0.contains { $0.id == hit.id } }
                 let queued = pendingActions.contains { $0.itemID == hit.id }
                 guard stillHere || queued else { continue }
-                if queued && !stillHere {
+                if queued && !stillHere && hit.folder == "INBOX" {
                     // Ligger fortsatt i køen: vis den i lista igjen til køen får det til
                     items.append(hit)
                     items.sort { $0.date > $1.date }

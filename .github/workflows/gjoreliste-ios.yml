@@ -242,6 +242,9 @@ jobs:
 
       - name: Trekk tilbake byggesertifikatet og fjern nøkkelringen (bare MacBooken)
         if: always() && runner.environment == 'self-hosted'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           [ -n "$BYGG_KC" ] && [ -f "$BYGG_KC" ] || exit 0
           python3 .github/scripts/mac-signering.py trekk-tilbake-nokkelring "$BYGG_KC"

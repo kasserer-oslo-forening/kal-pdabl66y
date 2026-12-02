@@ -51,6 +51,10 @@ struct MoterView: View {
                                            description: Text("Sakspapirer du deler til appen, og de daglige kjøringene, legger møtene inn her."))
                 }
                 if let f = store.feil { Text(f).font(.footnote).foregroundStyle(.red) }
+                if let t = store.utenNett {
+                    Label("Uten nett – viser det som er lagret \(t.formatted(.relative(presentation: .named)))", systemImage: "wifi.slash")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             .navigationTitle(visning == .kommende ? "Møter" : "Tidligere møter")
             .navigationSubtitle(filterNavn)

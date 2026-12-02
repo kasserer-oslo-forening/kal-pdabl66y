@@ -14,3 +14,9 @@ Tors app for sakspapirer og møteforberedelse. Bundle-ID `no.sparhell.mote`, wor
 
 ## App Store Connect
 Appen er laget i App Store Connect (1.12.2026) med bundle-ID `no.sparhell.mote`. Workflowen registrerer bundle-ID-en selv hvis den mangler (navnet «Moter» uten ø – Apple godtar bare ASCII).
+
+## Uten nett (0.4, 2.12.2026)
+- Møtene, sakene og dokumentlisten lagres på enheten (`mote-lager.json` i Application Support) og vises med en gang, også uten dekning. Raden «Uten nett – viser det som er lagret …» står nederst i møtelista når serveren ikke svarer.
+- Originalene til møter de neste 14 dagene lastes ned i bakgrunnen hver gang møtene hentes, og ligger i `mote-filer/` (ikke i iCloud-sikkerhetskopien). Åpnede originaler lagres også der, ikke lenger i tmp.
+- Originaler til møter som var for mer enn 60 dager siden, slettes fra enheten (de ligger fortsatt på serveren).
+- Gjelder både iPhone og Mac (delt `Store.swift`).

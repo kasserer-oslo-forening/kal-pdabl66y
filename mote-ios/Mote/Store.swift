@@ -24,6 +24,71 @@ final class Store {
     private let api = API.shared
     private let json = JSONDecoder()
 
+    // MARK: Uten nett (0.4, Tor 2.12.2026)
+    // Møtene, sakene og dokumentlisten lagres på enheten og vises med en gang, også uten dekning.
+    // Originalene til møter de neste 14 dagene lastes ned i bakgrunnen og ligger i Application Support,
+    // så sakspapirene kan leses på toget eller i et møterom uten nett.
+
+    /// Satt når tallene vises fra enheten fordi serveren ikke svarte
+    var utenNett: Date?
+
+    private struct Lager: Codable {
+        var moter: [Mote]
+        var saker: [String: [Sak]]
+        var dokumenter: [String: [Dokument]]
+        var lagret: Date
+    }
+
+    private static var lagerFil: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("mote-lager.json")
+    }
+
+    static var filmappe: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var dir = base.appendingPathComponent("mote-filer", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var v = URLResourceValues(); v.isExcludedFromBackup = true
+        try? dir.setResourceValues(v)
+        return dir
+    }
+
+    init() {
+        if let d = try? Data(contentsOf: Self.lagerFil), let l = try? JSONDecoder().decode(Lager.self, from: d) {
+            moter = l.moter; saker = l.saker; dokumenter = l.dokumenter
+        }
+    }
+
+    private func lagre() {
+        let l = Lager(moter: moter, saker: saker, dokumenter: dokumenter, lagret: Date())
+        if let d = try? JSONEncoder().encode(l) { try? d.write(to: Self.lagerFil, options: .atomic) }
+    }
+
+    private static func erNett(_ e: Error) -> Bool {
+        guard let u = e as? URLError else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost,
+                .cannotConnectToHost, .dataNotAllowed, .internationalRoamingOff].contains(u.code)
+    }
+
+    /// Henter sakene og originalene til møter de neste 14 dagene, så de kan leses uten nett
+    private func forbered() async {
+        let snart = kommende.filter { ($0.startDato ?? .distantFuture) < Date().addingTimeInterval(14 * 86400) }
+        for m in snart {
+            if saker[m.id] == nil || dokumenter[m.id] == nil { await lastMote(m.id) }
+            for d in dokumenter[m.id] ?? [] where d.sti != nil { _ = try? await apne(d) }
+        }
+        ryddFiler()
+    }
+
+    /// Originaler til møter som var for mer enn 60 dager siden, slettes fra enheten (de ligger fortsatt på serveren)
+    private func ryddFiler() {
+        let gamle = Set(moter.filter { ($0.startDato ?? .distantFuture) < Date().addingTimeInterval(-60 * 86400) }.map(\.id))
+        for (mid, docs) in dokumenter where gamle.contains(mid) {
+            for d in docs { try? FileManager.default.removeItem(at: Self.filmappe.appendingPathComponent(d.id, isDirectory: true)) }
+        }
+    }
+
     // MARK: Møter
 
     var kommende: [Mote] { moter.filter(\.erKommende).sorted { ($0.startDato ?? .distantFuture) < ($1.startDato ?? .distantFuture) } }
@@ -35,7 +100,16 @@ final class Store {
         do {
             moter = try await api.select("mote_moter", [URLQueryItem(name: "order", value: "start.desc.nullsfirst")])
             feil = nil
-        } catch { feil = error.localizedDescription }
+            utenNett = nil
+            lagre()
+            Task { await forbered() }
+        } catch {
+            if Self.erNett(error), !moter.isEmpty {
+                utenNett = (try? Self.lagerFil.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+            } else if !erAvbrutt(error) {
+                feil = error.localizedDescription
+            }
+        }
     }
 
     /// Henter sakene og dokumentene til et møte. Kjøres som egen oppgave, så den ikke avbrytes når SwiftUI bygger
@@ -62,16 +136,17 @@ final class Store {
                 URLQueryItem(name: "mote_id", value: "eq.\(id)"),
                 URLQueryItem(name: "order", value: "rekkefolge")]))
             saker[id] = s
-        } catch let e where !erAvbrutt(e) { feil = "Saker: \(e.localizedDescription)" } catch {}
+        } catch let e where !erAvbrutt(e) && !Self.erNett(e) { feil = "Saker: \(e.localizedDescription)" } catch {}
         do {
             let d: [Dokument] = try decode(try await api.rest("GET", "mote_dokumenter", query: [
                 URLQueryItem(name: "select", value: Dokument.kolonner),
                 URLQueryItem(name: "mote_id", value: "eq.\(id)"),
                 URLQueryItem(name: "order", value: "mottatt.desc")]))
             dokumenter[id] = d
-        } catch let e where !erAvbrutt(e) { feil = "Dokumenter: \(e.localizedDescription)" } catch {}
+        } catch let e where !erAvbrutt(e) && !Self.erNett(e) { feil = "Dokumenter: \(e.localizedDescription)" } catch {}
         if let m: [Mote] = try? await api.select("mote_moter", [URLQueryItem(name: "id", value: "eq.\(id)")]),
            let ny = m.first, let i = moter.firstIndex(where: { $0.id == id }) { moter[i] = ny }
+        lagre()
     }
 
     func mote(_ id: String) -> Mote? { moter.first { $0.id == id } }
@@ -184,7 +259,8 @@ final class Store {
     /// Henter originalen til en lokal fil (for Kvikkvisning), eller gir lenken til e-posten/Drive.
     func apne(_ d: Dokument) async throws -> URL? {
         if let sti = d.sti {
-            let mappe = FileManager.default.temporaryDirectory.appendingPathComponent(d.id, isDirectory: true)
+            // Lagres varig (ikke i tmp), så originalen kan åpnes uten nett senere
+            let mappe = Self.filmappe.appendingPathComponent(d.id, isDirectory: true)
             let fil = mappe.appendingPathComponent(d.filnavn)
             if FileManager.default.fileExists(atPath: fil.path) { return fil }
             let data = try await api.raw("storage/v1/object/mote/\(sti)", method: "GET", timeout: 300)

@@ -63,8 +63,25 @@ actor MailService {
         try await inMailbox("INBOX", operation)
     }
 
+    // Én mappe-operasjon om gangen på tilkoblingen (Tor 2.12.2026). Uten dette kunne søkeindeksen velge
+    // «Alle e-poster» midt i en innhenting av innboksen; «de 60 nyeste» ble da hentet fra feil mappe, og
+    // innboksen viste gamle e-poster fra 2012/2023 som ikke kunne åpnes («No body structure received»).
+    private var opptatt = false
+    private var venter: [CheckedContinuation<Void, Never>] = []
+
+    private func lås() async {
+        if !opptatt { opptatt = true; return }
+        await withCheckedContinuation { venter.append($0) }
+    }
+
+    private func låsOpp() {
+        if venter.isEmpty { opptatt = false } else { venter.removeFirst().resume() }
+    }
+
     /// Kjører en operasjon med en mappe valgt. Prøver én gang til med ny tilkobling hvis den feiler.
     private func inMailbox<T>(_ name: String, _ operation: (IMAPServer, Mailbox.Selection) async throws -> T) async throws -> T {
+        await lås()
+        defer { låsOpp() }
         do {
             let server = try await connectedServer()
             let selection = try await server.selectMailbox(name)

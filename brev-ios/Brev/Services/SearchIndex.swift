@@ -27,7 +27,13 @@ enum SearchIndexDisk {
     }
 
     static func load() async -> SearchIndexFile? {
-        await Task.detached(priority: .userInitiated) {
+        // Indeksen kan ha poster hentet fra feil mappe (før låsen i MailService, 2.12.2026): bygg den på nytt én gang
+        if !UserDefaults.standard.bool(forKey: "brev.indeksV2") {
+            UserDefaults.standard.set(true, forKey: "brev.indeksV2")
+            try? FileManager.default.removeItem(at: url)
+            return nil
+        }
+        return await Task.detached(priority: .userInitiated) {
             guard let data = try? Data(contentsOf: url) else { return nil }
             return try? JSONDecoder().decode(SearchIndexFile.self, from: data)
         }.value

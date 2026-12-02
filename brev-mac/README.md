@@ -47,3 +47,4 @@ Kalender, gjøremål og vær kommer i neste steg.
 - **Smarte filtre**: egne postkasser i sidemenyen (Filtre), lages under Innstillinger → Filtre. Deles med iPhone via serveren (`brev_push_oppsett.filtre`).
 - **Månedskalender**: «Kalender» i sidemenyen eller ⌥⌘K. Alle Google-kalenderne med farger, dagen til høyre, ⌘← / ⌘→ for måned, ⌘T for i dag, og «Bare mine kalendere».
 - **Søket avsluttes** når du klikker Innboks eller en annen mappe i sidemenyen (også mappen du står i).
+- **Rettet**: innboksen kunne vise gamle e-poster (2023) som ikke kunne åpnes – se iPhone-README (lås i `MailService`).

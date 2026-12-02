@@ -106,6 +106,8 @@ final class MacUI: ObservableObject {
     @Published var visPanel = true
     @Published var slettValgt = false
     @Published var flytting: Flytting?
+    /// Innloggingsark for synk (vises ved oppstart når innloggingen mangler, og fra linja nederst i sidemenyen)
+    @Published var visSynkInnlogging = false
 
     private init() {
         visning = Visning(rawValue: UserDefaults.standard.string(forKey: "almanakk.mac.visning") ?? "") ?? .maaned

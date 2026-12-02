@@ -32,6 +32,7 @@ struct MainView: View {
                 }
             }
             .sheet(isPresented: $ui.hurtig) { MacHurtigView() }
+            .sheet(isPresented: $ui.visSynkInnlogging) { SynkInnloggingArk() }
             .confirmationDialog(slettTittel, isPresented: $ui.slettValgt, titleVisibility: .visible) {
                 if let e = valgt {
                     if e.recurring {
@@ -66,6 +67,8 @@ struct MainView: View {
                 await calendar.ensureLoaded(around: ui.dato)
             }
             .task {
+                // Innlogging skal synes (CLAUDE.md 2.12.2026): be om den ved oppstart hvis den mangler
+                if AlmanakkSynk.shared.innloggetSom == nil { ui.visSynkInnlogging = true }
                 await NotificationManager.shared.refreshStatus()
                 await weather.refreshIfNeeded()
                 await AlmanakkSynk.shared.synk()
@@ -244,6 +247,7 @@ struct Sidebar: View {
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var settings: SettingsStore
     @ObservedObject var ui = MacUI.shared
+    @ObservedObject var synk = AlmanakkSynk.shared
 
     var body: some View {
         List {
@@ -272,6 +276,25 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom) {
+            if synk.innloggetSom == nil {
+                Button { ui.visSynkInnlogging = true } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Logg inn for synk …").fontWeight(.medium)
+                            Text("Kalendersett og innstillinger synkes ikke med iPhone").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background(.bar)
+            }
+        }
     }
 
     private func settRad(_ id: UUID?, navn: String) -> some View {
@@ -315,5 +338,33 @@ struct Sidebar: View {
             settings.calendarSets.append(set)
             settings.activeCalendarSet = set.id
         }
+    }
+}
+
+/// Innlogging for synk med iPhone (vises ved oppstart når den mangler)
+struct SynkInnloggingArk: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var synk = AlmanakkSynk.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Logg inn for synk med iPhone").font(.title2.bold())
+                Text("Uten innlogging synkes ikke kalendersett, standardkalender, vær, varsler og møteforslag mellom Mac og iPhone. Hendelsene synkes uansett gjennom Google.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding([.horizontal, .top], 20)
+            AlmanakkSynkView()
+                .formStyle(.grouped)
+            HStack {
+                Spacer()
+                Button(synk.innloggetSom == nil ? "Ikke nå" : "Ferdig") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding([.horizontal, .bottom], 20)
+        }
+        .frame(width: 460, height: 440)
+        .onChange(of: synk.innloggetSom) { _, ny in if ny != nil { dismiss() } }
     }
 }

@@ -129,6 +129,7 @@ Regler:
   start_tekst: de første 6–10 ordene der saken begynner i selve saksframstillingen (ikke i innholdsfortegnelsen/sakslista øverst), ordrett.
   type: vedtak (skal fattes vedtak), orientering, diskusjon, valg, eventuelt eller annet.
   forslag: forslag til vedtak/innstilling ordrett hvis det står. vedtak: bare hvis dokumentet er en protokoll og vedtaket står der, ordrett.
+  utfall: bare for protokoll/referat: 1–2 korte setninger om hva som skjedde med saken i møtet (hva som ble bestemt, hvem som fikk ansvar, eller «Orientering tatt til etterretning»).
   sammendrag: 1–3 korte setninger på norsk om hva saken gjelder og hva Tor må ta stilling til. Ikke gjenta tittelen.
   endring: «ny» hvis saken ikke finnes i møtet fra før, «uendret» hvis den finnes og dokumentet ikke tilfører noe, «tillegg» hvis dokumentet gir mer
   informasjon om en eksisterende sak, «endret» hvis saksliste/forslag er endret, «trukket» hvis saken er trukket/utsatt. endring_tekst: hva som er nytt, kort.
@@ -161,7 +162,7 @@ const TOLK_VERKTOY = {
           properties: {
             nr: { type: "string" }, tittel: { type: "string" }, start_tekst: { type: "string" },
             type: { type: "string", enum: ["vedtak", "orientering", "diskusjon", "valg", "eventuelt", "annet"] },
-            forslag: { type: "string" }, vedtak: { type: "string" }, sammendrag: { type: "string" },
+            forslag: { type: "string" }, vedtak: { type: "string" }, utfall: { type: "string" }, sammendrag: { type: "string" },
             endring: { type: "string", enum: ["ny", "uendret", "tillegg", "endret", "trukket"] },
             endring_tekst: { type: "string" }, eksisterende_sak_id: { type: "string" },
           },
@@ -274,7 +275,7 @@ async function forInn(db: SupabaseClient, dok: any, tekst: string, r: any, moteI
       maksRekke += 1;
       await db.from("mote_saker").insert({
         mote_id: mid, nr: s.nr || null, tittel: s.tittel, type: s.type ?? "annet", rekkefolge: maksRekke,
-        tekst_md: utdrag, forslag: s.forslag || null, vedtak: s.vedtak || null, sammendrag: s.sammendrag || null,
+        tekst_md: utdrag, forslag: s.forslag || null, vedtak: s.vedtak || null, utfall: s.utfall || null, sammendrag: s.sammendrag || null,
         status: (finnes ?? []).length && r.rolle !== "protokoll" ? "ny" : "aktiv",
         endringer: (finnes ?? []).length ? [{ dato: idag, hva: `Ny sak i «${dok.filnavn}»`, dokument_id: dok.id }] : [],
       });
@@ -283,6 +284,7 @@ async function forInn(db: SupabaseClient, dok: any, tekst: string, r: any, moteI
     const opp: Record<string, unknown> = {};
     const endr = [...(eks.endringer ?? [])];
     if (s.vedtak) opp.vedtak = s.vedtak;
+    if (s.utfall) opp.utfall = s.utfall;
     if (s.forslag && !eks.forslag) opp.forslag = s.forslag;
     if (s.sammendrag && !eks.sammendrag) opp.sammendrag = s.sammendrag;
     if (!eks.tekst_md && utdrag) opp.tekst_md = utdrag;

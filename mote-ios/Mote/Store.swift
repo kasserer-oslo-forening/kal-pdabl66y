@@ -10,6 +10,9 @@ final class Store {
     var dokumenter: [String: [Dokument]] = [:]
     var feil: String?
     var laster = false
+    /// Møter som lastes nå (viser «Laster …» i stedet for «Ingen saksliste»).
+    var lasterMote: Set<String> = []
+    @ObservationIgnored private var moteOppgaver: [String: Task<Void, Never>] = [:]
     var angre: Angre?
 
     struct Angre: Identifiable {
@@ -35,22 +38,38 @@ final class Store {
         } catch { feil = error.localizedDescription }
     }
 
-    /// Saker og dokumenter hentes hver for seg, så en feil i den ene ikke tømmer den andre.
+    /// Henter sakene og dokumentene til et møte. Kjøres som egen oppgave, så den ikke avbrytes når SwiftUI bygger
+    /// visningen på nytt (det ga tom saksliste). Flere kall for samme møte samtidig deler én henting.
     func lastMote(_ id: String) async {
+        if let t = moteOppgaver[id] { await t.value; return }
+        lasterMote.insert(id)
+        let t = Task { await self.hentMote(id) }
+        moteOppgaver[id] = t
+        await t.value
+        moteOppgaver[id] = nil
+        lasterMote.remove(id)
+    }
+
+    private func erAvbrutt(_ e: Error) -> Bool {
+        e is CancellationError || (e as? URLError)?.code == .cancelled
+    }
+
+    /// Saker og dokumenter hentes hver for seg, så en feil i den ene ikke tømmer den andre.
+    private func hentMote(_ id: String) async {
         do {
             let s: [Sak] = try decode(try await api.rest("GET", "mote_saker", query: [
                 URLQueryItem(name: "select", value: Sak.kolonner),
                 URLQueryItem(name: "mote_id", value: "eq.\(id)"),
                 URLQueryItem(name: "order", value: "rekkefolge")]))
             saker[id] = s
-        } catch { feil = "Saker: \(error.localizedDescription)" }
+        } catch let e where !erAvbrutt(e) { feil = "Saker: \(e.localizedDescription)" } catch {}
         do {
             let d: [Dokument] = try decode(try await api.rest("GET", "mote_dokumenter", query: [
                 URLQueryItem(name: "select", value: Dokument.kolonner),
                 URLQueryItem(name: "mote_id", value: "eq.\(id)"),
                 URLQueryItem(name: "order", value: "mottatt.desc")]))
             dokumenter[id] = d
-        } catch { feil = "Dokumenter: \(error.localizedDescription)" }
+        } catch let e where !erAvbrutt(e) { feil = "Dokumenter: \(e.localizedDescription)" } catch {}
         if let m: [Mote] = try? await api.select("mote_moter", [URLQueryItem(name: "id", value: "eq.\(id)")]),
            let ny = m.first, let i = moter.firstIndex(where: { $0.id == id }) { moter[i] = ny }
     }
@@ -149,8 +168,8 @@ final class Store {
         let mime = UTType(filenameExtension: fil.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
         let trygt = navn.replacingOccurrences(of: "[^A-Za-z0-9._ -]", with: "_", options: .regularExpression)
         let sti = "\(Calendar.current.component(.year, from: .now))/\(UUID().uuidString.lowercased())/\(trygt)"
-        let sti2 = sti.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? sti
-        _ = try await api.raw("storage/v1/object/mote/\(sti2)", body: data, contentType: mime, timeout: 300)
+        // appendingPathComponent i API.raw koder stien selv – ikke kod den to ganger.
+        _ = try await api.raw("storage/v1/object/mote/\(sti)", body: data, contentType: mime, timeout: 300)
         let id = UUID().uuidString.lowercased()
         var rad: [String: Any] = ["id": id, "filnavn": navn, "mime": mime, "sti": sti, "storrelse": data.count,
                                   "rolle": rolle, "status": "ny", "mottatt": Dato.skriv(.now)]
@@ -168,8 +187,7 @@ final class Store {
             let mappe = FileManager.default.temporaryDirectory.appendingPathComponent(d.id, isDirectory: true)
             let fil = mappe.appendingPathComponent(d.filnavn)
             if FileManager.default.fileExists(atPath: fil.path) { return fil }
-            let sti2 = sti.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? sti
-            let data = try await api.raw("storage/v1/object/mote/\(sti2)", method: "GET", timeout: 300)
+            let data = try await api.raw("storage/v1/object/mote/\(sti)", method: "GET", timeout: 300)
             try FileManager.default.createDirectory(at: mappe, withIntermediateDirectories: true)
             try data.write(to: fil)
             return fil

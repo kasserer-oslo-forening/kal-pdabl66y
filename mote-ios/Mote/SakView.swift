@@ -38,7 +38,14 @@ struct SakView: View {
                     Section("Forslag til vedtak") { Text(f).textSelection(.enabled) }
                 }
                 if let v = sak.vedtak {
-                    Section("Vedtak") { Text(v).bold().textSelection(.enabled) }
+                    Section {
+                        Label { Text(v).bold().textSelection(.enabled) } icon: {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        }
+                    } header: { Text("Vedtak") }
+                }
+                if let u = sak.utfall, !u.isEmpty {
+                    Section("Fra referatet") { Text(u).textSelection(.enabled) }
                 }
 
                 if sak.skalVedtas {

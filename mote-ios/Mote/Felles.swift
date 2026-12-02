@@ -141,14 +141,22 @@ struct DokumentRad: View {
     let dok: Dokument
     @State private var forhand: URL?
     @State private var henter = false
+    @State private var feil = false
 
     var body: some View {
         Button {
+            guard !henter else { return }
             Task {
                 henter = true
                 defer { henter = false }
-                guard let u = try? await store.apne(dok) else { return }
-                if u.isFileURL { forhand = u } else { openURL(u) }
+                do {
+                    if let u = try await store.apne(dok) {
+                        if u.isFileURL { forhand = u } else { openURL(u) }
+                    } else { feil = true }
+                } catch {
+                    // Fikk ikke hentet filen: åpne e-posten/Drive i stedet, ellers si fra.
+                    if let k = dok.kilde.flatMap(URL.init(string:)), k.scheme?.hasPrefix("http") == true { openURL(k) } else { feil = true }
+                }
             }
         } label: {
             HStack(spacing: 12) {
@@ -170,6 +178,9 @@ struct DokumentRad: View {
         }
         .foregroundStyle(.primary)
         .quickLookPreview($forhand)
+        .alert("Kunne ikke åpne dokumentet", isPresented: $feil) {
+            Button("OK", role: .cancel) {}
+        } message: { Text("Originalen ble ikke funnet. Prøv igjen senere.") }
         .accessibilityHint("Åpner originaldokumentet")
     }
 }

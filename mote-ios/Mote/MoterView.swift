@@ -53,6 +53,7 @@ struct MoterView: View {
                 if let f = store.feil { Text(f).font(.footnote).foregroundStyle(.red) }
             }
             .navigationTitle(visning == .kommende ? "Møter" : "Tidligere møter")
+            .navigationSubtitle(filterNavn)
             .refreshable { await store.lastMoter() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -61,9 +62,14 @@ struct MoterView: View {
                             Label("Kommende", systemImage: "calendar").tag(Visning.kommende)
                             Label("Tidligere", systemImage: "clock.arrow.circlepath").tag(Visning.tidligere)
                         }
-                        Picker("Vis", selection: $filter) {
-                            Text("Alle organer").tag("alle")
-                            ForEach(organer, id: \.self) { Text($0).tag($0) }
+                        Picker("Organ", selection: $filter) {
+                            Text("Alle møter").tag("alle")
+                            ForEach(kategorier) { k in
+                                Section(k.navn) {
+                                    Label("Alt i \(k.rawValue)", systemImage: "square.stack").tag("kat:\(k.rawValue)")
+                                    ForEach(organer(i: k), id: \.self) { Text($0).tag($0) }
+                                }
+                            }
                         }
                         Divider()
                         Button("Logg ut", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
@@ -87,8 +93,21 @@ struct MoterView: View {
         }
     }
 
-    private var organer: [String] { Array(Set(store.moter.map(\.organ))).filter { !$0.isEmpty }.sorted() }
-    private func passer(_ m: Mote) -> Bool { filter == "alle" || m.organ == filter }
+    private var filterNavn: String {
+        if filter == "alle" { return "" }
+        if filter.hasPrefix("kat:") { return Organkategori(rawValue: String(filter.dropFirst(4)))?.navn ?? "" }
+        return filter
+    }
+    /// Organer per hovedkategori (NLF, LO, SV, Annet) – så filteret ikke blir én lang liste.
+    private var kategorier: [Organkategori] { Organkategori.allCases.filter { !organer(i: $0).isEmpty } }
+    private func organer(i k: Organkategori) -> [String] {
+        Array(Set(store.moter.filter { $0.kategori == k }.map(\.organ))).filter { !$0.isEmpty }.sorted()
+    }
+    private func passer(_ m: Mote) -> Bool {
+        if filter == "alle" { return true }
+        if filter.hasPrefix("kat:") { return "kat:\(m.kategori.rawValue)" == filter }
+        return m.organ == filter
+    }
     private var kommende: [Mote] { store.kommende.filter(passer) }
     /// Tidligere møter, nyeste først.
     private var tidligere: [Mote] {

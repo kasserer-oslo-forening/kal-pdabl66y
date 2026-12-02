@@ -55,6 +55,7 @@ struct Mote: Codable, Identifiable, Hashable {
     var startDato: Date? { Dato.les(start) }
     var erKommende: Bool { status == "kommende" && (startDato ?? .distantFuture) > Date().addingTimeInterval(-6 * 3600) }
     var organKort: String { organ.components(separatedBy: ",").first ?? organ }
+    var kategori: Organkategori { Organkategori(organ: organ) }
     /// Lenke til kilden (Gmail/Drive), bare når det er en ekte nettadresse.
     var kildeURL: URL? { kilde.flatMap(URL.init(string:)).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil } }
 }
@@ -76,15 +77,18 @@ struct Sak: Codable, Identifiable, Hashable {
     var forslag: String?
     var sammendrag: String?
     var vedtak: String?
+    var utfall: String?
     var status: String
     var endringer: [Endring]
     var mitt_standpunkt: String?
     var mine_notater: String
     var lest: Bool
 
-    static let kolonner = "id,mote_id,nr,rekkefolge,tittel,type,tekst_md,forslag,sammendrag,vedtak,status,endringer,mitt_standpunkt,mine_notater,lest"
+    static let kolonner = "id,mote_id,nr,rekkefolge,tittel,type,tekst_md,forslag,sammendrag,vedtak,utfall,status,endringer,mitt_standpunkt,mine_notater,lest"
 
     var skalVedtas: Bool { type == "vedtak" || type == "valg" }
+    /// Saken er avgjort i møtet (vedtak i referatet/protokollen).
+    var vedtatt: Bool { vedtak.map { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? false }
     var tittelMedNr: String { [nr.map { "Sak \($0)" }, tittel].compactMap { $0 }.joined(separator: ": ") }
 }
 
@@ -198,5 +202,27 @@ struct SakMedMote: Codable, Identifiable, Hashable {
         var tittel: String
         var start: String?
         var status: String
+    }
+}
+
+/// Hovedkategoriene i møtefilteret.
+enum Organkategori: String, CaseIterable, Identifiable {
+    case nlf = "NLF", lo = "LO", sv = "SV", annet = "Annet"
+    var id: String { rawValue }
+    var navn: String {
+        switch self {
+        case .nlf: "NLF og Osloforeningen"
+        case .lo: "LO"
+        case .sv: "SV"
+        case .annet: "Annet"
+        }
+    }
+    init(organ: String) {
+        let o = organ.lowercased()
+        let ord = Set(o.components(separatedBy: CharacterSet.alphanumerics.inverted))
+        if ord.contains("sv") { self = .sv }
+        else if ord.contains("lo") { self = .lo }
+        else if o.contains("nlf") || o.contains("osloforeningen") || o.contains("forbundet") { self = .nlf }
+        else { self = .annet }
     }
 }

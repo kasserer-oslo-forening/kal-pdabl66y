@@ -24,3 +24,10 @@ Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobi
   «Tidligere»: hele historikken per måned, nyeste først, med «Kommende møter» øverst. Byttes også i «Vis»-menyen.
 - **Ta stilling rett i sakslista:** trykk på ikonet til venstre i en vedtakssak (stiplet sirkel eller standpunktet) → meny med standpunktene og «Fjern standpunkt». Resten av raden åpner saken. Sveip og langt trykk virker som før.
 - **Notatfelt:** «Ferdig» over tastaturet tar ned tastaturet (møtet og saken).
+
+## Endret 2.12.2026 (0.3, bestilt av Tor)
+- **Møtefilteret** er delt i hovedkategorier: NLF og Osloforeningen · LO · SV (· Annet). Hver har «Alt i …» øverst og organene under. Valgt filter vises under tittelen.
+- **Forrige møte i samme organ** vises som egen post i møtet (over sakslista), med sammendraget og lenke til møtet.
+- **Sakslista etter møtet:** grønn hake = vedtatt, og under tittelen en kort oppsummering av hva som skjedde (fra referatet/protokollen). I saken: «Vedtak» med grønn hake og «Fra referatet».
+- **Lasting:** «Henter sakslista …» mens den lastes, i stedet for «Ingen saksliste ennå».
+- **Dokumenter** som ikke kan hentes, åpner e-posten i stedet, ellers kommer en melding.

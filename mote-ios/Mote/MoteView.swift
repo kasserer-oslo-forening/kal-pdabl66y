@@ -18,6 +18,12 @@ struct MoteView: View {
     private var saker: [Sak] { store.saker[moteId] ?? [] }
     private var dokumenter: [Dokument] { store.dokumenter[moteId] ?? [] }
     private var vedtakssaker: [Sak] { saker.filter { $0.skalVedtas && $0.status != "trukket" } }
+    /// Forrige møte i samme organ (vises som egen post, med sammendraget).
+    private var forrige: Mote? {
+        guard let m = mote, let start = m.startDato, !m.organ.isEmpty else { return nil }
+        return store.moter.filter { $0.organ == m.organ && $0.id != m.id && ($0.startDato ?? .distantFuture) < start }
+            .max { ($0.startDato ?? .distantPast) < ($1.startDato ?? .distantPast) }
+    }
     private var utenStandpunkt: Int { vedtakssaker.filter { $0.mitt_standpunkt == nil }.count }
 
     var body: some View {
@@ -40,6 +46,21 @@ struct MoteView: View {
                 }
                 if let s = m.sammendrag {
                     Section("Sammendrag") { Text(s).textSelection(.enabled) }
+                }
+                if let f = forrige {
+                    Section {
+                        NavigationLink(value: MoteLenke(id: f.id)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(f.tittel).font(.headline)
+                                Text(Dato.kort(f.startDato)).font(.subheadline).foregroundStyle(.secondary)
+                                if let s = f.sammendrag {
+                                    Text(s).font(.subheadline).foregroundStyle(.secondary).lineLimit(5)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Forrige møte i \(m.organKort)")
+                    }
                 }
             }
 
@@ -66,7 +87,9 @@ struct MoteView: View {
                             }
                         }
                 }
-                if saker.isEmpty {
+                if saker.isEmpty && store.lasterMote.contains(moteId) {
+                    HStack { ProgressView(); Text("Henter sakslista …").foregroundStyle(.secondary) }
+                } else if saker.isEmpty {
                     Text("Ingen saksliste ennå. Del sakspapirene til appen, så leser Claude dem inn.")
                         .foregroundStyle(.secondary)
                 }
@@ -98,6 +121,7 @@ struct MoteView: View {
         .navigationTitle(mote?.tittel ?? "Møte")
         .navigationSubtitle(mote?.organ ?? "")
         .navigationDestination(for: String.self) { SakView(sakId: $0) }
+        .navigationDestination(for: MoteLenke.self) { MoteView(moteId: $0.id) }
         .refreshable { await store.lastMote(moteId) }
         .scrollDismissesKeyboard(.interactively)
         .task(id: moteId) {
@@ -161,12 +185,19 @@ struct MoteView: View {
     }
 }
 
+/// Lenke til et annet møte (forrige møte i samme organ).
+struct MoteLenke: Hashable { let id: String }
+
 struct SakRad: View {
     @Environment(Store.self) private var store
     let sak: Sak
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            if sak.skalVedtas && sak.vedtak == nil {
+            if sak.vedtatt {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    .frame(width: 28, alignment: .leading)
+                    .accessibilityLabel("Vedtatt")
+            } else if sak.skalVedtas {
                 // Trykk på ikonet for å ta stilling rett i sakslista (resten av raden åpner saken).
                 Menu {
                     ForEach(Standpunkt.allCases) { s in
@@ -201,8 +232,11 @@ struct SakRad: View {
                 }
                 Text(sak.tittel).font(.body.weight(sak.lest ? .regular : .semibold))
                     .strikethrough(sak.status == "trukket")
-                if let v = sak.vedtak {
-                    Text("Vedtak: \(v)").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                if let u = sak.utfall, !u.isEmpty {
+                    // Hva som skjedde i møtet (fra referatet)
+                    Text(u).font(.footnote).foregroundStyle(sak.vedtatt ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary)).lineLimit(3)
+                } else if let v = sak.vedtak {
+                    Text("Vedtak: \(v)").font(.footnote).foregroundStyle(.green).lineLimit(3)
                 } else if let s = sak.sammendrag {
                     Text(s).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                 }

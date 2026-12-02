@@ -9,10 +9,12 @@ struct MacEventDetail: View {
     @Environment(\.openURL) private var openURL
     @State private var regel: RecurrenceRule?
     @State private var vedleggFeil: String?
+    @State private var dupliser = false
 
     var body: some View {
         if let e = calendar.event(eventID) {
             innhold(e)
+                .sheet(isPresented: $dupliser) { DupliserArk(event: e) }
                 .task(id: eventID) {
                     if e.recurring { regel = await calendar.recurrence(for: e) } else { regel = nil }
                 }
@@ -141,14 +143,14 @@ struct MacEventDetail: View {
                 }
 
                 Divider()
+                // Samme fire handlinger som på iPhone (Tor 2.12.2026): Rediger, Dupliser til en annen dag, Del, Slett
                 HStack {
                     Button("Rediger") { ui.skjema = EventDraft.editing(e, recurrence: regel) }
                         .disabled(cal?.writable == false)
-                    Button("Dupliser") {
-                        var d = EventDraft.editing(e)
-                        d.existing = nil
-                        d.recurrence = nil
-                        ui.skjema = d
+                    Button("Dupliser …") { dupliser = true }
+                        .help("Kopier hendelsen til én eller flere andre dager")
+                    ShareLink(item: e.title + "\n" + e.whenText + ((e.location?.isEmpty == false) ? "\n" + e.location! : "")) {
+                        Label("Del", systemImage: "square.and.arrow.up")
                     }
                     Spacer()
                     Button("Slett", role: .destructive) { ui.slettValgt = true }

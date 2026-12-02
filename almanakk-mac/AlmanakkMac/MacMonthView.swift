@@ -266,6 +266,7 @@ struct MacHendelseMeny: View {
             d.recurrence = nil
             ui.skjema = d
         }
+        Button("Dupliser til andre dager …") { ui.dupliser = event }
         Button("Flytt til i morgen") {
             MacFlytt.start(event, til: CalendarMath.add(.day, 1, to: event.start), calendar: calendar)
         }

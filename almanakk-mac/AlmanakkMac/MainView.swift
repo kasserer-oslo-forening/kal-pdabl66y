@@ -27,6 +27,7 @@ struct MainView: View {
             .navigationTitle(ui.søk.isEmpty ? ui.tittel : "Søk")
             .toolbar { verktøy }
             .searchable(text: $ui.søk, isPresented: $ui.søkAktiv, placement: .toolbar, prompt: "Søk i hendelser")
+            .sheet(item: $ui.dupliser) { e in DupliserArk(event: e) }
             .sheet(item: $ui.skjema, onDismiss: { ui.skjemaKalender = nil }) { draft in
                 MacEventEditor(draft: draft, calendarKey: ui.skjemaKalender) { id in
                     if let id { ui.valgtHendelse = id }

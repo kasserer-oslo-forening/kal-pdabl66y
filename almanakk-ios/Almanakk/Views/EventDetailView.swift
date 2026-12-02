@@ -15,6 +15,7 @@ struct EventDetailView: View {
     @State private var error: String?
     @State private var rule: RecurrenceRule?
     @State private var contentHeight: CGFloat = 300
+    @State private var dupliser = false
 
     private struct EditRequest: Identifiable {
         let id = UUID()
@@ -33,23 +34,17 @@ struct EventDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // Bla til forrige/neste hendelse – knappene har kalenderfargen og navnet til hendelsen
-            if let event {
-                let near = calendar.neighbors(of: event)
-                if let prev = near.previous {
-                    ToolbarItem(placement: .topBarLeading) { jumpButton(prev, forward: false) }
-                }
-                if let next = near.next {
-                    ToolbarItem(placement: .topBarTrailing) { jumpButton(next, forward: true) }
-                }
-            }
-        }
+        // Arket fra kalenderen: ingen tittellinje og ingen tilbakeknapp – sveip ned eller trykk på kalenderen (Tor 2.12.2026)
+        .toolbar(fitsSheet ? .hidden : .automatic, for: .navigationBar)
+        .presentationDragIndicator(fitsSheet ? .visible : .automatic)
         .sensoryFeedback(.selection, trigger: eventID)
         .sheet(item: $editing) { request in
             EventEditorView(draft: request.draft, focus: request.focus) { newID in
                 if let newID { eventID = newID } else { dismiss() }
             }
+        }
+        .sheet(isPresented: $dupliser) {
+            if let event { DupliserArk(event: event) }
         }
         .task(id: eventID) {
             if let event, event.recurring { rule = await calendar.recurrence(for: event) }
@@ -69,118 +64,24 @@ struct EventDetailView: View {
     }
 
     private func card(_ event: CalEvent) -> some View {
-        let cal = calendar.calendar(event.calendarKey)
-        let guests = event.attendees
+        let near = calendar.neighbors(of: event)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // Trykk rett på et felt for å endre det (som før). I tillegg en liten Rediger-knapp og
-                // en meny med Slett, så du slipper å rulle ned (Tor 1.12.2026)
-                HStack(spacing: 8) {
-                    Spacer()
-                    Button("Rediger") { edit(event, .title) }
-                        .font(.subheadline.weight(.medium))
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                    Menu {
-                        ShareLink(item: "\(event.title)\n\(event.whenText)" + ((event.location?.isEmpty == false) ? "\n\(event.location!)" : "")) {
-                            Label("Del", systemImage: "square.and.arrow.up")
-                        }
-                        Button(role: .destructive) { askDelete = true } label: { Label("Slett hendelse", systemImage: "trash") }
-                    } label: {
-                        Image(systemName: "ellipsis").frame(width: 32, height: 28)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .accessibilityLabel("Mer")
-                }
-                .padding(.bottom, 2)
-                row(event, .title) {
-                    Text(event.title)
-                        .font(.title3.weight(.bold))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                row(event, .time) {
-                    Text(event.whenText).font(.subheadline)
-                }
-                // Videomøte (0.9): «Bli med» rett fra kortet, som i Fantastical
-                if let video = event.videoURL {
-                    Link(destination: video) {
-                        Label(Self.videoNavn(video), systemImage: "video.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .padding(.vertical, 6)
-                }
-                if let m = event.alertMinutes {
-                    row(event, .alert) {
-                        Label(m == -1 ? "Ingen varsel" : "Varsel " + CalEvent.varselTekst(m).lowercased(), systemImage: m == -1 ? "bell.slash" : "bell")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                if event.recurring {
-                    row(event, .repeatRule) {
-                        Label(rule?.description ?? "Gjentakende hendelse", systemImage: "repeat")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                // Skisse B (Tor 2.12.2026): forrige hendelse øverst, denne uthevet i midten,
+                // handlingsknappene under og neste hendelse nederst – som i dagsbolken
+                if let prev = near.previous { naboRad(prev, forward: false) }
+                hovedkort(event)
 
-                Divider().padding(.vertical, 6)
-
-                if let location = event.location, !location.isEmpty {
-                    row(event, .location) {
-                        Label(location, systemImage: "mappin.and.ellipse")
-                            .font(.subheadline)
-                            .lineLimit(2)
-                    }
-                }
-                row(event, .calendar) {
-                    HStack(spacing: 8) {
-                        Circle().fill(cal?.color ?? Theme.accent).frame(width: 10, height: 10)
-                        Text(cal?.name ?? "Kalender").font(.subheadline).lineLimit(1)
-                    }
-                }
-                if !guests.isEmpty {
-                    row(event, .attendees) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Label("\(guests.count) deltakere", systemImage: "person.2")
-                                .font(.subheadline)
-                            ForEach(guests.prefix(4)) { a in
-                                Text("\(a.displayName) · \(a.organizer ? "arrangør" : a.statusText.lowercased())")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            if guests.count > 4 {
-                                Text("+ \(guests.count - 4) til").font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                if let notes = event.notes, !notes.isEmpty {
-                    row(event, .notes) {
-                        Text(notes)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(3)
-                    }
-                }
+                handlinger(event)
 
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(.red).padding(.top, 6)
                 }
 
-                Button(role: .destructive) {
-                    askDelete = true
-                } label: {
-                    Text(deleting ? "Sletter …" : "Slett hendelse").font(.subheadline)
-                }
-                .disabled(deleting)
-                .padding(.top, 12)
+                if let next = near.next { naboRad(next, forward: true) }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
+            .padding(.top, fitsSheet ? 18 : 4)
             .padding(.bottom, 16)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
@@ -202,22 +103,169 @@ struct EventDetailView: View {
         }
     }
 
-    private func jumpButton(_ target: CalEvent, forward: Bool) -> some View {
+    /// Hendelsen selv, uthevet. Trykk på et felt for å endre det.
+    private func hovedkort(_ event: CalEvent) -> some View {
+        let cal = calendar.calendar(event.calendarKey)
+        let guests = event.attendees
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
+                RoundedRectangle(cornerRadius: 2.5)
+                    .fill(cal?.color ?? Theme.accent)
+                    .frame(width: 5)
+                VStack(alignment: .leading, spacing: 0) {
+                    row(event, .title) {
+                        Text(event.title)
+                            .font(.title3.weight(.bold))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    row(event, .time) {
+                        Text(event.whenText).font(.subheadline)
+                    }
+        // Videomøte (0.9): «Bli med» rett fra kortet, som i Fantastical
+        if let video = event.videoURL {
+            Link(destination: video) {
+                Label(Self.videoNavn(video), systemImage: "video.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.vertical, 6)
+        }
+        if let m = event.alertMinutes {
+            row(event, .alert) {
+                Label(m == -1 ? "Ingen varsel" : "Varsel " + CalEvent.varselTekst(m).lowercased(), systemImage: m == -1 ? "bell.slash" : "bell")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        if event.recurring {
+            row(event, .repeatRule) {
+                Label(rule?.description ?? "Gjentakende hendelse", systemImage: "repeat")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+
+                }
+            }
+
+            Divider().padding(.vertical, 6)
+
+            if let location = event.location, !location.isEmpty {
+            row(event, .location) {
+                Label(location, systemImage: "mappin.and.ellipse")
+                    .font(.subheadline)
+                    .lineLimit(2)
+            }
+        }
+        row(event, .calendar) {
+            HStack(spacing: 8) {
+                Circle().fill(cal?.color ?? Theme.accent).frame(width: 10, height: 10)
+                Text(cal?.name ?? "Kalender").font(.subheadline).lineLimit(1)
+            }
+        }
+        if !guests.isEmpty {
+            row(event, .attendees) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("\(guests.count) deltakere", systemImage: "person.2")
+                        .font(.subheadline)
+                    ForEach(guests.prefix(4)) { a in
+                        Text("\(a.displayName) · \(a.organizer ? "arrangør" : a.statusText.lowercased())")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    if guests.count > 4 {
+                        Text("+ \(guests.count - 4) til").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        if let notes = event.notes, !notes.isEmpty {
+            row(event, .notes) {
+                Text(notes)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+        }
+
+        }
+        .padding(12)
+        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    /// Forrige/neste hendelse som en dempet rad med klokkeslett og kalenderfarge, som i dagsbolken
+    private func naboRad(_ target: CalEvent, forward: Bool) -> some View {
         let color = calendar.calendar(target.calendarKey)?.color ?? Theme.accent
         return Button {
             withAnimation(.snappy) { eventID = target.id }
         } label: {
-            HStack(spacing: 4) {
-                if !forward { Image(systemName: "chevron.left").font(.footnote.weight(.semibold)) }
-                Text(target.title).lineLimit(1)
-                if forward { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)) }
+            HStack(spacing: 10) {
+                Text(target.allDay ? "hele\ndagen" : Self.klokke.string(from: target.start))
+                    .font(.caption.monospacedDigit())
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 42, alignment: .trailing)
+                RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 4, height: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(target.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(Self.naboDato(target)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: forward ? "chevron.down" : "chevron.up")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: 140)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(0.7)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(color)
+        .buttonStyle(.plain)
+        .padding(.vertical, 4)
         .accessibilityLabel((forward ? "Neste: " : "Forrige: ") + target.title)
+    }
+
+    private static let klokke: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "HH:mm"; return f
+    }()
+
+    private static func naboDato(_ e: CalEvent) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "EEE d. MMM"
+        let dag = f.string(from: e.start)
+        if e.allDay { return dag }
+        let min = Int(e.end.timeIntervalSince(e.start) / 60)
+        let varighet = min % 60 == 0 ? "\(min / 60) t" : (min < 60 ? "\(min) min" : "\(min / 60) t \(min % 60) min")
+        return dag + " · " + varighet
+    }
+
+    /// Fire like knapper under hendelsen: Rediger, Dupliser, Del og Slett (som i Kontakter)
+    private func handlinger(_ event: CalEvent) -> some View {
+        let writable = calendar.calendar(event.calendarKey)?.writable != false
+        let delTekst = "\(event.title)\n\(event.whenText)" + ((event.location?.isEmpty == false) ? "\n\(event.location!)" : "")
+        return HStack(spacing: 8) {
+            Button { edit(event, .title) } label: { handling("Rediger", "pencil") }
+                .disabled(!writable)
+            Button { dupliser = true } label: { handling("Dupliser", "plus.square.on.square") }
+            ShareLink(item: delTekst) { handling("Del", "square.and.arrow.up") }
+            Button(role: .destructive) { askDelete = true } label: {
+                handling(deleting ? "Sletter …" : "Slett", "trash")
+            }
+            .tint(.red)
+            .disabled(deleting || !writable)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+    }
+
+    private func handling(_ tekst: String, _ symbol: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol).font(.title3)
+            Text(tekst).font(.caption.weight(.semibold))
+        }
+        .frame(maxWidth: .infinity, minHeight: 50)
     }
 
     private func row<Content: View>(_ event: CalEvent, _ field: EditorField,

@@ -104,6 +104,8 @@ final class MacUI: ObservableObject {
     @Published var dato = CalendarMath.cal.startOfDay(for: Date())
     @Published var valgtHendelse: String?
     @Published var skjema: EventDraft?
+    /// Hendelsen som dupliseres til andre dager (arket med kalenderen)
+    @Published var dupliser: CalEvent?
     /// Kalenderen skjemaet skal starte med (fra «/jobb» i hurtigvinduet)
     @Published var skjemaKalender: String?
     @Published var hurtig = false

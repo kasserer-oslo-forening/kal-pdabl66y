@@ -145,3 +145,4 @@ Nyeste øverst.
 
 ## Møter iOS 0.8.1 / Mac 0.3.1 / artefakten (2.12.2026)
 - Programmet med klokkeslett vises over sakslista, delt per dag («Dag 1 · onsdag 2. desember»), med pauser, lunsj og middag, og «Nå» på punktet som pågår. Forsvinner når møtet er over. Data: `mote_moter.tidsplan`, hentes ut automatisk når sakspapirer med program leses inn.
+| 2.12.2026 | Almanakk | iOS 0.10 / Mac 0.10.2: nytt hendelseskort (skisse B): naboene som rader over og under, fire handlingsknapper (Rediger, Dupliser, Del, Slett), ingen tilbakeknapp/«…» i arket. Nytt ark «Dupliser» med stor kalender, store månedspiler og prikker. Mac: Dupliser …, Del og høyreklikk «Dupliser til andre dager …». | `git revert` på commiten |

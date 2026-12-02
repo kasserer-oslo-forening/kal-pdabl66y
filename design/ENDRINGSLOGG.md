@@ -113,3 +113,4 @@ Nyeste øverst.
 | 2.12.2026 | Brev | 0.50: Delingsutvidelse «Del til Brev» (no.sparhell.brev.share). | `git revert` på commiten |
 | 2.12.2026 | Gjøreliste (Mac) | Ny Mac-app: tre kolonner som Påminnelser (poengtopp og lister | oppgaver | oppgaven), samme lister, score og innstillinger som iPhone, dra-og-slipp, sveip på styreflaten, høyreklikk-meny, husarbeid-kjeder i verktøylinja, angre-boble og ⌘Z, søk, menyer og hurtigtaster, innstillinger i ⌘,. | Slett `gjoreliste-mac/` og workflowen |
 | 2.12.2026 | Brev Mac | 0.11: Innloggingsark ved oppstart og fast linje nederst i sidemenyen når gjøreliste-innloggingen mangler. Ny regel i CLAUDE.md: innlogging skal synes. | `git revert` på commiten |
+| 2.12.2026 | Almanakk | 0.9: Mac-utgave (almanakk-mac/), synk av innstillinger og kalendersett mellom iPhone og Mac (iPhone: ny rad «Synk med Mac» i Innstillinger), norsk fritekst-tolk (Hurtigtolk, brukes på Mac). | `git revert` på commiten |

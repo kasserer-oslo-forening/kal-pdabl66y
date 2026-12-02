@@ -66,6 +66,9 @@ struct SettingsView: View {
                     NavigationLink { AlertSettingsView() } label: {
                         Label("Varsler", systemImage: "bell")
                     }
+                    NavigationLink { AlmanakkSynkView() } label: {
+                        Label("Synk med Mac", systemImage: "arrow.triangle.2.circlepath")
+                    }
                 }
 
                 Section {

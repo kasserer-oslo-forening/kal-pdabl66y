@@ -1,5 +1,9 @@
 import Foundation
+#if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 import UserNotifications
 
 /// Varsler før kalenderhendelser.
@@ -91,7 +95,11 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             if let sted = req.content.userInfo["sted"] as? String,
                let q = sted.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                let url = URL(string: "maps://?daddr=" + q) {
+                #if os(iOS)
                 await MainActor.run { UIApplication.shared.open(url) }
+                #else
+                await MainActor.run { _ = NSWorkspace.shared.open(url) }
+                #endif
             }
         default: break
         }

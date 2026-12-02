@@ -16,6 +16,7 @@ struct AlmanakkApp: App {
         _calendar = StateObject(wrappedValue: CalendarStore(accounts: store, settings: prefs))
         _weather = StateObject(wrappedValue: WeatherStore(settings: prefs))
         _ = NotificationManager.shared
+        AlmanakkSynk.shared.start(settings: prefs, accounts: store)
     }
 
     var body: some Scene {
@@ -96,7 +97,10 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !accounts.accounts.isEmpty {
-                Task { await calendar.reload(around: Date()) }
+                Task {
+                    await calendar.reload(around: Date())
+                    await AlmanakkSynk.shared.synk()   // innstillinger og kalendersett fra Mac (2.12.2026)
+                }
             }
         }
     }
@@ -161,6 +165,7 @@ enum GoogleAccounts {
             await GoogleAuth.shared.remember(result, for: account.id)
             accounts.upsert(account)
             await calendar.reload(around: Date())
+            await AlmanakkSynk.shared.hentFraServer()
             return nil
         } catch GoogleAuthError.cancelled {
             return nil

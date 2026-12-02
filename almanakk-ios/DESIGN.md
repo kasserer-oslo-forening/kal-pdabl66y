@@ -15,3 +15,8 @@
 - Kalendermodulen er delt med Brev; endringer der gjøres i begge (helst som felles pakke).
 
 - **Bånd** (Tor 1.12.2026): heldags, flerdags og hendelser med klokkeslett som går over midnatt (nattevakter) vises som ett bånd med navnet én gang. Hendelser innen én dag er prikk + tekst.
+
+## Mac (Tor 2.12.2026)
+- Egen Mac-utgave i `almanakk-mac/` med samme bundle-ID. Samme regler for bånd, farger og ukenummer som på iPhone.
+- Mac-oppsett som Fantastical/Kalender: sidemeny (minikalender, sett, kalendere), kalenderen i midten, panel til høyre, verktøylinje med ‹ I dag › og Dag/Uke/Måned.
+- Innstillinger og kalendersett synkes mellom iPhone og Mac via Supabase (`almanakk_oppsett`). På iPhone: Innstillinger → Synk med Mac.

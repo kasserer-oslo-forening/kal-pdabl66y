@@ -259,19 +259,14 @@ struct MacEventEditor: View {
         }
     }
 
+    /// Lukker med en gang; Google oppdateres i bakgrunnen (Tor 2.12.2026). Feil vises som varsel i hovedvinduet.
     private func save(send: Bool) async {
         guard let target = calendar.calendar(calendarKey) else { return }
-        saving = true
-        defer { saving = false }
-        do {
-            var d = draft
-            d.title = d.title.trimmingCharacters(in: .whitespaces)
-            let id = try await calendar.save(d, in: target, scope: chosenScope, send: send)
-            onSaved?(id)
-            dismiss()
-        } catch {
-            self.error = ErrorText.describe(error)
-        }
+        var d = draft
+        d.title = d.title.trimmingCharacters(in: .whitespaces)
+        let id = calendar.lagreIBakgrunnen(d, in: target, scope: chosenScope, send: send)
+        onSaved?(id)
+        dismiss()
     }
 }
 

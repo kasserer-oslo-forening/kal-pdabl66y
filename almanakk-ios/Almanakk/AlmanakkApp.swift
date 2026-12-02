@@ -95,6 +95,12 @@ struct RootView: View {
         .task {
             await NotificationManager.shared.refreshStatus()
         }
+        // Lagring skjer i bakgrunnen (2.12.2026): avviser Google en endring, sies det her
+        .alert("Kalender", isPresented: Binding(get: { calendar.error != nil }, set: { if !$0 { calendar.error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(calendar.error ?? "")
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !accounts.accounts.isEmpty {
                 Task {

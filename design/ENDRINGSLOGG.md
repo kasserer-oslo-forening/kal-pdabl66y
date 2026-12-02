@@ -141,3 +141,4 @@ Nyeste øverst.
 
 ## Møter iOS 0.8 / Mac 0.3 / artefakten (2.12.2026)
 - «Claude følger med» (av som standard, slås på per opptak under «Mer» / knapp i artefakten): det som sies sjekkes ca. hvert minutt mot Tors arkiv, og Claude legger en oransje lapp i transkripsjonen når et tall eller en opplysning ikke stemmer eller er ulik. Edge-funksjonen `mote-vakt` (Haiku vakter, Sonnet sjekker funn), søket `mote_arkiv_sok`.
+| 2.12.2026 | Almanakk | iOS 0.9.3 / Mac 0.10.1: Lagre lukker skjemaet med en gang; endringen vises straks og sendes til Google i bakgrunnen (køen). Feil vises som varsel på hovedskjermen. | `git revert` på commiten |

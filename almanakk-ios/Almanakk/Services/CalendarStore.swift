@@ -67,11 +67,13 @@ final class CalendarStore: ObservableObject {
         var send = false
         var tempId: String?
         var event: CalEvent?
+        var vedlegg: [Vedlegg]?
 
         var draft: EventDraft {
             var d = EventDraft(title: title, start: start, end: end, allDay: allDay, location: location, notes: notes,
                                existing: existing, recurrence: recurrence, attendees: attendees, alertMinutes: alertMinutes)
             d.sourceItemID = nil
+            d.vedlegg = vedlegg
             return d
         }
         var editScope: EditScope { scope == "all" ? .all : scope == "following" ? .following : .this }
@@ -108,22 +110,45 @@ final class CalendarStore: ObservableObject {
             guard ko.isEmpty else { throw URLError(.notConnectedToInternet) }   // eldre endringer må først
             return try await saveNett(draft, in: target, scope: scope, send: send)
         } catch let error where Self.erNettfeil(error) {
-            var op = KoOp(title: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay, location: draft.location,
-                          notes: draft.notes, existing: draft.existing, recurrence: draft.recurrence, attendees: draft.attendees,
-                          alertMinutes: draft.alertMinutes, targetKey: target.id, scope: KoOp.navn(scope), send: send)
-            // Vis den med en gang
-            let id = draft.existing?.id ?? "lokal-" + op.id.uuidString
-            if draft.existing == nil { op.tempId = id }
-            let vist = CalEvent(id: id, calendarKey: target.id, eventID: draft.existing?.eventID ?? id, title: draft.title,
-                                start: draft.start, end: draft.allDay ? CalendarMath.add(.day, 1, to: CalendarMath.cal.startOfDay(for: draft.end)) : draft.end,
-                                allDay: draft.allDay, location: draft.location.isEmpty ? nil : draft.location,
-                                notes: draft.notes.isEmpty ? nil : draft.notes, recurringEventID: draft.existing?.recurringEventID,
-                                attendees: draft.attendees, alertMinutes: draft.alertMinutes,
-                                videoURL: CalEvent.videoLenke([draft.location, draft.notes]))
-            allEvents[id] = vist
-            ko.append(op); lagreKo(); rebuild(); startNettvakt()
+            let id = leggIKo(draft, in: target, scope: scope, send: send)
+            startNettvakt()
             return id
         }
+    }
+
+    /// Lagrer uten å vente (Tor 2.12.2026): endringen vises med en gang, skjemaet kan lukkes,
+    /// og den sendes til Google i bakgrunnen gjennom køen (som tåler at appen lukkes og at nettet er borte).
+    /// Feiler Google, vises det som feilmelding (`error`).
+    @discardableResult
+    func lagreIBakgrunnen(_ draft: EventDraft, in target: GCalendar, scope: EditScope, send: Bool) -> String {
+        let id = leggIKo(draft, in: target, scope: scope, send: send)
+        Task {
+            await sendKo()
+            if !ko.isEmpty { startNettvakt() }
+        }
+        return id
+    }
+
+    /// Legger endringen i køen og viser den med en gang
+    private func leggIKo(_ draft: EventDraft, in target: GCalendar, scope: EditScope, send: Bool) -> String {
+        var op = KoOp(title: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay, location: draft.location,
+                      notes: draft.notes, existing: draft.existing, recurrence: draft.recurrence, attendees: draft.attendees,
+                      alertMinutes: draft.alertMinutes, targetKey: target.id, scope: KoOp.navn(scope), send: send)
+        op.vedlegg = draft.vedlegg
+        let id = draft.existing?.id ?? "lokal-" + op.id.uuidString
+        if draft.existing == nil { op.tempId = id }
+        var vist = CalEvent(id: id, calendarKey: target.id, eventID: draft.existing?.eventID ?? id, title: draft.title,
+                            start: draft.start, end: draft.allDay ? CalendarMath.add(.day, 1, to: CalendarMath.cal.startOfDay(for: draft.end)) : draft.end,
+                            allDay: draft.allDay, location: draft.location.isEmpty ? nil : draft.location,
+                            notes: draft.notes.isEmpty ? nil : draft.notes, recurringEventID: draft.existing?.recurringEventID,
+                            attendees: draft.attendees, alertMinutes: draft.alertMinutes,
+                            videoURL: CalEvent.videoLenke([draft.location, draft.notes]))
+        vist.vedlegg = draft.vedlegg ?? draft.existing?.vedlegg
+        // Flyttet til en annen kalender: den gamle forsvinner med en gang
+        if let gammel = draft.existing, gammel.calendarKey != target.id { allEvents[gammel.id] = nil }
+        allEvents[id] = vist
+        ko.append(op); lagreKo(); rebuild()
+        return id
     }
 
     /// Sletter en hendelse. Uten nett forsvinner den med en gang og slettes hos Google når nettet er tilbake.
@@ -162,6 +187,9 @@ final class CalendarStore: ObservableObject {
             } catch {
                 ko.removeAll { $0.id == op.id }; lagreKo()
                 self.error = "En endring i kalenderen kunne ikke lagres: " + ErrorText.describe(error)
+                // Det som ble vist med en gang, stemmer ikke: hent fra Google på nytt
+                if let t = op.tempId { allEvents[t] = nil; rebuild() }
+                await reloadEvents()
             }
         }
         rebuild()

@@ -319,17 +319,12 @@ struct EventEditorView: View {
         }
     }
 
+    /// Lukker med en gang; Google oppdateres i bakgrunnen (Tor 2.12.2026). Feil vises som varsel i kalenderen.
     private func save(send: Bool) async {
         guard let target = calendar.calendar(calendarKey) else { return }
-        saving = true
-        defer { saving = false }
-        do {
-            let id = try await calendar.save(draft, in: target, scope: chosenScope, send: send)
-            onSaved?(id)
-            dismiss()
-        } catch {
-            self.error = ErrorText.describe(error)
-        }
+        let id = calendar.lagreIBakgrunnen(draft, in: target, scope: chosenScope, send: send)
+        onSaved?(id)
+        dismiss()
     }
 }
 

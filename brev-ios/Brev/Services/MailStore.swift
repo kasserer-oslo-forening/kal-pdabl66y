@@ -108,8 +108,11 @@ final class MailStore: ObservableObject {
 
     func items(in scope: MailboxScope) -> [MailItem] {
         let active = Set(accounts.active.map(\.id))
+        // Det en regel tar ut av innboksen, vises aldri – heller ikke mens serveren jobber (Tor 2.12.2026)
+        let skjult = hiddenByRule
         return unfiltered(in: scope).filter { item in
             active.contains(item.accountID) && (accountFilter == nil || item.accountID == accountFilter)
+                && !skjult.contains(item.id)
         }
     }
 
@@ -1572,10 +1575,7 @@ final class MailStore: ObservableObject {
     private func applyRules() async {
         let rules = settings.rules.filter(\.enabled)
         guard !rules.isEmpty else { return }
-        for item in items {
-            guard let rule = rules.first(where: { $0.applies(to: item) }) else { continue }
-            await run(rule, on: item)
-        }
+        await runRules(items.compactMap { item in rules.first { $0.applies(to: item) }.map { ($0, item) } })
     }
 
     /// ID-ene til e-post som første regel som passer, tar ut av innboksen
@@ -1595,7 +1595,8 @@ final class MailStore: ObservableObject {
     /// Kjører én regel på alt som passer nå (knappen «Kjør nå» i regeleditoren)
     func runNow(_ rule: MailRule) async -> Int {
         let hits = items.filter { rule.applies(to: $0) }
-        for item in hits { await run(rule, on: item) }
+        if rule.effectiveActions.contains(where: \.removesFromInbox) { hiddenByRule.formUnion(hits.map(\.id)) }
+        await runRules(hits.map { (rule, $0) })
         return hits.count
     }
 
@@ -1604,11 +1605,13 @@ final class MailStore: ObservableObject {
     func applyRulesInBackground(_ fresh: [MailItem]) async -> Set<String> {
         let rules = settings.rules.filter(\.enabled)
         var quiet = Set<String>()
+        var hits: [(MailRule, MailItem)] = []
         for item in fresh {
             guard let rule = rules.first(where: { $0.applies(to: item) }) else { continue }
             if rule.silences { quiet.insert(item.id) }
-            await run(rule, on: item)
+            hits.append((rule, item))
         }
+        await runRules(hits)
         return quiet
     }
 
@@ -1634,7 +1637,7 @@ final class MailStore: ObservableObject {
         }
         Task {
             let started = Date()
-            for hit in hits { await run(rule, on: hit) }
+            await runRules(hits.map { (rule, $0) })
             guard removes else { return }
             // Gi serveren (og køen uten nett) inntil et minutt før vi sier fra
             let wait = 60 - Date().timeIntervalSince(started)
@@ -1661,27 +1664,74 @@ final class MailStore: ObservableObject {
         }
     }
 
-    /// Utfører alle handlingene i regelen. Det som tar e-posten ut av innboksen gjøres sist.
-    private func run(_ rule: MailRule, on item: MailItem) async {
-        let actions = rule.effectiveActions
-        for action in actions where !action.removesFromInbox {
-            switch action {
-            case .markRead:
-                if !item.isSeen { await setSeen(item, true) }
-            case .flag:
-                if !item.isFlagged { await toggleFlag(item) }
-            case .forward:
-                await forwardByRule(item, to: rule.forwardTo ?? "")
-            default:
-                break   // .silence: bare ingen varsel
+    private func run(_ rule: MailRule, on item: MailItem) async { await runRules([(rule, item)]) }
+
+    /// Kjører regler på mange e-poster samtidig (Tor 2.12.2026: én og én tok over et minutt for 30 e-poster).
+    /// Alt som skal ut av innboksen tas ut av lista med en gang, og serveren får én kommando per konto,
+    /// mappe og handling i stedet for én per e-post.
+    private func runRules(_ hits: [(MailRule, MailItem)]) async {
+        guard !hits.isEmpty else { return }
+        // Det som skal ut, forsvinner fra lista før noe annet skjer
+        var ut: [(kind: PendingAction.Kind, target: String?, item: MailItem)] = []
+        for (rule, item) in hits {
+            let a = rule.effectiveActions
+            if a.contains(.trash) { ut.append((.trash, nil, item)) }
+            else if a.contains(.move), !rule.folder.isEmpty { ut.append((.move, rule.folder, item)) }
+            else if a.contains(.archive) { ut.append((.archive, nil, item)) }
+        }
+        hiddenByRule.formUnion(ut.map(\.item.id))
+
+        // Lest, stjerne og videresending først (lest samlet per konto og mappe)
+        var lest: [MailItem] = []
+        for (rule, item) in hits {
+            for action in rule.effectiveActions where !action.removesFromInbox {
+                switch action {
+                case .markRead: if !item.isSeen { lest.append(item) }
+                case .flag: if !item.isFlagged { await toggleFlag(item) }
+                case .forward: await forwardByRule(item, to: rule.forwardTo ?? "")
+                default: break   // .silence: bare ingen varsel
+                }
             }
         }
-        if actions.contains(.trash) {
-            await trash(item, quiet: true)
-        } else if actions.contains(.move), !rule.folder.isEmpty {
-            await move(item, to: rule.folder, quiet: true)
-        } else if actions.contains(.archive) {
-            await archive(item, quiet: true)
+        for gruppe in Dictionary(grouping: lest, by: { "\($0.accountID)|\($0.folder)" }).values {
+            guard let first = gruppe.first, let svc = service(first.accountID) else { continue }
+            for i in gruppe { update(i.id) { $0.isSeen = true } }
+            try? await svc.setSeen(uids: gruppe.map(\.uid), true, in: first.folder)
+        }
+
+        // Så alt som skal ut av innboksen: én kommando per konto, mappe og handling
+        let grupper = Dictionary(grouping: ut) { "\($0.item.accountID)|\($0.item.folder)|\($0.kind)|\($0.target ?? "")" }
+        for gruppe in grupper.values {
+            guard let first = gruppe.first, let svc = service(first.item.accountID) else { continue }
+            let liste = gruppe.map(\.item)
+            let ider = Set(liste.map(\.id))
+            let fjernet = items.filter { ider.contains($0.id) }
+            items.removeAll { ider.contains($0.id) }
+            for f in folderItems.keys { folderItems[f]?.removeAll { ider.contains($0.id) } }
+            searchResults.removeAll { ider.contains($0.id) }
+            let uids = liste.map(\.uid), mappe = first.item.folder
+            do {
+                switch first.kind {
+                case .trash: try await svc.trash(uids: uids, in: mappe)
+                case .move: try await svc.move(uids: uids, to: first.target ?? "INBOX", in: mappe)
+                case .archive: try await svc.archive(uids: uids, in: mappe)
+                }
+                for item in liste {
+                    if first.kind == .trash { dropFromIndex(item) }
+                    mirrorRemoval(item.info.messageId?.description, from: item.accountID)
+                    bodies[item.id] = nil
+                    if snoozed[item.id] != nil { unsnooze(item) }
+                }
+            } catch where !Self.needsUser(error) {
+                // Uten nett: borte fra lista nå, flyttes på serveren når nettet er tilbake
+                for item in liste { enqueue(item, first.kind, target: first.target) }
+            } catch {
+                // Serveren sa nei: tilbake i lista (refresh viser dem igjen og sier fra)
+                items.append(contentsOf: fjernet)
+                items.sort { $0.date > $1.date }
+                for item in liste { ruleErrors[item.id] = Self.describe(error) }
+                hiddenByRule.subtract(ider)
+            }
         }
     }
 

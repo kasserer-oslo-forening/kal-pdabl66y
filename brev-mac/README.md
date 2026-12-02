@@ -53,3 +53,7 @@ Kalender, gjøremål og vær kommer i neste steg.
 ## Svar og videresend i hver e-post (0.12, Tor 2.12.2026)
 - Nederst i leseruten ligger en flytende kapsel med Svar, Svar alle og Videresend.
 - Hold musa over en e-post i samtalelista for å svare på eller videresende akkurat den, uten å åpne den.
+
+## Regler kjøres samlet (0.13, Tor 2.12.2026)
+- E-post en regel skal arkivere, slette eller flytte, vises aldri i lista – heller ikke mens serveren jobber.
+- Alt som passer en regel, flyttes i én kommando per konto og mappe, ikke én og én.

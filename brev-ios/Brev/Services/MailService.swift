@@ -412,10 +412,10 @@ actor MailService {
         return found
     }
 
-    /// Arkiverer flere e-poster i innboksen på én gang
-    func archive(uids: [UInt32]) async throws {
+    /// Arkiverer flere e-poster på én gang (én IMAP-kommando for hele bunken)
+    func archive(uids: [UInt32], in mailbox: String = "INBOX") async throws {
         guard !uids.isEmpty else { return }
-        try await inInbox { server, _ in
+        try await inMailbox(mailbox) { server, _ in
             let ids = UIDSet(uids.map { UID($0) })
             do {
                 try await server.archive(messages: ids)
@@ -424,6 +424,30 @@ actor MailService {
                 try await server.store(flags: [.seen], on: ids, operation: .add)
                 _ = try await server.move(messages: ids, to: "Archive")
             }
+        }
+    }
+
+    /// Sletter flere e-poster på én gang (regler, Tor 2.12.2026)
+    func trash(uids: [UInt32], in mailbox: String = "INBOX") async throws {
+        guard !uids.isEmpty else { return }
+        try await inMailbox(mailbox) { server, _ in
+            try await server.moveToTrash(messages: UIDSet(uids.map { UID($0) }))
+        }
+    }
+
+    /// Flytter flere e-poster på én gang
+    func move(uids: [UInt32], to folder: String, in mailbox: String = "INBOX") async throws {
+        guard !uids.isEmpty else { return }
+        try await inMailbox(mailbox) { server, _ in
+            _ = try await server.move(messages: UIDSet(uids.map { UID($0) }), to: folder)
+        }
+    }
+
+    /// Merker flere e-poster som lest/ulest på én gang
+    func setSeen(uids: [UInt32], _ seen: Bool, in mailbox: String = "INBOX") async throws {
+        guard !uids.isEmpty else { return }
+        try await inMailbox(mailbox) { server, _ in
+            try await server.store(flags: [.seen], on: UIDSet(uids.map { UID($0) }), operation: seen ? .add : .remove)
         }
     }
 

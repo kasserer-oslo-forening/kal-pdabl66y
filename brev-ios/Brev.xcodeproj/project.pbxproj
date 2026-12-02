@@ -5,6 +5,133 @@
 	};
 	objectVersion = 77;
 	objects = {
+		9240BED03944C4AECF33BAE1 = {isa = PBXBuildFile; fileRef = 47C8F634F0C1260BB57846FD; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		71A9ACCF1832076772186297 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4DC844ABCCFC0D132D087C1C;
+			proxyType = 1;
+			remoteGlobalIDString = EB8BF4B364DBF185CEF7B29D;
+			remoteInfo = BrevShare;
+		};
+		47C8F634F0C1260BB57846FD = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BrevShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1886E93E0A4D4D89520015A = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "BrevShare-Info.plist"; sourceTree = "<group>"; };
+		E6EF01394886282ACA2640E0 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BrevShare.entitlements; sourceTree = "<group>"; };
+		73D20A878B25041253AB744C = {isa = PBXFileSystemSynchronizedRootGroup; path = BrevShare; sourceTree = "<group>"; };
+		D80F68A75F8435BF9D78F42D = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CAF644E49F49DAB3B032285F = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		075243739C46DD2DA4ECACB0 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EB8BF4B364DBF185CEF7B29D = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4580A7FDF14761C81C600F8F;
+			buildPhases = (
+				075243739C46DD2DA4ECACB0,
+				D80F68A75F8435BF9D78F42D,
+				CAF644E49F49DAB3B032285F,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				73D20A878B25041253AB744C,
+			);
+			name = BrevShare;
+			packageProductDependencies = (
+			);
+			productName = BrevShare;
+			productReference = 47C8F634F0C1260BB57846FD;
+			productType = "com.apple.product-type.app-extension";
+		};
+		BF2EB067ABB3B4BE75845292 = {
+			isa = PBXTargetDependency;
+			target = EB8BF4B364DBF185CEF7B29D;
+			targetProxy = 71A9ACCF1832076772186297;
+		};
+		A1AA7FA73D70564052382AFD = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = BrevShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BrevShare-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Brev";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.brev.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		6596051EC6D1DD342D2694B3 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = BrevShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "BrevShare-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Brev";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.brev.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4580A7FDF14761C81C600F8F = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1AA7FA73D70564052382AFD,
+				6596051EC6D1DD342D2694B3,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		E36196C530846EAADF076558 = {isa = PBXBuildFile; fileRef = E6E237806CA1B709CA58D344; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E8D74E79EE23BBAF98F0F2AD = {
 			isa = PBXContainerItemProxy;
@@ -20,6 +147,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				E36196C530846EAADF076558,
+				9240BED03944C4AECF33BAE1,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -199,6 +327,7 @@
 			);
 			dependencies = (
 				D0A2A215A0D5349D396ADB64,
+				BF2EB067ABB3B4BE75845292,
 			);
 			fileSystemSynchronizedGroups = (
 				63AD9D34F3503826E5F649AE,
@@ -219,6 +348,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					B068DFB1EDCECA9238FFF6FA = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					EB8BF4B364DBF185CEF7B29D = {
 						CreatedOnToolsVersion = 16.0;
 					};
 					42AEFBAE01D2DFD981F7DA7D = {
@@ -246,6 +378,7 @@
 			targets = (
 				42AEFBAE01D2DFD981F7DA7D,
 				B068DFB1EDCECA9238FFF6FA,
+				EB8BF4B364DBF185CEF7B29D,
 			);
 		};
 		638A1DC68E43C0A57EEF0228 = {
@@ -317,6 +450,7 @@
 			isa = PBXGroup;
 			children = (
 				E6E237806CA1B709CA58D344,
+				47C8F634F0C1260BB57846FD,
 				0B8FE8C58B23D2288819C897,
 			);
 			name = Products;
@@ -401,6 +535,9 @@
 				BD6215BA6DDF6AFD04FE35BD,
 				DBA3C9E3A141A74E18990AF0,
 				6F2FD3F39F1FB63FD437697F,
+				73D20A878B25041253AB744C,
+				E1886E93E0A4D4D89520015A,
+				E6EF01394886282ACA2640E0,
 				63AD9D34F3503826E5F649AE,
 				86024CAD1E83101D97359D73,
 			);

@@ -2,6 +2,7 @@ import SwiftUI
 import Security
 import WidgetKit
 import WebKit
+import SwiftMail
 
 @main
 struct BrevApp: App {
@@ -63,6 +64,17 @@ struct BrevApp: App {
                 .background(Theme.background.ignoresSafeArea())
                 .fontDesign((Theme.FontStyle(rawValue: fontStyle) ?? .spark).design)
                 .id(darkStyle)   // tegner på nytt med den valgte mørke bakgrunnen
+                // «Del til Brev» fra andre apper: brev://del?id=… (Tor 2.12.2026)
+                .onOpenURL { url in
+                    guard url.scheme == "brev", url.host() == "del",
+                          let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value,
+                          let pakke = DelPakke.hent(id) else { return }
+                    var c = ComposeContext.new(accountID: mail.defaultAccountID)
+                    c.body = (pakke.tekst + pakke.lenker).joined(separator: "\n\n")
+                    c.attachments = pakke.filer.map { Attachment(filename: $0.navn, mimeType: $0.mime, data: $0.data) }
+                    if pakke.filer.count == 1, let f = pakke.filer.first { c.subject = f.navn }
+                    mail.reopenCompose = c
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {

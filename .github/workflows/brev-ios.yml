@@ -200,6 +200,10 @@ jobs:
           if [ -d "$APP/PlugIns/BrevWidgets.appex" ]; then
             codesign --force --sign - --generate-entitlement-der --entitlements brev-ios/BrevWidgets.entitlements "$APP/PlugIns/BrevWidgets.appex"
           fi
+          # «Del til Brev» bruker samme nøkkelringgruppe som widgeten (2.12.2026)
+          if [ -d "$APP/PlugIns/BrevShare.appex" ]; then
+            codesign --force --sign - --generate-entitlement-der --entitlements brev-ios/BrevShare.entitlements "$APP/PlugIns/BrevShare.appex"
+          fi
           codesign --force --sign - --generate-entitlement-der --entitlements brev-ios/Brev.entitlements "$APP"
           codesign -d --entitlements - "$APP" 2>&1 | grep -A3 keychain-access-groups
 

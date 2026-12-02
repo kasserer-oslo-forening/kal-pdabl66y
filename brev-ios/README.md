@@ -312,5 +312,5 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 ## 0.47
 - **Fiken går rett til nytt kjøp**: etter at foretaket er valgt, trykker Brev «Jeg har kjøpt noe» (én gang, før PDF-en er lastet opp).
 - **Lim inn koden**: ved «Kode fra Aritma» er det en lim inn-knapp. Hold inne SMS-varselet → Kopier kode, og trykk på knappen; koden legges i Aritma uten spørsmål om tilgang. Godkjenn trykker du selv.
-- **Koden helt av seg selv** krever en automatisering i Snarveier: Automatisering → Melding → Avsender «Aritma AS» → Kjør umiddelbart → handling «Åpne URL-er» med `brev://kode?k=` + Meldingsinnhold. iOS foreslår ikke alltid norske SMS-koder over tastaturet.
+- **Koden helt av seg selv**: Brev har handlingen «Send koden til Brev» i Snarveier. Automatiseringen må Tor lage selv (Apple lar ikke apper eller filer lage automatiseringer): Automatisering → + → Melding → Avsender «Aritma AS» → Kjør umiddelbart → handlingen «Send koden til Brev» med Meldingsinnhold. (`brev://kode?k=…` virker fortsatt.) iOS foreslår ikke alltid norske SMS-koder over tastaturet.
 - **Fiken-arket lukkes ikke av sveip**: å dra ned varslingssenteret ble tatt som «dra ned for å lukke» på arket. Nå lukkes Fiken-arket bare med krysset.

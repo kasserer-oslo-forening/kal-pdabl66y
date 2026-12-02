@@ -301,3 +301,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - **Rettet**: dobbeltsjekken viste «Beløp: Fiken sier 3 094 832 kr» på forsiden. Nå sjekker Brev bare på kjøpssiden og i betalingsvinduet, og bare rader som heter «Beløp» eller «Å betale» (ikke «Sum»/«Totalt»).
 - **Kalenderforslag for konferanser og arrangementer**: e-post som inviterer til eller kunngjør en konferanse, et forum, et seminar o.l. med dato (f.eks. «Jernbaneforum 2027 … 3. mars 2027») gir nå forslag om å legge det i kalenderen, som heldagshendelse når det ikke står klokkeslett. Før ble slike e-poster regnet som nyhetsbrev. E-post som er sjekket uten treff, sjekkes på nytt én gang.
 - **Kalenderuka også ved forslag**: når Brev foreslår en hendelse fra en e-post («Møte med Øyvind og Håkon»), vises uka fra kalenderen din under forslaget, som ved invitasjoner, med forslaget markert og «Står alt i kalenderen» hvis du har lagt det inn selv.
+
+## 0.46
+- **Fiken: ingen falsk beløpsfeil mens PDF-en leses**. 0,00 i beløpsfeltet regnes som «ikke fylt ut ennå», ikke som feil beløp.
+- **Fiken: beløpet fylles inn**. Brev trykker også på «Funnet beløp: …» når det stemmer med fakturaen. Har Fiken ikke noe beløpsforslag etter ca. 8 sekunder, fyller Brev inn beløpet fra fakturaen i «Bruttobeløp» selv.

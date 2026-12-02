@@ -316,10 +316,10 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
       }
       var ut = [];
       var chips = Array.prototype.filter.call(document.querySelectorAll('button, [role=button], a'),
-        function(el) { return /^Gjenkjent:/i.test((el.innerText || '').trim()); });
+        function(el) { return /^(Gjenkjent|Funnet beløp|Funnet):/i.test((el.innerText || '').trim()); });
       chips.forEach(function(el, i) {
         el.dataset.brevNr = String(i);
-        ut.push({ kilde: 'forslag', etikett: etikettFor(el), verdi: (el.innerText || '').replace(/^\\s*Gjenkjent:\\s*/i, '').trim(),
+        ut.push({ kilde: 'forslag', etikett: /^\\s*Funnet beløp/i.test(el.innerText) ? 'Beløp' : etikettFor(el), verdi: (el.innerText || '').replace(/^\\s*(Gjenkjent|Funnet beløp|Funnet):\\s*/i, '').trim(),
                   nr: i, trykket: !!el.dataset.brevTrykket });
       });
       Array.prototype.forEach.call(document.querySelectorAll('input'), function(el) {
@@ -378,7 +378,8 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         let e = p.etikett.lowercased()
         if e.contains("beløp") || e.contains("sum") || e.contains("total") || e.contains("å betale") {
             if e.contains("mva") || e.contains("eks") { return nil }
-            guard f.belop > 0, let tall = Self.tall(p.verdi) else { return nil }
+            // 0,00 betyr at feltet ikke er fylt ut ennå (Fiken leser fortsatt PDF-en), ikke at beløpet er feil
+            guard f.belop > 0, let tall = Self.tall(p.verdi), tall != 0 else { return nil }
             if abs(tall - f.belop) < 0.005 { stemmer = true; return nil }
             return "Beløp: Fiken sier \(p.verdi), fakturaen sier \(f.belopTekst)"
         }
@@ -424,10 +425,42 @@ final class FikenSkall: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
             var b = el.parentElement;
             for (var i = 0; i < 4 && b && !b.querySelector('input'); i++) b = b.parentElement;
             var felt = b ? b.querySelector('input') : null;
-            if (felt && felt.value && felt.value.trim()) return;
+            // 0,00 regnes som tomt (Fiken fyller beløpsfeltet med 0,00 før PDF-en er lest)
+            if (felt && felt.value && felt.value.trim() && !/^[0\\s.,]*$/.test(felt.value)) return;
             el.click();
           });
         })(\(ok));
+        """
+        _ = try? await aktiv.evaluateJavaScript(js)
+    }
+
+    /// Fyller inn beløpet fra fakturaen i «Bruttobeløp»/«Beløp» når feltet fortsatt er tomt eller 0,00
+    /// og Fiken ikke har noe beløpsforslag å trykke på (Tor 2.12.2026).
+    func fyllBelopHvisTomt() async {
+        guard let f = fasit, f.belop > 0 else { return }
+        let verdi = f.belopTekst
+        let js = """
+        (function(v) {
+          var forslag = Array.prototype.some.call(document.querySelectorAll('button, [role=button], a'), function(el) {
+            return /^(Gjenkjent|Funnet beløp|Funnet):/i.test((el.innerText || '').trim()) && /beløp|\\d/i.test(el.innerText) && !el.dataset.brevTrykket;
+          });
+          var felt = Array.prototype.find.call(document.querySelectorAll('input'), function(el) {
+            var id = el.id ? document.querySelector('label[for="' + el.id + '"]') : null;
+            var b = el.parentElement, l = id;
+            for (var i = 0; i < 5 && b && !l; i++, b = b.parentElement) l = b.querySelector('label');
+            var t = l ? l.innerText : '';
+            return /^(Brutto)?beløp/i.test(t.trim()) && !/mva|eks/i.test(t);
+          });
+          if (!felt) return 'ingen';
+          var n = parseFloat((felt.value || '0').replace(/\\s/g, '').replace(',', '.')) || 0;
+          if (n !== 0) return 'har';
+          if (forslag) return 'venter';
+          felt.focus();
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(felt, v);
+          felt.dispatchEvent(new Event('input', {bubbles: true})); felt.dispatchEvent(new Event('change', {bubbles: true}));
+          felt.blur();
+          return 'ok';
+        })(\(Self.js(verdi)));
         """
         _ = try? await aktiv.evaluateJavaScript(js)
     }
@@ -641,13 +674,21 @@ struct FikenSkallView: View {
             .task(id: fase == .fiken) {
                 guard fase == .fiken else { return }
                 skall.fasit = felt
+                var etterOpplasting = 0
                 // Hvert halvannet sekund: legg inn PDF-en på kjøpssiden, godta forslag som stemmer med
                 // fakturaen, og dobbeltsjekk det Fiken viser (Tor 2.12.2026: «Fiken kan ta feil, spesielt summen»)
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1.5))
                     await skall.velgForetak()
-                    if !skall.pdfLastetOpp { await skall.lastOppPDF(bareHvisDokumentasjon: true) }
-                    else { await skall.godtaForslag() }
+                    if !skall.pdfLastetOpp {
+                        await skall.lastOppPDF(bareHvisDokumentasjon: true)
+                        etterOpplasting = 0
+                    } else {
+                        await skall.godtaForslag()
+                        // Gi Fiken ca. 8 sekunder på å lese PDF-en før Brev fyller inn beløpet selv
+                        etterOpplasting += 1
+                        if etterOpplasting > 5 { await skall.fyllBelopHvisTomt() }
+                    }
                     await skall.kontroller()
                 }
             }

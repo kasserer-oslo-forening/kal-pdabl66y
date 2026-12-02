@@ -49,6 +49,14 @@ struct MessageDetailView: View {
                             } onDismiss: {
                                 mail.dismissSuggestion(item.id)
                             }
+                            // Uka forslaget er i, fra kalenderen din, så du har kontekst – som ved invitasjoner (Tor 2.12.2026)
+                            InvitationWeek(event: ProposedEvent(title: suggestion.title, start: suggestion.start,
+                                                                end: suggestion.end, allDay: suggestion.allDay)) {
+                                addingEvent = suggestion.draft(from: item.id, subject: item.subject, sender: item.senderName)
+                                return nil
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, 10)
                         }
                         TaskBanner(item: item, composing: $composingTask)
 

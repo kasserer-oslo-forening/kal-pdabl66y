@@ -771,7 +771,9 @@ struct ProposalLine: View {
 /// Uka møtet er i, rett under invitasjonen – samme ruter som kalenderen. Måned og år står over,
 /// og du kan vise uka før og etter. Trykk på en dag åpner hele kalenderen der.
 struct InvitationWeek: View {
-    let invitation: Invitation
+    /// Møtet eller hendelsen som vises i uka (fra en invitasjon eller et forslag Brev fant i e-posten)
+    let event: ProposedEvent
+    var isCancelled = false
     /// «Legg til»: legger møtet i din egen kalender (Ja gjør det samme av seg selv)
     var onAdd: () async -> String? = { nil }
     @State private var adding = false
@@ -816,7 +818,7 @@ struct InvitationWeek: View {
                 }
             }
             Spacer(minLength: 0)
-            if p.existingID == nil && !invitation.isCancelled {
+            if p.existingID == nil && !isCancelled {
                 // Liten knapp (Tor 2.12.2026): «Ja» legger møtet inn av seg selv, så dette er bare for når du vil ha det uten å svare
                 Button {
                     adding = true
@@ -842,16 +844,16 @@ struct InvitationWeek: View {
     }
 
     var body: some View {
-        let month = CalendarMath.startOfMonth(invitation.start)
-        let monday = CalendarMath.monday(of: invitation.start)
+        let month = CalendarMath.startOfMonth(event.start)
+        let monday = CalendarMath.monday(of: event.start)
         let weeks = expanded ? [-1, 0, 1] : [0]
-        let proposal = invitation.proposal.checked(against: calendar)
+        let proposal = event.checked(against: calendar)
         VStack(spacing: 0) {
             // Måned og år tydelig øverst, og dagen møtet er i oransje
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(Self.monthYear.string(from: invitation.start).capitalizedFirst)
+                Text(Self.monthYear.string(from: event.start).capitalizedFirst)
                     .font(.headline)
-                Text(Self.day.string(from: invitation.start))
+                Text(Self.day.string(from: event.start))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(ProposalLine.color)
                 Spacer(minLength: 4)
@@ -889,7 +891,7 @@ struct InvitationWeek: View {
         }
         .task { await calendar.ensureLoaded(around: month) }
         .sheet(isPresented: $open) {
-            CalendarSheet(focus: invitation.start, proposal: proposal)
+            CalendarSheet(focus: event.start, proposal: proposal)
         }
     }
 }
@@ -919,5 +921,11 @@ struct CalendarSheet: View {
                     }
                 }
         }
+    }
+}
+
+extension InvitationWeek {
+    init(invitation: Invitation, onAdd: @escaping () async -> String? = { nil }) {
+        self.init(event: invitation.proposal, isCancelled: invitation.isCancelled, onAdd: onAdd)
     }
 }

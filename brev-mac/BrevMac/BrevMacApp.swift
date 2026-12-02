@@ -132,6 +132,9 @@ final class MacState: ObservableObject {
     @Published var ruleBuilderItem: MailItem?
     /// Økes når du klikker i sidemenyen (også på mappen du står i), så søket avsluttes
     @Published var avsluttSøk = 0
+    /// Logget inn i gjørelista? Vises tydelig i hovedvinduet når den mangler (Tor 2.12.2026)
+    @Published var gjoreInnlogget = GjorelisteInnlogging.innloggetSom != nil
+    @Published var visInnlogging = false
 
     func newCompose(_ context: ComposeContext) -> UUID {
         let id = UUID()

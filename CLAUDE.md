@@ -77,6 +77,9 @@ Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det g
 
 **Omfang:** Alt nytt du lager og alt du endrer, skal følge dette. Skriv ikke om en hel app eller store skjermer som ikke er en del av oppgaven, uten at Tor ber om det. Ser du noe som bryter tydelig med dette, så foreslå det for Tor.
 
+## Innlogging skal synes, særlig på Mac (Tor 2.12.2026, gjelder all utvikling)
+Trenger en app en innlogging for å virke fullt ut (for eksempel gjøreliste-kontoen for regler, filtre, synk eller gjøremål), skal det vises tydelig i hovedvinduet, aldri bare gjemt i Innstillinger. Ved oppstart: be om innlogging med en gang hvis den mangler, og forklar kort hva som ikke virker uten. Så lenge den mangler: en fast, synlig linje med «Logg inn …» (på Mac nederst i sidemenyen). Appen virker ellers som før.
+
 ## Bygg og TestFlight
 - Hver app har en workflow som bygger og sender til TestFlight når noe i appens mappe endres på `main`. Den kan også kjøres manuelt (Actions → Run workflow).
 - **Byggemaskin:** Hver Apple-workflow starter med jobben `velg-maskin` (på `ubuntu-latest`), som bruker MacBooken (se under) hvis den er på og ledig, ellers GitHub sin `xcode-27`. Apple krever iOS 27 SDK fra april 2027, og `macos-26` har bare Xcode 26.6.

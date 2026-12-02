@@ -65,6 +65,22 @@ struct MainView: View {
         ) { item in
             snoozeButtons(for: item)
         }
+        // Ikke logget inn i gjørelista: spør med en gang ved oppstart, ikke gjemt i Innstillinger (Tor 2.12.2026)
+        .sheet(isPresented: $state.visInnlogging) {
+            MacInnloggingArk {
+                state.gjoreInnlogget = GjorelisteInnlogging.innloggetSom != nil
+                if state.gjoreInnlogget {
+                    Task {
+                        await RegelSynk.synk(settings)
+                        await accounts.fillDefaultSignatures()
+                        await mail.refresh()
+                    }
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            state.gjoreInnlogget = GjorelisteInnlogging.innloggetSom != nil
+        }
         .sheet(item: $state.ruleDraft) { rule in
             MacRuleEditView(rule: rule, isNew: true)
         }
@@ -118,6 +134,7 @@ struct MainView: View {
                 }
             }
             await NotificationManager.shared.refreshStatus()
+            if !state.gjoreInnlogget && !accounts.accounts.isEmpty { state.visInnlogging = true }
             // Reglene deles med iPhone via serveren (Tor 2.12.2026)
             Task { await RegelSynk.synk(settings) }
             // Standardsignatur på kontoer som ikke har egen (som på iPhone)
@@ -212,6 +229,11 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom) {
+            if !state.gjoreInnlogget {
+                MacInnloggingLinje { state.visInnlogging = true }
+            }
+        }
         .toolbar {
             ToolbarItem {
                 Button {

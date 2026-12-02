@@ -57,3 +57,7 @@ Kalender, gjøremål og vær kommer i neste steg.
 ## Regler kjøres samlet (0.13, Tor 2.12.2026)
 - E-post en regel skal arkivere, slette eller flytte, vises aldri i lista – heller ikke mens serveren jobber.
 - Alt som passer en regel, flyttes i én kommando per konto og mappe, ikke én og én.
+
+## Vedlegg (0.15, Tor 2.12.2026)
+- Vedleggene vises som store kort med forhåndsvisning øverst i e-posten, med antall og samlet størrelse og «Lagre alle».
+- Klikk markerer, **mellomrom** åpner Hurtigvisning (piltastene blar mellom vedleggene), dobbeltklikk åpner i standardprogrammet, og du kan dra et kort rett til Finder.

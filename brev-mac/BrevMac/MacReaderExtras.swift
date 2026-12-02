@@ -1,4 +1,6 @@
 import SwiftUI
+import QuickLookThumbnailing
+import QuickLook
 import SwiftMail
 import UniformTypeIdentifiers
 import WebKit
@@ -219,69 +221,183 @@ struct MacSuggestionCard: View {
 
 // MARK: - Vedlegg
 
+/// Vedleggene øverst i e-posten som store kort med forhåndsvisning (første side av PDF, bildet osv.),
+/// som i Spark og Gmail (Tor 2.12.2026: «vedleggene er ofte det viktigste»).
+/// Klikk = marker, mellomrom = Hurtigvisning (piltastene blar), dobbeltklikk = åpne, dra kortet til Finder eller et
+/// annet program, høyreklikk for flere valg. «Lagre alle» lagrer alt i én mappe.
 struct MacAttachmentsRow: View {
     let parts: [MessagePart]
+    @State private var hurtigvisning: URL?
+    /// Markert vedlegg: mellomrom åpner Hurtigvisning, piltastene flytter markeringen (som i Finder og Spark)
+    @FocusState private var valgt: Int?
+
+    private var filer: [Vedleggsfil] { parts.enumerated().compactMap { Vedleggsfil($0.element, nr: $0.offset) } }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let alle = filer
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                    Button { åpne(part) } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: ikon(part))
-                            Text(navn(part)).lineLimit(1)
-                            if let data = part.decodedData() {
-                                Text(ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .font(.callout)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(.quaternary, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Klikk for å åpne. Høyreklikk for å lagre.")
-                    .contextMenu {
-                        Button("Åpne") { åpne(part) }
-                        Button("Lagre som …") { lagre(part) }
-                    }
+                Label(alle.count == 1 ? "1 vedlegg" : "\(alle.count) vedlegg", systemImage: "paperclip")
+                    .font(.headline)
+                Text(ByteCountFormatter.string(fromByteCount: Int64(alle.reduce(0) { $0 + $1.data.count }), countStyle: .file))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if alle.count > 1 {
+                    Button { lagreAlle(alle) } label: { Label("Lagre alle", systemImage: "square.and.arrow.down.on.square") }
+                        .buttonStyle(.borderless)
                 }
             }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(alle) { fil in
+                        VedleggKort(fil: fil, markert: valgt == fil.id,
+                                    marker: { valgt = fil.id },
+                                    vis: { valgt = fil.id; hurtigvisning = fil.url },
+                                    lagre: { lagre(fil) })
+                            .focusable()
+                            .focusEffectDisabled()
+                            .focused($valgt, equals: fil.id)
+                            .onKeyPress(.space) {
+                                hurtigvisning = hurtigvisning == nil ? fil.url : nil
+                                return .handled
+                            }
+                            .onKeyPress(.return) { NSWorkspace.shared.open(fil.url); return .handled }
+                            .onKeyPress(.rightArrow) { flytt(1, alle); return .handled }
+                            .onKeyPress(.leftArrow) { flytt(-1, alle); return .handled }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
         }
+        .quickLookPreview($hurtigvisning, in: alle.map(\.url))
     }
 
-    private func navn(_ part: MessagePart) -> String {
-        part.filename ?? part.suggestedFilename
+    /// Piltast: neste/forrige vedlegg, og Hurtigvisning følger med hvis den er åpen (som i Finder)
+    private func flytt(_ steg: Int, _ alle: [Vedleggsfil]) {
+        guard let nå = valgt, let i = alle.firstIndex(where: { $0.id == nå }) else { return }
+        let ny = alle[max(0, min(alle.count - 1, i + steg))]
+        valgt = ny.id
+        if hurtigvisning != nil { hurtigvisning = ny.url }
     }
 
-    private func ikon(_ part: MessagePart) -> String {
-        let ext = (navn(part) as NSString).pathExtension.lowercased()
-        switch ext {
-        case "pdf": return "doc.richtext"
-        case "jpg", "jpeg", "png", "heic", "gif": return "photo"
-        case "doc", "docx", "txt", "rtf": return "doc.text"
-        case "xls", "xlsx", "csv": return "tablecells"
-        case "zip": return "doc.zipper"
-        default: return "paperclip"
-        }
-    }
-
-    private func åpne(_ part: MessagePart) {
-        guard let data = part.decodedData() else { return }
-        let mappe = FileManager.default.temporaryDirectory.appendingPathComponent("Brev-vedlegg", isDirectory: true)
-        try? FileManager.default.createDirectory(at: mappe, withIntermediateDirectories: true)
-        let url = mappe.appendingPathComponent(navn(part))
-        guard (try? data.write(to: url)) != nil else { return }
-        NSWorkspace.shared.open(url)
-    }
-
-    private func lagre(_ part: MessagePart) {
-        guard let data = part.decodedData() else { return }
+    private func lagre(_ fil: Vedleggsfil) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = navn(part)
+        panel.nameFieldStringValue = fil.navn
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? data.write(to: url)
+        try? fil.data.write(to: url)
+    }
+
+    private func lagreAlle(_ alle: [Vedleggsfil]) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Lagre her"
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        guard panel.runModal() == .OK, let mappe = panel.url else { return }
+        for fil in alle { try? fil.data.write(to: mappe.appendingPathComponent(fil.navn)) }
+        NSWorkspace.shared.activateFileViewerSelecting(alle.map { mappe.appendingPathComponent($0.navn) })
+    }
+}
+
+/// Ett vedlegg skrevet til en midlertidig fil (trengs for forhåndsvisning, Hurtigvisning og dra-og-slipp)
+struct Vedleggsfil: Identifiable {
+    let id: Int
+    let navn: String
+    let data: Data
+    let url: URL
+
+    init?(_ part: MessagePart, nr: Int) {
+        guard let data = part.decodedData() else { return nil }
+        id = nr
+        navn = part.filename ?? part.suggestedFilename
+        self.data = data
+        let mappe = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Brev-vedlegg/\(data.hashValue)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: mappe, withIntermediateDirectories: true)
+        url = mappe.appendingPathComponent(navn)
+        if !FileManager.default.fileExists(atPath: url.path) { try? data.write(to: url) }
+    }
+
+    var type: String {
+        let ext = (navn as NSString).pathExtension.uppercased()
+        return ext.isEmpty ? "Fil" : ext
+    }
+}
+
+private struct VedleggKort: View {
+    let fil: Vedleggsfil
+    let markert: Bool
+    let marker: () -> Void
+    let vis: () -> Void
+    let lagre: () -> Void
+    @State private var bilde: NSImage?
+    @State private var over = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                Rectangle().fill(.quaternary)
+                if let bilde {
+                    Image(nsImage: bilde).resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: fil.url.path))
+                        .resizable().frame(width: 48, height: 48)
+                }
+            }
+            .frame(width: 176, height: 116)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if over {
+                    HStack(spacing: 4) {
+                        Button(action: vis) { Image(systemName: "eye") }.help("Hurtigvisning")
+                            .accessibilityLabel("Hurtigvisning")
+                        Button(action: lagre) { Image(systemName: "arrow.down.circle") }.help("Lagre som …")
+                            .accessibilityLabel("Lagre")
+                        Button { NSWorkspace.shared.open(fil.url) } label: { Image(systemName: "arrow.up.forward.app") }
+                            .help("Åpne i standardprogrammet").accessibilityLabel("Åpne")
+                    }
+                    .buttonStyle(.glass)
+                    .controlSize(.small)
+                    .padding(6)
+                }
+            }
+            HStack(alignment: .top, spacing: 6) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: fil.url.path))
+                    .resizable().frame(width: 16, height: 16)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(fil.navn).font(.callout.weight(.medium)).lineLimit(2).truncationMode(.middle)
+                    Text("\(fil.type) · \(ByteCountFormatter.string(fromByteCount: Int64(fil.data.count), countStyle: .file))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 176, alignment: .leading)
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(markert ? AnyShapeStyle(Color.accentColor.opacity(0.18)) : over ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(markert ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.separator), lineWidth: markert ? 2 : 1))
+        .contentShape(Rectangle())
+        .onHover { over = $0 }
+        // Som i Finder: klikk markerer, mellomrom forhåndsviser, dobbeltklikk åpner
+        .onTapGesture(count: 2) { NSWorkspace.shared.open(fil.url) }
+        .onTapGesture(perform: marker)
+        .onDrag { NSItemProvider(contentsOf: fil.url) ?? NSItemProvider() }
+        .contextMenu {
+            Button("Hurtigvisning", action: vis)
+            Button("Åpne") { NSWorkspace.shared.open(fil.url) }
+            Button("Lagre som …", action: lagre)
+            Button("Vis i Finder") { NSWorkspace.shared.activateFileViewerSelecting([fil.url]) }
+        }
+        .help("Klikk for å markere, mellomrom for forhåndsvisning, dobbeltklikk for å åpne, dra til Finder for å lagre")
+        .task(id: fil.url) {
+            let req = QLThumbnailGenerator.Request(fileAt: fil.url, size: CGSize(width: 352, height: 232),
+                                                   scale: NSScreen.main?.backingScaleFactor ?? 2, representationTypes: .thumbnail)
+            if let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: req) {
+                bilde = rep.nsImage
+            }
+        }
     }
 }
 

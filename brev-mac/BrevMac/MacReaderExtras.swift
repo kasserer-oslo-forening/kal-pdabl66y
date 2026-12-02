@@ -643,3 +643,65 @@ final class MacUtskrift: NSObject, WKNavigationDelegate {
         try? data.write(to: url)
     }
 }
+
+// MARK: Mottakere som kan klikkes (Tor 2.12.2026)
+
+/// «Til:»/«Kopi:» der hvert navn er en meny: kopier adressen, ny e-post, legg til i Kontakter.
+/// Teksten kan også markeres og kopieres med ⌘C.
+struct MacMottakerLinje: View {
+    let etikett: String
+    let adresser: [EmailAddress]
+    var nyEpost: (String) -> Void
+
+    var body: some View {
+        FlytLayout(avstand: 4, linjeavstand: 2) {
+            Text("\(etikett):").foregroundStyle(.secondary)
+            ForEach(Array(adresser.enumerated()), id: \.offset) { i, a in
+                Menu {
+                    PersonMeny(adresse: a, nyEpost: nyEpost)
+                } label: {
+                    Text((a.name?.isEmpty == false ? a.name! : a.address) + (i < adresser.count - 1 ? "," : ""))
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .foregroundStyle(.secondary)
+                .help(a.address)
+                .accessibilityLabel("\(a.name ?? a.address), \(a.address)")
+            }
+        }
+        .font(.callout)
+    }
+}
+
+/// Enkel flyt-layout: legger elementene etter hverandre og bryter linja når det ikke er plass
+struct FlytLayout: Layout {
+    var avstand: CGFloat = 4
+    var linjeavstand: CGFloat = 2
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        plasser(bredde: proposal.width ?? .infinity, subviews: subviews).storrelse
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let r = plasser(bredde: bounds.width, subviews: subviews)
+        for (i, p) in r.punkter.enumerated() {
+            subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: .unspecified)
+        }
+    }
+
+    private func plasser(bredde: CGFloat, subviews: Subviews) -> (punkter: [CGPoint], storrelse: CGSize) {
+        var punkter: [CGPoint] = []
+        var x: CGFloat = 0, y: CGFloat = 0, linjehoyde: CGFloat = 0, maks: CGFloat = 0
+        for s in subviews {
+            let st = s.sizeThatFits(.unspecified)
+            if x > 0, x + st.width > bredde { x = 0; y += linjehoyde + linjeavstand; linjehoyde = 0 }
+            punkter.append(CGPoint(x: x, y: y))
+            x += st.width + avstand
+            linjehoyde = max(linjehoyde, st.height)
+            maks = max(maks, x - avstand)
+        }
+        return (punkter, CGSize(width: maks, height: y + linjehoyde))
+    }
+}

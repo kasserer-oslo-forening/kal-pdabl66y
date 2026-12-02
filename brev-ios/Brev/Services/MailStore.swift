@@ -490,6 +490,13 @@ final class MailStore: ObservableObject {
             }
         }
         let own = Set(accounts.accounts.map { $0.email.lowercased() })
+        // Husk alle til neste gang; folk du selv har skrevet til, teller mest
+        var husk: [(name: String, address: String, points: Int)] = list.map { ($0.name, $0.address, 1) }
+        for item in items + folderItems.values.flatMap({ $0 }) where own.contains(item.senderAddress.lowercased()) {
+            for a in MailItem.all(item.info.toAddresses) + MailItem.all(item.info.ccAddresses) { husk.append((a.name ?? "", a.address, 5)) }
+        }
+        ContactDirectory.shared.husk(husk.filter { !own.contains($0.address.lowercased()) })
+        list += ContactDirectory.shared.kjenteListe
         return list.filter { !$0.address.isEmpty && !own.contains($0.address.lowercased()) }
     }
 

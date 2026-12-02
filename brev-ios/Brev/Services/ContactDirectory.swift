@@ -107,12 +107,69 @@ final class ContactDirectory: ObservableObject {
         return (kept + [contact.address]).joined(separator: ", ") + ", "
     }
 
+    // MARK: Folk du har hatt e-post med (huskes mellom gangene)
+
+    /// Alle du har fått e-post fra, sendt til eller sett på kopi, med poeng (sendt til teller mest).
+    /// Tor 2.12.2026: mottakere i en tråd fra kasserer-kontoen ble ikke foreslått neste gang,
+    /// fordi forslagene bare kom fra e-posten som tilfeldigvis var lastet.
+    @Published private(set) var kjente: [String: Kjent] = [:]
+    struct Kjent: Codable, Sendable { var name: String; var address: String; var points: Int }
+    private var lagreKjente: Task<Void, Never>?
+
+    private static var kjenteURL: URL {
+        fileURL.deletingLastPathComponent().appendingPathComponent("brev-kjente.json")
+    }
+
+    private func lastKjente() {
+        guard kjente.isEmpty, let data = try? Data(contentsOf: Self.kjenteURL),
+              let liste = try? JSONDecoder().decode([Kjent].self, from: data) else { return }
+        kjente = Dictionary(liste.map { ($0.address.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Husker folk fra e-post. `poeng` 1 for avsendere/kopi, høyere for folk du selv har skrevet til.
+    func husk(_ folk: [(name: String, address: String, points: Int)]) {
+        lastKjente()
+        var endret = false
+        for f in folk {
+            let key = f.address.lowercased()
+            guard key.contains("@") else { continue }
+            let navn = f.name.trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+            if var k = kjente[key] {
+                if k.points < f.points { k.points = f.points; endret = true }
+                if (k.name.isEmpty || k.name.lowercased() == key), !navn.isEmpty, navn.lowercased() != key { k.name = navn; endret = true }
+                kjente[key] = k
+            } else {
+                kjente[key] = Kjent(name: navn.lowercased() == key ? "" : navn, address: f.address, points: f.points)
+                endret = true
+            }
+        }
+        guard endret else { return }
+        lagreKjente?.cancel()
+        let liste = Array(kjente.values)
+        lagreKjente = Task.detached(priority: .utility) {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let data = try? JSONEncoder().encode(liste) else { return }
+            try? data.write(to: Self.kjenteURL, options: .atomic)
+        }
+    }
+
+    /// Folk du har hatt e-post med, til forslagene
+    var kjenteListe: [(name: String, address: String)] {
+        lastKjente()
+        return kjente.values.sorted { $0.points > $1.points }.map { ($0.name, $0.address) }
+    }
+
+    /// Lagt i Kontakter fra Brev: med i forslagene med en gang
+    func lagtTilKontakter(_ c: Contact) {
+        guard !stored.contains(where: { $0.address.lowercased() == c.address.lowercased() }) else { return }
+        stored.append(c)
+        if let data = try? JSONEncoder().encode(stored) { try? data.write(to: Self.fileURL, options: .atomic) }
+    }
+
     // MARK: Telefonens kontakter
 
     nonisolated private static func phoneContacts() async -> [Contact] {
-        #if !os(iOS)
-        return []
-        #else
+        // Også på Mac (Tor 2.12.2026: Mac-appen foreslo ikke folk fra Kontakter)
         let store = CNContactStore()
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .notDetermined {
@@ -134,7 +191,6 @@ final class ContactDirectory: ObservableObject {
             }
             return list
         }.value
-        #endif
     }
 
     // MARK: Google-kontakter (People API)

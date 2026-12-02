@@ -144,7 +144,7 @@ struct ComposeContext: Identifiable {
 
     private static func bodyText(_ message: Message?) -> String {
         guard let message else { return "" }
-        return message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? ""
+        return message.textBody.map(RenTekst.ryddet) ?? message.htmlBody.map(HTMLText.plain) ?? ""
     }
 
 }

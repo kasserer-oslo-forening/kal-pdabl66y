@@ -343,3 +343,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - «Vis innboksen» av betyr nå bare at **dubletter** skjules: e-post som ligger i en annen innboks også (f.eks. videresendt til Gmail). Alt som bare ligger i den kontoen, vises alltid og varsles.
 - Bakgrunn: fakturaer til tor@sparhell.no ble ikke vist fordi innboksen var skjult og videresendingen til Gmail ikke kom fram.
 - 0.57 / Mac 0.17: e-post som vises fra en skjult innboks, får et oransje merke «Bare i <konto>» i lista, så det synes at den ikke kom fram til den andre kontoen.
+## Lenker, mottakere og kontakter (0.57 / Mac 0.17, Tor 2.12.2026)
+- Ren tekst: Outlook-lenker (`tekst<https://…>`) og Proofpoint-lenker («urldefense») vises bare som teksten, og den peker til den ekte adressen. Gjelder også sitatet når du svarer.
+- Hold på et navn i Fra/Til/Kopi (Mac: klikk): Kopier adressen, Kopier navn og adresse, Ny e-post, Legg til i Kontakter.
+- Adresseforslagene husker alle du har hatt e-post med (lagres i `brev-kjente.json`), ikke bare det som er lastet. Folk du har skrevet til, kommer først. Mac bruker nå også Kontakter.

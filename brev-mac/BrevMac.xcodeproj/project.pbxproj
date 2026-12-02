@@ -45,6 +45,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Brev;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Brev foreslår adresser fra Kontakter når du skriver, og kan legge til folk du har e-post med.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -86,6 +87,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Brev;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSContactsUsageDescription = "Brev foreslår adresser fra Kontakter når du skriver, og kan legge til folk du har e-post med.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

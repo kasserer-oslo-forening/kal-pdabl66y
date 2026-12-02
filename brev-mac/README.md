@@ -69,3 +69,4 @@ Kalender, gjøremål og vær kommer i neste steg.
 
 ## «Bare i …»-merke (0.17, Tor 2.12.2026)
 - E-post som vises fra en skjult innboks (fordi den ikke finnes i en annen innboks), får et oransje merke «Bare i <konto>» i lista. Samme som iPhone 0.57.
+- Klikk på et navn i Til/Kopi (eller høyreklikk avsenderen): kopier adressen, ny e-post, legg til i Kontakter. Adresseforslag fra Kontakter og fra alle du har hatt e-post med. Proofpoint-/Outlook-lenker i ren tekst ryddes.

@@ -186,12 +186,16 @@ struct ReaderView: View {
                         Text(item.senderAddress).foregroundStyle(.secondary)
                     }
                     .textSelection(.enabled)
-                    if !item.toLine.isEmpty {
-                        Text("Til: \(item.toLine)").font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                    .contextMenu { if let fra = item.sender { PersonMeny(adresse: fra, nyEpost: nyEpost) } }
+                    // Hvert navn kan klikkes: kopier adressen, ny e-post, legg til i Kontakter (Tor 2.12.2026)
+                    let til = MailItem.all(item.info.toAddresses)
+                    if !til.isEmpty {
+                        MacMottakerLinje(etikett: "Til", adresser: til, nyEpost: nyEpost)
                     }
                     // Kopi og antall andre mottakere synlig, så du ser om «Svar alle» når flere (Tor 2.12.2026)
-                    if !item.ccLine.isEmpty {
-                        Text("Kopi: \(item.ccLine)").font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                    let kopi = MailItem.all(item.info.ccAddresses)
+                    if !kopi.isEmpty {
+                        MacMottakerLinje(etikett: "Kopi", adresser: kopi, nyEpost: nyEpost)
                     }
                     if !item.andreMottakere.isEmpty {
                         Label("Sendt til \(item.andreMottakere.count) til foruten deg", systemImage: "person.2")
@@ -336,7 +340,7 @@ struct ReaderView: View {
         } else if let message {
             ScrollView {
                 VStack(spacing: 0) {
-                    Text(message.textBody ?? "")
+                    Text(RenTekst.lenket(message.textBody ?? ""))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(20)
@@ -397,7 +401,7 @@ struct ReaderView: View {
         }
         guard html != nil || !løse.isEmpty else { return nil }
         if html == nil {
-            let tekst = (message.textBody ?? "")
+            let tekst = RenTekst.ryddet(message.textBody ?? "")
                 .replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;")
             ut = "<div style=\"white-space: pre-wrap\">\(tekst)</div>"
@@ -412,6 +416,14 @@ struct ReaderView: View {
 
     private func vedlegg(_ message: Message) -> [MessagePart] {
         message.attachments.filter { !Self.erKalender($0) && ($0.filename != nil || $0.disposition?.lowercased() == "attachment") }
+    }
+
+    private func nyEpost(_ adresse: String) {
+        compose { _ in
+            var c = ComposeContext.new(accountID: item.accountID)
+            c.to = adresse
+            return c
+        }
     }
 
     private func compose(_ make: @escaping (Message?) -> ComposeContext) {

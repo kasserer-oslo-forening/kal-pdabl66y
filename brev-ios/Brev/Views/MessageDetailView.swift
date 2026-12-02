@@ -536,7 +536,15 @@ private struct MessageCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Viser hvor navnet kommer fra")
+        .accessibilityHint("Viser hvor navnet kommer fra. Hold for å kopiere adressen eller legge personen i Kontakter.")
+        // Langt trykk: kopier adressen, ny e-post, legg til i Kontakter (Tor 2.12.2026, som på Mac)
+        .contextMenu {
+            PersonMeny(adresse: a) { adresse in
+                var c = ComposeContext.new(accountID: item.accountID)
+                c.to = adresse
+                compose = c
+            }
+        }
     }
 
     // MARK: Innhold
@@ -629,7 +637,7 @@ private struct MessageCard: View {
                         }
                 } else {
                     let parts = Self.splitQuote(message.textBody ?? "")
-                    Text(hideHistory && !showHistory ? parts.main : (message.textBody ?? ""))
+                    Text(RenTekst.lenket(hideHistory && !showHistory ? parts.main : (message.textBody ?? "")))
                         .font(.body)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

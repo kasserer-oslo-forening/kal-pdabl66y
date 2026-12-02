@@ -49,3 +49,6 @@ Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobi
 - **Møtelista:** egen rad «Opptak uten møte» nederst, for opptak som ikke hører til et møte.
 - **Taletjeneste** velges i «Mer»: Apple (på enheten, gratis), Gemini (nøkkelen deles med Referat via referat_settings) eller OpenAI (nøkkel i nøkkelringen). En tjeneste som gjenkjenner talere kan legges til senere.
 - **Lagring:** opptakene ligger i `referat_sessions` (samme format som Referat-appen og Møter-artefakten i Claude), med `mote_id` og `talere`. Referatet lages med Gemini.
+
+## Mac: sakslista i menyen (Tor 2.12.2026)
+Når et møte åpnes på Mac, blir sakslista menyen til venstre (med «Alle møter» / ⌘[ tilbake øverst). Klikk på en sak åpner saken med alle detaljer til høyre. «Om møtet» øverst viser møteinfo, forrige møte, notater og dokumenter. Opptak og referat står rett under saken de hører til. iPhone er som før.

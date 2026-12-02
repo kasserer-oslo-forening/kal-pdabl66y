@@ -6,6 +6,8 @@ struct MoteView: View {
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
     let moteId: String
+    /// På Mac står sakslista (og opptakene) i menyen til venstre, så her vises bare resten av møtet
+    var sakslisteIMenyen = false
     @State private var notater = ""
     @State private var visKI = false
     @State private var kiStart: String?
@@ -65,6 +67,7 @@ struct MoteView: View {
                 }
             }
 
+            if !sakslisteIMenyen {
             // Opptak og referat for hele møtet. Opptak fra en sak står rett under saken i sakslista (2.12.2026).
             Section {
                 let opp = OpptakStore.shared.opptak(forMote: moteId).filter { !$0.gjelderEn(av: saker) }
@@ -94,6 +97,8 @@ struct MoteView: View {
                 }
             } header: {
                 Text("Saksliste")
+            }
+
             }
 
             Section("Mine notater") {

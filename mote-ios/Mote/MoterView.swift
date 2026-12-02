@@ -13,8 +13,56 @@ struct MoterView: View {
     enum Visning: String { case kommende, tidligere }
     static let utenMote = "opptak-uten-mote"
 
+    #if os(macOS)
+    /// Mac (Tor 2.12.2026): når et møte åpnes, blir sakslista menyen til venstre, og saken åpnes til høyre.
+    @State private var aapent: String?
+    @State private var detalj: MacDetalj?
+    #endif
+
     var body: some View {
+        #if os(macOS)
         NavigationSplitView {
+            if let a = aapent, store.mote(a) != nil {
+                SaksMeny(moteId: a, detalj: $detalj) { lukkMote() }
+            } else {
+                moteliste
+            }
+        } detail: {
+            if valgt == Self.utenMote && aapent == nil {
+                NavigationStack { OpptakView(moteId: nil) }
+            } else if let d = detalj {
+                MacDetaljVisning(detalj: d).id(d)
+            } else {
+                ContentUnavailableView("Velg et møte", systemImage: "doc.text.magnifyingglass")
+            }
+        }
+        .onChange(of: valgt) { _, ny in
+            guard let ny, ny != Self.utenMote else { return }
+            withAnimation { aapent = ny; detalj = .oversikt(ny) }
+        }
+        #else
+        NavigationSplitView {
+            moteliste
+        } detail: {
+            if valgt == Self.utenMote {
+                NavigationStack { OpptakView(moteId: nil) }
+            } else if let valgt, store.mote(valgt) != nil {
+                NavigationStack { MoteView(moteId: valgt) }.id(valgt)
+                    .task(id: valgt) { await store.lastMote(valgt) }
+            } else {
+                ContentUnavailableView("Velg et møte", systemImage: "doc.text.magnifyingglass")
+            }
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    private func lukkMote() {
+        withAnimation { aapent = nil; valgt = nil }
+    }
+    #endif
+
+    private var moteliste: some View {
             List(selection: $valgt) {
                 if visning == .kommende {
                     if !nylig.isEmpty {
@@ -95,16 +143,6 @@ struct MoterView: View {
             }
             .sheet(isPresented: $nyttMote) { NyttMoteArk { valgt = $0 } }
             .onReceive(NotificationCenter.default.publisher(for: .nyttMote)) { _ in nyttMote = true }
-        } detail: {
-            if valgt == Self.utenMote {
-                NavigationStack { OpptakView(moteId: nil) }
-            } else if let valgt, store.mote(valgt) != nil {
-                NavigationStack { MoteView(moteId: valgt) }.id(valgt)
-                    .task(id: valgt) { await store.lastMote(valgt) }
-            } else {
-                ContentUnavailableView("Velg et møte", systemImage: "doc.text.magnifyingglass")
-            }
-        }
     }
 
     private var filterNavn: String {
@@ -185,7 +223,8 @@ struct MoteRad: View {
     private var dag: String { mote.startDato.map { "\(Calendar.current.component(.day, from: $0))" } ?? "?" }
     private var undertekst: String {
         guard let d = mote.startDato else { return mote.organKort }
-        let tid = d.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Self.nb))
+        let k = Calendar.current.dateComponents([.hour, .minute], from: d)
+        let tid = String(format: "%02d:%02d", k.hour ?? 0, k.minute ?? 0)
         // Heldagsmøter uten klokkeslett er lagret kl. 12 – vis bare organet da.
         return Calendar.current.component(.hour, from: d) == 12 && Calendar.current.component(.minute, from: d) == 0
             ? mote.organKort : "\(mote.organKort) · kl. \(tid)"

@@ -123,3 +123,7 @@ Nyeste øverst.
 - Opptak og referat fra en sak står rett under saken i sakslista, og i selve saken (seksjonen «Opptak og referat»). Et opptak hører til en sak når det er tatt opp fra saken eller merket med «Vi er her».
 - Raden «Opptak og referat» øverst i møtet viser bare opptak av hele møtet, og åpner nå det valgte opptaket (ikke det sist viste).
 - Opptaksradene bruker vanlige NavigationLink med mål, fordi verdilenken ikke åpnet noe på Mac.
+
+## Møter Mac 0.2.3 / iOS 0.7.3 (2.12.2026)
+- Mac: når et møte åpnes, blir sakslista menyen til venstre, og saken/opptaket/møteinfo vises til høyre (Tor ba om det). «Alle møter» (⌘[) går tilbake til møtelista.
+- Klokkeslett i møtelista vises som 10:00, ikke 10:0.

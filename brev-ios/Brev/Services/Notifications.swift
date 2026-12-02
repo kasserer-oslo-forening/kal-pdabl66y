@@ -84,7 +84,7 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         // Send det som ligger i utboksen først
         await mail?.flushOutbox()
         var unreadTotal = 0
-        for account in accounts.inboxAccounts {
+        for account in accounts.active {
             let prefs = settings.notify(for: account.id)
             guard let mails = try? await MailService(account: account).fetchInbox(limit: 25) else { continue }
             unreadTotal += mails.filter { !$0.isSeen }.count

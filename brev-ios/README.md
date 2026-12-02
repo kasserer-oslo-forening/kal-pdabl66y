@@ -338,3 +338,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Brev sjekker mottakeradressene før sending. Er en ugyldig (for eksempel `navn@firma@no`), sier Brev fra med en gang og foreslår retting (`navn@firma.no`).
 - Avviser e-postserveren e-posten (ukjent mottaker, for stor osv.), prøver Brev ikke igjen i det uendelige: den stoppes i Utboks med grunnen, og du får varsel med en gang.
 - Varselet «E-post ikke sendt» forteller alltid hvorfor.
+
+## Ingen e-post skjules (0.56, Tor 2.12.2026)
+- «Vis innboksen» av betyr nå bare at **dubletter** skjules: e-post som ligger i en annen innboks også (f.eks. videresendt til Gmail). Alt som bare ligger i den kontoen, vises alltid og varsles.
+- Bakgrunn: fakturaer til tor@sparhell.no ble ikke vist fordi innboksen var skjult og videresendingen til Gmail ikke kom fram.

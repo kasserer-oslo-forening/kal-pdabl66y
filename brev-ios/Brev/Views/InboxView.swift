@@ -751,7 +751,7 @@ struct InboxView: View {
 
     private var showAccountDots: Bool {
         if case .account = mail.scope { return false }
-        return mail.accountFilter == nil && accounts.inboxAccounts.count > 1
+        return mail.accountFilter == nil && accounts.active.count > 1
     }
 
     /// ☰-menyen: alle innbokser eller én konto
@@ -759,7 +759,7 @@ struct InboxView: View {
         Menu {
             Section("Innbokser") {
                 accountButton(nil, "Alle innbokser", "tray.2")
-                ForEach(accounts.inboxAccounts) { acc in
+                ForEach(accounts.active) { acc in
                     accountButton(acc.id, acc.label, "tray")
                 }
             }

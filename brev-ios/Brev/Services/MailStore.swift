@@ -229,7 +229,7 @@ final class MailStore: ObservableObject {
                 if let name = try? await svc.folderName(f) { boxes = [name] }
             } else {
                 // Innboks søker også i arkivet (Gmail: «Alle e-poster»)
-                if !acc.inboxHidden { boxes.append("INBOX") }
+                boxes.append("INBOX")
                 if let archive = try? await svc.folderName(.archive), !boxes.contains(archive) {
                     boxes.append(archive)
                 }
@@ -746,9 +746,9 @@ final class MailStore: ObservableObject {
     }
 
     /// Skjuler innboksen til en konto (e-posten fjernes fra lista, Sendt/Kladd beholdes)
+    /// (Fra 2.12.2026 skjules bare dubletter, så lista hentes på nytt i stedet for å tømmes)
     func hideInbox(_ accountID: UUID) {
-        items.removeAll { $0.accountID == accountID }
-        if accountFilter == accountID { accountFilter = nil }
+        Task { await refresh() }
     }
 
     // MARK: Sende med angre
@@ -1357,7 +1357,10 @@ final class MailStore: ObservableObject {
 
         var fetched: [MailItem] = []
         var failed: Set<UUID> = []
-        let list = accounts.inboxAccounts.map { ($0.id, service(for: $0)) }
+        // Alle kontoer hentes, også de med «skjult» innboks (Tor 2.12.2026: fakturaer i tor@sparhell.no
+        // ble aldri vist fordi innboksen var skjult og videresendingen til Gmail ikke kom fram).
+        // Fra en skjult innboks vises det som ikke allerede ligger i en annen innboks.
+        let list = accounts.active.map { ($0.id, service(for: $0)) }
 
         await withTaskGroup(of: FetchResult.self) { group in
             for (id, svc) in list {
@@ -1379,8 +1382,18 @@ final class MailStore: ObservableObject {
             }
         }
 
+        // Skjult innboks = bare dubletter skjules: det som ikke finnes i en annen innboks, vises alltid
+        let skjulte = Set(accounts.active.filter(\.inboxHidden).map(\.id))
+        if !skjulte.isEmpty {
+            let kjente = Set(fetched.filter { !skjulte.contains($0.accountID) }.compactMap { $0.info.messageId?.description })
+            fetched = fetched.filter { m in
+                guard skjulte.contains(m.accountID) else { return true }
+                guard let mid = m.info.messageId?.description else { return true }
+                return !kjente.contains(mid)
+            }
+        }
         // Behold det vi allerede har for kontoer som feilet, og gjenbruk forhåndsvisninger
-        let shown = Set(accounts.inboxAccounts.map(\.id))
+        let shown = Set(accounts.active.map(\.id))
         let kept = items.filter { failed.contains($0.accountID) && shown.contains($0.accountID) }
         let previews = Dictionary(items.compactMap { i in i.preview.map { (i.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let queued = queuedItemIDs

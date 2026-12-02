@@ -108,7 +108,7 @@ final class EktePush: ObservableObject {
                 "imap_host": account.imapHost,
                 "imap_port": account.imapPort,
                 "brukernavn": account.username,
-                "varsle": prefs.enabled && !account.inboxHidden,
+                "varsle": prefs.enabled,   // også skjult innboks: e-post som bare ligger der, skal varsles (Tor 2.12.2026)
                 "lyd": prefs.sound,
                 "forhandsvisning": prefs.showPreview,
             ]

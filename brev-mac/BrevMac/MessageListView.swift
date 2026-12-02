@@ -181,7 +181,7 @@ struct MessageListView: View {
         MacMessageRow(item: item,
                       count: count,
                       account: accounts.account(item.accountID),
-                      showAccount: mail.accountFilter == nil && accounts.inboxAccounts.count > 1,
+                      showAccount: mail.accountFilter == nil && accounts.active.count > 1,
                       showRecipient: showsRecipient,
                       snoozedUntil: mail.snoozeDate(for: item))
             .offset(x: sveipId == item.id ? sveip : 0)

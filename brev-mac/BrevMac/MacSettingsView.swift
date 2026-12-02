@@ -233,7 +233,7 @@ private struct MacAccountEditor: View {
             }
 
             Section("Innboks og sending") {
-                Toggle("Vis innboksen", isOn: Binding(
+                Toggle("Vis alt fra innboksen (av = skjul bare dubletter)", isOn: Binding(
                     get: { !account.inboxHidden },
                     set: { account.hideInbox = $0 ? nil : true }))
                 Picker("Svar og send fra", selection: $account.sendFromID) {

@@ -252,12 +252,8 @@ struct SidebarView: View {
                             row(.accountFolder(acc.id, folder), folder.title, folder.icon)
                         }
                     } label: {
-                        if acc.inboxHidden {
-                            Label(acc.label, systemImage: "tray")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            row(.inbox(acc.id), acc.label, "tray", count: mail.unreadInbox(acc.id), color: acc.color)
-                        }
+                        // Innboksen kan alltid åpnes; med «skjul dubletter» vises det som ikke ligger i en annen innboks
+                        row(.inbox(acc.id), acc.label, "tray", count: mail.unreadInbox(acc.id), color: acc.color)
                     }
                 }
             }

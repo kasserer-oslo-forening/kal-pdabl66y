@@ -308,7 +308,7 @@ struct AccountEditView: View {
 
             if !isNew {
                 Section {
-                    Toggle("Vis innboksen", isOn: Binding(
+                    Toggle("Vis alt fra innboksen (av = skjul bare dubletter)", isOn: Binding(
                         get: { !account.inboxHidden },
                         set: { show in
                             account.hideInbox = show ? nil : true

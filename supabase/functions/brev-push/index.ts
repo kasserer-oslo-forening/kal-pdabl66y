@@ -137,6 +137,78 @@ function overskrifter(rå: string): Record<string, string> {
   return ut;
 }
 
+// ---------- Første linjer av teksten (forhåndsvisning i varselet, Tor 2.12.2026) ----------
+function tilBytes(s: string, cte: string): Uint8Array {
+  const enc = new TextEncoder();
+  if (/base64/i.test(cte)) {
+    let b = s.replace(/[^A-Za-z0-9+/=]/g, "");
+    b = b.slice(0, b.length - (b.length % 4));
+    try { return Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); } catch { return new Uint8Array(); }
+  }
+  if (/quoted-printable/i.test(cte)) {
+    const t = s.replace(/=\r?\n/g, "");
+    const ut: number[] = [];
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(t.slice(i + 1, i + 3))) { ut.push(parseInt(t.slice(i + 1, i + 3), 16)); i += 2; }
+      else ut.push(...enc.encode(t[i]));
+    }
+    return new Uint8Array(ut);
+  }
+  return enc.encode(s);
+}
+
+function delTekst(rå: string, ct: string, cte: string): { tekst: string; html: boolean } | null {
+  if (/multipart\//i.test(ct)) {
+    const grense = ct.match(/boundary="?([^";]+)"?/i)?.[1];
+    if (!grense) return null;
+    let reserve: { tekst: string; html: boolean } | null = null;
+    for (const del of rå.split("--" + grense).slice(1)) {
+      const i = del.search(/\r?\n\r?\n/);
+      if (i < 0) continue;
+      const h = overskrifter(del.slice(0, i));
+      const funnet = delTekst(del.slice(i).replace(/^\r?\n\r?\n/, ""), h["content-type"] ?? "text/plain", h["content-transfer-encoding"] ?? "");
+      if (funnet && !funnet.html) return funnet;
+      reserve ??= funnet;
+    }
+    return reserve;
+  }
+  const html = /text\/html/i.test(ct);
+  if (!html && !/text\/plain/i.test(ct)) return null;
+  const tegnsett = ct.match(/charset="?([^";\s]+)"?/i)?.[1] ?? "utf-8";
+  let tekst: string;
+  try { tekst = new TextDecoder(tegnsett, { fatal: false }).decode(tilBytes(rå, cte)); }
+  catch { tekst = new TextDecoder().decode(tilBytes(rå, cte)); }
+  return { tekst, html };
+}
+
+function forhandsvisning(rå: string, ct: string, cte: string): string {
+  const del = delTekst(rå, ct || "text/plain", cte);
+  if (!del) return "";
+  let t = del.tekst;
+  if (del.html) {
+    t = t.replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<blockquote[\s\S]*$/i, " ")
+      .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+      .replace(/&(aelig|oslash|aring|AElig|Oslash|Aring|eacute|hellip|ndash|mdash|rsquo|lsquo|rdquo|ldquo|laquo|raquo);/g, (_, n) => (({
+        aelig: "æ", oslash: "ø", aring: "å", AElig: "Æ", Oslash: "Ø", Aring: "Å", eacute: "é", hellip: "…",
+        ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", laquo: "«", raquo: "»",
+      }) as Record<string, string>)[n]);
+  }
+  const linjer: string[] = [];
+  for (const l of t.split(/\r?\n/)) {
+    const x = l.trim();
+    // Stopp ved sitert tekst, «… skrev:» og signaturen
+    if (x.startsWith(">") || /\b(wrote|skrev|schrieb)\b.*:$/i.test(x) || /^-{2,}\s*(Original|Opprinnelig|Forwarded|Videresendt)/i.test(x) || x === "--" || /^(From|Fra):\s/i.test(x)) break;
+    if (x) linjer.push(x);
+  }
+  const kort = linjer.join(" ").replace(/\s+/g, " ").trim();
+  return kort.length > 180 ? kort.slice(0, 178).trimEnd() + "…" : kort;
+}
+
 function adresser(felt: string | undefined): { navn: string; adresse: string }[] {
   if (!felt) return [];
   const deler = felt.match(/("[^"]*"|[^,])+/g) ?? [];
@@ -437,7 +509,7 @@ async function sjekk(k: Konto, enheter: string[], regler: Regel[], egenkopi: str
       siste = Math.max(0, neste - 1);
       validitet = v;
     } else if (k.varsle && neste - 1 > siste) {
-      const svar = await imap.cmd(`UID FETCH ${siste + 1}:* (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM REPLY-TO TO CC SUBJECT MESSAGE-ID REFERENCES IN-REPLY-TO DATE)])`);
+      const svar = await imap.cmd(`UID FETCH ${siste + 1}:* (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM REPLY-TO TO CC SUBJECT MESSAGE-ID REFERENCES IN-REPLY-TO DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING)])`);
       const nye: { uid: number; h: Record<string, string> }[] = [];
       let høyest = siste;
       for (const s of svar) {
@@ -463,9 +535,19 @@ async function sjekk(k: Konto, enheter: string[], regler: Regel[], egenkopi: str
         const id = `${k.konto_id.toUpperCase()}-${uid}`;
         const refs = (h["references"] ?? "").split(/\s+/).filter(Boolean);
         if (mid) refs.push(mid);
+        // Første linjer av teksten, så du ser hva det gjelder (Tor 2.12.2026)
+        let utdrag = "";
+        if (k.forhandsvisning) {
+          try {
+            const t = await imap.cmd(`UID FETCH ${uid} (BODY.PEEK[TEXT]<0.16000>)`);
+            const rå = t.find((s) => s.literaler.length)?.literaler[0] ?? "";
+            utdrag = forhandsvisning(rå, h["content-type"] ?? "text/plain", h["content-transfer-encoding"] ?? "");
+          } catch { /* varsle uten utdrag */ }
+        }
         const payload = {
           aps: {
-            alert: k.forhandsvisning ? { title: navn, body: emne } : { title: navn, body: `Ny e-post til ${k.etikett}` },
+            alert: !k.forhandsvisning ? { title: navn, body: `Ny e-post til ${k.etikett}` }
+              : utdrag ? { title: navn, subtitle: emne, body: utdrag } : { title: navn, body: emne },
             ...(k.lyd ? { sound: "default" } : {}),
             "thread-id": "brev",   // alle Brev-varsler i én stabel (Tor 2.12.2026)
             category: "brev.mail",

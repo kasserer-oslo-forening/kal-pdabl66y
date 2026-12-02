@@ -49,3 +49,7 @@ Kalender, gjøremål og vær kommer i neste steg.
 - **Søket avsluttes** når du klikker Innboks eller en annen mappe i sidemenyen (også mappen du står i).
 - **Rettet**: innboksen kunne vise gamle e-poster (2023) som ikke kunne åpnes – se iPhone-README (lås i `MailService`).
 - **Innloggingen til gjørelista synes** (Tor 2.12.2026): mangler den, spør Brev om den ved oppstart og forklarer hva som ikke virker uten (regler, filtre, Send senere, gjøremål, signaturer). Så lenge den mangler, står «Ikke logget inn i gjørelista · Logg inn …» nederst i sidemenyen.
+
+## Svar og videresend i hver e-post (0.12, Tor 2.12.2026)
+- Nederst i leseruten ligger en flytende kapsel med Svar, Svar alle og Videresend.
+- Hold musa over en e-post i samtalelista for å svare på eller videresende akkurat den, uten å åpne den.

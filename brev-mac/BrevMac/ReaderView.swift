@@ -33,6 +33,8 @@ struct ReaderView: View {
     @State private var message: Message?
     @State private var loadError: String?
     @State private var lagerGjøremål = false
+    /// Raden i samtalen musa står over (viser Svar/Videresend for den e-posten)
+    @State private var svevendeDel: MailItem.ID?
     @EnvironmentObject var settings: SettingsStore
 
     /// Alle e-postene i samtalen denne e-posten hører til (bare denne hvis den står alene)
@@ -176,22 +178,43 @@ struct ReaderView: View {
                         .font(.callout)
                     }
                     ForEach(samtale) { del in
-                        Button {
-                            state.selection = [del.id]
-                        } label: {
-                            HStack {
-                                Image(systemName: del.id == item.id ? "envelope.open.fill" : "envelope")
-                                    .foregroundStyle(del.id == item.id ? Theme.accent : .secondary)
-                                Text(del.senderName).fontWeight(del.id == item.id ? .semibold : .regular)
-                                Text(del.preview ?? "").foregroundStyle(.secondary).lineLimit(1)
-                                Spacer()
-                                Text(DateText.list(del.date)).foregroundStyle(.secondary)
+                        HStack {
+                            Button {
+                                state.selection = [del.id]
+                            } label: {
+                                HStack {
+                                    Image(systemName: del.id == item.id ? "envelope.open.fill" : "envelope")
+                                        .foregroundStyle(del.id == item.id ? Theme.accent : .secondary)
+                                    Text(del.senderName).fontWeight(del.id == item.id ? .semibold : .regular)
+                                    Text(del.preview ?? "").foregroundStyle(.secondary).lineLimit(1)
+                                    Spacer()
+                                    if svevendeDel != del.id {
+                                        Text(DateText.list(del.date)).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .contentShape(Rectangle())
                             }
-                            .font(.callout)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .disabled(del.id == item.id)
+                            // Svar/videresend akkurat denne e-posten i tråden uten å åpne den (Tor 2.12.2026, som i Spark)
+                            if svevendeDel == del.id {
+                                Button { svarPå(del, alle: false) } label: {
+                                    Image(systemName: "arrowshape.turn.up.left")
+                                }
+                                .help("Svar på denne")
+                                .accessibilityLabel("Svar på denne")
+                                Button { videresend(del) } label: {
+                                    Image(systemName: "arrowshape.turn.up.right")
+                                }
+                                .help("Videresend denne")
+                                .accessibilityLabel("Videresend denne")
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .disabled(del.id == item.id)
+                        .buttonStyle(.borderless)
+                        .font(.callout)
+                        .onHover { inne in
+                            if inne { svevendeDel = del.id } else if svevendeDel == del.id { svevendeDel = nil }
+                        }
                     }
                 }
                 .padding(10)
@@ -211,8 +234,35 @@ struct ReaderView: View {
         .padding(20)
     }
 
-    @ViewBuilder
     private var content: some View {
+        innhold
+            .overlay(alignment: .bottom) {
+                if message != nil { svarKnapper }
+            }
+    }
+
+    /// Svar / Svar alle / Videresend nederst i e-posten, som en flytende glasskapsel (Tor 2.12.2026, som i Spark)
+    private var svarKnapper: some View {
+        GlassEffectContainer {
+            HStack(spacing: 4) {
+                Button { compose { .reply(item, $0, all: false) } } label: {
+                    Label("Svar", systemImage: "arrowshape.turn.up.left")
+                }
+                Button { compose { .reply(item, $0, all: true) } } label: {
+                    Label("Svar alle", systemImage: "arrowshape.turn.up.left.2")
+                }
+                Button { compose { .forward(item, $0) } } label: {
+                    Label("Videresend", systemImage: "arrowshape.turn.up.right")
+                }
+            }
+            .buttonStyle(.glass)
+            .controlSize(.large)
+        }
+        .padding(.bottom, 14)
+    }
+
+    @ViewBuilder
+    private var innhold: some View {
         if let message {
             if let html = message.htmlBody, !html.isEmpty {
                 MacHTMLView(html: html) { url in
@@ -227,6 +277,7 @@ struct ReaderView: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(20)
+                        .padding(.bottom, 60)
                 }
             }
         } else if let loadError {
@@ -256,6 +307,21 @@ struct ReaderView: View {
     private func compose(_ make: @escaping (Message?) -> ComposeContext) {
         let context = make(message)
         openWindow(id: "compose", value: state.newCompose(context))
+    }
+
+    /// Svar på en annen e-post i samme tråd (henter innholdet først, så sitatet blir riktig)
+    private func svarPå(_ del: MailItem, alle: Bool) {
+        Task {
+            let m = del.id == item.id ? message : try? await mail.message(for: del)
+            openWindow(id: "compose", value: state.newCompose(.reply(del, m, all: alle)))
+        }
+    }
+
+    private func videresend(_ del: MailItem) {
+        Task {
+            let m = del.id == item.id ? message : try? await mail.message(for: del)
+            openWindow(id: "compose", value: state.newCompose(.forward(del, m)))
+        }
     }
 
     private func remove(_ action: @escaping () async -> Void) {
@@ -302,7 +368,7 @@ struct MacHTMLView: NSViewRepresentable {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
           :root { color-scheme: light; }
-          body { font: -apple-system-body; font-size: 14px; margin: 20px; word-wrap: break-word; background: #fff; color: #111; }
+          body { font: -apple-system-body; font-size: 14px; margin: 20px 20px 80px; word-wrap: break-word; background: #fff; color: #111; }
           img { max-width: 100% !important; height: auto !important; }
           table { max-width: 100% !important; }
           blockquote { border-left: 3px solid #ccd; margin-left: 0; padding-left: 10px; color: #556; }

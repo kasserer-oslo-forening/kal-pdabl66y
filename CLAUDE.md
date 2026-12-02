@@ -28,6 +28,8 @@ Vaner (habittracker for Elisabeth) er bare Android: `vaner-android/`, pakkenavn 
 
 Turnusfilene (R27, .ics) er fjernet fra repoet 01.12.2026 (Tor). Legg aldri turnuser, vaktplaner eller andre jobbdata i repoet – det er offentlig.
 
+**Alltid lik funksjon og design på tvers av plattformene (Tor 2.12.2026, gjelder alle appene):** Har en app flere utgaver (iPhone, Mac, nettside/artefakt, Android), skal de alltid ha de samme funksjonene og det samme designet, tilpasset plattformen (sidemeny og hurtigtaster på Mac, én ting om gangen på telefon). Bygger du noe i én utgave, bygger du det i de andre i samme omgang, eller sier tydelig fra til Tor hva som mangler og hvorfor. Mangler du ser i en utgave, skal du rette uten å bli bedt om det.
+
 **Gjøreliste: iPhone-appen og nettsiden skal alltid være like** i funksjoner og design (Tor 29.11.2026). Endrer du den ene, endrer du den andre i samme omgang.
 
 **Møter: iPhone-appen, Mac-appen og artefakten «Møter» (claude.ai/artifact/EgYcfrGUB6pGZi5CY688ns) skal alltid være like i funksjoner og design** (Tor 2.12.2026): saksliste, program med tider, standpunkt, notater, dokumenter, opptak og referat under saken, «Claude følger med» osv. Artefakten skal se ut som appen (Apples grupperte lister, systemskrift, systemfarger, appens indigo). Endrer du én, endrer du de andre i samme omgang. Kilden til artefakten ligger i `mote-web/artefakt.html`. Publiser aldri artefakten mens Tor tar opp med den.

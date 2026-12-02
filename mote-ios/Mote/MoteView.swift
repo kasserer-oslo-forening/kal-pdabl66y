@@ -12,6 +12,7 @@ struct MoteView: View {
     @State private var velgFil = false
     @State private var lasterOpp = false
     @State private var oppsummerer = false
+    @FocusState private var skriver: Bool
 
     private var mote: Mote? { store.mote(moteId) }
     private var saker: [Sak] { store.saker[moteId] ?? [] }
@@ -75,6 +76,7 @@ struct MoteView: View {
 
             Section("Mine notater") {
                 TextField("Notater til møtet …", text: $notater, axis: .vertical)
+                    .focused($skriver)
                     .lineLimit(3...20)
                     .onChange(of: notater) { _, ny in lagreNotat(ny) }
             }
@@ -86,7 +88,7 @@ struct MoteView: View {
                             Button("Slett", systemImage: "trash", role: .destructive) { store.slett(d) }
                         }
                 }
-                if let k = mote?.kilde, let u = URL(string: k), dokumenter.isEmpty {
+                if let u = mote?.kildeURL, dokumenter.isEmpty {
                     Button("Åpne kilden", systemImage: "arrow.up.right.square") { openURL(u) }
                 }
                 Button("Legg til dokument", systemImage: "doc.badge.plus") { velgFil = true }
@@ -103,6 +105,10 @@ struct MoteView: View {
             notater = mote?.mine_notater ?? ""
         }
         .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Ferdig") { skriver = false }.bold()
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu("Mer", systemImage: "ellipsis.circle") {
                     Button(oppsummerer ? "Oppsummerer …" : "Lag sammendrag på nytt", systemImage: "text.badge.star") {
@@ -112,7 +118,7 @@ struct MoteView: View {
                         Button(m.forberedt ? "Ikke ferdig forberedt" : "Ferdig forberedt", systemImage: "checkmark.seal") {
                             store.oppdaterMote(moteId, ["forberedt": !m.forberedt])
                         }
-                        if let k = m.kilde, let u = URL(string: k) {
+                        if let u = m.kildeURL {
                             Button("Åpne kilden", systemImage: "arrow.up.right.square") { openURL(u) }
                         }
                     }
@@ -156,15 +162,37 @@ struct MoteView: View {
 }
 
 struct SakRad: View {
+    @Environment(Store.self) private var store
     let sak: Sak
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            if let s = sak.mitt_standpunkt.flatMap(Standpunkt.init(rawValue:)) {
+            if sak.skalVedtas && sak.vedtak == nil {
+                // Trykk på ikonet for å ta stilling rett i sakslista (resten av raden åpner saken).
+                Menu {
+                    ForEach(Standpunkt.allCases) { s in
+                        Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
+                    }
+                    if sak.mitt_standpunkt != nil {
+                        Divider()
+                        Button("Fjern standpunkt", systemImage: "xmark.circle", role: .destructive) { store.settStandpunkt(sak, nil) }
+                    }
+                } label: {
+                    // Trykkflaten er minst 44 × 44 pt, men ikonet står på samme sted som i de andre radene.
+                    standpunktIkon
+                        .frame(width: 28, alignment: .leading)
+                        .padding(.vertical, 12).padding(.trailing, 16)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .padding(.vertical, -12).padding(.trailing, -16)
+                .accessibilityLabel(sak.mitt_standpunkt.flatMap(Standpunkt.init(rawValue:))?.navn ?? "Ta stilling")
+                .accessibilityHint("Velg standpunkt")
+            } else if let s = sak.mitt_standpunkt.flatMap(Standpunkt.init(rawValue:)) {
                 Image(systemName: s.symbol).foregroundStyle(farge(s)).accessibilityLabel(s.navn)
-            } else if sak.skalVedtas && sak.vedtak == nil {
-                Image(systemName: "circle.dashed").foregroundStyle(.secondary).accessibilityLabel("Ikke tatt stilling")
+                    .frame(width: 28, alignment: .leading)
             } else {
                 Image(systemName: sak.type == "orientering" ? "info.circle" : "doc.text").foregroundStyle(.secondary)
+                    .frame(width: 28, alignment: .leading)
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -181,6 +209,14 @@ struct SakRad: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    @ViewBuilder private var standpunktIkon: some View {
+        if let s = sak.mitt_standpunkt.flatMap(Standpunkt.init(rawValue:)) {
+            Image(systemName: s.symbol).foregroundStyle(farge(s))
+        } else {
+            Image(systemName: "circle.dashed").foregroundStyle(.secondary)
+        }
     }
 }
 

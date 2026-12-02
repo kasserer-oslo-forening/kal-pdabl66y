@@ -86,6 +86,7 @@ function htmlTilMarkdown(h: string): string {
     .replace(/<(strong|b)>/g, "**").replace(/<\/(strong|b)>/g, "**")
     .replace(/<(em|i)>/g, "*").replace(/<\/(em|i)>/g, "*")
     .replace(/<li[^>]*>/g, "\n- ").replace(/<\/li>/g, "")
+    .replace(/<\/(ul|ol|table)>/g, "\n\n").replace(/<(p|div|tr|ul|ol|table)[\s>]/g, "\n\n$&")
     .replace(/<\/(p|div|tr)>/g, "\n\n").replace(/<br\s*\/?>/g, "\n")
     .replace(/<\/t[dh]>/g, "  ").replace(/<[^>]+>/g, "")
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
@@ -99,7 +100,7 @@ function finnStart(tekst: string, start: string, fra: number): number {
   if (!start) return -1;
   const ord = norm(start).split(" ").filter(Boolean).slice(0, 8);
   // bygg et regex som tåler formatering mellom ordene
-  for (let n = ord.length; n >= 3; n--) {
+  for (let n = ord.length; n >= Math.min(3, ord.length); n--) {
     const re = new RegExp(ord.slice(0, n).map((o) => o.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^\\p{L}\\p{N}]+"), "iu");
     const del = tekst.slice(fra);
     const m = del.match(re);
@@ -258,7 +259,13 @@ async function forInn(db: SupabaseClient, dok: any, tekst: string, r: any, moteI
     const s = saker[k];
     let neste = -1;
     for (let j = k + 1; j < saker.length; j++) if (starter[j] > starter[k]) { neste = starter[j]; break; }
-    const utdrag = starter[k] >= 0 ? tekst.slice(starter[k], neste > 0 ? neste : undefined).trim() : "";
+    let slutt = neste > 0 ? neste : tekst.length;
+    if (starter[k] >= 0) {
+      // Vern mot at en sak tar med seg neste sak når den ikke ble funnet: stopp ved neste linje som starter med «Sak NN/NN».
+      const m = tekst.slice(starter[k] + 12, slutt).match(/(^|\n)[ \t>*#-]*Sak\s+\d{1,3}\s*\/\s*\d{2}\b/i);
+      if (m && m.index !== undefined) slutt = starter[k] + 12 + m.index;
+    }
+    const utdrag = starter[k] >= 0 ? tekst.slice(starter[k], slutt).trim() : "";
     const eks = (finnes ?? []).find((f) =>
       f.id === s.eksisterende_sak_id ||
       (s.nr && f.nr && norm(f.nr) === norm(s.nr)) ||

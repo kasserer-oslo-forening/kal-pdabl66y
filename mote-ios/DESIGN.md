@@ -8,7 +8,7 @@
 Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobilen og hjelper ham å ta stilling på forhånd.
 
 - **Faner** (`TabView`, `.sidebarAdaptable`): Møter · Ta stilling · Spør · Søk (`Tab(role: .search)`). Maks 4 + søk.
-- **Møter:** `NavigationSplitView` – møtelista til venstre (kommende øverst, tidligere gruppert per måned), møtet til høyre på den indre skjermen. «Nytt møte» er lag-ny-knappen nederst i søylen (prominent). Filter per organ og «Logg ut» i menyen øverst.
+- **Møter:** `NavigationSplitView` – møtelista til venstre (se «Endret 2.12.2026» under), møtet til høyre på den indre skjermen. «Nytt møte» er lag-ny-knappen nederst i søylen (prominent). Filter per organ og «Logg ut» i menyen øverst.
 - **Møtet:** tid/sted, «Ta stilling: X av Y gjenstår», varsel om nye/endrede saker, sammendrag, saksliste, mine notater, dokumenter. «Spør Claude» og «Legg til dokument» nederst i søylen. «Mer»-menyen øverst: lag sammendrag på nytt, ferdig forberedt, åpne kilden.
 - **Sakslista:** sveip fra venstre = For (fullt sveip), fra høyre = Mot / Usikker. Langt trykk gir alle standpunkt + merk lest/ulest. Ikon viser standpunkt; stiplet sirkel = ikke tatt stilling. Merker «Ny», «Endret», «Trukket» til saken er lest.
 - **Saken:** «Nytt siden sist» øverst (endringer fra tilleggspapirer), «Kort fortalt» (KI), forslag til vedtak, vedtak, mitt standpunkt (meny) + «Hjelp meg ta stilling», mine notater, saksframstillingen (avkortet med «Les hele saken»), dokumenter til saken. «Spør om saken» nederst i søylen.
@@ -17,3 +17,10 @@ Appen samler sakspapirene til alle møtene til Tor, gjør dem lettleste på mobi
 - **Import:** «Del» → «Møter» fra Mail/Filer åpner et ark der Tor velger møtet eller lar Claude finne det.
 - **Sletting av dokument:** sveip → angre-boble nederst i 6 sekunder.
 - **Ikon:** to ark med linjer og en grønn hake på indigo.
+
+## Endret 2.12.2026 (0.2, bestilt av Tor)
+- **Møtelista:** datoen står tydelig til venstre i hver rad (ukedag over dagnummer, som i Kalender; i dag i indigo), klokkeslett etter organet.
+  «Kommende» (standard): «Nylig» (siste 14 dager) øverst, så alle kommende møter gruppert per måned. Nederst «Tidligere møter (N)».
+  «Tidligere»: hele historikken per måned, nyeste først, med «Kommende møter» øverst. Byttes også i «Vis»-menyen.
+- **Ta stilling rett i sakslista:** trykk på ikonet til venstre i en vedtakssak (stiplet sirkel eller standpunktet) → meny med standpunktene og «Fjern standpunkt». Resten av raden åpner saken. Sveip og langt trykk virker som før.
+- **Notatfelt:** «Ferdig» over tastaturet tar ned tastaturet (møtet og saken).

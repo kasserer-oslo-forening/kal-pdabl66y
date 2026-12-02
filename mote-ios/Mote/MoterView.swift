@@ -1,23 +1,49 @@
 import SwiftUI
 
-/// Møtelista: kommende møter øverst, tidligere møter gruppert per måned. Som Mail/Påminnelser: liste til venstre, møtet til høyre på den indre skjermen.
+/// Møtelista. Kommende: møtene fra de siste to ukene øverst («Nylig»), så alle kommende møter gruppert per måned.
+/// Tidligere: hele historikken per måned, nyeste først. Hver rad har datoen tydelig til venstre, som i Kalender.
+/// Som Mail/Påminnelser: liste til venstre, møtet til høyre på den indre skjermen.
 struct MoterView: View {
     @Environment(Store.self) private var store
     @State private var valgt: String?
     @State private var nyttMote = false
     @State private var filter = "alle"
+    @State private var visning = Visning.kommende
+
+    enum Visning: String { case kommende, tidligere }
 
     var body: some View {
         NavigationSplitView {
             List(selection: $valgt) {
-                if !kommende.isEmpty {
-                    Section("Kommende") {
-                        ForEach(kommende) { m in MoteRad(mote: m).tag(m.id) }
+                if visning == .kommende {
+                    if !nylig.isEmpty {
+                        Section("Nylig") {
+                            ForEach(nylig) { m in MoteRad(mote: m).tag(m.id) }
+                        }
                     }
-                }
-                ForEach(tidligereGruppert, id: \.0) { maned, liste in
-                    Section(maned) {
-                        ForEach(liste) { m in MoteRad(mote: m).tag(m.id) }
+                    ForEach(perManed(kommende), id: \.0) { maned, liste in
+                        Section(maned) {
+                            ForEach(liste) { m in MoteRad(mote: m).tag(m.id) }
+                        }
+                    }
+                    if kommende.isEmpty && !store.moter.isEmpty {
+                        Text("Ingen kommende møter.").foregroundStyle(.secondary)
+                    }
+                    Section {
+                        Button("Tidligere møter (\(tidligere.count))", systemImage: "clock.arrow.circlepath") {
+                            withAnimation { visning = .tidligere }
+                        }
+                    }
+                } else {
+                    Section {
+                        Button("Kommende møter (\(kommende.count))", systemImage: "calendar") {
+                            withAnimation { visning = .kommende }
+                        }
+                    }
+                    ForEach(perManed(tidligere), id: \.0) { maned, liste in
+                        Section(maned) {
+                            ForEach(liste) { m in MoteRad(mote: m).tag(m.id) }
+                        }
                     }
                 }
                 if store.moter.isEmpty && !store.laster {
@@ -26,11 +52,15 @@ struct MoterView: View {
                 }
                 if let f = store.feil { Text(f).font(.footnote).foregroundStyle(.red) }
             }
-            .navigationTitle("Møter")
+            .navigationTitle(visning == .kommende ? "Møter" : "Tidligere møter")
             .refreshable { await store.lastMoter() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Vis", systemImage: "line.3.horizontal.decrease.circle") {
+                        Picker("Møter", selection: $visning.animation()) {
+                            Label("Kommende", systemImage: "calendar").tag(Visning.kommende)
+                            Label("Tidligere", systemImage: "clock.arrow.circlepath").tag(Visning.tidligere)
+                        }
                         Picker("Vis", selection: $filter) {
                             Text("Alle organer").tag("alle")
                             ForEach(organer, id: \.self) { Text($0).tag($0) }
@@ -60,10 +90,19 @@ struct MoterView: View {
     private var organer: [String] { Array(Set(store.moter.map(\.organ))).filter { !$0.isEmpty }.sorted() }
     private func passer(_ m: Mote) -> Bool { filter == "alle" || m.organ == filter }
     private var kommende: [Mote] { store.kommende.filter(passer) }
-    private var tidligereGruppert: [(String, [Mote])] {
+    /// Tidligere møter, nyeste først.
+    private var tidligere: [Mote] {
+        store.tidligere.filter(passer).sorted { ($0.startDato ?? .distantPast) > ($1.startDato ?? .distantPast) }
+    }
+    /// Møter som var de siste 14 dagene – så det du nettopp var på, er lett å finne.
+    private var nylig: [Mote] {
+        let grense = Date().addingTimeInterval(-14 * 86400)
+        return tidligere.filter { ($0.startDato ?? .distantPast) >= grense }
+    }
+    private func perManed(_ moter: [Mote]) -> [(String, [Mote])] {
         let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "LLLL yyyy"
         var res: [(String, [Mote])] = []
-        for m in store.tidligere.filter(passer) {
+        for m in moter {
             let k = m.startDato.map { f.string(from: $0).capitalizedFirst } ?? "Uten dato"
             if let i = res.firstIndex(where: { $0.0 == k }) { res[i].1.append(m) } else { res.append((k, [m])) }
         }
@@ -71,23 +110,52 @@ struct MoterView: View {
     }
 }
 
+/// Én rad i møtelista: datoen stort til venstre (ukedag over dagen, som i Kalender), tittel, organ og klokkeslett.
 struct MoteRad: View {
     let mote: Mote
+    private static let nb = Locale(identifier: "nb_NO")
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(mote.tittel).font(.headline).lineLimit(1)
-                Spacer()
-                if mote.erKommende, !Dato.relativ(mote.startDato).isEmpty {
-                    Text(Dato.relativ(mote.startDato)).font(.caption.bold()).foregroundStyle(.tint)
-                }
+        HStack(alignment: .center, spacing: 14) {
+            VStack(spacing: 0) {
+                Text(ukedag).font(.caption.weight(.semibold)).foregroundStyle(erIDag ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                Text(dag).font(.title2.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(erIDag ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             }
-            Text("\(mote.organKort) · \(Dato.kort(mote.startDato))").font(.subheadline).foregroundStyle(.secondary)
-            if let s = mote.sammendrag, !mote.erKommende {
-                Text(s).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+            .frame(minWidth: 40)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(mote.tittel).font(.headline).lineLimit(2)
+                    Spacer(minLength: 4)
+                    if mote.erKommende, !Dato.relativ(mote.startDato).isEmpty {
+                        Text(Dato.relativ(mote.startDato)).font(.caption.bold()).foregroundStyle(.tint)
+                    }
+                }
+                Text(undertekst).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                if let s = mote.sammendrag, !mote.erKommende {
+                    Text(s).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                }
             }
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(mote.tittel), \(Dato.medTid(mote.startDato)), \(mote.organ)")
+    }
+
+    private var erIDag: Bool { mote.startDato.map { Calendar.current.isDateInToday($0) } ?? false }
+    private var ukedag: String {
+        guard let d = mote.startDato else { return "–" }
+        return d.formatted(.dateTime.weekday(.abbreviated).locale(Self.nb)).replacingOccurrences(of: ".", with: "").uppercased()
+    }
+    private var dag: String { mote.startDato.map { "\(Calendar.current.component(.day, from: $0))" } ?? "?" }
+    private var undertekst: String {
+        guard let d = mote.startDato else { return mote.organKort }
+        let tid = d.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Self.nb))
+        // Heldagsmøter uten klokkeslett er lagret kl. 12 – vis bare organet da.
+        return Calendar.current.component(.hour, from: d) == 12 && Calendar.current.component(.minute, from: d) == 0
+            ? mote.organKort : "\(mote.organKort) · kl. \(tid)"
     }
 }
 

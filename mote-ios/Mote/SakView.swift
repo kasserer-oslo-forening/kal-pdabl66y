@@ -10,6 +10,7 @@ struct SakView: View {
     @State private var visHele = false
     @State private var velgFil = false
     @State private var lagre: Task<Void, Never>?
+    @FocusState private var skriver: Bool
 
     private var sak: Sak? { store.sak(sakId) }
     private var vedlegg: [Dokument] { (store.dokumenter[sak?.mote_id ?? ""] ?? []).filter { $0.sak_id == sakId } }
@@ -55,6 +56,7 @@ struct SakView: View {
 
                 Section("Mine notater") {
                     TextField("Notater til saken …", text: $notater, axis: .vertical)
+                        .focused($skriver)
                         .lineLimit(3...20)
                         .onChange(of: notater) { _, ny in lagreNotat(ny, sak) }
                 }
@@ -87,6 +89,10 @@ struct SakView: View {
             if let s = sak, !s.lest { store.oppdaterSak(s, ["lest": true]) }
         }
         .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Ferdig") { skriver = false }.bold()
+            }
             ToolbarItemGroup(placement: .bottomBar) {
                 Button("Spør om saken", systemImage: "sparkles") { kiStart = nil; ki = true }
             }

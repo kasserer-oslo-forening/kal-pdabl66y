@@ -55,6 +55,8 @@ struct Mote: Codable, Identifiable, Hashable {
     var startDato: Date? { Dato.les(start) }
     var erKommende: Bool { status == "kommende" && (startDato ?? .distantFuture) > Date().addingTimeInterval(-6 * 3600) }
     var organKort: String { organ.components(separatedBy: ",").first ?? organ }
+    /// Lenke til kilden (Gmail/Drive), bare når det er en ekte nettadresse.
+    var kildeURL: URL? { kilde.flatMap(URL.init(string:)).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil } }
 }
 
 struct Endring: Codable, Hashable {

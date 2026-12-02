@@ -68,3 +68,8 @@ Synkingen skjer når appen er åpen eller kommer fram på skjermen. Den kan slå
 - **Alt virker uten nett:** avkrysning, utsett, stryk, nye oppgaver, hurtigknappene, kjedene, sletting og innstillinger vises med en gang og legges i en kø (iPhone: i `gjoreliste-cache.json`; nettsiden: `localStorage` `gl-ko`). Køen sendes i rekkefølge når det er nett, og overlever at appen lukkes.
 - **Konflikt med Claude-kjøringene:** en endring sender bare feltene du faktisk endret. Har Claude endret andre felt i mellomtiden (viktighet, hast, tekst, dato), blir de stående. Endrer dere samme felt, vinner den som kom sist.
 - **Nettsiden uten nett:** siden kan åpnes uten nett (`sw.js`), viser lista slik den sist var (`gl-kopi`) og sier fra at endringene sendes når nettet er tilbake. supabase-js ligger i `vendor/` med SRI.
+
+## Endre tekst og søk (1.3, 2.12.2026 – likt på nettsiden)
+- **Endre tekst:** i detaljene skriver du rett i tittelen og notatet, som i Påminnelser. Lagres når du trykker retur eller går ut av feltet, og kan angres. På nettsiden: «Endre tekst» i en åpen oppgave.
+- **Søk:** dra ned i lista (eller søkefeltet på den indre skjermen) og skriv. Søker i tittel og notat i alle oppgavene: åpne først, så gjort og strøket (dempet). På nettsiden: feltet «Søk i oppgavene» i Nå.
+- `Store.endreTekst` og `Store.sok` ligger i den delte `Store.swift`, så Mac-appen kan bruke dem.

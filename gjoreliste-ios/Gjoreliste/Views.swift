@@ -68,6 +68,8 @@ struct MainView: View {
     @State private var showSettings = false
     @State private var showNew = false
     @State private var liste: SideList? = .idag
+    /// Søk i oppgavene (2.12.2026, likt på nettsiden)
+    @State private var sok = ""
     @Environment(\.horizontalSizeClass) private var bredde
 
     var body: some View {
@@ -94,13 +96,18 @@ struct MainView: View {
     private var narrow: some View {
         NavigationStack {
             List {
-                Section {
-                    HeroView()
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
+                if !sok.trimmingCharacters(in: .whitespaces).isEmpty {
+                    sokeresultat(bred: false)
+                } else {
+                    Section {
+                        HeroView()
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
+                    }
+                    todaySections(bred: false)
                 }
-                todaySections(bred: false)
             }
+            .searchable(text: $sok, prompt: "Søk i oppgavene")
             .refreshable { await store.load() }
             .task { await ticker() }
             .toolbar { mainToolbar }
@@ -144,8 +151,13 @@ struct MainView: View {
             .navigationSplitViewColumnWidth(min: 240, ideal: 290, max: 340)
         } content: {
             List {
-                content(for: liste ?? .idag)
+                if !sok.trimmingCharacters(in: .whitespaces).isEmpty {
+                    sokeresultat(bred: true)
+                } else {
+                    content(for: liste ?? .idag)
+                }
             }
+            .searchable(text: $sok, prompt: "Søk i oppgavene")
             .navigationTitle(title(for: liste ?? .idag))
             .refreshable { await store.load() }
             .task { await ticker() }
@@ -248,6 +260,35 @@ struct MainView: View {
 
     /// Gjøremål og husarbeid (og senere i dag), brukt på den ytre skjermen og under «I dag» på den indre.
     @ViewBuilder
+    /// Treff i alle oppgavene: åpne først, så gjort og strøket (dempet)
+    @ViewBuilder
+    private func sokeresultat(bred: Bool) -> some View {
+        let treff = store.sok(sok)
+        Section {
+            if treff.isEmpty {
+                Text("Ingen oppgaver med «\(sok)».").foregroundStyle(.secondary)
+            }
+            ForEach(treff) { t in
+                let ferdig = (t.done ?? false) || (t.dropped ?? false)
+                if ferdig {
+                    Button { selected = t } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.t).foregroundStyle(.secondary).strikethrough(t.done ?? false)
+                            Text((t.dropped ?? false) ? "Strøket" : "Gjort").font(.caption).foregroundStyle(.tertiary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    TaskRowView(task: t, lead: false, bred: bred) { selected = t }
+                }
+            }
+        } header: {
+            Text(treff.count == 1 ? "1 treff" : "\(treff.count) treff")
+        }
+    }
+
     private func todaySections(bred: Bool) -> some View {
         // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se Innstillinger).
         let todo = store.todoList()
@@ -776,6 +817,10 @@ struct DetailView: View {
     /// I panelet på den indre skjermen: ingen egen «Ferdig»-knapp
     var iPanel = false
     @State private var date = Date().addingTimeInterval(86_400)
+    /// Endre tekst (2.12.2026): tittelen og notatet kan skrives rett i feltene, som i Påminnelser
+    @State private var tittel = ""
+    @State private var notat = ""
+    @FocusState private var skriver: Bool
 
     var body: some View {
         NavigationStack {
@@ -790,12 +835,33 @@ struct DetailView: View {
                 if let u = store.undoItem { UndoBanner(item: u) }
             }
             .animation(.spring(duration: 0.3), value: store.undoItem?.id)
+            .onAppear { hentTekst() }
+            .onChange(of: gjeldende?.t) { _, _ in if !skriver { hentTekst() } }
+            .onChange(of: gjeldende?.w) { _, _ in if !skriver { hentTekst() } }
+            .onChange(of: skriver) { _, på in if !på, let t = gjeldende { lagreTekst(t) } }
+            .onDisappear { if let t = gjeldende { lagreTekst(t) } }
             .toolbar {
                 if !iPanel {
                     ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } }
                 }
             }
         }
+    }
+
+    private var gjeldende: TaskRow? { store.tasks.first { $0.id == taskId } }
+
+    private func hentTekst() {
+        guard let t = gjeldende else { return }
+        tittel = t.t
+        notat = t.w ?? ""
+    }
+
+    private func lagreTekst(_ t: TaskRow) {
+        let ny = tittel.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ny.isEmpty else { tittel = t.t; return }
+        guard ny != t.t || notat.trimmingCharacters(in: .whitespacesAndNewlines) != (t.w ?? "") else { return }
+        let (a, b) = (tittel, notat)
+        Task { await store.endreTekst(t, tittel: a, notat: b) }
     }
 
     @ViewBuilder
@@ -807,10 +873,19 @@ struct DetailView: View {
         }
         Form {
             Section {
-                Text(t.t).font(.headline)
-                if let w = t.w, !w.isEmpty {
-                    Text(w).font(.callout).foregroundStyle(.secondary)
-                }
+                TextField("Oppgave", text: $tittel, axis: .vertical)
+                    .font(.headline)
+                    .focused($skriver)
+                    .submitLabel(.done)
+                    .onChange(of: tittel) { _, ny in
+                        // Retur i tittelen lagrer (tittelen er én linje som kan bryte over flere)
+                        if ny.contains("\n") { tittel = ny.replacingOccurrences(of: "\n", with: ""); skriver = false }
+                    }
+                TextField("Notat", text: $notat, axis: .vertical)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .focused($skriver)
+                    .lineLimit(1...8)
                 // Det du gjør oftest, øverst (design-review 1.12.2026)
                 HStack(spacing: 10) {
                     Button { Task { await store.complete(t); dismiss() } } label: {

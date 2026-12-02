@@ -374,6 +374,36 @@ function putText(p){
   if(p.snooze)return "Utsatt til "+fmt(p.snooze)+".";
   return "Endret.";
 }
+/* Endre teksten på en oppgave (2.12.2026, likt i appen): tittel og notat */
+let EDITID=null;
+function editBox(t){
+  const f=document.createElement("form");f.className="edit";f.onclick=e=>e.stopPropagation();
+  f.innerHTML='<input id="edt" maxlength="200" aria-label="Oppgaven"><textarea id="edw" rows="3" placeholder="Notat (valgfritt)" aria-label="Notat"></textarea><div class="acts"><button class="btn primary">Lagre</button><button type="button" class="btn quiet">Avbryt</button></div>';
+  const ti=f.querySelector("#edt"),wi=f.querySelector("#edw");ti.value=t.t;wi.value=(ROWS.tasks[t.id]||{}).w||"";
+  ti.style.cssText=wi.style.cssText="width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);margin-bottom:8px";
+  f.querySelector(".quiet").onclick=()=>{EDITID=null;render()};
+  f.onsubmit=e=>{e.preventDefault();EDITID=null;endreTekst(t.id,ti.value,wi.value)};
+  return f}
+function endreTekst(id,tittel,notat){
+  const r=ROWS.tasks[id];if(!r)return;const ny=tittel.trim(),w=notat.trim();
+  if(!ny||(ny===r.t&&w===(r.w||""))){render();return}
+  const forrige={t:r.t,w:r.w||null};
+  const sett=(t,w)=>{Object.assign(ROWS.tasks[id],{t,w});rebuild();render();koLegg({op:"update",table:"tasks",id,row:{t,w,updated_at:new Date().toISOString()}})};
+  sett(ny,w||null);toast("Teksten er endret.",()=>sett(forrige.t,forrige.w))}
+/* Søk i oppgavene (2.12.2026, likt i appen): åpne først, så gjort og strøket */
+function sokOppgaver(q){q=q.toLowerCase();
+  return DATA.tasks.filter(t=>(t.t+" "+((ROWS.tasks[t.id]||{}).w||"")).toLowerCase().includes(q))
+    .sort((a,b)=>{const da=(st(a.id).done||st(a.id).drop)?1:0,db=(st(b.id).done||st(b.id).drop)?1:0;return da-db||((b.at||"")>(a.at||"")?1:-1)}).slice(0,60)}
+function sokFelt(root){
+  const q=document.createElement("input");q.id="tasksearch";q.className="search";q.type="search";q.placeholder="Søk i oppgavene";q.setAttribute("aria-label","Søk i oppgavene");q.value=window.__tq||"";
+  q.oninput=()=>{window.__tq=q.value;clearTimeout(window.__tqt);window.__tqt=setTimeout(()=>{render();const x=document.getElementById("tasksearch");if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},250)};
+  root.appendChild(q);
+  const v=(window.__tq||"").trim();if(!v)return false;
+  const L=sokOppgaver(v);
+  if(!L.length){root.insertAdjacentHTML("beforeend",'<div class="empty">Ingen oppgaver med «'+esc(v)+'».</div>');return true}
+  const ul=document.createElement("ul");ul.className="list";
+  L.forEach(t=>{const s=st(t.id),li=card(t);if(s.done||s.drop){li.style.opacity=".55";li.querySelector(".tt").insertAdjacentText("beforeend",s.drop?" (strøket)":" (gjort)")}ul.appendChild(li)});
+  root.appendChild(ul);return true}
 async function removeTask(id){delete ROWS.tasks[id];rebuild();render();koLegg({op:"delete",table:"tasks",id})}
 function restore(id,prev){const cur=st(id),patch={};STATE_KEYS.forEach(k=>{patch[k]=k in prev?prev[k]:null});Object.keys(cur).forEach(k=>{if(!(k in prev))patch[k]=null});S[id]=Object.assign({},prev);pushState(id,patch);render()}
 
@@ -610,6 +640,8 @@ function card(t,lead,opt){
   if(opt.bred){li.draggable=true;li.addEventListener("dragstart",ev=>{ev.dataTransfer.setData("text/plain",t.id);ev.dataTransfer.effectAllowed="move"})}
   if(openId===t.id&&!opt.noMore){
     const more=document.createElement("div");more.className="more";
+    if(EDITID===t.id){more.appendChild(editBox(t));main.appendChild(more);
+      main.onclick=e=>{if(e.target.closest(".more"))return;EDITID=null;openId=null;render()};li.append(chk,main);return li}
     if(t.w)more.insertAdjacentHTML("beforeend","<p>"+esc(t.w)+"</p>");
     // Det du gjør oftest, øverst – som i appen (1.12.2026)
     if(!t.purr&&!t.purrDeleg){
@@ -634,6 +666,7 @@ function card(t,lead,opt){
       B("Ferdig",()=>{const p=put(t.id,{done:true,doneAt:new Date().toISOString()});toast("Ferdig – godt delegert.",()=>restore(t.id,p))},"primary");
       B("Tilbake til meg",()=>put(t.id,{deleg:null,delegAt:null,delegPurr:null}));
     }
+    if(!t.purr&&!t.purrDeleg&&ROWS.tasks[t.id])B("Endre tekst",()=>{EDITID=t.id;render();const x=document.getElementById("edt");if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}});
     if(!t.purr&&!t.purrDeleg){
       B(s.star===1?"Viktig for meg (valgt)":"Viktig for meg",()=>put(t.id,{star:s.star===1?0:1}),s.star===1?"on":"");
       B(s.star===-1?"Kan vente (valgt)":"Kan vente",()=>put(t.id,{star:s.star===-1?0:-1}),s.star===-1?"on":"");
@@ -860,6 +893,7 @@ function vNaa(root){
   const nb=document.createElement("button");nb.className="btn primary nyknapp";nb.innerHTML='<span aria-hidden="true">+</span> Ny oppgave';nb.hidden=ADDOPEN;
   nb.onclick=()=>{ADDOPEN=true;a.hidden=false;nb.hidden=true;inp.focus()};
   inp.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ADDOPEN=false;a.hidden=true;ax.hidden=true;nb.hidden=false}});
+  if(sokFelt(root))return;
   if(BRED()){vNaaBred(root,a,ax,nb);return}
   root.appendChild(nb);root.appendChild(a);root.appendChild(ax);
   // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se innstillingene nederst).

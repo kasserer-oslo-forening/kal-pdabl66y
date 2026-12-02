@@ -518,7 +518,28 @@ final class Store: ObservableObject {
     func stateFields(_ t: TaskRow) -> [String: Any] {
         ["done": t.done ?? false, "done_at": nn(t.done_at), "dropped": t.dropped ?? false,
          "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next), "kl": nn(t.kl),
-         "imp": nn(t.imp), "score_juster": nn(t.score_juster), "p": nn(t.p)]
+         "imp": nn(t.imp), "score_juster": nn(t.score_juster), "p": nn(t.p),
+         "t": t.t, "w": nn(t.w)]
+    }
+    /// Endrer teksten på en oppgave: tittel og notat (2.12.2026, likt på nettsiden). Kan angres.
+    func endreTekst(_ t: TaskRow, tittel: String, notat: String) async {
+        guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
+        let ny = tittel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let w = notat.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ny.isEmpty, ny != cur.t || w != (cur.w ?? "") else { return }
+        var n = cur; n.t = ny; n.w = w.isEmpty ? nil : w
+        await apply(n, undoText: "Teksten er endret.", prev: cur)
+    }
+    /// Søk i alle oppgavene (tittel og notat): åpne først, så gjort og strøket (2.12.2026, likt på nettsiden)
+    func sok(_ q: String) -> [TaskRow] {
+        let q = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return [] }
+        return tasks.filter { ($0.t + " " + ($0.w ?? "")).localizedCaseInsensitiveContains(q) }
+            .sorted {
+                let a = ($0.done ?? false) || ($0.dropped ?? false), b = ($1.done ?? false) || ($1.dropped ?? false)
+                return a != b ? !a : ($0.created_at ?? "") > ($1.created_at ?? "")
+            }
+            .prefix(60).map { $0 }
     }
     /// Flytter oppgaven til et annet prosjekt (dra og slipp på den indre skjermen).
     func setProject(_ t: TaskRow, _ k: String) async {

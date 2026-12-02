@@ -227,63 +227,11 @@ struct ComposeView: View {
                 }
                 // Send senere: egen klokkeknapp rett under Send, som i Spark (Tor 2.12.2026)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Section("Send senere") {
-                            ForEach(SendLater.choices(), id: \.date) { choice in
-                                Button { send(at: choice.date) } label: {
-                                    Label(choice.title, systemImage: choice.icon)
-                                }
-                            }
-                            Button { pickingSendTime = true } label: {
-                                Label("Velg tidspunkt …", systemImage: "calendar.badge.clock")
-                            }
-                        }
-                        // Påminnelse hvis ingen svarer (Tor 2.12.2026). Velges før du sender.
-                        Section("Påminn meg hvis ingen svarer") {
-                            ForEach(OppfolgingStore.choices(), id: \.date) { valg in
-                                Button {
-                                    context.followUp = valg.date
-                                } label: {
-                                    Label(valg.title, systemImage: Self.sameDay(context.followUp, valg.date) ? "checkmark" : "bell")
-                                }
-                            }
-                            if context.followUp != nil {
-                                Button { context.followUp = nil } label: { Label("Ingen påminnelse", systemImage: "bell.slash") }
-                            }
-                        }
-                        if context.replyItem != nil {
-                            Section {
-                                Button {
-                                    context.archiveAfterSend = true
-                                    send()
-                                } label: { Label("Send og arkiver", systemImage: "archivebox") }
-                            }
-                        }
-                    } label: {
-                        Label("Send senere", systemImage: context.followUp != nil ? "bell.badge" : "clock")
-                    }
-                    .disabled(!canSend)
+                    sendLaterMenu
                 }
                 // Ved Send-knappen: legg ved og minimer (Tor 30.11.2026)
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Menu {
-                        Button { pickingPhotos = true } label: { Label("Bilder", systemImage: "photo.on.rectangle") }
-                        Button { pickingFiles = true } label: { Label("Filer", systemImage: "folder") }
-                    } label: {
-                        Label("Legg ved", systemImage: "paperclip")
-                    }
-                    // Formatering (fet, kursiv …) – av som standard, ren tekst (Tor 2.12.2026)
-                    Button {
-                        context.richText.toggle()
-                        if !context.richText { context.richHTML = nil }
-                    } label: {
-                        Label(context.richText ? "Ren tekst" : "Formatering",
-                              systemImage: context.richText ? "textformat.alt" : "textformat")
-                    }
-                    .accessibilityHint(context.richText ? "Slår av formatering" : "Fet, kursiv og understreket")
-                    Button { minimize() } label: {
-                        Label("Minimer", systemImage: "arrow.down.right.and.arrow.up.left")
-                    }
+                    attachButtons
                 }
             }
             .onAppear {
@@ -595,6 +543,68 @@ struct ComposeView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+    }
+
+    // Utskilt fra body, så kompilatoren klarer typesjekken (2.12.2026)
+    private var sendLaterMenu: some View {
+        Menu {
+            Section("Send senere") {
+                ForEach(SendLater.choices(), id: \.date) { choice in
+                    Button { send(at: choice.date) } label: {
+                        Label(choice.title, systemImage: choice.icon)
+                    }
+                }
+                Button { pickingSendTime = true } label: {
+                    Label("Velg tidspunkt …", systemImage: "calendar.badge.clock")
+                }
+            }
+            // Påminnelse hvis ingen svarer (Tor 2.12.2026). Velges før du sender.
+            Section("Påminn meg hvis ingen svarer") {
+                ForEach(OppfolgingStore.choices(), id: \.date) { valg in
+                    Button {
+                        context.followUp = valg.date
+                    } label: {
+                        Label(valg.title, systemImage: Self.sameDay(context.followUp, valg.date) ? "checkmark" : "bell")
+                    }
+                }
+                if context.followUp != nil {
+                    Button { context.followUp = nil } label: { Label("Ingen påminnelse", systemImage: "bell.slash") }
+                }
+            }
+            if context.replyItem != nil {
+                Section {
+                    Button {
+                        context.archiveAfterSend = true
+                        send()
+                    } label: { Label("Send og arkiver", systemImage: "archivebox") }
+                }
+            }
+        } label: {
+            Label("Send senere", systemImage: context.followUp != nil ? "bell.badge" : "clock")
+        }
+        .disabled(!canSend)
+    }
+
+    @ViewBuilder
+    private var attachButtons: some View {
+        Menu {
+            Button { pickingPhotos = true } label: { Label("Bilder", systemImage: "photo.on.rectangle") }
+            Button { pickingFiles = true } label: { Label("Filer", systemImage: "folder") }
+        } label: {
+            Label("Legg ved", systemImage: "paperclip")
+        }
+        // Formatering (fet, kursiv …) – av som standard, ren tekst (Tor 2.12.2026)
+        Button {
+            context.richText.toggle()
+            if !context.richText { context.richHTML = nil }
+        } label: {
+            Label(context.richText ? "Ren tekst" : "Formatering",
+                  systemImage: context.richText ? "textformat.alt" : "textformat")
+        }
+        .accessibilityHint(context.richText ? "Slår av formatering" : "Fet, kursiv og understreket")
+        Button { minimize() } label: {
+            Label("Minimer", systemImage: "arrow.down.right.and.arrow.up.left")
+        }
     }
 
     static func sameDay(_ a: Date?, _ b: Date) -> Bool {

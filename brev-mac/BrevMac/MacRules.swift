@@ -8,6 +8,7 @@ struct MacRulesPane: View {
     @EnvironmentObject var settings: SettingsStore
     @State private var editing: MailRule?
     @State private var selection: MailRule.ID?
+    @State private var innlogget = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +36,13 @@ struct MacRulesPane: View {
                 }
             }
             .onDeleteCommand { if let selection { slett(selection) } }
+            if !innlogget {
+                Label("Reglene fra iPhone hentes via gjørelista. Logg inn under fanen Gjøreliste, så kommer de hit.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .padding(8)
+            }
             Divider()
             HStack(spacing: 8) {
                 Button { editing = MailRule() } label: { Image(systemName: "plus") }
@@ -56,7 +64,10 @@ struct MacRulesPane: View {
         .sheet(item: $editing) { rule in
             MacRuleEditView(rule: rule, isNew: !settings.rules.contains { $0.id == rule.id })
         }
-        .task { await RegelSynk.synk(settings) }
+        .task {
+            innlogget = await GjorelisteInnlogging.tilgang() != nil
+            await RegelSynk.synk(settings)
+        }
         .onChange(of: settings.rules) { _, _ in
             Task { await RegelSynk.synk(settings) }
         }

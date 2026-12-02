@@ -118,3 +118,8 @@ Nyeste øverst.
 | 2.12.2026 | Almanakk | iOS 0.9.1 og Mac 0.9: Mac-utgave (almanakk-mac/), synk av innstillinger og kalendersett mellom iPhone og Mac (iPhone: ny rad «Synk med Mac» i Innstillinger), norsk fritekst-tolk (Hurtigtolk, brukes på Mac). | `git revert` på commiten |
 | 2.12.2026 | Almanakk | Mac 0.10 / iOS 0.9.2: møteforslag som Doodle (svarside almanakk/forslag/, Supabase mote_forslag*), vedlegg og møtenotater via Google Disk (drive.file). iPhone-skjermene for dette kommer senere; iPhone viser vedlegg i modellen men ikke i kortet ennå. | `git revert` på commiten |
 | 2.12.2026 | Møter | 0.5: Skann sakspapirer på papir med kameraet («Legg til dokument» → «Skann papir»). | `git revert` på commiten |
+
+## Møter iOS 0.7.2 / Mac 0.2.2 (2.12.2026)
+- Opptak og referat fra en sak står rett under saken i sakslista, og i selve saken (seksjonen «Opptak og referat»). Et opptak hører til en sak når det er tatt opp fra saken eller merket med «Vi er her».
+- Raden «Opptak og referat» øverst i møtet viser bare opptak av hele møtet, og åpner nå det valgte opptaket (ikke det sist viste).
+- Opptaksradene bruker vanlige NavigationLink med mål, fordi verdilenken ikke åpnet noe på Mac.

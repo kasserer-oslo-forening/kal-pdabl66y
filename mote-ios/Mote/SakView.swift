@@ -63,6 +63,16 @@ struct SakView: View {
                     } header: { Text("Mitt standpunkt") }
                 }
 
+                // Opptak og referat fra saken (2.12.2026)
+                let opptak = OpptakStore.shared.opptak(forSak: sak)
+                if !opptak.isEmpty {
+                    Section("Opptak og referat") {
+                        ForEach(opptak) { o in
+                            NavigationLink { OpptakView(moteId: sak.mote_id, opptakId: o.id, sakId: sak.id) } label: { OpptakRad(opptak: o) }
+                        }
+                    }
+                }
+
                 Section("Mine notater") {
                     TextField("Notater til saken …", text: $notater, axis: .vertical)
                         .focused($skriver)

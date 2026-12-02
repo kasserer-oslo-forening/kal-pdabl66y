@@ -1,13 +1,19 @@
 import SwiftUI
 
 /// Lenke til opptaket for et møte (nil = opptak uten møte)
-struct OpptakLenke: Hashable { let moteId: String? }
+struct OpptakLenke: Hashable {
+    let moteId: String?
+    var opptakId: String? = nil
+    var sakId: String? = nil
+}
 
 /// Opptak og referat for ett møte (2.12.2026, Referat flyttet inn i Møter).
 /// Søylen: «Stopp» øverst (krever bekreftelse, ikke der tommelen hviler), «Ta opp»/«Notat» nederst.
 struct OpptakView: View {
     @Environment(Store.self) private var store
     let moteId: String?
+    var opptakId: String? = nil
+    var sakId: String? = nil
     private var o: OpptakStore { OpptakStore.shared }
     @State private var notat = ""
     @State private var nyTalerNavn = ""
@@ -128,8 +134,8 @@ struct OpptakView: View {
         .navigationSubtitle(o.tarOpp ? "Opptak pågår" : "Opptak og referat")
         .innebygdTittel()
         .scrollDismissesKeyboard(.interactively)
-        .onAppear { o.aapne(moteId: moteId, tittel: mote?.tittel ?? "") }
-        .task { await o.hent(); o.aapne(moteId: moteId, tittel: mote?.tittel ?? "") }
+        .onAppear { aapne() }
+        .task { await o.hent(); aapne() }
         .refreshable { await o.hent() }
         .sensoryFeedback(.start, trigger: o.tarOpp) { _, ny in ny }
         .sensoryFeedback(.stop, trigger: o.tarOpp) { _, ny in !ny }
@@ -193,6 +199,12 @@ struct OpptakView: View {
         } message: {
             Text("Nøkkelen lagres bare i nøkkelringen på denne enheten.")
         }
+    }
+
+    private func aapne() {
+        let sak = sakId.flatMap { store.sak($0) }
+        let tittel = sak.map { (mote?.tittel ?? "") + " – " + $0.tittel } ?? mote?.tittel ?? ""
+        o.aapne(moteId: moteId, tittel: tittel, opptakId: opptakId, sakId: sakId)
     }
 
     private var status: String {

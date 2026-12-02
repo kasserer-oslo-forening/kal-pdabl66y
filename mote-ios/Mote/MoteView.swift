@@ -65,42 +65,26 @@ struct MoteView: View {
                 }
             }
 
-            // Opptak og referat (Referat flyttet inn i Møter 2.12.2026)
+            // Opptak og referat for hele møtet. Opptak fra en sak står rett under saken i sakslista (2.12.2026).
             Section {
-                NavigationLink(value: OpptakLenke(moteId: moteId)) {
-                    let opp = OpptakStore.shared.opptak(forMote: moteId)
-                    if OpptakStore.shared.erAktivt(forMote: moteId) {
+                let opp = OpptakStore.shared.opptak(forMote: moteId).filter { !$0.gjelderEn(av: saker) }
+                if OpptakStore.shared.erAktivt(forMote: moteId), OpptakStore.shared.aktivt?.sak_id == nil {
+                    NavigationLink { OpptakView(moteId: moteId) } label: {
                         Label("Opptak pågår · \(Opptak.tid(OpptakStore.shared.sekunder))", systemImage: "record.circle").foregroundStyle(.red)
-                    } else if let o = opp.first {
-                        Label(o.summary?.summary != nil ? "Opptak og referat" : "Opptak (\(Opptak.tid(o.dur)))", systemImage: "waveform")
-                    } else {
+                    }
+                } else if opp.isEmpty {
+                    NavigationLink { OpptakView(moteId: moteId) } label: {
                         Label("Ta opp møtet", systemImage: "waveform")
                     }
+                }
+                ForEach(opp) { o in
+                    NavigationLink { OpptakView(moteId: moteId, opptakId: o.id) } label: { OpptakRad(opptak: o) }
                 }
             }
 
             Section {
                 ForEach(saker) { sak in
-                    NavigationLink(value: sak.id) { SakRad(sak: sak) }
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            if sak.skalVedtas {
-                                Button("For", systemImage: "hand.thumbsup.fill") { store.settStandpunkt(sak, .for_) }.tint(.green)
-                            }
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if sak.skalVedtas {
-                                Button("Mot", systemImage: "hand.thumbsdown.fill") { store.settStandpunkt(sak, .mot) }.tint(.red)
-                                Button("Usikker", systemImage: "questionmark.circle") { store.settStandpunkt(sak, .usikker) }.tint(.gray)
-                            }
-                        }
-                        .contextMenu {
-                            ForEach(Standpunkt.allCases) { s in
-                                Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
-                            }
-                            Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
-                                store.oppdaterSak(sak, ["lest": !sak.lest])
-                            }
-                        }
+                    sakMedOpptak(sak)
                 }
                 if saker.isEmpty && store.lasterMote.contains(moteId) {
                     HStack { ProgressView(); Text("Henter sakslista …").foregroundStyle(.secondary) }
@@ -241,6 +225,43 @@ struct MoteView: View {
     }
 
     @State private var lagreOppgave: Task<Void, Never>?
+
+    /// Saken, og rett under den opptaket og referatet fra saken
+    @ViewBuilder private func sakMedOpptak(_ sak: Sak) -> some View {
+        NavigationLink(value: sak.id) { SakRad(sak: sak) }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if sak.skalVedtas {
+                    Button("For", systemImage: "hand.thumbsup.fill") { store.settStandpunkt(sak, .for_) }.tint(.green)
+                }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if sak.skalVedtas {
+                    Button("Mot", systemImage: "hand.thumbsdown.fill") { store.settStandpunkt(sak, .mot) }.tint(.red)
+                    Button("Usikker", systemImage: "questionmark.circle") { store.settStandpunkt(sak, .usikker) }.tint(.gray)
+                }
+            }
+            .contextMenu {
+                ForEach(Standpunkt.allCases) { s in
+                    Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
+                }
+                Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
+                    store.oppdaterSak(sak, ["lest": !sak.lest])
+                }
+            }
+        ForEach(OpptakStore.shared.opptak(forSak: sak)) { o in
+            NavigationLink { OpptakView(moteId: moteId, opptakId: o.id, sakId: sak.id) } label: {
+                OpptakRad(opptak: o).padding(.leading, 34)
+            }
+        }
+        if OpptakStore.shared.erAktivt(forMote: moteId), let a = OpptakStore.shared.aktivt, a.sak_id == sak.id,
+           !OpptakStore.shared.opptak(forSak: sak).contains(where: { $0.id == a.id }) {
+            NavigationLink { OpptakView(moteId: moteId, sakId: sak.id) } label: {
+                Label("Opptak pågår · \(Opptak.tid(OpptakStore.shared.sekunder))", systemImage: "record.circle")
+                    .foregroundStyle(.red).padding(.leading, 34)
+            }
+        }
+    }
+
     private func lagreNotat(_ tekst: String) {
         lagreOppgave?.cancel()
         lagreOppgave = Task {
@@ -326,5 +347,19 @@ func farge(_ s: Standpunkt) -> Color {
     case .mot: .red
     case .endring: .orange
     case .usikker, .avstar: .gray
+    }
+}
+
+/// Ett opptak i en liste: «Opptak og referat · 26 min»
+struct OpptakRad: View {
+    let opptak: Opptak
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label(opptak.summary?.summary != nil ? "Opptak og referat · \(Opptak.tid(opptak.dur))" : "Opptak · \(Opptak.tid(opptak.dur))",
+                  systemImage: "waveform")
+            if let r = opptak.summary?.kortSammendrag {
+                Text(r).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
     }
 }

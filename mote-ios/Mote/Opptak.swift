@@ -43,6 +43,15 @@ struct OpptakReferat: Codable, Hashable {
     var notes: [String]?
     var open: [String]?
 
+    /// Første avsnitt av referatet, uten overskriften «KORT SAMMENDRAG»
+    var kortSammendrag: String? {
+        guard let s = summary else { return nil }
+        let avsnitt = s.components(separatedBy: "\n\n").map { a in
+            a.split(separator: "\n").filter { l in l.rangeOfCharacter(from: .lowercaseLetters) != nil }.joined(separator: " ")
+        }
+        return avsnitt.first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
     /// Hele referatet som lesbar tekst (Referat-appen lagrer det i deler, Møter og artefakten som én tekst)
     var somTekst: String {
         var d: [String] = []
@@ -65,6 +74,8 @@ struct Opptak: Codable, Hashable, Identifiable {
     var summary: OpptakReferat?
     var updated: Double?
     var mote_id: String?
+    /// Saken opptaket ble tatt opp under (2.12.2026: vises rett under saken i sakslista)
+    var sak_id: String?
     var talere: [String]?
     var kilde: String?
 
@@ -82,11 +93,22 @@ struct Opptak: Codable, Hashable, Identifiable {
         summary = try? c.decodeIfPresent(OpptakReferat.self, forKey: .summary)
         updated = try? c.decodeIfPresent(Double.self, forKey: .updated)
         mote_id = try? c.decodeIfPresent(String.self, forKey: .mote_id)
+        sak_id = try? c.decodeIfPresent(String.self, forKey: .sak_id)
         talere = try? c.decodeIfPresent([String].self, forKey: .talere)
         kilde = try? c.decodeIfPresent(String.self, forKey: .kilde)
     }
 
     var dato: Date { Dato.les(created) ?? Date() }
+
+    /// Hører opptaket til saken? Satt direkte, eller merket med «Vi er her» under opptaket.
+    func gjelder(_ sak: Sak) -> Bool {
+        if sak_id == sak.id { return true }
+        guard let nr = sak.nr, !nr.isEmpty else { return false }
+        return notes.contains { $0.erSak && $0.text.hasPrefix("SAK \(nr): ") }
+    }
+    /// Opptaket er knyttet til minst én sak i lista
+    func gjelderEn(av saker: [Sak]) -> Bool { saker.contains { gjelder($0) } }
+
     var harInnhold: Bool { !segments.isEmpty || !notes.isEmpty }
 
     /// Alt i tidsrekkefølge: tekstbiter og notater/merker
@@ -341,6 +363,7 @@ final class OpptakStore {
     func opptak(forMote id: String) -> [Opptak] { alle.filter { $0.mote_id == id }.sorted { $0.dato > $1.dato } }
     var utenMote: [Opptak] { alle.filter { $0.mote_id == nil }.sorted { $0.dato > $1.dato } }
     func erAktivt(forMote id: String?) -> Bool { tarOpp && aktivt?.mote_id == id }
+    func opptak(forSak sak: Sak) -> [Opptak] { opptak(forMote: sak.mote_id).filter { $0.gjelder(sak) } }
 
     // MARK: Synk med referat_sessions
 
@@ -406,8 +429,14 @@ final class OpptakStore {
     // MARK: Åpne og endre
 
     /// Viser siste opptak for møtet (eller uten møte), eller et nytt. Et pågående opptak vises alltid.
-    func aapne(moteId: String?, tittel: String) {
+    func aapne(moteId: String?, tittel: String, opptakId: String? = nil, sakId: String? = nil) {
         if tarOpp { return }
+        if let opptakId, let o = alle.first(where: { $0.id == opptakId }) { aktivt = o; return }
+        if let sakId {
+            if let a = aktivt, a.sak_id == sakId { return }
+            if let o = (moteId.map { opptak(forMote: $0) } ?? []).first(where: { $0.sak_id == sakId }) { aktivt = o; return }
+            nytt(moteId: moteId, tittel: tittel); aktivt?.sak_id = sakId; return
+        }
         if let a = aktivt, a.mote_id == moteId, a.harInnhold || alle.contains(where: { $0.id == a.id }) { return }
         if let o = (moteId.map { opptak(forMote: $0) } ?? utenMote).first { aktivt = o; return }
         nytt(moteId: moteId, tittel: tittel)

@@ -30,8 +30,12 @@ enum EventDetector {
 
         let instructions = """
         Du leser e-poster for en person og finner ut om e-posten foreslår, avtaler eller inviterer til \
-        et konkret møte, en avtale eller en hendelse på en bestemt dag. Svar found = false for nyhetsbrev, \
-        reklame, kvitteringer, fakturaer, forfallsdatoer og datoer som allerede har vært. \
+        et konkret møte, en avtale eller en hendelse på en bestemt dag. Det gjelder også konferanser, \
+        forum, seminarer, kurs, samlinger og arrangementer som e-posten inviterer til eller kunngjør med \
+        dato, selv om e-posten ser ut som en invitasjon fra en arrangør eller en e-postliste \
+        (f.eks. «Jernbaneforum arrangeres på Oslo Kongressenter 3. mars 2027» → found = true, hele dagen). \
+        Svar found = false for ren reklame for varer, salg og tilbud, kvitteringer, fakturaer, \
+        forfallsdatoer, påmeldingsfrister alene og datoer som allerede har vært. \
         Regn ut riktig dato ut fra når e-posten ble sendt (f.eks. «tirsdag» = førstkommende tirsdag etter sendedatoen).
         """
         let prompt = """
@@ -94,10 +98,19 @@ enum EventDetector {
             guard let date = match.date, date > now, date < now.addingTimeInterval(365 * 86400) else { continue }
             // Bare treff som har et klokkeslett – ellers blir det for mange falske forslag (forfallsdatoer o.l.)
             let found = ns.substring(with: match.range).lowercased()
-            guard found.contains(":") || found.contains("kl") else { continue }
-            let duration = match.duration > 0 ? match.duration : 3600
-            return EventSuggestion(title: subject, start: date, end: date.addingTimeInterval(duration),
-                                   allDay: false, location: "")
+            if found.contains(":") || found.contains("kl") {
+                let duration = match.duration > 0 ? match.duration : 3600
+                return EventSuggestion(title: subject, start: date, end: date.addingTimeInterval(duration),
+                                       allDay: false, location: "")
+            }
+            // Uten klokkeslett: bare når teksten rundt handler om et arrangement (konferanse, forum, seminar …)
+            let rundt = ns.substring(with: NSRange(location: max(0, match.range.location - 200),
+                                                   length: min(ns.length - max(0, match.range.location - 200), match.range.length + 400))).lowercased()
+            let arrangement = ["konferanse", "forum", "seminar", "arrangeres", "samling", "landsmøte", "årsmøte", "kurs ", "festival", "jubileum"]
+            if arrangement.contains(where: rundt.contains) {
+                let dag = CalendarMath.cal.startOfDay(for: date)
+                return EventSuggestion(title: subject, start: dag, end: dag, allDay: true, location: "")
+            }
         }
         return nil
     }
@@ -107,7 +120,7 @@ enum EventDetector {
 @available(iOS 26.0, *)
 @Generable
 struct DetectedEvent {
-    @Guide(description: "true bare hvis e-posten foreslår, avtaler eller inviterer til et konkret møte, en avtale eller en hendelse på en bestemt dag")
+    @Guide(description: "true hvis e-posten foreslår, avtaler, inviterer til eller kunngjør et konkret møte, en avtale, en konferanse eller et arrangement på en bestemt dag")
     var found: Bool
     @Guide(description: "Kort tittel til kalenderen på norsk, f.eks. «Møte med Kari Hansen»")
     var title: String

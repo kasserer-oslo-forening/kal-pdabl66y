@@ -2023,6 +2023,9 @@ struct ScanCache: Codable {
     var found: [String: EventSuggestion] = [:]
     var none: [String] = []
     var dismissed: [String] = []
+    /// Øk når gjenkjenningen blir bedre, så e-post uten treff sjekkes på nytt
+    var versjon: Int?
+    static let gjeldende = 2
 
     private static let key = "brev.scanCache"
 
@@ -2030,7 +2033,9 @@ struct ScanCache: Codable {
 
     static func load() -> ScanCache {
         guard let data = UserDefaults.standard.data(forKey: key),
-              let cache = try? JSONDecoder().decode(ScanCache.self, from: data) else { return ScanCache() }
+              var cache = try? JSONDecoder().decode(ScanCache.self, from: data) else { return ScanCache(versjon: gjeldende) }
+        // 0.45: konferanser og arrangementer (f.eks. «Jernbaneforum 3. mars 2027») ble ikke foreslått før (Tor 2.12.2026)
+        if cache.versjon != gjeldende { cache.none = []; cache.versjon = gjeldende }
         return cache
     }
 

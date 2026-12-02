@@ -1,0 +1,191 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		FD3E08EFEC564B918276633E = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = API.swift; path = ../budsjett-ios/Budsjett/API.swift; sourceTree = "<group>";
+		};
+		F1D32EE74D5940A29C5D84DC = {
+			isa = PBXBuildFile; fileRef = FD3E08EFEC564B918276633E;
+		};
+		2F78B785AC31440BA2795454 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Models.swift; path = ../budsjett-ios/Budsjett/Models.swift; sourceTree = "<group>";
+		};
+		286155241E3B493792583951 = {
+			isa = PBXBuildFile; fileRef = 2F78B785AC31440BA2795454;
+		};
+		9EE1634174A246E58B47EC82 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Store.swift; path = ../budsjett-ios/Budsjett/Store.swift; sourceTree = "<group>";
+		};
+		3E751B06A3294E33B7524904 = {
+			isa = PBXBuildFile; fileRef = 9EE1634174A246E58B47EC82;
+		};
+		881A497F88DF4E10B2D79313 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Ko.swift; path = ../budsjett-ios/Budsjett/Ko.swift; sourceTree = "<group>";
+		};
+		3A06B25E17CF4CA1B0AA82DD = {
+			isa = PBXBuildFile; fileRef = 881A497F88DF4E10B2D79313;
+		};
+		1A889A3E1995442AACA2A003 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Mellomlager.swift; path = ../budsjett-ios/Budsjett/Mellomlager.swift; sourceTree = "<group>";
+		};
+		DA33AAF80BC94169A2171531 = {
+			isa = PBXBuildFile; fileRef = 1A889A3E1995442AACA2A003;
+		};
+		84499CE18829485AB088694F = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Krasjrapport.swift; path = ../budsjett-ios/Budsjett/Krasjrapport.swift; sourceTree = "<group>";
+		};
+		6B0F3A67DD92403AA3E439F0 = {
+			isa = PBXBuildFile; fileRef = 84499CE18829485AB088694F;
+		};
+		589F62B404FD43ECBDBB3DFA = {
+			isa = PBXGroup; children = ( FD3E08EFEC564B918276633E, 2F78B785AC31440BA2795454, 9EE1634174A246E58B47EC82, 881A497F88DF4E10B2D79313, 1A889A3E1995442AACA2A003, 84499CE18829485AB088694F, ); name = Delt; sourceTree = "<group>";
+		};
+		4C6A3CB1C2DA4A60B4E204F7 = {
+			isa = PBXFileSystemSynchronizedRootGroup; path = BudsjettMac; sourceTree = "<group>";
+		};
+		A669F83DE03F496B9AF686FE = {
+			isa = PBXGroup; children = ( 4C6A3CB1C2DA4A60B4E204F7, 589F62B404FD43ECBDBB3DFA, E3800FC99F9C4283972803A4, ); sourceTree = "<group>";
+		};
+		E3800FC99F9C4283972803A4 = {
+			isa = PBXGroup; children = ( 11A3C009740B4EA9AB20D347, ); name = Products; sourceTree = "<group>";
+		};
+		11A3C009740B4EA9AB20D347 = {
+			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Budsjett.app; sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		2EE33105B2D24428836EB8A7 = {
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( F1D32EE74D5940A29C5D84DC, 286155241E3B493792583951, 3E751B06A3294E33B7524904, 3A06B25E17CF4CA1B0AA82DD, DA33AAF80BC94169A2171531, 6B0F3A67DD92403AA3E439F0, ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		B172768BFBA34E41A1F8FFC6 = {
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		6EEC2C2937344B6BBCFB542C = {
+			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+		};
+		97BA93653118473282EB83F1 = {
+			isa = PBXNativeTarget; buildConfigurationList = A075F5E041FB42D1A9DA81BF; buildPhases = ( 2EE33105B2D24428836EB8A7, B172768BFBA34E41A1F8FFC6, 6EEC2C2937344B6BBCFB542C, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( 4C6A3CB1C2DA4A60B4E204F7, ); name = BudsjettMac; productName = Budsjett; productReference = 11A3C009740B4EA9AB20D347; productType = "com.apple.product-type.application";
+		};
+		B66DEC3BB36E4C6CBFBF032C = {
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 97BA93653118473282EB83F1 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 399A7BAC4E5043D7B7BB44C0; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = A669F83DE03F496B9AF686FE; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = E3800FC99F9C4283972803A4; projectDirPath = ""; projectRoot = ""; targets = ( 97BA93653118473282EB83F1, );
+		};
+		399A7BAC4E5043D7B7BB44C0 = {
+			isa = XCConfigurationList; buildConfigurations = ( 7AEC2F69E6ED48F3974EBBC5, 13348AC0EF5F439CB117673A, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		A075F5E041FB42D1A9DA81BF = {
+			isa = XCConfigurationList; buildConfigurations = ( A68E56C5CEAA426EB5E538BC, A631A588023C4A7785F401C5, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
+		};
+		7AEC2F69E6ED48F3974EBBC5 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		13348AC0EF5F439CB117673A = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = macosx;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		A68E56C5CEAA426EB5E538BC = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "BudsjettMac/BudsjettMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Budsjett;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.budsjett;
+				PRODUCT_MODULE_NAME = BudsjettMac;
+				PRODUCT_NAME = Budsjett;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A631A588023C4A7785F401C5 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "BudsjettMac/BudsjettMac.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Budsjett;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.budsjett;
+				PRODUCT_MODULE_NAME = BudsjettMac;
+				PRODUCT_NAME = Budsjett;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+	};
+	rootObject = B66DEC3BB36E4C6CBFBF032C;
+}

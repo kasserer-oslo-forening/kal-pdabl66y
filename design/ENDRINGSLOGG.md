@@ -131,3 +131,7 @@ Nyeste øverst.
 ## Møter Mac 0.2.4 (2.12.2026)
 - Valg per møte («Visning» i verktøylinja): sakslista i menyen til venstre, eller sakene folder seg ut i lista med alle detaljene under tittelen. Standard (folder seg ut) settes i Innstillinger.
 - Opptak åpnes i et eget ark på Mac.
+
+## Møter iOS 0.7.4 / Mac 0.2.5 / artefakten (2.12.2026)
+- «Ta opp denne saken» i saken (iPhone): bruker møtets opptak og merker saken når opptaket starter, som «Vi er her». Opptaket vises da under saken.
+- Artefakten «Møter» har fått samme saksliste som appene: vedtatt grønt, standpunkt, notater per sak og møte, dokumenter, forrige møte, filter NLF/LO/SV, og opptak og referat rett under saken. Kilden ligger i `mote-web/artefakt.html`.

@@ -174,7 +174,10 @@ struct OpptakView: View {
                         .buttonStyle(.borderedProminent)
                 } else {
                     Button((opptak?.harInnhold ?? false) ? "Fortsett opptak" : "Ta opp", systemImage: "record.circle") {
-                        Task { await o.start() }
+                        Task {
+                            await o.start()
+                            if let s = sakId.flatMap({ store.sak($0) }) { o.merkSak(s) }
+                        }
                     }
                     .buttonStyle(.borderedProminent).tint(.red)
                 }
@@ -204,7 +207,7 @@ struct OpptakView: View {
     private func aapne() {
         let sak = sakId.flatMap { store.sak($0) }
         let tittel = sak.map { (mote?.tittel ?? "") + " – " + $0.tittel } ?? mote?.tittel ?? ""
-        o.aapne(moteId: moteId, tittel: tittel, opptakId: opptakId, sakId: sakId)
+        o.aapne(moteId: moteId, tittel: tittel, opptakId: opptakId, sak: sak)
     }
 
     private var status: String {

@@ -429,13 +429,15 @@ final class OpptakStore {
     // MARK: Åpne og endre
 
     /// Viser siste opptak for møtet (eller uten møte), eller et nytt. Et pågående opptak vises alltid.
-    func aapne(moteId: String?, tittel: String, opptakId: String? = nil, sakId: String? = nil) {
+    func aapne(moteId: String?, tittel: String, opptakId: String? = nil, sak: Sak? = nil) {
         if tarOpp { return }
         if let opptakId, let o = alle.first(where: { $0.id == opptakId }) { aktivt = o; return }
-        if let sakId {
-            if let a = aktivt, a.sak_id == sakId { return }
-            if let o = (moteId.map { opptak(forMote: $0) } ?? []).first(where: { $0.sak_id == sakId }) { aktivt = o; return }
-            nytt(moteId: moteId, tittel: tittel); aktivt?.sak_id = sakId; return
+        if let sak {
+            // Opptaket som alt gjelder saken, ellers møtets siste opptak (saken merkes når opptaket starter), ellers et nytt
+            if let a = aktivt, a.mote_id == moteId, a.gjelder(sak) { return }
+            let liste = moteId.map { opptak(forMote: $0) } ?? []
+            if let o = liste.first(where: { $0.gjelder(sak) }) ?? liste.first { aktivt = o; return }
+            nytt(moteId: moteId, tittel: tittel); return
         }
         if let a = aktivt, a.mote_id == moteId, a.harInnhold || alle.contains(where: { $0.id == a.id }) { return }
         if let o = (moteId.map { opptak(forMote: $0) } ?? utenMote).first { aktivt = o; return }
@@ -464,6 +466,13 @@ final class OpptakStore {
         guard !t.isEmpty else { return }
         let tid = naa
         endre { $0.notes.append(OpptakNotat(id: UUID().uuidString, t: tid, text: t, kind: sporsmal ? "q" : "note")) }
+    }
+
+    /// Merker saken i opptaket hvis det ikke alt er saken som sist ble merket
+    func merkSak(_ sak: Sak) {
+        let tekst = "SAK " + (sak.nr.map { $0 + ": " } ?? "") + sak.tittel
+        if aktivt?.notes.last(where: { $0.erSak })?.text == tekst { return }
+        viErHer(sak)
     }
 
     func viErHer(_ sak: Sak) {

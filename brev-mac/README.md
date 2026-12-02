@@ -40,3 +40,4 @@ Kalender, gjøremål og vær kommer i neste steg.
   - Skrivevinduet: Bcc, Send senere (klokke-menyen ved Send, også eget tidspunkt), varsel når du skriver «vedlagt» uten vedlegg.
   - Utboks i sidemenyen når noe venter eller er planlagt (Send nå, Rediger, Slett).
   - Standardsignaturene hentes som på iPhone.
+- **Dobbeltklikk** på en e-post åpner den i eget vindu (arkiver/slett der lukker vinduet).

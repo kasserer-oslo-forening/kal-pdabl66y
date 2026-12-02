@@ -77,6 +77,8 @@ struct MessageListView: View {
                     let message = try? await mail.message(for: item)
                     openWindow(id: "compose", value: state.newCompose(.fromDraft(item, message)))
                 }
+            } else {
+                openWindow(id: "reader", value: item.id)
             }
         }
         .onDeleteCommand {

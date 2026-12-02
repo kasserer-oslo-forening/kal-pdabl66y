@@ -44,6 +44,26 @@ struct BrevMacApp: App {
         .defaultSize(width: 1280, height: 800)
         .commands { BrevCommands(mail: mail, state: state, settings: settings) }
 
+        // Dobbeltklikk på en e-post åpner den i eget vindu, som i Apple Mail (Tor 2.12.2026)
+        WindowGroup("E-post", id: "reader", for: String.self) { $id in
+            if let id, let item = mail.item(id) {
+                ReaderView(item: item, iEgetVindu: true)
+                    .environmentObject(accounts)
+                    .environmentObject(settings)
+                    .environmentObject(mail)
+                    .environmentObject(state)
+                    .environmentObject(calendar)
+                    .environmentObject(tasks)
+                    .tint(Theme.accent)
+                    .preferredColorScheme(colorScheme)
+                    .frame(minWidth: 560, minHeight: 480)
+                    .navigationTitle(item.subject)
+            } else {
+                ContentUnavailableView("E-posten finnes ikke lenger", systemImage: "envelope")
+            }
+        }
+        .defaultSize(width: 820, height: 760)
+
         // Hver e-post du skriver får sitt eget vindu, som i Apple Mail
         WindowGroup("Ny e-post", id: "compose", for: UUID.self) { $id in
             if let id, let context = state.composeContexts[id] {

@@ -23,6 +23,9 @@ struct ReaderContainer: View {
 
 struct ReaderView: View {
     let item: MailItem
+    /// Åpnet i eget vindu (dobbeltklikk): arkiver/slett lukker vinduet
+    var iEgetVindu = false
+    @Environment(\.dismiss) private var lukkVindu
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var state: MacState
@@ -244,6 +247,11 @@ struct ReaderView: View {
     }
 
     private func remove(_ action: @escaping () async -> Void) {
+        if iEgetVindu {
+            Task { await action() }
+            lukkVindu()
+            return
+        }
         // Gå til neste e-post i lista, som i Apple Mail
         let next = mail.neighbor(after: item)
         state.selection = next.map { [$0.id] } ?? []

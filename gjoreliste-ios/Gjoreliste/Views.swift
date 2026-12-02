@@ -258,8 +258,6 @@ struct MainView: View {
         .animation(.spring(duration: 0.45), value: list.map(\.id))
     }
 
-    /// Gjøremål og husarbeid (og senere i dag), brukt på den ytre skjermen og under «I dag» på den indre.
-    @ViewBuilder
     /// Treff i alle oppgavene: åpne først, så gjort og strøket (dempet)
     @ViewBuilder
     private func sokeresultat(bred: Bool) -> some View {
@@ -289,6 +287,8 @@ struct MainView: View {
         }
     }
 
+    /// Gjøremål og husarbeid (og senere i dag), brukt på den ytre skjermen og under «I dag» på den indre.
+    @ViewBuilder
     private func todaySections(bred: Bool) -> some View {
         // To lister: gjøremål og husarbeid, hver sortert etter score (eller én samleliste, se Innstillinger).
         let todo = store.todoList()

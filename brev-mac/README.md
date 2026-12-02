@@ -29,3 +29,14 @@ Kalender, gjøremål og vær kommer i neste steg.
 - **Adresseforslag** i Til og Kopi mens du skriver (kontakter, Google-kontakter og folk du har skrevet med). Retur velger det første.
 - **Skrivevinduet lukkes** når du sender, lagrer eller sletter (før sto et tomt vindu igjen).
 - **Vedlegg**: binders-knappen (⇧⌘A) eller dra filer inn i vinduet. Vedleggene vises over teksten og kan fjernes.
+- **Som på iPhone (feature complete, Tor 2.12.2026)**:
+  - Invitasjoner: kort med tid (alltid med år), sted, Ja/Kanskje/Nei som svarer arrangøren og legger møtet i kalenderen, og dagen fra dine egne kalendere («Står alt i kalenderen»).
+  - Kalenderforslag fra e-post: «Legg i kalender» legger det rett inn (hovedkalenderen til kontoen), med dagen fra kalenderen din.
+  - Vedlegg i e-posten: klikk for å åpne, høyreklikk → Lagre som …
+  - Avmelding i bakgrunnen: «Meld av» øverst, og avmeldingslenker i e-posten åpner ikke nettleseren.
+  - Gjøremål: knappen i verktøylinja lager et gjøremål i gjørelista fra e-posten.
+  - Klikk på avsendernavnet: se hvor navnet kommer fra og gi adressen ditt eget navn.
+  - Svaret ditt vises i samtalen med en gang.
+  - Skrivevinduet: Bcc, Send senere (klokke-menyen ved Send, også eget tidspunkt), varsel når du skriver «vedlagt» uten vedlegg.
+  - Utboks i sidemenyen når noe venter eller er planlagt (Send nå, Rediger, Slett).
+  - Standardsignaturene hentes som på iPhone.

@@ -19,14 +19,20 @@ struct MacComposeView: View {
     @ObservedObject private var directory = ContactDirectory.shared
     @State private var history: [(name: String, address: String)] = []
     @State private var velgerFiler = false
+    @State private var showBcc: Bool
+    @State private var velgTidspunkt = false
+    @State private var egetTidspunkt = SendLater.defaultCustom()
+    /// Sending som venter på svar om manglende vedlegg (nil = send nå)
+    @State private var mangler: (Bool, Date?)?
     @State private var slipperFil = false
 
-    private enum Field { case to, cc, subject, body }
+    private enum Field { case to, cc, bcc, subject, body }
 
     init(windowID: UUID, initial: ComposeContext) {
         self.windowID = windowID
         _context = State(initialValue: initial)
-        _showCc = State(initialValue: !initial.cc.isEmpty)
+        _showCc = State(initialValue: !initial.cc.isEmpty || !initial.bcc.isEmpty)
+        _showBcc = State(initialValue: !initial.bcc.isEmpty)
     }
 
     private var account: Account? {
@@ -53,12 +59,21 @@ struct MacComposeView: View {
                             context.to = ContactDirectory.complete(context.to, with: første)
                         }
                     }
-                if !showCc { Button("Kopi") { showCc = true }.buttonStyle(.link) }
+                if !showCc || !showBcc {
+                    Button(showCc ? "Bcc" : "Kopi/Bcc") {
+                        if showCc { showBcc = true; focus = .bcc } else { showCc = true; focus = .cc }
+                    }
+                    .buttonStyle(.link)
+                }
             }
             forslagsliste(for: .to, tekst: $context.to)
             if showCc {
                 field("Kopi:") { TextField("", text: $context.cc).focused($focus, equals: .cc) }
                 forslagsliste(for: .cc, tekst: $context.cc)
+            }
+            if showBcc {
+                field("Bcc:") { TextField("", text: $context.bcc).focused($focus, equals: .bcc) }
+                forslagsliste(for: .bcc, tekst: $context.bcc)
             }
             field("Emne:") { TextField("", text: $context.subject).focused($focus, equals: .subject) }
             if accounts.active.count > 1 {
@@ -116,6 +131,20 @@ struct MacComposeView: View {
                 .disabled(!canSend)
                 .help("Send (⇧⌘↩)")
             }
+            // Send senere: serveren sender til valgt tid, også når Macen er av (som på iPhone)
+            ToolbarItem(placement: .confirmationAction) {
+                Menu {
+                    ForEach(SendLater.choices(), id: \.date) { valg in
+                        Button { send(at: valg.date) } label: { Label(valg.title, systemImage: valg.icon) }
+                    }
+                    Divider()
+                    Button("Velg tidspunkt …") { velgTidspunkt = true }
+                } label: {
+                    Label("Send senere", systemImage: "clock")
+                }
+                .disabled(!canSend)
+                .help("Send senere")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { velgerFiler = true } label: { Label("Legg ved", systemImage: "paperclip") }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
@@ -126,6 +155,35 @@ struct MacComposeView: View {
                     .keyboardShortcut("w")
                     .help("Lukk (⌘W)")
             }
+        }
+        .sheet(isPresented: $velgTidspunkt) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Send senere").font(.headline)
+                DatePicker("Tidspunkt", selection: $egetTidspunkt, in: Date()...)
+                    .datePickerStyle(.graphical)
+                HStack {
+                    Spacer()
+                    Button("Avbryt", role: .cancel) { velgTidspunkt = false }.keyboardShortcut(.cancelAction)
+                    Button("Send da") {
+                        velgTidspunkt = false
+                        send(at: egetTidspunkt)
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(20)
+            .frame(width: 360)
+        }
+        .confirmationDialog("Du skriver om et vedlegg, men ingenting er lagt ved.",
+                            isPresented: Binding(get: { mangler != nil }, set: { if !$0 { mangler = nil } }),
+                            titleVisibility: .visible) {
+            Button("Legg ved fil …") { mangler = nil; velgerFiler = true }
+            Button("Send likevel") {
+                let tid = mangler?.1
+                mangler = nil
+                send(at: tid, sjekket: true)
+            }
+            Button("Avbryt", role: .cancel) { mangler = nil }
         }
         .confirmationDialog("Vil du lagre kladden?", isPresented: $confirmClose) {
             Button("Lagre kladd") {
@@ -195,7 +253,7 @@ struct MacComposeView: View {
     }
 
     private func forslag(for text: String) -> [ContactDirectory.Contact] {
-        let already = Set((context.to + "," + context.cc).split(whereSeparator: { ",; \n".contains($0) })
+        let already = Set((context.to + "," + context.cc + "," + context.bcc).split(whereSeparator: { ",; \n".contains($0) })
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")).lowercased() }
             .filter { $0.contains("@") })
         return directory.suggestions(for: text, history: history, exclude: already)
@@ -229,6 +287,7 @@ struct MacComposeView: View {
             sender: EmailAddress(name: account.displayName.isEmpty ? nil : account.displayName, address: account.email),
             recipients: ComposeView.addresses(context.to).map { EmailAddress(address: $0) },
             ccRecipients: ComposeView.addresses(context.cc).map { EmailAddress(address: $0) },
+            bccRecipients: ComposeView.addresses(context.bcc).map { EmailAddress(address: $0) },
             subject: context.subject,
             textBody: context.body,
             attachments: context.attachments.isEmpty ? nil : context.attachments
@@ -242,9 +301,15 @@ struct MacComposeView: View {
         return email
     }
 
-    private func send() {
+    private func send(at tid: Date? = nil, sjekket: Bool = false) {
         guard let account, let email = buildEmail(account) else { return }
-        mail.queueSend(email, from: account.id, context: context)
+        // Står det «vedlagt» uten vedlegg? Spør først (som på iPhone)
+        if !sjekket, context.attachments.isEmpty,
+           AttachmentHint.mentions(subject: context.subject, body: context.body, signature: context.insertedSignature) {
+            mangler = (true, tid)
+            return
+        }
+        mail.queueSend(email, from: account.id, context: context, at: tid)
         finish()
     }
 

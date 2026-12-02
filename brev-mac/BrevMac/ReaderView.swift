@@ -29,6 +29,8 @@ struct ReaderView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var message: Message?
     @State private var loadError: String?
+    @State private var lagerGjøremål = false
+    @EnvironmentObject var settings: SettingsStore
 
     /// Alle e-postene i samtalen denne e-posten hører til (bare denne hvis den står alene)
     private var samtale: [MailItem] {
@@ -80,6 +82,10 @@ struct ReaderView: View {
                     Label(item.isFlagged ? "Løsne" : "Fest", systemImage: item.isFlagged ? "pin.slash" : "pin")
                 }
                 .help(item.isFlagged ? "Løsne" : "Fest")
+                Button { lagerGjøremål = true } label: {
+                    Label("Gjøremål", systemImage: "checklist")
+                }
+                .help("Lag et gjøremål i gjørelista fra denne e-posten")
                 Menu {
                     if mail.snoozeDate(for: item) != nil {
                         Button("Avbryt utsettelse") { mail.unsnooze(item) }
@@ -97,6 +103,7 @@ struct ReaderView: View {
                 .help("Utsett")
             }
         }
+        .sheet(isPresented: $lagerGjøremål) { MacTaskSheet(item: item, message: message) }
         .task {
             do {
                 let loaded = try await mail.message(for: item)
@@ -117,7 +124,7 @@ struct ReaderView: View {
                 Avatar(name: item.senderName, key: item.senderAddress.isEmpty ? item.senderName : item.senderAddress, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Text(item.senderName).fontWeight(.semibold)
+                        MacSenderName(item: item)
                         Text(item.senderAddress).foregroundStyle(.secondary)
                     }
                     .textSelection(.enabled)
@@ -136,9 +143,23 @@ struct ReaderView: View {
                 }
             }
             // Resten av samtalen (lista viser den som én rad), nyeste først. Klikk for å lese.
-            if samtale.count > 1 {
+            let ider = Set(samtale.compactMap { $0.info.messageId?.description })
+            let utgående = mail.outgoing(inThreadWith: ider, except: ider)
+            if samtale.count > 1 || !utgående.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(samtale.count) e-poster i samtalen").font(.caption).foregroundStyle(.secondary)
+                    Text("\(samtale.count + utgående.count) e-poster i samtalen").font(.caption).foregroundStyle(.secondary)
+                    // Svaret ditt vises i samtalen med en gang, som i Spark (Tor 2.12.2026)
+                    ForEach(utgående) { e in
+                        HStack {
+                            Image(systemName: e.delivered == true ? "paperplane.fill" : "clock").foregroundStyle(Theme.accent)
+                            Text("Du").fontWeight(.semibold)
+                            Text(e.textBody.replacingOccurrences(of: "\n", with: " ")).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer()
+                            Text(e.delivered == true ? "Sendt" : (e.scheduled == true ? "Planlagt" : "Sendes …"))
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.callout)
+                    }
                     ForEach(samtale) { del in
                         Button {
                             state.selection = [del.id]
@@ -161,16 +182,15 @@ struct ReaderView: View {
                 .padding(10)
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
             }
-            if let suggestion = mail.suggestion(for: item.id) {
-                HStack {
-                    Image(systemName: "calendar.badge.plus").foregroundStyle(Theme.accent)
-                    Text("Forslag: \(suggestion.title) – \(suggestion.whenText)")
-                    Spacer()
-                    Button("Ignorer") { mail.dismissSuggestion(item.id) }
-                }
-                .font(.callout)
-                .padding(10)
-                .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            MacUnsubscribeRow(item: item)
+            if let invitation {
+                MacInvitationCard(item: item, invitation: invitation)
+            } else if let suggestion = mail.suggestion(for: item.id) {
+                MacSuggestionCard(item: item, suggestion: suggestion)
+            }
+            if let message {
+                let filer = vedlegg(message)
+                if !filer.isEmpty { MacAttachmentsRow(parts: filer) }
             }
         }
         .padding(20)
@@ -180,7 +200,12 @@ struct ReaderView: View {
     private var content: some View {
         if let message {
             if let html = message.htmlBody, !html.isEmpty {
-                MacHTMLView(html: html)
+                MacHTMLView(html: html) { url in
+                    // Avmeldingslenker håndteres i bakgrunnen, som på iPhone
+                    guard Unsubscriber.isUnsubscribe(url, info: item.info) else { return false }
+                    Task { await Unsubscriber.shared.unsubscribe(item, info: item.info, clicked: url) }
+                    return true
+                }
             } else {
                 ScrollView {
                     Text(message.textBody ?? "")
@@ -195,6 +220,22 @@ struct ReaderView: View {
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private var invitation: Invitation? {
+        guard let message else { return nil }
+        let part = message.attachments.first { Self.erKalender($0) }
+        guard let data = part?.decodedData(), let text = String(data: data, encoding: .utf8) else { return nil }
+        return Invitation.parse(text)
+    }
+
+    private static func erKalender(_ part: MessagePart) -> Bool {
+        part.contentType.lowercased().contains("calendar") || (part.filename ?? "").lowercased().hasSuffix(".ics")
+    }
+
+    /// Vedleggene, uten kalenderfilen (den vises som invitasjonskortet) og uten bilder inne i teksten
+    private func vedlegg(_ message: Message) -> [MessagePart] {
+        message.attachments.filter { !Self.erKalender($0) && ($0.filename != nil || $0.disposition?.lowercased() == "attachment") }
     }
 
     private func compose(_ make: @escaping (Message?) -> ComposeContext) {
@@ -213,6 +254,8 @@ struct ReaderView: View {
 /// HTML-e-post. Lenker åpnes i nettleseren, ikke i appen. Skript er slått av.
 struct MacHTMLView: NSViewRepresentable {
     let html: String
+    /// Klikk på lenke: true = håndtert her (f.eks. avmelding), false = åpnes i nettleseren
+    var onLink: (URL) -> Bool = { _ in false }
     @Environment(\.colorScheme) private var scheme
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -227,6 +270,7 @@ struct MacHTMLView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: WKWebView, context: Context) {
+        context.coordinator.onLink = onLink
         guard context.coordinator.loaded != html else { return }
         context.coordinator.loaded = html
         view.loadHTMLString(Self.wrap(html), baseURL: nil)
@@ -248,11 +292,12 @@ struct MacHTMLView: NSViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         var loaded: String?
+        var onLink: (URL) -> Bool = { _ in false }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let url = action.request.url {
-                NSWorkspace.shared.open(url)
+                if !onLink(url) { NSWorkspace.shared.open(url) }
                 decisionHandler(.cancel)
             } else {
                 decisionHandler(.allow)

@@ -18,7 +18,13 @@ struct MainView: View {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } content: {
-            MessageListView()
+            Group {
+                if state.sidebar == .outbox {
+                    MacOutboxView()
+                } else {
+                    MessageListView()
+                }
+            }
                 .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 560)
         } detail: {
             ReaderContainer()
@@ -111,6 +117,8 @@ struct MainView: View {
             await NotificationManager.shared.refreshStatus()
             // Reglene deles med iPhone via serveren (Tor 2.12.2026)
             Task { await RegelSynk.synk(settings) }
+            // Standardsignatur på kontoer som ikke har egen (som på iPhone)
+            Task { await accounts.fillDefaultSignatures() }
             await refreshLoop()
         }
     }
@@ -158,6 +166,10 @@ struct SidebarView: View {
                 row(.unread, "Ulest", "envelope.badge")
                 row(.pinned, "Festet", "pin")
                 row(.snoozed, "Utsatt", "clock")
+                if !mail.outbox.isEmpty {
+                    row(.outbox, "Utboks", "tray.and.arrow.up",
+                        count: mail.outbox.filter { $0.delivered != true }.count)
+                }
             }
             Section("Mapper") {
                 ForEach([SpecialFolder.drafts, .sent, .archive, .junk, .trash], id: \.self) { folder in

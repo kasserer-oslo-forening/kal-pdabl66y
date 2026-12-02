@@ -180,8 +180,28 @@ actor MailService {
 
     /// Henter hele e-posten. Bruker BODY.PEEK, så den blir ikke merket som lest av seg selv.
     func fetchMessage(_ item: MailItem) async throws -> Message {
-        try await inMailbox(item.folder) { server, _ in
-            try await server.fetchMessage(from: item.info)
+        do {
+            return try await inMailbox(item.folder) { server, _ in
+                try await server.fetchMessage(from: item.info)
+            }
+        } catch {
+            // «No body structure received»: e-posten har fått ny plass (flyttet, arkivert, eller UID-en i
+            // søkeindeksen er gammel). Finn den igjen på Message-ID i mappen, innboksen og arkivet (Tor 2.12.2026).
+            guard let mid = item.info.messageId?.description, !mid.isEmpty else { throw error }
+            var mapper = [item.folder, "INBOX"]
+            if let arkiv = try? await folderName(.archive) { mapper.append(arkiv) }
+            if let sendt = try? await folderName(.sent) { mapper.append(sendt) }
+            var prøvd = Set<String>()
+            for mappe in mapper where prøvd.insert(mappe).inserted {
+                let funnet: Message? = try? await inMailbox(mappe) { server, _ in
+                    let treff: UIDSet = try await server.search(criteria: [.header("Message-ID", mid)])
+                    guard let uid = treff.toArray().last,
+                          let info = try await server.fetchMessageInfosBulk(using: UIDSet(uid)).first else { return nil }
+                    return try await server.fetchMessage(from: info)
+                }
+                if let funnet { return funnet }
+            }
+            throw error
         }
     }
 

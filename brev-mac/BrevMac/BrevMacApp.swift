@@ -9,6 +9,8 @@ struct BrevMacApp: App {
     @StateObject private var settings: SettingsStore
     @StateObject private var mail: MailStore
     @StateObject private var state = MacState()
+    @StateObject private var calendar: CalendarStore
+    @StateObject private var tasks: TaskStore
 
     init() {
         Krasjrapport.start(app: "brev")
@@ -17,6 +19,8 @@ struct BrevMacApp: App {
         _accounts = StateObject(wrappedValue: store)
         _settings = StateObject(wrappedValue: prefs)
         _mail = StateObject(wrappedValue: MailStore(accounts: store, settings: prefs))
+        _calendar = StateObject(wrappedValue: CalendarStore(accounts: store, settings: prefs))
+        _tasks = StateObject(wrappedValue: TaskStore(settings: prefs))
         _ = NotificationManager.shared
     }
 
@@ -27,6 +31,8 @@ struct BrevMacApp: App {
                 .environmentObject(settings)
                 .environmentObject(mail)
                 .environmentObject(state)
+                .environmentObject(calendar)
+                .environmentObject(tasks)
                 .tint(Theme.accent)
                 .preferredColorScheme(colorScheme)
                 .frame(minWidth: 900, minHeight: 560)
@@ -97,6 +103,8 @@ final class MacState: ObservableObject {
 enum SidebarItem: Hashable {
     case inbox(UUID?)              // nil = alle innbokser
     case unread, pinned, snoozed
+    /// Utboks: det som venter på å bli sendt eller er planlagt (vises i stedet for lista)
+    case outbox
     case folder(SpecialFolder)     // alle kontoer
     case accountFolder(UUID, SpecialFolder)
 
@@ -106,6 +114,7 @@ enum SidebarItem: Hashable {
         case .unread: return .unread
         case .pinned: return .flagged
         case .snoozed: return .snoozed
+        case .outbox: return .all
         case .folder(let f), .accountFolder(_, let f): return .folder(f)
         }
     }

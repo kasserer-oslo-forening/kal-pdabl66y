@@ -42,13 +42,22 @@ enum Utklipp {
 
 /// Legger en person i Kontakter (iCloud), så den også finnes i andre apper
 enum Kontakter {
+    /// «Begrenset tilgang» finnes bare på iPhone
+    static func harTilgang(_ status: CNAuthorizationStatus) -> Bool {
+        #if os(iOS)
+        return status == .authorized || status == .limited
+        #else
+        return status == .authorized
+        #endif
+    }
+
     @discardableResult
     static func leggTil(navn: String, adresse: String) async -> Bool {
         let store = CNContactStore()
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .notDetermined {
             guard (try? await store.requestAccess(for: .contacts)) == true else { return false }
-        } else if status != .authorized && status != .limited {
+        } else if !harTilgang(status) {
             return false
         }
         return await Task.detached(priority: .userInitiated) {

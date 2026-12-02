@@ -17,7 +17,7 @@ final class ContactDirectory: ObservableObject {
     @Published private(set) var googleNeedsSignIn: [UUID] = []
     private var loadedAt: Date?
 
-    private static var fileURL: URL {
+    nonisolated private static var fileURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("brev-kontakter.json")
@@ -116,7 +116,7 @@ final class ContactDirectory: ObservableObject {
     struct Kjent: Codable, Sendable { var name: String; var address: String; var points: Int }
     private var lagreKjente: Task<Void, Never>?
 
-    private static var kjenteURL: URL {
+    nonisolated private static var kjenteURL: URL {
         fileURL.deletingLastPathComponent().appendingPathComponent("brev-kjente.json")
     }
 
@@ -174,7 +174,7 @@ final class ContactDirectory: ObservableObject {
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .notDetermined {
             guard (try? await store.requestAccess(for: .contacts)) == true else { return [] }
-        } else if status != .authorized && status != .limited {
+        } else if !Kontakter.harTilgang(status) {
             return []
         }
         return await Task.detached(priority: .utility) {

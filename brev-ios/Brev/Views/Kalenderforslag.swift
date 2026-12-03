@@ -179,7 +179,7 @@ struct CalendarSheet: View {
 
     var body: some View {
         NavigationStack {
-            CalendarMonthView(newEvent: $newEvent, valgtDag: $valgtDag, focus: focus, proposal: proposal)
+            CalendarMonthView(newEvent: $newEvent, focus: focus, proposal: proposal, valgtDag: $valgtDag)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {

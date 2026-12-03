@@ -368,3 +368,4 @@ Samme poeng og dagsmål («mer ut enn inn») som Gjøreliste. Databasen regner (
 - Nettsider fra e-post åpnes i Brev, så du kan f.eks. godkjenne en EHF-faktura i Fiken uten å forlate appen. iPhone: Apples Safari-ark (SFSafariViewController). Mac: eget vindu «Nettside» (WKWebView) med tilbake/frem, last inn på nytt, del og «Åpne i Safari»; nedlastinger går til Nedlastinger. Innloggingen huskes i Brev.
 - Av/på: Innstillinger → «Åpne lenker i Brev» (`Nettleser.nokkel`, standard på). mailto: og tel: går til systemet.
 - Mac: «Send til Fiken»-knappen på fakturaradene i lista, som på iPhone.
+- iOS 0.61 / Mac 0.25: står møtet alt i kalenderen, vises forslaget likevel – med «Står alt i kalenderen: «…»», uka og OK, men uten «Legg til» (før ble det skjult helt, og Tor lurte på hvorfor det ikke kom noe). Kalenderikonet på raden vises bare for møter som ikke står der. ScanCache versjon 4.

@@ -469,7 +469,7 @@ struct InboxView: View {
                    showAccount: showAccountDots,
                    showRecipient: showsRecipient,
                    snoozedUntil: mail.snoozeDate(for: item),
-                   hasSuggestion: mail.suggestion(for: item.id) != nil,
+                   hasSuggestion: mail.suggestion(for: item.id).map { $0.iKalenderen == nil } ?? false,
                    task: tasks.task(for: item),
                    ruleFailure: mail.ruleFailures[item.id],
                    fiken: fikenState(item),

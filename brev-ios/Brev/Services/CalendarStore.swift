@@ -92,10 +92,10 @@ final class CalendarStore: ObservableObject {
             .filter { $0.count >= 5 && !vanlige.contains($0) })
     }
 
-    /// Henter måneden forslaget gjelder, og sjekker
-    func finnes(_ s: EventSuggestion) async -> Bool {
+    /// Henter måneden forslaget gjelder, og gir tittelen på hendelsen hvis møtet alt står der
+    func finnes(_ s: EventSuggestion) async -> String? {
         await ensureLoaded(around: s.start)
-        return samme(som: s) != nil
+        return samme(som: s)?.title
     }
 
     func events(on day: Date) -> [CalEvent] {

@@ -7,7 +7,7 @@ import FoundationModels
 /// Bruker Apples innebygde språkmodell når den finnes, ellers vanlig datogjenkjenning.
 enum EventDetector {
     /// Sjekker om et forslag alt står i kalenderen (samme dag og omtrent samme tid, eller samme navn). Settes av appen.
-    @MainActor static var finnesIKalender: ((EventSuggestion) async -> Bool)?
+    @MainActor static var finnesIKalender: ((EventSuggestion) async -> String?)?
 
     static func detect(subject: String, body: String, sender: String, received: Date, vedlegg: String = "") async -> EventSuggestion? {
         // Med PDF-vedlegg: Claude leser vedleggene og sjekker kalenderen (Tor 3.12.2026). Ellers gratis på enheten.

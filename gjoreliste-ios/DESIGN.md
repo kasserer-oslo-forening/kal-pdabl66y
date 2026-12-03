@@ -47,3 +47,10 @@ Tor vil ha mer dopamin og teste hva som virker. Hver spillfunksjon er et eksperi
 - Bare tre nivåer: **Hevet** (↑), **Normal** og **Dempet** (↓). I oppgaven: to knapper, «↑ Hev» og «↓ Demp», ett trykk; trykk på den valgte igjen for normal. I raden: poengkapselen (fylt grønn når hevet), trykk for Hev/Demp. Langt trykk / høyreklikk: Hev og Demp. Mac: ⌥⌘↑ og ⌥⌘↓.
 - Lagres i `tasks.imp`: dempet 1, normal 3, hevet 5 (gir 10, 30 eller 50 poeng i scoren). Gamle 2 og 4 er gjort om til 1 og 5.
 - «Vis hvorfor»: hele teksten kan trykkes/klikkes, ikke bare pila.
+
+## Nettbrettmodus – bare nettsiden (Tor 3.12.2026)
+Tor bestilte en egen visning **bare for nettsiden** (`gjoreliste/`), til nettbrettet (Android, Chrome, liggende) som står foran ham. Unntak fra «nettside og app skal være like»: Tor ba uttrykkelig om at den bare skal finnes på nettsiden. Valgt: skisse **A «Kortvegg»** (design-canvas claude.ai/artifact/36JHLmM3uLqPQy4JtaxKMb).
+- Stor grønn knapp «Nettbrettmodus» til høyre i fanelinja (skjult under 700 px). Valget huskes i nettleseren (`localStorage gl-nb`). «Vanlig visning» går tilbake.
+- Venstre: poengtoppen (større tall, samme innhold), neste møte, de tre øverste husarbeidene som store knapper (trykk = gjort).
+- Høyre: «I dag» med «Ny oppgave» (og «Sorter nye» når runden er aktiv), seks store kort i rutenett (to kolonner under 1000 px): hvor (Ved PC-en / På telefonen / Hjemme / E-post / Melding), tittel i maks tre linjer, poengkapselen og en stor sirkel å huke av. «Vis 6 til».
+- Trykk på kortet åpner oppgaven i et ark over kortene (samme innhold som ellers). Ingen rødt.

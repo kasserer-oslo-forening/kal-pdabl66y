@@ -281,6 +281,49 @@ section .scroll{background:var(--surface);border:1px solid var(--line);border-ra
 .sync{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 .score details.why summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:6px 0}
 .acts.topacts{margin:0 0 10px}.acts.topacts .btn{flex:1;min-height:40px}
+/* Nettbrettmodus (Tor 3.12.2026, skisse A «Kortvegg»): bare nettsiden. Store kort, lite tekst, lesbart på avstand. */
+.tabs .nbknapp{margin-left:auto;font:700 .95rem var(--body);background:var(--accent);color:#fff;border:0;border-radius:999px;padding:8px 18px;min-height:44px;cursor:pointer}
+@media (max-width:699px){.tabs .nbknapp{display:none}}
+body.nb{padding:22px 24px}
+body.nb #app{max-width:none}
+body.nb #tabs,body.nb .sync{display:none}
+#view.nbgrid{display:grid!important;grid-template-columns:340px minmax(0,1fr);gap:26px;align-items:start;flex-direction:unset!important}
+.nbside{position:sticky;top:12px;display:flex;flex-direction:column;gap:18px}
+.nbside header.top{background:var(--surface);border-radius:24px;padding:20px 24px}
+body.nb .hi{font-size:1.2rem;font-weight:600}
+body.nb #ptsbig{font-size:7rem}
+body.nb .bigrow{flex-direction:column;align-items:flex-start;gap:6px}
+body.nb .bigrow .lab b{font-size:1.15rem}body.nb .bigrow .lab span{font-size:1.15rem;font-weight:600;color:var(--fg)}
+body.nb .goal{height:16px;border-radius:8px}
+body.nb .nbside .score{border:0;padding:0;margin:0}
+body.nb .chips span{font-size:1.05rem;padding:7px 14px;width:auto;flex:none;white-space:nowrap;color:var(--fg)}
+.nbboks{background:var(--surface);border-radius:24px;padding:18px 22px;display:flex;flex-direction:column;gap:4px}
+.nbetikett{font-size:.95rem;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.nbmt{font:700 1.45rem/1.2 var(--display)}
+.nbhus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.nbhus button{min-height:88px;border:0;border-radius:20px;background:var(--surface);color:var(--fg);font:600 1.05rem/1.2 var(--body);padding:10px;cursor:pointer;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;transition:opacity .3s}
+.nbhus button.leaving{opacity:.3}
+.nbmain{display:flex;flex-direction:column;gap:18px;min-width:0}
+.nbhode{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.nbhode h1{font-size:2.7rem;flex:1}
+.nbhode .btn{font-size:1.15rem;min-height:56px;padding:0 24px;border-radius:28px}
+.nbny{display:flex;gap:10px}.nbny input{flex:1;font:1.3rem var(--body);padding:14px 18px;border-radius:18px;border:2px solid var(--accent);background:var(--surface);color:var(--fg)}
+.nbny .btn{font-size:1.15rem;min-height:56px;padding:0 24px;border-radius:28px}
+.nbkort-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:1000px){.nbkort-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#view.nbgrid{grid-template-columns:300px minmax(0,1fr)}}
+.nbkort{background:var(--surface);border-radius:24px;padding:20px 20px 16px;min-height:230px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:opacity .3s,transform .3s}
+.nbkort.leaving{opacity:0;transform:scale(.96)}
+.nbkort .nbtekst{all:unset;cursor:pointer;flex:1;display:flex;flex-direction:column;gap:8px}
+.nbkort .nbtt{font:700 1.65rem/1.2 var(--display);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nbkort .nbbunn{display:flex;align-items:center;justify-content:space-between}
+.nbkort .impw{width:auto;height:48px;margin:0}
+.nbkort .impw .impn{height:38px;border-radius:19px;padding:0 16px;font-size:1.2rem}
+.chk.nbchk{width:68px;height:68px}
+.chk.nbchk::before{width:56px;height:56px;border:3px solid var(--accent)}
+.nbmer{align-self:center;font-size:1.15rem;min-height:52px;padding:0 28px;border-radius:26px;background:var(--accent-soft);color:var(--accent);border:0}
+.nbark{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:grid;place-items:center;padding:24px}
+.nbark>div{background:var(--bg);border-radius:24px;padding:18px;width:min(720px,100%);max-height:88vh;overflow:auto;font-size:1.1rem}
+.nbark .lukk{display:block;margin-left:auto;font-size:1.1rem;min-height:48px;padding:0 20px;border-radius:24px;margin-bottom:10px}
 </style>
 <script src="vendor/supabase-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"></script>
 </head><body>
@@ -307,6 +350,7 @@ section .scroll{background:var(--surface);border:1px solid var(--line);border-ra
     <button role="tab" data-v="notat">Notater</button>
     <button role="tab" data-v="gjort">Gjort</button>
     <button role="tab" data-v="bak">Bakgrunn</button>
+    <button type="button" class="nbknapp" id="nbknapp">Nettbrettmodus</button>
   </nav>
 
   <main id="view"></main>
@@ -1121,15 +1165,75 @@ function vGjort(root){
 
 /* Tegn på nytt når en oppgave med klokkeslett skal dukke opp. */
 let LATER_SIG="";setInterval(()=>{if(!DATA||!DATA.tasks)return;const sig=DATA.tasks.filter(notYet).map(t=>t.id).join();if(sig!==LATER_SIG){const first=LATER_SIG==="";LATER_SIG=sig;if(!first&&view==="naa"&&!document.activeElement.matches("input,textarea"))render()}},30000);
+/* ---------- nettbrettmodus (Tor 3.12.2026, skisse A «Kortvegg», bare nettsiden) ---------- */
+let NETTBRETT=(()=>{try{return localStorage.getItem("gl-nb")==="1"}catch(e){return false}})(), nbMer=0, NBADD=false;
+function settNettbrett(on){NETTBRETT=on;try{localStorage.setItem("gl-nb",on?"1":"0")}catch(e){}openId=null;nbMer=0;NBADD=false;view="naa";render();scrollTo(0,0)}
+const NBSTED={PC:"Ved PC-en",Telefon:"På telefonen",Hjemme:"Hjemme","E-post":"E-post",Melding:"Melding"};
+function nbNy(inp){const v=inp.value.trim();if(!v)return;const id="u"+Date.now().toString(36);
+  const row={id,t:v,p:"inn",i:1,m:0,needs_triage:true,origin:"web"};
+  addRow("tasks",Object.assign({created_at:new Date().toISOString(),done:false,dropped:false,log:[],docs:[],src:[]},row));
+  koLegg({op:"insert",table:"tasks",id,row});NBADD=false;render();toast("Lagt til.",()=>removeTask(id))}
+function vNettbrett(root){
+  root.className="nbgrid";
+  const side=document.createElement("aside");side.className="nbside";
+  const top=document.querySelector("header.top");if(top)side.appendChild(top);
+  // neste møte
+  const m=(DATA.meetings||[]).filter(x=>diff(x.d,TODAY)>=0&&!meetOver(x)).sort((a,b)=>(a.d+(a.time||""))<(b.d+(b.time||""))?-1:1)[0];
+  if(m)side.insertAdjacentHTML("beforeend",'<div class="nbboks"><div class="nbetikett">Neste møte · '+esc(m.d===TODAY?"i dag":fmt(m.d))+(m.time?" · "+esc(m.time):"")+'</div><div class="nbmt">'+esc(m.t)+'</div></div>');
+  // husarbeid: de tre øverste, trykk = gjort
+  const ch=ranked(openList().filter(isChore)).slice(0,3);
+  if(ch.length){side.insertAdjacentHTML("beforeend",'<div class="nbetikett" style="padding:0 6px">Husarbeid</div>');const g=document.createElement("div");g.className="nbhus";
+    ch.forEach(t=>{const b=document.createElement("button");b.textContent=t.t;b.setAttribute("aria-label",t.t+" – merk som gjort");
+      b.innerHTML+='<span class="chk" hidden></span>';b.onclick=()=>complete(t,b);g.appendChild(b)});side.appendChild(g)}
+  // hovedfeltet
+  const main=document.createElement("section");main.className="nbmain";
+  const hode=document.createElement("div");hode.className="nbhode";hode.innerHTML="<h1>I dag</h1>";
+  const vanlig=document.createElement("button");vanlig.className="btn";vanlig.textContent="Vanlig visning";vanlig.onclick=()=>settNettbrett(false);
+  hode.appendChild(vanlig);
+  const nSort=aktiv("sortering")?sorteringsListe().length:0;
+  if(nSort){const s=document.createElement("button");s.className="btn";s.innerHTML='Sorter nye <span class="n">'+Math.min(RUNDE,nSort)+'</span>';s.onclick=sorteringsRunde;hode.appendChild(s)}
+  const ny=document.createElement("button");ny.className="btn primary";ny.textContent="+ Ny oppgave";ny.onclick=()=>{NBADD=true;render();const i=document.getElementById("nbinp");if(i)i.focus()};
+  hode.appendChild(ny);main.appendChild(hode);
+  if(NBADD){const f=document.createElement("form");f.className="nbny";f.innerHTML='<input id="nbinp" placeholder="Noe du må huske?" aria-label="Ny oppgave" maxlength="200" enterkeyhint="done"><button class="btn primary">Legg til</button><button type="button" class="btn">Avbryt</button>';
+    const inp=f.querySelector("input");f.onsubmit=e=>{e.preventDefault();nbNy(inp)};f.querySelector('button[type="button"]').onclick=()=>{NBADD=false;render()};
+    inp.addEventListener("keydown",ev=>{if(ev.key==="Escape"){NBADD=false;render()}});main.appendChild(f)}
+  const list=todoList().filter(t=>!isChore(t)),N=6+nbMer;
+  if(!list.length)main.insertAdjacentHTML("beforeend",'<div class="nbboks"><div class="nbmt">Alt er gjort. Ta fri.</div></div>');
+  const grid=document.createElement("div");grid.className="nbkort-grid";
+  list.slice(0,N).forEach(t=>{
+    const k=document.createElement("div");k.className="nbkort";
+    const sted=NBSTED[t.c]||t.c||KORT[kilde(t)]||"";
+    const tx=document.createElement("button");tx.className="nbtekst";tx.setAttribute("aria-label",t.t+" – vis detaljer");
+    tx.innerHTML=(sted?'<span class="nbetikett">'+esc(sted)+'</span>':'')+'<span class="nbtt">'+esc(t.t)+'</span>';
+    tx.onclick=()=>{openId=t.id;render()};
+    const bunn=document.createElement("div");bunn.className="nbbunn";bunn.appendChild(impPicker(t));
+    const chk=document.createElement("button");chk.className="chk nbchk";chk.setAttribute("aria-label","Merk som gjort");chk.onclick=()=>complete(t,k);
+    bunn.appendChild(chk);k.append(tx,bunn);grid.appendChild(k)});
+  main.appendChild(grid);
+  const left=list.length-N;
+  if(left>0){const b=document.createElement("button");b.className="btn nbmer";b.textContent="Vis "+Math.min(6,left)+" til";b.onclick=()=>{nbMer+=6;render()};main.appendChild(b)}
+  else if(nbMer>0){const b=document.createElement("button");b.className="btn nbmer";b.textContent="Vis færre";b.onclick=()=>{nbMer=0;render();scrollTo(0,0)};main.appendChild(b)}
+  root.append(side,main);
+  // detaljer i et ark over kortene
+  const t=openId&&allTasks().find(x=>x.id===openId);
+  if(t){const ark=document.createElement("div");ark.className="nbark";ark.onclick=e=>{if(e.target===ark){openId=null;EDITID=null;render()}};
+    const inn=document.createElement("div");const l=document.createElement("button");l.className="btn lukk";l.textContent="Lukk";l.onclick=()=>{openId=null;EDITID=null;render()};
+    const u=document.createElement("ul");u.className="list";u.appendChild(card(t));inn.append(l,u);ark.appendChild(inn);root.appendChild(ark)}
+}
 function render(){
   {const app=document.getElementById("app"),top=document.querySelector("header.top"),tabs=document.getElementById("tabs");
    app.classList.toggle("bred",BRED());if(top&&top.parentNode!==app)app.insertBefore(top,tabs)}
+  document.body.classList.toggle("nb",NETTBRETT);
+  if(NETTBRETT)document.getElementById("app").classList.remove("bred");
   header();
-  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
+  document.querySelectorAll('#tabs button[role="tab"]').forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
   const root=document.getElementById("view");root.innerHTML="";root.className="";root.style.display="flex";root.style.flexDirection="column";root.style.gap="10px";
+  if(NETTBRETT){vNettbrett(root);return}
   ({notat:vNotat,naa:vNaa,proj:vProj,vent:vVent,dato:vDato,gjort:vGjort,bak:vBak})[view](root);
 }
-document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;openId=null;showMore=0;render();scrollTo(0,0)});
+document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="nbknapp"){settNettbrett(true);return}
+  if(!b.dataset.v)return;view=b.dataset.v;openId=null;showMore=0;render();scrollTo(0,0)});
 
 /* ---------- kopier-knapper i Bakgrunn ---------- */
 document.addEventListener("click",ev=>{const btn=ev.target.closest("button.copy");if(!btn)return;

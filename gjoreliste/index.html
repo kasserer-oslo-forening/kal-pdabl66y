@@ -321,9 +321,35 @@ body.nb .chips span{font-size:1.05rem;padding:7px 14px;width:auto;flex:none;whit
 .chk.nbchk{width:68px;height:68px}
 .chk.nbchk::before{width:56px;height:56px;border:3px solid var(--accent)}
 .nbmer{align-self:center;font-size:1.15rem;min-height:52px;padding:0 28px;border-radius:26px;background:var(--accent-soft);color:var(--accent);border:0}
-.nbark{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:grid;place-items:center;padding:24px}
-.nbark>div{background:var(--bg);border-radius:24px;padding:18px;width:min(720px,100%);max-height:88vh;overflow:auto;font-size:1.1rem}
-.nbark .lukk{display:block;margin-left:auto;font-size:1.1rem;min-height:48px;padding:0 20px;border-radius:24px;margin-bottom:10px}
+body.nb .toast{z-index:60}
+.nbark{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:grid;place-items:center;padding:24px}
+.nbark>div{background:var(--bg);color:var(--fg);border-radius:28px;padding:24px 30px 30px;width:min(900px,100%);max-height:90vh;overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.nbark .lukk{align-self:flex-end;font-size:1.15rem;min-height:52px;padding:0 24px;border-radius:26px;margin-bottom:-8px}
+.nbdt{font:700 2.1rem/1.15 var(--display);margin:0}
+.nbdw{font-size:1.3rem;line-height:1.45;margin:0;color:var(--fg)}
+.nbdk{font-size:1.05rem;color:var(--muted)}
+.nbdknapper{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px}
+.nbdknapper .btn,.nbark .forslag .btn,.nbflere{font-size:1.2rem;min-height:64px;border-radius:20px;padding:0 14px}
+.nbdknapper .btn.valgt{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.nbflere{align-self:flex-start;min-height:52px!important;background:transparent}
+.nbark .nbfull{font-size:1.1rem}.nbark .nbfull .btn{font-size:1rem;min-height:44px;padding:6px 14px}
+.nbtopp{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nbforslag{background:transparent;color:var(--accent);border:2px solid var(--accent);border-radius:999px;padding:4px 12px;font-size:.95rem;font-weight:700}
+/* forslag fra Claude (vanlig visning og nettbrett) */
+.forslag{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}
+.forslag .fh{font:600 .72rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.forslag .fk{border:2px solid var(--accent);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.forslag .fk.avvist,.forslag .fk.utfort,.forslag .fk.apnet{border-color:var(--line);opacity:.75}
+.forslag .ft{font-weight:700}
+.forslag .fw,.forslag .fs{color:var(--muted);font-size:.9rem}
+.forslag .fu{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.92rem}
+.forslag .acts{display:flex;gap:8px}.forslag .acts .btn{flex:1;min-height:44px;text-align:center;text-decoration:none;display:grid;place-items:center}
+.nbark .forslag .fh{font-size:.95rem}
+.nbark .forslag .fk{border-radius:20px;padding:18px 20px;gap:10px}
+.nbark .forslag .ft{font-size:1.45rem}
+.nbark .forslag .fw,.nbark .forslag .fs{font-size:1.1rem}
+.nbark .forslag .fu{font-size:1.15rem;padding:14px 16px}
+.nbark .forslag a{font-size:1.1rem}
 </style>
 <script src="vendor/supabase-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"></script>
 </head><body>
@@ -827,6 +853,7 @@ function card(t,lead,opt){
       const m=document.createElement("button");m.className="btn";m.textContent="I morgen";m.onclick=e=>{e.stopPropagation();const to=add(TODAY,1);const p=put(t.id,{snooze:to});openId=null;render();toast("Utsatt til "+fmt(to)+".",()=>restore(t.id,p))};
       top.append(g,m);more.appendChild(top);
     }
+    {const fb=forslagBox(t);if(fb)more.appendChild(fb)}
     more.appendChild(scoreBox(t));
     {const wb=weekBox(t);if(wb)more.appendChild(wb)}
     {const sb=srcBox(t);if(sb)more.appendChild(sb)}
@@ -1165,7 +1192,57 @@ function vGjort(root){
 
 /* Tegn på nytt når en oppgave med klokkeslett skal dukke opp. */
 let LATER_SIG="";setInterval(()=>{if(!DATA||!DATA.tasks)return;const sig=DATA.tasks.filter(notYet).map(t=>t.id).join();if(sig!==LATER_SIG){const first=LATER_SIG==="";LATER_SIG=sig;if(!first&&view==="naa"&&!document.activeElement.matches("input,textarea"))render()}},30000);
+/* ---------- Claudes forslag (prøveprosjekt fra 3.12.2026) ----------
+   tasks.forslag = liste med {id,type:dokument|epost|oppgave|annet,tittel,hvorfor,utkast,til,emne,lenke,status,notat}.
+   Tor godkjenner eller avviser. E-post sender Tor selv (Åpne som e-post); dokument og annet gjør Claude i neste kjøring. */
+const forslagAv=t=>((ROWS.tasks[t.id]||{}).forslag||[]).filter(f=>f&&f.tittel);
+const nyeForslag=t=>forslagAv(t).filter(f=>f.status==="ny");
+function settForslag(t,fid,status){const r=ROWS.tasks[t.id];if(!r)return;const prev=r.forslag||[];
+  const L=prev.map(f=>f.id===fid?Object.assign({},f,{status,svar_at:new Date().toISOString()}):f);
+  const lagre=v=>{r.forslag=v;koLegg({op:"update",table:"tasks",id:t.id,row:{forslag:v,updated_at:new Date().toISOString()}});render()};
+  lagre(L);toast(status==="avvist"?"Forslaget er avvist.":status==="apnet"?"Åpnet som e-post. Send den selv når du er fornøyd.":"Godkjent. Claude gjør det i neste kjøring.",()=>lagre(prev))}
+function forslagBox(t){const L=forslagAv(t);if(!L.length)return null;
+  const box=document.createElement("div");box.className="forslag";box.onclick=e=>e.stopPropagation();
+  box.insertAdjacentHTML("beforeend",'<div class="fh">Forslag fra Claude</div>');
+  L.forEach(f=>{const d=document.createElement("div");d.className="fk "+(f.status||"ny");
+    let h='<div class="ft">'+esc(f.tittel)+'</div>'+(f.hvorfor?'<div class="fw">'+esc(f.hvorfor)+'</div>':'');
+    if(f.type==="epost"&&f.til)h+='<div class="fw">Til '+esc(f.til)+(f.emne?' · «'+esc(f.emne)+'»':'')+'</div>';
+    if(f.utkast&&f.status!=="avvist")h+='<div class="fu">'+esc(f.utkast)+'</div>';
+    if(f.lenke)h+='<a href="'+esc(f.lenke)+'" target="_blank" rel="noopener">Åpne dokumentet</a>';
+    const st={godkjent:"Godkjent – Claude gjør det i neste kjøring.",apnet:"Åpnet som e-post.",utfort:"Gjort"+(f.notat?": "+f.notat:"."),feilet:"Fikk det ikke til"+(f.notat?": "+f.notat:"."),avvist:"Avvist."}[f.status];
+    if(st)h+='<div class="fs">'+esc(st)+'</div>';
+    d.innerHTML=h;
+    if(!f.status||f.status==="ny"){const a=document.createElement("div");a.className="acts";
+      const ja=document.createElement(f.type==="epost"?"a":"button");ja.className="btn primary";
+      if(f.type==="epost"){ja.textContent="Åpne som e-post";ja.href="mailto:"+encodeURIComponent(f.til||"")+"?subject="+encodeURIComponent(f.emne||"")+"&body="+encodeURIComponent(f.utkast||"");ja.onclick=()=>setTimeout(()=>settForslag(t,f.id,"apnet"),300)}
+      else{ja.textContent="Godkjenn";ja.onclick=()=>settForslag(t,f.id,"godkjent")}
+      const nei=document.createElement("button");nei.className="btn";nei.textContent="Avvis";nei.onclick=()=>settForslag(t,f.id,"avvist");
+      a.append(ja,nei);d.appendChild(a)}
+    box.appendChild(d)});
+  return box}
+function nbDetalj(t){
+  const ark=document.createElement("div");ark.className="nbark";ark.setAttribute("role","dialog");ark.setAttribute("aria-label",t.t);
+  const lukk=()=>{openId=null;EDITID=null;NBFLERE=false;render()};
+  ark.onclick=e=>{if(e.target===ark)lukk()};
+  const inn=document.createElement("div");
+  const l=document.createElement("button");l.className="btn lukk";l.textContent="Lukk";l.onclick=lukk;inn.appendChild(l);
+  const sted=NBSTED[t.c]||t.c||KORT[kilde(t)]||"";
+  inn.insertAdjacentHTML("beforeend",(sted?'<div class="nbetikett">'+esc(sted)+'</div>':'')+'<h2 class="nbdt">'+esc(t.t)+'</h2>'+(t.w?'<p class="nbdw">'+esc(t.w)+'</p>':''));
+  const L=t.src||[];if(L.length){const s=L[0];inn.insertAdjacentHTML("beforeend",'<div class="nbdk">'+esc([s.k,s.who,s.at].filter(Boolean).join(" · "))+(s.url?' · <a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.t||"Åpne")+'</a>':'')+'</div>')}
+  const a=document.createElement("div");a.className="nbdknapper";
+  const K=(txt,cls,fn)=>{const b=document.createElement("button");b.className="btn "+cls;b.textContent=txt;b.onclick=fn;a.appendChild(b)};
+  K("Gjort","primary",()=>{openId=null;complete(t)});
+  K("I morgen","",()=>{const to=add(TODAY,1);const p=put(t.id,{snooze:to});openId=null;render();toast("Utsatt til "+fmt(to)+".",()=>restore(t.id,p))});
+  K("Stryk","",()=>{openId=null;stryk(t)});
+  K(prio(impOf(t))==="hevet"?"↑ Hevet":"↑ Hev",prio(impOf(t))==="hevet"?"valgt":"",()=>hev(t));
+  K(prio(impOf(t))==="dempet"?"↓ Dempet":"↓ Demp",prio(impOf(t))==="dempet"?"valgt":"",()=>demp(t));
+  inn.appendChild(a);
+  const fb=forslagBox(t);if(fb)inn.appendChild(fb);
+  const fl=document.createElement("button");fl.className="btn nbflere";fl.textContent=NBFLERE?"Færre valg":"Flere valg";fl.onclick=()=>{NBFLERE=!NBFLERE;render()};inn.appendChild(fl);
+  if(NBFLERE){const u=document.createElement("ul");u.className="list nbfull";u.appendChild(card(t));inn.appendChild(u)}
+  ark.appendChild(inn);return ark}
 /* ---------- nettbrettmodus (Tor 3.12.2026, skisse A «Kortvegg», bare nettsiden) ---------- */
+let NBFLERE=false,NBRULL=0;
 let NETTBRETT=(()=>{try{return localStorage.getItem("gl-nb")==="1"}catch(e){return false}})(), nbMer=0, NBADD=false;
 function settNettbrett(on){NETTBRETT=on;try{localStorage.setItem("gl-nb",on?"1":"0")}catch(e){}openId=null;nbMer=0;NBADD=false;view="naa";render();scrollTo(0,0)}
 const NBSTED={PC:"Ved PC-en",Telefon:"På telefonen",Hjemme:"Hjemme","E-post":"E-post",Melding:"Melding"};
@@ -1204,7 +1281,8 @@ function vNettbrett(root){
     const k=document.createElement("div");k.className="nbkort";
     const sted=NBSTED[t.c]||t.c||KORT[kilde(t)]||"";
     const tx=document.createElement("button");tx.className="nbtekst";tx.setAttribute("aria-label",t.t+" – vis detaljer");
-    tx.innerHTML=(sted?'<span class="nbetikett">'+esc(sted)+'</span>':'')+'<span class="nbtt">'+esc(t.t)+'</span>';
+    const nf=nyeForslag(t).length;
+    tx.innerHTML='<span class="nbtopp">'+(sted?'<span class="nbetikett">'+esc(sted)+'</span>':'<span></span>')+(nf?'<span class="nbforslag">'+(nf===1?'Forslag':nf+' forslag')+'</span>':'')+'</span><span class="nbtt">'+esc(t.t)+'</span>';
     tx.onclick=()=>{openId=t.id;render()};
     const bunn=document.createElement("div");bunn.className="nbbunn";bunn.appendChild(impPicker(t));
     const chk=document.createElement("button");chk.className="chk nbchk";chk.setAttribute("aria-label","Merk som gjort");chk.onclick=()=>complete(t,k);
@@ -1214,15 +1292,14 @@ function vNettbrett(root){
   if(left>0){const b=document.createElement("button");b.className="btn nbmer";b.textContent="Vis "+Math.min(6,left)+" til";b.onclick=()=>{nbMer+=6;render()};main.appendChild(b)}
   else if(nbMer>0){const b=document.createElement("button");b.className="btn nbmer";b.textContent="Vis færre";b.onclick=()=>{nbMer=0;render();scrollTo(0,0)};main.appendChild(b)}
   root.append(side,main);
-  // detaljer i et ark over kortene
+  // detaljer i et ark over kortene, i nettbrettstil
   const t=openId&&allTasks().find(x=>x.id===openId);
-  if(t){const ark=document.createElement("div");ark.className="nbark";ark.onclick=e=>{if(e.target===ark){openId=null;EDITID=null;render()}};
-    const inn=document.createElement("div");const l=document.createElement("button");l.className="btn lukk";l.textContent="Lukk";l.onclick=()=>{openId=null;EDITID=null;render()};
-    const u=document.createElement("ul");u.className="list";u.appendChild(card(t));inn.append(l,u);ark.appendChild(inn);root.appendChild(ark)}
+  if(t){const ark=nbDetalj(t);document.body.appendChild(ark);ark.firstChild.scrollTop=NBRULL}
 }
 function render(){
   {const app=document.getElementById("app"),top=document.querySelector("header.top"),tabs=document.getElementById("tabs");
    app.classList.toggle("bred",BRED());if(top&&top.parentNode!==app)app.insertBefore(top,tabs)}
+  {const g=document.querySelector("body>.nbark>div");NBRULL=g?g.scrollTop:0;document.querySelectorAll("body>.nbark").forEach(x=>x.remove())}
   document.body.classList.toggle("nb",NETTBRETT);
   if(NETTBRETT)document.getElementById("app").classList.remove("bred");
   header();

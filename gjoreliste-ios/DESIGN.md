@@ -54,3 +54,8 @@ Tor bestilte en egen visning **bare for nettsiden** (`gjoreliste/`), til nettbre
 - Venstre: poengtoppen (større tall, samme innhold), neste møte, de tre øverste husarbeidene som store knapper (trykk = gjort).
 - Høyre: «I dag» med «Ny oppgave» (og «Sorter nye» når runden er aktiv), seks store kort i rutenett (to kolonner under 1000 px): hvor (Ved PC-en / På telefonen / Hjemme / E-post / Melding), tittel i maks tre linjer, poengkapselen og en stor sirkel å huke av. «Vis 6 til».
 - Trykk på kortet åpner oppgaven i et ark over kortene (samme innhold som ellers). Ingen rødt.
+
+## Forslag fra Claude – prøveprosjekt (Tor 3.12.2026)
+Kolonnen `tasks.forslag` (liste) holder Claudes forslag til neste steg i en oppgave: legge en sak inn i et dokument, et e-postutkast, osv. Vises som «Forslag fra Claude» i oppgaven (grønn ramme, utkastet i en boks) med **Godkjenn/Avvis**. E-postforslag har **«Åpne som e-post»** (mailto) – Tor sender selv; Claude sender aldri. Godkjente dokumentforslag gjør Claude i neste kjøring (`config instruks-forslag`). Nettbrettkortene har merket «Forslag».
+**Mangler i iPhone- og Mac-appen** (bevisst, prøveprosjekt på nettsiden først). Virker det, skal det inn der også.
+Nettbrettmodus: oppgaven åpnes i et stort ark i nettbrettstil (stor tittel og tekst, store knapper Gjort / I morgen / Stryk / Hev / Demp, forslagene, «Flere valg» viser resten).

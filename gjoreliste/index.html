@@ -574,7 +574,7 @@ function header(){
   }else{
     el.innerHTML='<div class="hi">'+greeting()+'</div><div class="bigrow">'+big+'<div class="lab"><b>poeng i dag</b><span>'+esc(ms.tekst)+'</span></div></div>'+
       '<div class="goal" aria-hidden="true"><i style="width:'+f*100+'%"></i></div>'+
-      '<div class="chips">'+(st>0?'<span title="'+st+' dager på rad">🔥 '+st+' d</span>':'')+'<span>✅ '+ds.n+' gjort</span>'+(best>0?'<span title="Ukas beste">🏆 '+best+'</span>':'')+(aktiv("ajour")?'<span title="Når du er ajour med alt, ut fra de siste sju dagene">🎯 '+esc(ajourTekst())+'</span>':'')+'</div>';
+      '<div class="chips">'+(st>0?'<span title="'+st+' dager på rad">🔥 '+st+' d</span>':'')+'<span>✅ '+ds.n+' gjort</span>'+(best>0?'<span title="Ukas beste">🏆 '+best+'</span>':'')+(aktiv("ajour")?'<span title="Ajour med alt hvis du når dagsmålet hver dag">🎯 '+esc(ajourTekst())+'</span>':'')+'</div>';
   }
   showPts(ds.p);
   if(LASTNADD===false&&ms.nadd&&Date.now()-LASTACT<5000&&ms.mal!==GOAL){setTimeout(()=>{confetti();setTimeout(confetti,350)},500)}
@@ -608,7 +608,7 @@ let SPILL=[];
 const START_SPILL="2026-12-03", EGNE=["ios","web","mac","paaminnelser","kjede"], RUNDE=20;
 const EKS=[
   ["dagsmal","Dagsmål: mer ut enn inn","↘︎","Dagsmålet er det som kom inn i dag pluss 5 fra bunken (8–20 oppgaver). Gjort og strøket teller likt. Av: 100 poeng som før.",false],
-  ["ajour","Ajour-dato","🎯","Viser datoen du er ajour med alt, ut fra de siste sju dagene.",false],
+  ["ajour","Ajour-dato","🎯","Datoen du er ajour med alt hvis du når dagsmålet hver dag (eller tidligere, hvis du allerede går fortere). Hver oppgave du gjør eller stryker flytter den nærmere.",false],
   ["gull","Gull ×3","✨","Av og til (ca. hver åttende) gir en oppgave tredobbelt poeng.",true],
   ["kombo","Kombo","⚡","Tre eller flere oppgaver med under 10 minutter mellom gir bonus: +5, +10, +15, +20.",true],
   ["sortering","Sorteringsrunde","🗂","Nye oppgaver fra Claude sorteres som kort: behold, i morgen eller stryk. 20 om gangen.",false]];
@@ -617,7 +617,7 @@ function modus(k){return (SET().spill||{})[k]||"auto"}
 function aktiv(k,dag){const m=modus(k);if(m==="av")return false;if(m==="pa")return true;if(!eksOf(k)[4])return true;
   const x=(dag||TODAY)+"-"+k;let h=5381n;for(let i=0;i<x.length;i++)h=(h*33n+BigInt(x.charCodeAt(i)))&0xFFFFFFFFFFFFFFFFn;return h%10n<7n}
 const lokalDag=s=>s?iso(new Date(s)):null;
-function innPaDag(d){return allTasks().filter(t=>!isChore(t)&&lokalDag(t.at)===d).length}
+function innPaDag(d){return allTasks().filter(t=>!isChore(t)&&(ROWS.tasks[t.id]||{}).origin!=="oppdelt"&&lokalDag(t.at)===d).length}
 const bareBonus=id=>/^(spill-|brev-arkiv-|brev-tom-)/.test(id);
 function lukket(d){let n=0;allTasks().forEach(t=>{if(isChore(t))return;const s=st(t.id),log=s.log||[];n+=log.filter(x=>x===d).length;if((s.done||s.drop)&&lokalDag(s.doneAt)===d&&!log.includes(d))n++});
   Object.entries(WINS).forEach(([id,w])=>{if(w.d===d&&id.startsWith("brev-svar-"))n++});return n}
@@ -626,8 +626,9 @@ function malStatus(){if(aktiv("dagsmal")){const l=lukket(TODAY),m=dagsmal();retu
   const p=dayStats(TODAY).p;return{verdi:p,mal:GOAL,tekst:(GOAL-p)+" til dagsmålet",nadd:p>=GOAL}}
 function apneGjoremal(){return allTasks().filter(t=>{if(isChore(t)||t.hist||t.e)return false;const s=st(t.id);return !s.done&&!s.drop}).length}
 function ajourDato(){let inn=0,ut=0;for(let i=0;i<7;i++){const d=add(TODAY,-i);inn+=innPaDag(d);ut+=lukket(d)}
-  const netto=(ut-inn)/7,a=apneGjoremal();if(a===0)return TODAY;if(netto<=0.2)return null;return add(TODAY,Math.ceil(a/netto))}
-function ajourTekst(){if(apneGjoremal()===0)return "Ajour!";const d=ajourDato();if(!d)return "Ajour: ta flere";const x=parse(d);return "Ajour "+x.getDate()+". "+["jan","feb","mar","apr","mai","jun","jul","aug","sep","okt","nov","des"][x.getMonth()]}
+  /* Ajour hvis du når dagsmålet hver dag (5 flere ut enn inn), eller tidligere hvis du går fortere (Tor 3.12.2026) */
+  const netto=Math.max(5,(ut-inn)/7),a=apneGjoremal();if(a===0)return TODAY;return add(TODAY,Math.ceil(a/netto))}
+function ajourTekst(){if(apneGjoremal()===0)return "Ajour!";const d=ajourDato();if(!d)return "Ajour!";const x=parse(d);return "Ajour "+x.getDate()+". "+["jan","feb","mar","apr","mai","jun","jul","aug","sep","okt","nov","des"][x.getMonth()]}
 let lukketTider=[];
 function spillVedLukk(t,gjort){
   const na=Date.now();lukketTider=lukketTider.filter(x=>na-x<3600e3).concat(na);

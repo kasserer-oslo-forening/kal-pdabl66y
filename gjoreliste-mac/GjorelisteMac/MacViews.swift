@@ -522,7 +522,7 @@ struct MacHero: View {
             if streak > 0 { chip("flame.fill", .orange, "\(streak) d").help("\(streak) dager på rad") }
             chip("checkmark.circle.fill", accent, "\(st.n) gjort")
             if best > 0 { chip("trophy.fill", .yellow, "\(best)").help("Ukas beste") }
-            if store.aktiv(.ajour) { chip("target", .teal, store.ajourTekst()).help("Når du er ajour med alt, ut fra de siste sju dagene") }
+            if store.aktiv(.ajour) { chip("target", .teal, store.ajourTekst()).help("Ajour med alt hvis du når dagsmålet hver dag") }
         }
     }
 

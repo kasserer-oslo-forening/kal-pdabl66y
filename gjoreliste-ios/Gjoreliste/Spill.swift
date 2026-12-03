@@ -35,7 +35,7 @@ enum Eksperiment: String, CaseIterable, Identifiable {
     var forklaring: String {
         switch self {
         case .dagsmal: return "Dagsmålet er det som kom inn i dag pluss 5 fra bunken (8–20 oppgaver). Gjort og strøket teller likt. Av: 100 poeng som før."
-        case .ajour: return "Viser datoen du er ajour med alt, ut fra de siste sju dagene."
+        case .ajour: return "Datoen du er ajour med alt hvis du når dagsmålet hver dag (eller tidligere, hvis du allerede går fortere). Hver oppgave du gjør eller stryker flytter den nærmere."
         case .gull: return "Av og til (ca. hver åttende) gir en oppgave tredobbelt poeng."
         case .kombo: return "Tre eller flere oppgaver med under 10 minutter mellom gir bonus: +5, +10, +15, +20."
         case .sortering: return "Nye oppgaver fra Claude sorteres som kort: behold, i morgen eller stryk. 20 om gangen."
@@ -106,7 +106,8 @@ extension Store {
         if let d = ISO8601DateFormatter.flex(iso) { return Day.iso(d) }
         return String(iso.prefix(10))
     }
-    func innPaDag(_ dag: String) -> Int { tasks.filter { !isChore($0) && lokalDag($0.created_at) == dag }.count }
+    /// Nye gjøremål en dag. Biter av en oppgave som er delt opp (origin «oppdelt») er ikke nye.
+    func innPaDag(_ dag: String) -> Int { tasks.filter { !isChore($0) && $0.origin != "oppdelt" && lokalDag($0.created_at) == dag }.count }
     /// Gjøremål gjort eller strøket en dag (husarbeid er holdt utenfor, som i tilfanget).
     func lukket(on dag: String) -> Int {
         var n = 0
@@ -138,15 +139,16 @@ extension Store {
         let dager = (0..<7).map { Day.add(today, -$0) }
         let inn = dager.reduce(0) { $0 + innPaDag($1) }
         let ut = dager.reduce(0) { $0 + lukket(on: $1) }
-        let netto = Double(ut - inn) / 7
+        // Datoen du er ajour hvis du når dagsmålet hver dag (5 flere ut enn inn), eller tidligere
+        // hvis du allerede går fortere. Aldri «ta flere» – alltid en dato som rykker nærmere for hver oppgave (Tor 3.12.2026).
+        let netto = max(5, Double(ut - inn) / 7)
         let apne = apneGjoremal
         if apne == 0 { return today }
-        guard netto > 0.2 else { return nil }
         return Day.add(today, Int((Double(apne) / netto).rounded(.up)))
     }
     func ajourTekst() -> String {
         if apneGjoremal == 0 { return "Ajour!" }
-        guard let d = ajourDato() else { return "Ajour: ta flere" }
+        guard let d = ajourDato() else { return "Ajour!" }
         let dt = Day.parse(d)
         let c = Calendar.current
         let mnd = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"][c.component(.month, from: dt) - 1]

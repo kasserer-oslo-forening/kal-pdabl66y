@@ -17,6 +17,10 @@ struct Hovedvisning: View {
             Tab("Søk", systemImage: "magnifyingglass", value: "sok", role: .search) { SokView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        #if os(macOS)
+        // Bytt mellom møtedesignene (Tor 3.12.2026)
+        .tabViewSidebarBottomBar { DesignVelger() }
+        #endif
         .overlay(alignment: .bottom) { AngreBoble() }
         .onReceive(NotificationCenter.default.publisher(for: .visFane)) { n in
             if let f = n.object as? String { fane = f }

@@ -167,3 +167,7 @@ Nyeste øverst.
 | 3.12.2026 | Brev | Mac 0.23: arkivering/sletting med tastatur og meny får en kort utgangsanimasjon (grønn/rød rad med ikon, innholdet glir ut) før raden krymper bort. | `git revert` på commiten |
 | 3.12.2026 | Gjøreliste (iPhone, Mac, nettside) | Spill og eksperimenter: dagsmål «mer ut enn inn» (teksten under poengtallet og stripa), ajour-brikke, gull ×3 og kombo i angre-boblen, sorteringsrunde (ny knapp i søylen/verktøylinja), spørsmålsboble med 👍/👎, eksperimentene i Innstillinger. | Sett eksperimentene til Av i Innstillinger, eller gå tilbake til commiten før «Gjøreliste 1.4» |
 | 3.12.2026 | Brev | iOS 0.59 / Mac 0.24: poeng fra Gjøreliste i Brev – «+N» på e-post med gjøremål, poeng i angre-boblen, poengene under tittelen (iPhone) og poengkort nederst i sidemenyen (Mac), «Tom innboks!» i den tomme lista. | `git revert` på commiten |
+
+## 2026-12-03 – Møter Mac 0.4.0: tre nye møtedesign å prøve (Tor)
+- Menyknappen «Design» nederst i sidemenyen bytter mellom Klassisk liste, A · Tidslinje, B · Kalenderdag og C · Nå-fokus (`MoteDesign.swift`, lagres i `mote.design`). Skissene: lerretet «Møter – nytt design» (claude.ai/artifact/3gTaTn7EHVroq4xttWwAvM).
+- Bryter bevisst med noen regler (Tor sa ja 3.12.2026 for å prøve dem): egne kortflater, organisasjonsfarger, store saksnummer og titler (skaleres med Dynamic Type), stor rød opptaksknapp. Klassisk er uendret. Når Tor har valgt, bygges valget på iPhone og i artefakten, og reglene oppdateres.

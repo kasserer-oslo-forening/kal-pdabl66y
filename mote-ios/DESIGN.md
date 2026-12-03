@@ -60,3 +60,4 @@ Når møtet har et program med klokkeslett, står det over sakslista som egne se
 
 - **Tidsplan i sakslista (Tor 3.12.2026):** Ikke to lister. Tidene fra programmet flettes inn i sakslista, én seksjon per dag (Dag 1 · onsdag 2. desember · start 09:00), med pauser/måltider som grå rader og «Nå»-merke på det som pågår.
 - **Utsatte saker (Tor 3.12.2026):** Saken finnes i begge møtene. «Sakens gang» står rett under «Kort fortalt», dokumentene fra de andre møtene under sakens egne dokumenter, gruppert per møte.
+- **Prøveordning på Mac (Tor 3.12.2026):** Tre nye møtedesign (A Tidslinje, B Kalenderdag, C Nå-fokus) ved siden av den klassiske lista, valgt i sidemenyen. De bryter med kort-/fargereglene etter avtale med Tor. Ikke bygg dem på iPhone eller i artefakten før Tor har valgt.

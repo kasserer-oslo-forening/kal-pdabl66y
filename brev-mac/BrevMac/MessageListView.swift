@@ -267,7 +267,6 @@ struct MessageListView: View {
 
     // MARK: Handlinger
 
-    @ViewBuilder
     /// Apples egne sveip-handlinger (samme som Mail på Mac). Med «Gjør handlingen med en gang»
     /// vises bare den første handlingen, og den utføres idet du slipper (Tor 3.12.2026).
     private func sveip(_ item: MailItem) -> MacSveip<some View> {
@@ -326,6 +325,7 @@ struct MessageListView: View {
         }
     }
 
+    @ViewBuilder
     private func swipeButton(_ action: SwipeAction, _ item: MailItem) -> some View {
         switch action {
         case .none:

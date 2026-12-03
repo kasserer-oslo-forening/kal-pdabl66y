@@ -149,6 +149,14 @@ final class Store {
         lagre()
     }
 
+    /// Alle møtene saken har vært eller skal være oppe i, eldst først (tom når saken bare er i ett møte)
+    func sakensGang(_ sakId: String) async -> [Gangsteg] {
+        let body = try? JSONSerialization.data(withJSONObject: ["p_sak": sakId])
+        guard let g: [Gangsteg] = try? decode(try await api.rest("POST", "rpc/mote_sakens_gang", body: body)), g.count > 1 else { return [] }
+        for steg in g where saker[steg.mote_id] == nil { await hentMote(steg.mote_id) }
+        return g
+    }
+
     func mote(_ id: String) -> Mote? { moter.first { $0.id == id } }
     func sak(_ id: String) -> Sak? { saker.values.lazy.flatMap { $0 }.first { $0.id == id } }
 

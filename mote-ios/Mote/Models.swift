@@ -224,13 +224,30 @@ struct Sak: Codable, Identifiable, Hashable {
     var mitt_standpunkt: String?
     var mine_notater: String
     var lest: Bool
+    /// Saken i et tidligere møte som denne fortsetter (utsatt eller sendt videre)
+    var fra_sak: String?
 
-    static let kolonner = "id,mote_id,nr,rekkefolge,tittel,type,tekst_md,forslag,sammendrag,vedtak,utfall,status,endringer,mitt_standpunkt,mine_notater,lest"
+    static let kolonner = "id,mote_id,nr,rekkefolge,tittel,type,tekst_md,forslag,sammendrag,vedtak,utfall,status,endringer,mitt_standpunkt,mine_notater,lest,fra_sak"
 
     var skalVedtas: Bool { type == "vedtak" || type == "valg" }
     /// Saken er avgjort i møtet (vedtak i referatet/protokollen).
     var vedtatt: Bool { vedtak.map { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? false }
     var tittelMedNr: String { [nr.map { "Sak \($0)" }, tittel].compactMap { $0 }.joined(separator: ": ") }
+}
+
+/// Ett møte i saksgangen til en sak som er utsatt eller sendt videre (Tor 3.12.2026)
+struct Gangsteg: Codable, Identifiable, Hashable {
+    let sak_id: String
+    let mote_id: String
+    let mote_tittel: String
+    let mote_start: String?
+    let nr: String?
+    let tittel: String
+    let vedtak: String?
+    let utfall: String?
+    let status: String
+    var id: String { sak_id }
+    var dato: String { Dato.les(mote_start)?.formatted(.dateTime.day().month(.wide).year()) ?? "" }
 }
 
 /// Standpunktene Tor kan ta på forhånd.

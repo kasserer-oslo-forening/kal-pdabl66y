@@ -59,3 +59,4 @@ Tor 2.12.2026 (samme dag): dette er nå ett av to valg. Det andre, og standard, 
 Når møtet har et program med klokkeslett, står det over sakslista som egne seksjoner per dag, med klokkeslettet til venstre (som i Kalender), pauser og måltider i grått, og «Nå» på punktet som pågår. Trykk på et punkt åpner saken. Programmet vises til møtet er over; sakslista står alltid under.
 
 - **Tidsplan i sakslista (Tor 3.12.2026):** Ikke to lister. Tidene fra programmet flettes inn i sakslista, én seksjon per dag (Dag 1 · onsdag 2. desember · start 09:00), med pauser/måltider som grå rader og «Nå»-merke på det som pågår.
+- **Utsatte saker (Tor 3.12.2026):** Saken finnes i begge møtene. «Sakens gang» står rett under «Kort fortalt», dokumentene fra de andre møtene under sakens egne dokumenter, gruppert per møte.

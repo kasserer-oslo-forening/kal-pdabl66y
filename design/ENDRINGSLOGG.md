@@ -160,3 +160,6 @@ Nyeste øverst.
 | 3.12.2026 | Brev | Mac 0.20: direkte sveip på Apples swipeActions (handlingen skjer idet du slipper), valget «Gjør handlingen med en gang» også i Mac-innstillingene. | `git revert` på commiten |
 | 3.12.2026 | Brev | Mac 0.21: mottakerne samlet til én linje som standard (klikk for alle), vedleggene flyttet fra overskriften til bunnen av e-posten. | `git revert` på commiten |
 | 3.12.2026 | Brev | iOS 0.58 / Mac 0.22: møteforslaget viser «Står alt i kalenderen: «…»» + OK i stedet for «Legg til» når møtet finnes. | `git revert` på commiten |
+
+## 2026-12-03 – Møter: utsatte saker følger med til neste møte (iOS 0.8.4, Mac 0.3.4, artefakten)
+- En sak som utsettes eller sendes videre, ligger både i det gamle og det nye møtet, koblet sammen (`mote_saker.fra_sak`). Saken viser «Sakens gang» (møtene den har vært oppe i, med hva som skjedde) og «Dokumenter fra <møte>» fra de andre møtene. I sakslista står «Utsatt fra et tidligere møte».

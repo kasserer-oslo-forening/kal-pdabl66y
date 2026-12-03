@@ -142,6 +142,10 @@ Regler:
   endring: «ny» hvis saken ikke finnes i møtet fra før, «uendret» hvis den finnes og dokumentet ikke tilfører noe, «tillegg» hvis dokumentet gir mer
   informasjon om en eksisterende sak, «endret» hvis saksliste/forslag er endret, «trukket» hvis saken er trukket/utsatt. endring_tekst: hva som er nytt, kort.
   eksisterende_sak_id: id-en hvis saken finnes fra før.
+- videre: når dokumentet sier at saken er utsatt, ikke ferdigbehandlet eller skal behandles (på nytt) i et senere møte, oppgi det møtet:
+  dato (ÅÅÅÅ-MM-DD, første dag), organ (samme form som over; utelat hvis det er samme organ) og tittel. Saken blir da også lagt inn i det møtet,
+  koblet til saken her, så dokumentene og historikken vises begge steder. Ikke bruk vedtak for slike saker; skriv det i utfall.
+  Kommer et dokument etter møtet om en sak som er utsatt til et senere møte, hører det til det senere møtet (saken finnes der).
 - Er dokumentet bare et vedlegg til én sak, legg det som én sak med samme nr/tittel og endring «tillegg».
 - mote.tidsplan: hvis dokumentet har et program eller en dagsorden med klokkeslett: ett punkt per klokkeslett, i rekkefølge, med tid (ÅÅÅÅ-MM-DDTHH:MM, norsk tid,
   riktig dag for flerdagersmøter), tekst (kort), type (sak, pause, maltid for lunsj/middag/frokost, slutt for «slutt dag 1» o.l.) og saker (nr på sakene i sakslista punktet gjelder).
@@ -179,6 +183,8 @@ const TOLK_VERKTOY = {
             forslag: { type: "string" }, vedtak: { type: "string" }, utfall: { type: "string" }, sammendrag: { type: "string" },
             endring: { type: "string", enum: ["ny", "uendret", "tillegg", "endret", "trukket"] },
             endring_tekst: { type: "string" }, eksisterende_sak_id: { type: "string" },
+            videre: { type: "object", description: "Møtet saken er utsatt/sendt videre til", properties: {
+              dato: { type: "string" }, organ: { type: "string" }, tittel: { type: "string" } } },
           },
           required: ["tittel", "endring"],
         },
@@ -293,12 +299,13 @@ async function forInn(db: SupabaseClient, dok: any, tekst: string, r: any, moteI
       norm(f.tittel) === norm(s.tittel ?? ""));
     if (!eks) {
       maksRekke += 1;
-      await db.from("mote_saker").insert({
+      const { data: ny } = await db.from("mote_saker").insert({
         mote_id: mid, nr: s.nr || null, tittel: s.tittel, type: s.type ?? "annet", rekkefolge: maksRekke,
         tekst_md: utdrag, forslag: s.forslag || null, vedtak: s.vedtak || null, utfall: s.utfall || null, sammendrag: s.sammendrag || null,
         status: (finnes ?? []).length && r.rolle !== "protokoll" ? "ny" : "aktiv",
         endringer: (finnes ?? []).length ? [{ dato: idag, hva: `Ny sak i «${dok.filnavn}»`, dokument_id: dok.id }] : [],
-      });
+      }).select("id").single();
+      if (ny && s.videre?.dato) await sendVidere(db, mid, ny.id, s, idag);
       continue;
     }
     const opp: Record<string, unknown> = {};
@@ -319,6 +326,7 @@ async function forInn(db: SupabaseClient, dok: any, tekst: string, r: any, moteI
       opp.endringer = endr;
     }
     if (Object.keys(opp).length) await db.from("mote_saker").update(opp).eq("id", eks.id);
+    if (s.videre?.dato) await sendVidere(db, mid, eks.id, s, idag);
   }
 
   // 3. Dokumentet
@@ -329,6 +337,34 @@ async function forInn(db: SupabaseClient, dok: any, tekst: string, r: any, moteI
     mote_id: mid, sak_id: sakId, rolle: dok.rolle !== "sakspapir" && dok.rolle !== "annet" ? dok.rolle : r.rolle,
     sammendrag: r.dokument_sammendrag || null, status: "ferdig", feil: null,
   }).eq("id", dok.id);
+}
+
+// ---------- Utsatte saker: legg saken inn i møtet den er sendt videre til (Tor 3.12.2026) ----------
+// deno-lint-ignore no-explicit-any
+async function sendVidere(db: SupabaseClient, fraMote: string, fraSak: string, s: any, idag: string) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(s.videre.dato)) return;
+  const { data: kilde } = await db.from("mote_moter").select("organ,tittel").eq("id", fraMote).single();
+  const organ = s.videre.organ || kilde?.organ || "";
+  const dag = new Date(`${s.videre.dato.slice(0, 10)}T12:00:00+01:00`);
+  const fra = new Date(dag.getTime() - 3 * 864e5).toISOString(), til = new Date(dag.getTime() + 3 * 864e5).toISOString();
+  let { data: m } = await db.from("mote_moter").select("id").eq("organ", organ).neq("id", fraMote).gte("start", fra).lte("start", til).limit(1).maybeSingle();
+  if (!m) {
+    const tittel = s.videre.tittel || `${organ.split(",")[0]} ${dag.toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Oslo" })}`;
+    m = (await db.from("mote_moter").insert({ tittel, organ, start: `${s.videre.dato.slice(0, 10)}T09:00:00+01:00`, status: "kommende" }).select("id").single()).data;
+  }
+  if (!m) return;
+  const { data: har } = await db.from("mote_saker").select("id,fra_sak").eq("mote_id", m.id);
+  const lik = (har ?? []).find((x) => x.fra_sak === fraSak);
+  if (lik) return;
+  const { data: alle } = await db.from("mote_saker").select("id,nr,tittel,fra_sak,rekkefolge").eq("mote_id", m.id);
+  const samme = (alle ?? []).find((x) => !x.fra_sak && ((s.nr && x.nr && norm(x.nr) === norm(s.nr)) || norm(x.tittel) === norm(s.tittel ?? "")));
+  if (samme) { await db.from("mote_saker").update({ fra_sak: fraSak }).eq("id", samme.id); return; }
+  await db.from("mote_saker").insert({
+    mote_id: m.id, nr: s.nr || null, tittel: s.tittel, type: s.type ?? "vedtak",
+    rekkefolge: Math.max(0, ...(alle ?? []).map((x) => x.rekkefolge ?? 0)) + 1, tekst_md: "",
+    sammendrag: `Utsatt fra ${kilde?.tittel ?? "et tidligere møte"}.${s.utfall ? " " + s.utfall : ""}`,
+    status: "ny", fra_sak: fraSak, endringer: [{ dato: idag, hva: `Utsatt fra ${kilde?.tittel ?? "et tidligere møte"}` }],
+  });
 }
 
 // ---------- Oppsummering av et møte ----------

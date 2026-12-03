@@ -416,6 +416,10 @@ struct SakRad: View {
                 }
                 Text(sak.tittel).font(.body.weight(sak.lest ? .regular : .semibold))
                     .strikethrough(sak.status == "trukket")
+                if sak.fra_sak != nil {
+                    Label("Utsatt fra et tidligere møte", systemImage: "arrow.turn.down.right")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if let u = sak.utfall, !u.isEmpty {
                     // Hva som skjedde i møtet (fra referatet)
                     Text(u).font(.footnote).foregroundStyle(sak.vedtatt ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary)).lineLimit(3)

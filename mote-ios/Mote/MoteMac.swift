@@ -69,12 +69,16 @@ struct SakUtvidet: View {
     @State private var lagre: Task<Void, Never>?
     @State private var visHele = false
     @State private var visReferat: Set<String> = []
+    @State private var gang: [Gangsteg] = []
 
     private var vedlegg: [Dokument] { (store.dokumenter[sak.mote_id] ?? []).filter { $0.sak_id == sak.id } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let s = sak.sammendrag { blokk("Kort fortalt") { Text(s) } }
+            if !gang.isEmpty {
+                blokk("Sakens gang") { ForEach(gang) { GangRad(steg: $0, denne: $0.sak_id == sak.id) } }
+            }
             if let f = sak.forslag { blokk("Forslag til vedtak") { Text(f) } }
             if let v = sak.vedtak {
                 blokk("Vedtak") {
@@ -131,6 +135,10 @@ struct SakUtvidet: View {
             if !vedlegg.isEmpty {
                 blokk("Dokumenter til saken") { ForEach(vedlegg) { DokumentRad(dok: $0) } }
             }
+            ForEach(gang.filter { $0.sak_id != sak.id }) { g in
+                let dk = (store.dokumenter[g.mote_id] ?? []).filter { $0.sak_id == g.sak_id }
+                if !dk.isEmpty { blokk("Dokumenter fra \(g.mote_tittel)") { ForEach(dk) { DokumentRad(dok: $0) } } }
+            }
 
             HStack(spacing: 16) {
                 Button("Åpne saken", systemImage: "arrow.up.forward.square", action: aapneSak)
@@ -147,6 +155,7 @@ struct SakUtvidet: View {
             notater = sak.mine_notater
             if !sak.lest { store.oppdaterSak(sak, ["lest": true]) }
         }
+        .task(id: sak.id) { gang = await store.sakensGang(sak.id) }
     }
 
     @ViewBuilder private func blokk<C: View>(_ tittel: String, @ViewBuilder _ innhold: () -> C) -> some View {

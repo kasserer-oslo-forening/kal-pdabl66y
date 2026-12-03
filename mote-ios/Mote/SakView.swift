@@ -13,9 +13,13 @@ struct SakView: View {
     @State private var lagre: Task<Void, Never>?
     @State private var viErHerTrykket = 0
     @FocusState private var skriver: Bool
+    @State private var gang: [Gangsteg] = []
 
     private var sak: Sak? { store.sak(sakId) }
     private var vedlegg: [Dokument] { (store.dokumenter[sak?.mote_id ?? ""] ?? []).filter { $0.sak_id == sakId } }
+    private var andreDok: [Dokument] {
+        gang.filter { $0.sak_id != sakId }.flatMap { g in (store.dokumenter[g.mote_id] ?? []).filter { $0.sak_id == g.sak_id } }
+    }
 
     var body: some View {
         List {
@@ -35,6 +39,19 @@ struct SakView: View {
 
                 if let s = sak.sammendrag {
                     Section("Kort fortalt") { Text(s).textSelection(.enabled) }
+                }
+
+                // Saken har vært eller skal opp i flere møter (utsatt / sendt videre) (Tor 3.12.2026)
+                if !gang.isEmpty {
+                    Section {
+                        ForEach(gang) { g in
+                            if g.sak_id == sakId {
+                                GangRad(steg: g, denne: true)
+                            } else {
+                                NavigationLink { SakView(sakId: g.sak_id) } label: { GangRad(steg: g, denne: false) }
+                            }
+                        }
+                    } header: { Text("Sakens gang") }
                 }
                 if let f = sak.forslag {
                     Section("Forslag til vedtak") { Text(f).textSelection(.enabled) }
@@ -97,12 +114,25 @@ struct SakView: View {
 
                 Section("Dokumenter til saken") {
                     ForEach(vedlegg) { DokumentRad(dok: $0) }
+                    if vedlegg.isEmpty && !andreDok.isEmpty {
+                        Text("Ingen egne dokumenter i dette møtet ennå.").foregroundStyle(.secondary)
+                    }
                     Button("Legg til vedlegg eller egen info", systemImage: "paperclip") { velgFil = true }
                     #if os(iOS)
                     if DokumentSkanner.kanSkanne {
                         Button("Skann papir med kameraet", systemImage: "doc.viewfinder") { skann = true }
                     }
                     #endif
+                }
+
+                // Dokumentene fra de andre møtene saken har vært oppe i
+                ForEach(gang.filter { $0.sak_id != sakId }) { g in
+                    let dk = (store.dokumenter[g.mote_id] ?? []).filter { $0.sak_id == g.sak_id }
+                    if !dk.isEmpty {
+                        Section {
+                            ForEach(dk) { DokumentRad(dok: $0) }
+                        } header: { Text("Fra \(g.mote_tittel)") }
+                    }
                 }
             } else {
                 ContentUnavailableView("Fant ikke saken", systemImage: "questionmark.folder")
@@ -116,6 +146,7 @@ struct SakView: View {
             if sak == nil, let m = store.saker.first(where: { $0.value.contains { $0.id == sakId } })?.key { await store.lastMote(m) }
             notater = sak?.mine_notater ?? ""
             if let s = sak, !s.lest { store.oppdaterSak(s, ["lest": true]) }
+            gang = await store.sakensGang(sakId)
         }
         .toolbar {
             #if os(iOS)
@@ -181,5 +212,30 @@ struct SakView: View {
             guard !Task.isCancelled, tekst != store.sak(sakId)?.mine_notater else { return }
             store.oppdaterSak(sak, ["mine_notater": tekst])
         }
+    }
+}
+
+/// Ett møte i saksgangen: dato og møte, og hva som skjedde der
+struct GangRad: View {
+    let steg: Gangsteg
+    let denne: Bool
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: denne ? "smallcircle.filled.circle.fill" : (steg.vedtak != nil ? "checkmark.circle.fill" : "arrow.turn.down.right"))
+                .foregroundStyle(denne ? AnyShapeStyle(.tint) : (steg.vedtak != nil ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary)))
+                .frame(width: 28, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(steg.mote_tittel).font(.body.weight(denne ? .semibold : .regular))
+                    if denne { Text("Denne").font(.caption2.bold()).foregroundStyle(.tint) }
+                }
+                Text([steg.dato, steg.nr.map { "Sak \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+                if let t = steg.vedtak ?? steg.utfall, !t.isEmpty {
+                    Text(t).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

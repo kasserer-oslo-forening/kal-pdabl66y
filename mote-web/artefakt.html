@@ -141,6 +141,12 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
 .prog .kl{width:46px;flex:none;font-variant-numeric:tabular-nums;color:var(--mut);font-size:15px}
 .prog .pt{flex:1}.prog .pt small{display:block;color:var(--mut);font-size:13px}
 .prog.naa .kl{color:var(--ind);font-weight:700}.prog.naa .pt{font-weight:600}
+.gang{display:flex;flex-direction:column;border-radius:10px;background:var(--soft);overflow:hidden}
+.gsteg{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;min-height:44px;cursor:pointer}
+.gsteg+.gsteg{border-top:.5px solid var(--line)}
+.gsteg.denne{cursor:default}.gsteg .gi{width:18px;color:var(--mut)}.gsteg.denne .gi{color:var(--ind)}
+.gsteg>span:nth-child(2){flex:1;display:flex;flex-direction:column}.gsteg small{color:var(--mut);font-size:13px}
+.gsteg .pil{color:var(--mut);font-size:20px}.denneM{color:var(--ind);font-size:12px;font-weight:700}
 .kl2{font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;margin-right:8px}.kl2.naa{color:var(--ind)}
 .naaM{flex:none;font-size:12px;font-weight:700;color:#fff;background:var(--ind);border-radius:999px;padding:1px 8px}
 .lapp{background:light-dark(#fff4e5,#3a2a12);border-radius:10px;padding:8px 12px;font-size:15px}
@@ -269,7 +275,7 @@ const STANDPUNKT=[['for','For forslaget','For'],['mot','Mot forslaget','Mot'],['
 let dict=null,ref=null,mcp=null,sample=null,listening=false,t0=0,timer=null,synker=false;
 let meetings=[];      // opptak (navnet beholdt fra Møtelogg)
 let moter=[];         // møter fra mote_moter
-const sakerCache={},dokCache={},apne=new Set();
+const sakerCache={},dokCache={},gangCache={},apne=new Set();
 let curMote=null,cur=null,taler='';
 
 /* ---------- lagring lokalt ---------- */
@@ -495,9 +501,12 @@ async function hentSaker(m){
   if(!mcp||!UUID.test(m.id)){if(!sakerCache[m.id])$('saker').innerHTML='<p class="tom">Sakene kan ikke hentes uten Supabase-koblingen.</p>';return}
   try{
     const r=await hentJson(`select json_build_object(
-      'saker',(select json_agg(json_build_object('id',id,'nr',nr,'tittel',tittel,'type',type,'sammendrag',sammendrag,'forslag',forslag,'vedtak',vedtak,'utfall',utfall,'status',status,'standpunkt',mitt_standpunkt,'notater',mine_notater,'tekst',left(tekst_md,20000)) order by rekkefolge nulls last, nr) from mote_saker where mote_id='${m.id}'),
+      'saker',(select json_agg(json_build_object('id',id,'nr',nr,'tittel',tittel,'type',type,'sammendrag',sammendrag,'forslag',forslag,'vedtak',vedtak,'utfall',utfall,'status',status,'standpunkt',mitt_standpunkt,'notater',mine_notater,'fra_sak',fra_sak,'tekst',left(tekst_md,20000)) order by rekkefolge nulls last, nr) from mote_saker where mote_id='${m.id}'),
+      'gang',(select json_object_agg(s.id,(select json_agg(json_build_object('sak_id',g.sak_id,'mote_id',g.mote_id,'mote',g.mote_tittel,'start',g.mote_start,'nr',g.nr,'vedtak',g.vedtak,'utfall',g.utfall,
+        'dok',(select json_agg(json_build_object('id',d.id,'sak_id',d.sak_id,'navn',d.filnavn,'rolle',d.rolle,'kilde',d.kilde,'sammendrag',d.sammendrag,'status',d.status) order by d.mottatt desc) from mote_dokumenter d where d.sak_id=g.sak_id))) from mote_sakens_gang(s.id) g))
+        from mote_saker s where s.mote_id='${m.id}' and (s.fra_sak is not null or exists(select 1 from mote_saker t where t.fra_sak=s.id))),
       'dok',(select json_agg(json_build_object('id',id,'sak_id',sak_id,'navn',filnavn,'rolle',rolle,'kilde',kilde,'sammendrag',sammendrag,'status',status) order by mottatt desc nulls last) from mote_dokumenter where mote_id='${m.id}'))`);
-    sakerCache[m.id]=r.saker||[];dokCache[m.id]=r.dok||[];if(curMote&&curMote.id===m.id)visSaker();
+    sakerCache[m.id]=r.saker||[];dokCache[m.id]=r.dok||[];gangCache[m.id]=r.gang||{};if(curMote&&curMote.id===m.id)visSaker();
   }catch(e){if(!sakerCache[m.id])$('saker').innerHTML='<p class="tom">Kunne ikke hente sakene.</p>'}
 }
 const skalVedtas=k=>k.type==='vedtak'||k.type==='valg';
@@ -581,12 +590,17 @@ function visSaker(){
     const oppHtml=mine.map(o=>{const del=sakDel(o.summary,k);return `<div class="boks"><span class="lbl" style="color:var(--rec)">● Opptak og referat · ${esc(sekTil(o.dur||sisteSek(o.text)))}</span>${del?`<p>${esc(del)}</p>`:'<p class="st">Ikke laget referat ennå.</p>'}<div class="row"><button class="lenke" data-ref="${esc(o.id)}">Hele referatet</button><button class="lenke" data-vis="${esc(o.id)}">Opptaket og teksten</button></div></div>`}).join('');
     const tekst=k.tekst&&k.tekst.trim()?`<details><summary class="lbl" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Saksframstilling</summary><p>${esc(k.tekst)}</p></details>`:'';
     const dokHtml=vd.length?`<div><span class="lbl">Dokumenter til saken</span>${vd.map(dokRad).join('')}</div>`:'';
-    return `<details class="sak${herSak===k.id?' her':''}"${apne.has(k.id)?' open':''} data-key="${esc(k.id)}"><summary>${ikon(k)}<span class="hode">${klokke?`<span class="kl2${naa?' naa':''}">${esc(klokke)}</span>`:''}<span class="nr">${esc(k.nr||'')}</span>${naa?'<span class="naaM" style="margin-right:6px">Nå</span>':''}<b${k.status==='trukket'?' style="text-decoration:line-through"':''}>${esc(k.tittel)}</b>${linje}${mine.length?`<span class="opp">● Opptak${mine.some(o=>o.summary)?' og referat':''}</span>`:''}</span></summary><div class="inn">
-      ${felt('Kort fortalt',k.sammendrag)}${felt('Forslag til vedtak',k.forslag)}${felt('Vedtak',k.vedtak,'vedtak')}${felt('Fra referatet',k.utfall)}
+    // Sakens gang: saken er utsatt eller sendt videre mellom møter (Tor 3.12.2026)
+    const gg=((gangCache[curMote.id]||{})[k.id])||[];
+    const gangHtml=gg.length>1?`<div><span class="lbl">Sakens gang</span><div class="gang">${gg.map(g=>{const denne=g.sak_id===k.id;
+      return `<div class="gsteg${denne?' denne':''}"${denne?'':` data-gaa-mote="${esc(g.mote_id)}" data-gaa-sak="${esc(g.sak_id)}" role="button" tabindex="0"`}><span class="gi">${denne?'●':g.vedtak?'✓':'↳'}</span><span><b>${esc(g.mote)}</b>${denne?' <span class="denneM">Denne</span>':''}<small>${esc([g.start?datoFmt(g.start,{day:'numeric',month:'long',year:'numeric'}):'',g.nr?'Sak '+g.nr:''].filter(Boolean).join(' · '))}</small>${g.vedtak||g.utfall?`<small>${esc(g.vedtak||g.utfall)}</small>`:''}</span>${denne?'':'<span class="pil">›</span>'}</div>`}).join('')}</div></div>`:'';
+    const andreDok=gg.filter(g=>g.sak_id!==k.id&&g.dok&&g.dok.length).map(g=>`<div><span class="lbl">Dokumenter fra ${esc(g.mote)}</span>${g.dok.map(dokRad).join('')}</div>`).join('');
+    return `<details class="sak${herSak===k.id?' her':''}"${apne.has(k.id)?' open':''} data-key="${esc(k.id)}"><summary>${ikon(k)}<span class="hode">${klokke?`<span class="kl2${naa?' naa':''}">${esc(klokke)}</span>`:''}<span class="nr">${esc(k.nr||'')}</span>${naa?'<span class="naaM" style="margin-right:6px">Nå</span>':''}<b${k.status==='trukket'?' style="text-decoration:line-through"':''}>${esc(k.tittel)}</b>${k.fra_sak?'<span class="ut">↳ Utsatt fra et tidligere møte</span>':''}${linje}${mine.length?`<span class="opp">● Opptak${mine.some(o=>o.summary)?' og referat':''}</span>`:''}</span></summary><div class="inn">
+      ${felt('Kort fortalt',k.sammendrag)}${gangHtml}${felt('Forslag til vedtak',k.forslag)}${felt('Vedtak',k.vedtak,'vedtak')}${felt('Fra referatet',k.utfall)}
       ${skalVedtas(k)||k.standpunkt?sp:''}
       ${oppHtml}
       <div><span class="lbl">Mine notater</span><textarea class="lav" data-notat="${esc(k.id)}" placeholder="Notater til saken …">${esc(k.notater||'')}</textarea></div>
-      ${tekst}${dokHtml}
+      ${tekst}${dokHtml}${andreDok}
       <div class="row"><input data-spq="${esc(k.id)}" placeholder="Spør om saken …" style="flex:1;background:var(--soft)"><button data-spsend="${esc(k.id)}">Spør</button></div><div data-spsvar="${esc(k.id)}"></div>
       <div class="row"><label class="knapp" for="fil-${esc(k.id)}">Legg til vedlegg</label><input type="file" id="fil-${esc(k.id)}" class="hide" data-fil="${esc(k.id)}"><span class="st" data-filst="${esc(k.id)}"></span></div>
       <div class="row"><button data-her="${esc(k.id)}">Vi er her</button><button data-taopp="${esc(k.id)}">Ta opp denne saken</button><span class="st" data-st="${esc(k.id)}"></span></div>
@@ -621,6 +635,11 @@ $('saker').addEventListener('change',e=>{const f=e.target.closest('[data-fil]');
 $('saker').addEventListener('keydown',e=>{const q=e.target.closest('[data-spq]');if(q&&e.key==='Enter'){e.preventDefault();document.querySelector(`[data-spsend="${CSS.escape(q.dataset.spq)}"]`).click()}});
 $('saker').addEventListener('click',e=>{
   const sp=e.target.closest('[data-spsend]');if(sp){const id=sp.dataset.spsend,inp=document.querySelector(`[data-spq="${CSS.escape(id)}"]`);spor(inp.value,id,document.querySelector(`[data-spsvar="${CSS.escape(id)}"]`));inp.value='';return}
+  const ga=e.target.closest('[data-gaa-sak]');if(ga){
+    const m=moter.find(x=>x.id===ga.dataset.gaaMote);if(!m){syncSt('Fant ikke møtet');return}
+    if(listening&&curMote&&curMote.id!==m.id){syncSt('Stopp opptaket før du bytter møte');return}
+    if(curMote&&curMote.id!==m.id)persist();
+    aapneMote(m);apne.add(ga.dataset.gaaSak);if(erMeny())menyValgt=ga.dataset.gaaSak;visSaker();return}
   const ap=e.target.closest('[data-apne]');if(ap){apne.add(ap.dataset.apne);visSaker();const el=document.querySelector(`[data-key="${CSS.escape(ap.dataset.apne)}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
   const g=e.target.closest('[data-gaa]');if(g){if(listening)return;persist();aapneMote(moter.find(m=>m.id===g.dataset.gaa));return}
   const v=e.target.closest('[data-vis]');if(v){visOpptak(v.dataset.vis,'opptak');return}

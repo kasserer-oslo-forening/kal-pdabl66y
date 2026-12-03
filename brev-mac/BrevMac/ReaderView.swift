@@ -12,11 +12,34 @@ struct ReaderContainer: View {
         if selected.count == 1, let item = selected.first {
             MacSamtaleView(item: item)
                 .id(item.id)
+                .overlay(alignment: .bottomLeading) { LenkeStatus(lenke: state.svevendeLenke) }
+                .animation(.easeOut(duration: 0.12), value: state.svevendeLenke)
         } else if selected.count > 1 {
             ContentUnavailableView("\(selected.count) e-poster valgt", systemImage: "tray.full",
                                    description: Text("Bruk menyen E-post eller høyreklikk for å arkivere, slette eller feste alle."))
         } else {
             ContentUnavailableView("Ingen e-post valgt", systemImage: "envelope")
+        }
+    }
+}
+
+/// Hvor lenken du holder musa over går, nederst til venstre som i Safari (Tor 3.12.2026)
+struct LenkeStatus: View {
+    let lenke: String?
+    var body: some View {
+        if let lenke {
+            Text(lenke)
+                .font(.callout)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(.separator))
+                .padding(10)
+                .frame(maxWidth: 700, alignment: .leading)
+                .allowsHitTesting(false)
+                .transition(.opacity)
         }
     }
 }
@@ -43,6 +66,10 @@ struct ReaderView: View {
     /// Alle mottakerne vist (standard: samlet til én linje)
     @State private var visMottakere = false
     @State private var lagerGjøremål = false
+    /// Avmeldingslenke trykket i e-posten: spør først, og vis hvordan det gikk (Tor 3.12.2026)
+    @State private var avmeldLenke: URL?
+    @State private var visAvmeldResultat = false
+    @ObservedObject private var avmelder = Unsubscriber.shared
     /// Gjøremålet til e-posten, fra knappen i verktøylinja (Tor 3.12.2026)
     @State private var visGjoremal = false
     @EnvironmentObject var tasks: TaskStore
@@ -88,6 +115,34 @@ struct ReaderView: View {
         .background(iSamtale ? AnyShapeStyle(Color.clear) : AnyShapeStyle(BackgroundStyle()))
         .modifier(BetingetVerktøylinje(vis: verktøylinje) { verktøy })
         .sheet(isPresented: $lagerGjøremål) { MacTaskSheet(item: item, message: message) }
+        .overlay(alignment: .bottomLeading) { if iEgetVindu { LenkeStatus(lenke: state.svevendeLenke) } }
+        .confirmationDialog("Meld deg av e-poster fra \(item.senderName)?",
+                            isPresented: Binding(get: { avmeldLenke != nil }, set: { if !$0 { avmeldLenke = nil } }),
+                            titleVisibility: .visible) {
+            Button("Meld av") {
+                let url = avmeldLenke
+                avmeldLenke = nil
+                Task {
+                    await avmelder.unsubscribe(item, info: item.info, clicked: url)
+                    visAvmeldResultat = true
+                }
+            }
+            Button("Åpne avmeldingssiden") {
+                if let url = avmeldLenke { openWindow(id: "nettleser", value: url) }
+                avmeldLenke = nil
+            }
+            Button("Avbryt", role: .cancel) { avmeldLenke = nil }
+        } message: {
+            Text("Brev melder deg av i bakgrunnen, uten å åpne nettsiden.")
+        }
+        .alert(avmeldTittel, isPresented: $visAvmeldResultat) {
+            if case .needsPage(let side) = avmelder.status[item.id] {
+                Button("Åpne siden") { openWindow(id: "nettleser", value: side) }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(avmeldTekst)
+        }
         .task {
             // Sendt hentes (på nytt hvis gammel), så svarene dine står i samtalen
             if !iSamtale || verktøylinje { Task { await mail.preloadSentIfNeeded() } }
@@ -371,9 +426,28 @@ struct ReaderView: View {
     }
 
     @ViewBuilder
+    private var avmeldTittel: String {
+        switch avmelder.status[item.id] {
+        case .done: "Meldt av"
+        case .needsPage: "Siden må bekreftes"
+        case .failed: "Kunne ikke melde av"
+        default: "Melder av …"
+        }
+    }
+
+    private var avmeldTekst: String {
+        switch avmelder.status[item.id] {
+        case .done(let t): t
+        case .needsPage: "Avsenderen vil at du bekrefter på nettsiden deres."
+        case .failed(let t): t
+        default: ""
+        }
+    }
+
     private var innhold: some View {
         if let message, let html = Self.visning(item.id, message) {
-            MacHTMLView(html: html, bunn: svarKnapperHTML, fullHøyde: iSamtale) { url in
+            MacHTMLView(html: html, bunn: svarKnapperHTML, fullHøyde: iSamtale,
+                        onHover: { state.svevendeLenke = $0 }) { url in
                 if url.scheme == "brev-handling" {
                     switch url.absoluteString.replacingOccurrences(of: "brev-handling:", with: "") {
                     case "svar": compose { .reply(item, $0, all: false) }
@@ -384,7 +458,7 @@ struct ReaderView: View {
                 }
                 // Avmeldingslenker håndteres i bakgrunnen, som på iPhone
                 if Unsubscriber.isUnsubscribe(url, info: item.info) {
-                    Task { await Unsubscriber.shared.unsubscribe(item, info: item.info, clicked: url) }
+                    avmeldLenke = url
                     return true
                 }
                 // Nettsider åpnes i Brev, så du kan gjøre ting uten å forlate appen (Tor 3.12.2026)
@@ -538,6 +612,8 @@ struct MacHTMLView: NSViewRepresentable {
     var fullHøyde = false
     @State private var høyde: CGFloat = 200
     /// Klikk på lenke: true = håndtert her (f.eks. avmelding), false = åpnes i nettleseren
+    /// Lenken musa er over (nil når den går av), så den kan vises nederst i vinduet
+    var onHover: (String?) -> Void = { _ in }
     var onLink: (URL) -> Bool = { _ in false }
     @Environment(\.colorScheme) private var scheme
 
@@ -551,6 +627,15 @@ struct MacHTMLView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
+        // Appens eget skript (e-postens skript er av): melder hvilken lenke musa er over
+        let js = """
+        document.addEventListener('mouseover', e => { const a = e.target.closest && e.target.closest('a[href]');
+          window.webkit.messageHandlers.lenke.postMessage(a ? a.href : ''); });
+        document.addEventListener('mouseleave', () => window.webkit.messageHandlers.lenke.postMessage(''));
+        """
+        config.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd,
+                                                                forMainFrameOnly: true, in: .defaultClient))
+        config.userContentController.add(LenkeMottaker(context.coordinator), contentWorld: .defaultClient, name: "lenke")
         let view = SamtaleWebView(frame: .zero, configuration: config)
         view.sendRullingVidere = fullHøyde
         context.coordinator.høyde = { h in if abs(h - høyde) > 1 { høyde = h } }
@@ -561,6 +646,7 @@ struct MacHTMLView: NSViewRepresentable {
 
     func updateNSView(_ view: WKWebView, context: Context) {
         context.coordinator.onLink = onLink
+        context.coordinator.onHover = onHover
         let side = Self.wrap(html, bunn: bunn)
         guard context.coordinator.loaded != side else { return }
         context.coordinator.loaded = side
@@ -589,6 +675,7 @@ struct MacHTMLView: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
+        var onHover: (String?) -> Void = { _ in }
         var loaded: String?
         var onLink: (URL) -> Bool = { _ in false }
         var høyde: ((CGFloat) -> Void)?
@@ -721,5 +808,21 @@ struct MacSamtaleView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { rull.scrollTo(nyeste, anchor: .top) }
             }
         }
+    }
+}
+
+
+/// Tar imot «musa er over denne lenken» fra e-posten. Svak, så e-postvisningen kan frigjøres.
+@MainActor
+private final class LenkeMottaker: NSObject, WKScriptMessageHandler {
+    weak var mål: MacHTMLView.Coordinator?
+    init(_ mål: MacHTMLView.Coordinator) { self.mål = mål }
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        let tekst = message.body as? String ?? ""
+        mål?.onHover(tekst.isEmpty || tekst.hasPrefix("brev-handling:") ? nil : Self.vis(tekst))
+    }
+    /// Viser lenken uten sporingsinnpakning når den kan pakkes ut (samme rens som i teksten)
+    static func vis(_ lenke: String) -> String {
+        RenTekst.ekteAdresse(lenke)
     }
 }

@@ -200,6 +200,8 @@ final class MacState: ObservableObject {
     /// Svar eller videresending under e-posten i hovedvinduet, som i Gmail (Tor 3.12.2026)
     struct InlineSvar: Equatable { let id: UUID; let itemID: String }
     @Published var inlineSvar: InlineSvar?
+    /// Lenken musa er over i e-posten (vises nederst til venstre, som i Safari)
+    @Published var svevendeLenke: String?
 
     /// Starter et svar under e-posten. Er det alt et påbegynt svar et annet sted, flyttes det til eget vindu så ingenting går tapt.
     func svarInline(_ context: ComposeContext, itemID: String, openWindow: OpenWindowAction) {

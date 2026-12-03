@@ -34,4 +34,6 @@ De andre appene har bare `import Felles` i `<App>App.swift`, der `Krasjrapport.s
   i samme commit.
 - Bare plattformnøytral kode og logikk. Skjermer (SwiftUI-visninger) blir i appene, der appene skal være unike.
 - iOS-spesifikk kode bak `#if os(iOS)`, Mac-spesifikk bak `#if os(macOS)`.
+- Pakkens `platforms` må være det laveste minstekravet blant appene (Referat bygges for iOS 17). Nyere API-er bak `if #available`.
+- Samle endringer i `felles/` i få push: hver endring bygger alle ca. 15 app-utgavene.
 - Ingen hemmeligheter (repoet er offentlig). Den offentlige publishable-nøkkelen er greit.

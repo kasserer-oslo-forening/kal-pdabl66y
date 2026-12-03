@@ -777,7 +777,7 @@ final class Store: ObservableObject {
         return f.uppercased() + s.dropFirst()
     }
 
-    func addFromReminder(title: String, reminderId: String, due: DateComponents?) async {
+    func addFromReminder(title: String, reminderId: String, due: DateComponents?, sted: Sted? = nil) async {
         // Noe du allerede har gjort (sagt til Siri på klokka): legges inn og krysses av med vanlige poeng.
         if let gjort = Self.alleredeGjort(title) {
             let id = "r" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 0..<1296), radix: 36)
@@ -795,8 +795,16 @@ final class Store: ObservableObject {
                                   "needs_triage": true, "origin": "paaminnelser", "reminder_id": reminderId]
         var d: String?
         if let due, let date = Calendar.current.date(from: due) { d = Day.iso(date); row["d"] = d }
-        tasks.append(TaskRow(id: id, t: row["t"] as? String ?? title, p: "inn", i: 1, d: d, done: false, dropped: false,
-                             log: [], needs_triage: true, reminder_id: reminderId, created_at: Day.nowISO()))
+        if let sted {
+            var j: [String: Any] = ["lat": sted.lat, "lon": sted.lon]
+            if let n = sted.navn { j["navn"] = n }
+            if let r = sted.radius { j["radius"] = r }
+            row["sted"] = j
+        }
+        var ny = TaskRow(id: id, t: row["t"] as? String ?? title, p: "inn", i: 1, d: d, done: false, dropped: false,
+                         log: [], needs_triage: true, reminder_id: reminderId, created_at: Day.nowISO())
+        ny.sted = sted
+        tasks.append(ny)
         await iKo(.settInn("tasks", id, row))
     }
 

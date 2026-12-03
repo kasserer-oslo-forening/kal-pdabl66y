@@ -2,8 +2,11 @@ import Foundation
 import EventKit
 import CoreLocation
 
-/// Holder listen «Gjøreliste» i Påminnelser lik toppen av «Nå» (det du bør gjøre først), begge veier:
-/// - Oppgavene øverst i lista ligger som påminnelser. Resten holdes utenfor, så listen aldri blir lang.
+/// Synk med Påminnelser (endret av Tor 3.12.2026 – ikke dobbel liste, ikke flere varsler):
+/// - Bare oppgaver med sted (f.eks. «når jeg kommer til butikken») ligger i Påminnelser, uten dato,
+///   så det eneste varselet er stedsvarselet. Alle andre oppgaver holdes utenfor Påminnelser.
+/// - Det du sier til Siri («minn meg på at jeg har tatt oppvasken»), blir hentet inn som oppgave
+///   (krysset av hvis det er gjort) og forsvinner så fra Påminnelser. Har påminnelsen et sted, beholdes den.
 /// - Krysser du av en påminnelse (også på klokka eller med Siri), blir oppgaven gjort i databasen.
 /// - En ny påminnelse du lager i listen, blir en ny oppgave som Claude sorterer (needs_triage).
 /// - Utsetter eller stryker du en oppgave, forsvinner påminnelsen.
@@ -39,20 +42,11 @@ final class RemindersSync {
         }
     }
 
-    /// Fristen i Påminnelser er aldri før i dag – det som er forsinket, står på i dag.
-    private func dueComponents(_ t: TaskRow, _ s: Store) -> DateComponents {
-        let due = max(s.dueOf(t), s.today)
-        return Calendar.current.dateComponents([.year, .month, .day], from: Day.parse(due))
-    }
-
     private func fill(_ r: EKReminder, from t: TaskRow, _ s: Store, isNew: Bool) -> Bool {
         var changed = false
         if r.title != t.t { r.title = t.t; changed = true }
-        let want = dueComponents(t, s)
-        let have = r.dueDateComponents
-        if have?.year != want.year || have?.month != want.month || have?.day != want.day {
-            r.dueDateComponents = want; changed = true
-        }
+        // Ingen dato i Påminnelser (Tor 3.12.2026): en dato gir et ekstra varsel. Stedsvarselet er nok.
+        if r.dueDateComponents != nil { r.dueDateComponents = nil; changed = true }
         if isNew, let w = t.w, !w.isEmpty { r.notes = w; changed = true }
         let prio = t.star == 1 ? 1 : (t.i == 2 ? 5 : 0)   // 1 = høy, 5 = middels
         if r.priority != prio { r.priority = prio; changed = true }
@@ -86,6 +80,14 @@ final class RemindersSync {
         return true
     }
 
+    /// Stedet fra et stedsvarsel på påminnelsen (f.eks. laget med Siri: «når jeg kommer til butikken»).
+    private func sted(_ r: EKReminder) -> Sted? {
+        guard let a = (r.alarms ?? []).first(where: { $0.structuredLocation?.geoLocation != nil }),
+              let sl = a.structuredLocation, let g = sl.geoLocation else { return nil }
+        return Sted(navn: sl.title, lat: g.coordinate.latitude, lon: g.coordinate.longitude,
+                    radius: sl.radius > 0 ? sl.radius : nil)
+    }
+
     /// Den eksterne id-en overlever iCloud-synk bedre enn den interne.
     private func rid(_ r: EKReminder) -> String { r.calendarItemExternalIdentifier ?? r.calendarItemIdentifier }
     private func norm(_ s: String?) -> String { (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
@@ -102,11 +104,8 @@ final class RemindersSync {
             byId[r.calendarItemIdentifier] = r
             if let ext = r.calendarItemExternalIdentifier { byId[ext] = r }
         }
-        // Oppgaver med sted synkes alltid, selv om de ikke er øverst – ellers kommer stedsvarselet aldri.
-        let medSted = s.tasks.filter { $0.sted != nil && $0.done != true && $0.dropped != true && !s.isHist($0) }
-        let forst = s.topList()
-        let forstIds = Set(forst.map(\.id))
-        let top = forst + medSted.filter { !forstIds.contains($0.id) }
+        // Bare oppgaver med sted ligger i Påminnelser (Tor 3.12.2026). Toppen av lista synkes ikke lenger.
+        let top = s.tasks.filter { $0.sted != nil && $0.done != true && $0.dropped != true && !s.isHist($0) }
         let topIds = Set(top.map(\.id))
         var linked = Set<String>()
 
@@ -163,7 +162,7 @@ final class RemindersSync {
                 continue
             }
             linked.insert(r.calendarItemIdentifier)
-            await s.addFromReminder(title: r.title ?? "", reminderId: rid(r), due: r.dueDateComponents)
+            await s.addFromReminder(title: r.title ?? "", reminderId: rid(r), due: r.dueDateComponents, sted: sted(r))
         }
 
         // 3. Oppgaver øverst i lista som mangler påminnelse

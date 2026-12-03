@@ -1,6 +1,6 @@
 # Gjøreliste for iPhone
 
-Samme gjøreliste som nettsiden (`gjoreliste/`), som egen app. Den henter og lagrer alt i Supabase, og holder listen **«Gjøreliste» i Påminnelser** lik toppen av lista.
+Samme gjøreliste som nettsiden (`gjoreliste/`), som egen app. Den henter og lagrer alt i Supabase, og bruker listen **«Gjøreliste» i Påminnelser** til Siri og stedsvarsler.
 
 ## Bygg i skyen og installer via TestFlight (anbefalt)
 
@@ -48,14 +48,12 @@ Widgetene viser det appen sist hentet. Avkrysninger fra en widget sendes til dat
 
 ## Påminnelser
 
-Appen lager listen **«Gjøreliste»** i Påminnelser og synker begge veier:
+Appen lager listen **«Gjøreliste»** i Påminnelser. Fra 1.5 (Tor 3.12.2026) er den ikke en kopi av gjørelista – Tor vil ikke ha to like apper eller flere varsler:
 
-- Bare oppgavene øverst i lista (5–7 stykker) ligger der, så listen blir aldri lang. Det som er forsinket, står på i dag.
-- Krysser du av en påminnelse, også på klokka eller med Siri, blir oppgaven gjort.
-- Lager du en ny påminnelse i listen («Hei Siri, legg til … i Gjøreliste»), blir den en ny oppgave Claude sorterer.
-- Utsetter eller stryker du en oppgave, forsvinner påminnelsen.
-- Sletter du en påminnelse, kommer den tilbake. Bruk «Stryk» i appen i stedet.
-- **Steds-påminnelser (1.2):** Har en oppgave et sted i kolonnen `sted` (jsonb `{navn, lat, lon, radius}`, f.eks. Hjemme fra `hjem_innstillinger` id `sted`), legges den alltid i Påminnelser – også når den ikke er øverst – med varselet «Når jeg kommer fram» til stedet. Påminnelser varsler da når telefonen kommer innenfor radiusen (standard 150 m). Påminnelser-appen må ha tilgang til posisjon. Claude setter `sted` når Tor ber om «minn meg på når jeg kommer hjem».
+- **Bare oppgaver med sted** (kolonnen `sted`, jsonb `{navn, lat, lon, radius}`) ligger i Påminnelser, uten dato, med varselet «Når jeg kommer fram» (standard 150 m). Det er det eneste varselet. Krysser du den av, blir oppgaven gjort.
+- **Siri inn:** «Hei Siri, minn meg på at jeg har tatt oppvasken» blir hentet inn og krysset av; «minn meg på å …» blir en ny oppgave Claude sorterer. Påminnelsen forsvinner fra Påminnelser etterpå.
+- **Siri med sted:** «Minn meg på å kjøpe melk når jeg kommer til butikken» blir en oppgave med stedet fra Siri, og påminnelsen blir liggende med stedsvarselet.
+- Andre oppgaver legges aldri i Påminnelser. Gamle påminnelser fra før 1.5 ryddes bort ved første synk.
 
 Synkingen skjer når appen er åpen eller kommer fram på skjermen. Den kan slås av i menyen øverst til høyre. Koblingen lagres i kolonnen `reminder_id` i tabellen `tasks`.
 

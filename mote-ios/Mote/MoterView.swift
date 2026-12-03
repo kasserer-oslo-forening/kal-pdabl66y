@@ -73,6 +73,14 @@ struct MoterView: View {
     private var moteliste: some View {
             List(selection: $valgt) {
                 if visning == .kommende {
+                    // Møtet du er på nå, tydelig øverst (Tor 3.12.2026)
+                    if !pagar.isEmpty {
+                        Section {
+                            ForEach(pagar) { m in PagarRad(mote: m).tag(m.id) }
+                        } header: {
+                            Label("Pågår nå", systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.red)
+                        }
+                    }
                     if !nylig.isEmpty {
                         Section("Nylig") {
                             ForEach(nylig) { m in MoteRad(mote: m).tag(m.id) }
@@ -168,7 +176,9 @@ struct MoterView: View {
         if filter.hasPrefix("kat:") { return "kat:\(m.kategori.rawValue)" == filter }
         return m.organ == filter
     }
-    private var kommende: [Mote] { store.kommende.filter(passer) }
+    /// Møter som pågår nå (vises bare én gang, øverst)
+    private var pagar: [Mote] { store.moter.filter { $0.pagar() } }
+    private var kommende: [Mote] { store.kommende.filter(passer).filter { !$0.pagar() } }
     /// Tidligere møter, nyeste først.
     private var tidligere: [Mote] {
         store.tidligere.filter(passer).sorted { ($0.startDato ?? .distantPast) > ($1.startDato ?? .distantPast) }
@@ -176,7 +186,7 @@ struct MoterView: View {
     /// Møter som var de siste 14 dagene – så det du nettopp var på, er lett å finne.
     private var nylig: [Mote] {
         let grense = Date().addingTimeInterval(-14 * 86400)
-        return tidligere.filter { ($0.startDato ?? .distantPast) >= grense }
+        return tidligere.filter { ($0.startDato ?? .distantPast) >= grense && !$0.pagar() }
     }
     private func perManed(_ moter: [Mote]) -> [(String, [Mote])] {
         let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "LLLL yyyy"
@@ -186,6 +196,30 @@ struct MoterView: View {
             if let i = res.firstIndex(where: { $0.0 == k }) { res[i].1.append(m) } else { res.append((k, [m])) }
         }
         return res
+    }
+}
+
+/// Møtet som pågår: stor tittel, hvor i programmet vi er, og hva som kommer
+struct PagarRad: View {
+    let mote: Mote
+    var body: some View {
+        TimelineView(.everyMinute) { ctx in
+            let nn = mote.naaOgNeste(naa: ctx.date)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Circle().fill(.red).frame(width: 8, height: 8)
+                    Text(mote.organKort).font(.subheadline).foregroundStyle(.secondary)
+                    if OpptakStore.shared.erAktivt(forMote: mote.id) {
+                        Text("Opptak pågår").font(.caption.bold()).foregroundStyle(.red)
+                    }
+                }
+                Text(mote.tittel).font(.title2.bold())
+                if let n = nn.naa { Text(n).font(.body.weight(.semibold)).foregroundStyle(.tint) }
+                if let n = nn.neste { Text(n).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            .padding(.vertical, 6)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

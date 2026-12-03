@@ -57,6 +57,40 @@ struct Mote: Codable, Identifiable, Hashable {
     var startDato: Date? { Dato.les(start) }
     var sluttDato: Date? { Dato.les(slutt) }
 
+    /// Møtet pågår nå: fra 30 min før start til slutt (eller 3 timer etter start uten slutt). Gjelder også natta mellom to møtedager.
+    func pagar(naa: Date = Date()) -> Bool {
+        guard status != "avholdt", let s = startDato else { return false }
+        let slutt = sluttDato ?? programSlutt ?? s.addingTimeInterval(3 * 3600)
+        return naa >= s.addingTimeInterval(-30 * 60) && naa <= slutt
+    }
+    private var programSlutt: Date? { tidsplan?.compactMap { Dato.les($0.tid) }.max() }
+
+    /// Hva som skjer nå og neste, ut fra programmet: («Nå: …», «Neste 14:30: …» / «Fortsetter torsdag kl. 09:00»)
+    func naaOgNeste(naa: Date = Date()) -> (naa: String?, neste: String?) {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO")
+        let kl: (Date) -> String = { d in f.dateFormat = "HH:mm"; return f.string(from: d) }
+        let punkter = (tidsplan ?? []).compactMap { p in Dato.les(p.tid).map { (p, $0) } }.sorted { $0.1 < $1.1 }
+        guard !punkter.isEmpty else {
+            if let s = startDato, s > naa { return (nil, "Starter kl. \(kl(s))") }
+            return ("Pågår", nil)
+        }
+        let kal = Calendar.current
+        let forrige = punkter.last { $0.1 <= naa }
+        let neste = punkter.first { $0.1 > naa }
+        f.dateFormat = "EEEE"
+        let dag: (Date) -> String = { d in kal.isDateInToday(d) ? "i dag" : kal.isDateInTomorrow(d) ? "i morgen" : f.string(from: d) }
+        guard let fo = forrige else {
+            return (nil, neste.map { "Starter \(dag($0.1)) kl. \(kl($0.1)): \($0.0.tekst)" })
+        }
+        // Mellom to møtedager: dagen er slutt (eller vi er på en ny dato), og neste punkt er en annen dag
+        if let ne = neste, !kal.isDate(ne.1, inSameDayAs: fo.1) {
+            let tekst = !kal.isDate(fo.1, inSameDayAs: naa) ? "Pause til neste møtedag" : fo.0.type == "slutt" ? "Ferdig for i dag" : "Nå: \(fo.0.tekst)"
+            return (tekst,
+                    "Fortsetter \(dag(ne.1)) kl. \(kl(ne.1)): \(ne.0.tekst)")
+        }
+        return ("Nå: \(fo.0.tekst)", neste.map { "Neste \(kl($0.1)): \($0.0.tekst)" })
+    }
+
     /// Programmet delt i dager, bare så lenge møtet ikke er over
     func programDager(naa: Date = Date()) -> [Programdag] {
         guard let plan = tidsplan, !plan.isEmpty, status != "avholdt" else { return [] }

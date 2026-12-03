@@ -14,7 +14,7 @@ struct Hovedvisning: View {
             Tab("Møter", systemImage: "calendar", value: "moter") { MoterView() }
             Tab("Ta stilling", systemImage: "checklist", value: "stilling") { TaStillingView() }
             Tab("Spør", systemImage: "sparkles", value: "spor") { SporView() }
-            Tab(value: "sok", role: .search) { SokView() }
+            Tab("Søk", systemImage: "magnifyingglass", value: "sok", role: .search) { SokView() }
         }
         .tabViewStyle(.sidebarAdaptable)
         .overlay(alignment: .bottom) { AngreBoble() }

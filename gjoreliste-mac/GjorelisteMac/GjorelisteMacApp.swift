@@ -46,6 +46,7 @@ final class MacUI: ObservableObject {
     @Published var liste: MacListe? = .idag
     @Published var selectedId: String?
     @Published var showNew = false
+    @Published var showSort = false
     @Published var search = ""
 }
 
@@ -64,6 +65,9 @@ struct GjorelisteCommands: Commands {
             Button("Ny oppgave") { ui.showNew = true }
                 .keyboardShortcut("n")
                 .disabled(!store.loggedIn)
+            Button("Sorter nye oppgaver …") { ui.showSort = true }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(!store.loggedIn || store.sorteringsListe().isEmpty)
         }
         CommandGroup(replacing: .undoRedo) {
             Button(store.undoItem.map { "Angre: \($0.text)" } ?? "Angre") {

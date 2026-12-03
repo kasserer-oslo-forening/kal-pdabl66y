@@ -35,6 +35,18 @@
 		4B57E6FB903546D0BEA6B41F = {
 			isa = PBXBuildFile; fileRef = 0A20D9662F45408E9FBFB7C2;
 		};
+		8F587C9B2C1C47BEBD3187B5 = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Spill.swift; path = ../gjoreliste-ios/Gjoreliste/Spill.swift; sourceTree = "<group>";
+		};
+		1858F60A09F94EA7A48B0275 = {
+			isa = PBXBuildFile; fileRef = 8F587C9B2C1C47BEBD3187B5;
+		};
+		7BC825F80AAD4C3282D8316A = {
+			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpillViews.swift; path = ../gjoreliste-ios/Gjoreliste/SpillViews.swift; sourceTree = "<group>";
+		};
+		A90A5BC6B54E447698215474 = {
+			isa = PBXBuildFile; fileRef = 7BC825F80AAD4C3282D8316A;
+		};
 		918C57F6EB0246CD928D7C46 = {
 			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetShared.swift; path = ../gjoreliste-ios/Shared/WidgetShared.swift; sourceTree = "<group>";
 		};
@@ -42,7 +54,7 @@
 			isa = PBXBuildFile; fileRef = 918C57F6EB0246CD928D7C46;
 		};
 		125BFA8764F94B92AFC3524F = {
-			isa = PBXGroup; children = ( 8B96E8B509EB4F09ADBCC99D, EB300020B90445F380EB44DB, 20716CC8F4E2431D81D39758, 9A1D249C708C4BC79D87DFEB, 0A20D9662F45408E9FBFB7C2, 918C57F6EB0246CD928D7C46, ); name = Delt; sourceTree = "<group>";
+			isa = PBXGroup; children = ( 8B96E8B509EB4F09ADBCC99D, EB300020B90445F380EB44DB, 20716CC8F4E2431D81D39758, 9A1D249C708C4BC79D87DFEB, 0A20D9662F45408E9FBFB7C2, 7BC825F80AAD4C3282D8316A, 8F587C9B2C1C47BEBD3187B5, 918C57F6EB0246CD928D7C46, ); name = Delt; sourceTree = "<group>";
 		};
 		E8867DBD69194F7090AC0326 = {
 			isa = PBXFileSystemSynchronizedRootGroup; path = GjorelisteMac; sourceTree = "<group>";
@@ -57,7 +69,7 @@
 			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gjoreliste.app; sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		E48A4A0E5F534BE788750842 = {
-			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 99C97BCAC63C4E47AB99763A, 0425047AE0214580B323BD7F, E531035F9BB249188EC2A0C6, 975BC598201248F8A1E33ECA, 4B57E6FB903546D0BEA6B41F, 096DD476664B449FA7598D79, ); runOnlyForDeploymentPostprocessing = 0;
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 99C97BCAC63C4E47AB99763A, 0425047AE0214580B323BD7F, E531035F9BB249188EC2A0C6, 975BC598201248F8A1E33ECA, 4B57E6FB903546D0BEA6B41F, A90A5BC6B54E447698215474, 1858F60A09F94EA7A48B0275, 096DD476664B449FA7598D79, ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		AA4FCE940951494AA573B8C6 = {
 			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
@@ -144,7 +156,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste;
 				PRODUCT_MODULE_NAME = GjorelisteMac;
 				PRODUCT_NAME = Gjoreliste;
@@ -177,7 +189,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste;
 				PRODUCT_MODULE_NAME = GjorelisteMac;
 				PRODUCT_NAME = Gjoreliste;

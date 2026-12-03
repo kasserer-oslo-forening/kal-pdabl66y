@@ -63,10 +63,10 @@ struct MacMainView: View {
             }
         }
         .sheet(isPresented: $ui.showNew) { MacNewTaskSheet().environmentObject(store) }
+        .sheet(isPresented: $ui.showSort) { SorteringView().environmentObject(store) }
         .overlay(alignment: .bottom) {
-            if let u = store.undoItem { MacUndoBanner(item: u) }
+            BunnBobler { MacUndoBanner(item: $0) }
         }
-        .animation(.spring(duration: 0.3), value: store.undoItem?.id)
         .task { await ticker() }
     }
 
@@ -170,6 +170,13 @@ struct MacMainView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             ForEach(Chains.groups, id: \.id) { g in MacChainMenu(group: g) }
+            if store.aktiv(.sortering) && !store.sorteringsListe().isEmpty {
+                Button { ui.showSort = true } label: {
+                    Label("Sorter nye oppgaver", systemImage: "rectangle.stack")
+                }
+                .badge(min(store.sorteringsListe().count, SorteringView.rundeStr))
+                .help("Sorter nye oppgaver fra Claude: ← stryk, ↓ i morgen, → behold (⇧⌘S)")
+            }
             Button { Task { await store.load() } } label: {
                 Label("Oppdater", systemImage: "arrow.clockwise")
             }
@@ -421,9 +428,10 @@ struct MacHero: View {
     var body: some View {
         let st = store.todayStats()
         let goal = store.goal
-        let reached = st.p >= goal
+        let ms = store.malStatus()
+        let reached = ms.nadd
         Group {
-            if reached { reachedCard(st) } else { tavle(st, goal: goal) }
+            if reached { reachedCard(st) } else { tavle(st, goal: goal, ms: ms) }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.3), value: st.p)
         .onChange(of: st.p) { old, new in
@@ -438,18 +446,18 @@ struct MacHero: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func tavle(_ st: (n: Int, p: Int), goal: Int) -> some View {
+    private func tavle(_ st: (n: Int, p: Int), goal: Int, ms: (verdi: Int, mal: Int, tekst: String, nadd: Bool)) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(Self.greeting()).font(.subheadline).foregroundStyle(.secondary)
             HStack(alignment: .lastTextBaseline, spacing: 10) {
                 bigNumber(st.p)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("poeng i dag").font(.headline)
-                    Text("\(goal - st.p) til dagsmålet").font(.subheadline).foregroundStyle(.secondary)
+                    Text(ms.tekst).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .overlay(alignment: .topTrailing) { gainBadge }
-            bar(value: Double(st.p) / Double(goal))
+            bar(value: Double(ms.verdi) / Double(max(1, ms.mal)))
             chips(st)
             if store.syncing { Text("Oppdaterer …").font(.caption2).foregroundStyle(.secondary) }
         }
@@ -459,7 +467,7 @@ struct MacHero: View {
     private func reachedCard(_ st: (n: Int, p: Int)) -> some View {
         let streak = store.streak()
         let best = store.weekBest()
-        var extra: [String] = ["\(st.n) gjort"]
+        var extra: [String] = [store.aktiv(.dagsmal) ? "\(store.lukket(on: store.today)) unna" : "\(st.n) gjort"]
         if streak > 1 { extra.append("\(streak) dager på rad") }
         if st.p > best, best > 0 { extra.append("ny ukerekord") }
         return VStack(alignment: .leading, spacing: 4) {
@@ -514,6 +522,7 @@ struct MacHero: View {
             if streak > 0 { chip("flame.fill", .orange, "\(streak) d").help("\(streak) dager på rad") }
             chip("checkmark.circle.fill", accent, "\(st.n) gjort")
             if best > 0 { chip("trophy.fill", .yellow, "\(best)").help("Ukas beste") }
+            if store.aktiv(.ajour) { chip("target", .teal, store.ajourTekst()).help("Når du er ajour med alt, ut fra de siste sju dagene") }
         }
     }
 
@@ -914,6 +923,7 @@ struct MacSettingsView: View {
         TabView {
             MacListSettings().tabItem { Label("Lista", systemImage: "checklist") }
             MacChoreHistory().tabItem { Label("Husarbeid", systemImage: "house") }
+            Form { EksperimentSections() }.formStyle(.grouped).tabItem { Label("Spill", systemImage: "sparkles") }
             MacAccounts().tabItem { Label("Kontoer", systemImage: "person.crop.circle") }
         }
         .frame(width: 560, height: 520)

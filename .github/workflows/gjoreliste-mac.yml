@@ -17,6 +17,8 @@ on:
       - "gjoreliste-ios/Gjoreliste/Score.swift"
       - "gjoreliste-ios/Gjoreliste/Store.swift"
       - "gjoreliste-ios/Gjoreliste/Krasjrapport.swift"
+      - "gjoreliste-ios/Gjoreliste/Spill.swift"
+      - "gjoreliste-ios/Gjoreliste/SpillViews.swift"
       - "gjoreliste-ios/Shared/**"
       - ".github/workflows/gjoreliste-mac.yml"
       - "!**/*.md"

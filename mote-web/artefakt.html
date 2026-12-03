@@ -119,14 +119,14 @@ body{padding-bottom:80px}
 .opprad small{display:block;color:var(--mut);font-size:14px}
 /* Mac-visning: sidemeny med faner | møtelista | møtet (som Mac-appen) */
 body.mac{padding-bottom:0}
-body.mac .wrap{max-width:none;padding:0;display:grid;grid-template-columns:210px 360px minmax(0,1fr);align-items:start}
-body.mac #faner{position:sticky;top:0;height:100vh;flex-direction:column;justify-content:flex-start;gap:2px;padding:44px 10px;border-top:0;border-right:.5px solid var(--line);background:light-dark(#e8e8ed,#1c1c1e)}
-body.mac #faner button{flex-direction:row;gap:10px;font-size:15px;color:var(--ink);min-height:36px;border-radius:8px;padding:0 10px;justify-content:flex-start}
-body.mac #faner svg{width:18px;height:18px;color:var(--ind)}
-body.mac #faner button[aria-current=page]{background:light-dark(#d4d4dc,#3a3a3c)}
-body.mac #vStilling,body.mac #vSpor,body.mac #vSok{grid-column:2 / 4;padding:16px 32px 60px;max-width:980px}
+body.mac .wrap{max-width:none;padding:0;display:grid;grid-template-columns:360px minmax(0,1fr);align-items:start}
+body.mac #faner{position:sticky;top:0;grid-column:1 / -1;height:auto;flex-direction:row;justify-content:center;gap:2px;padding:8px;border-top:0;border-bottom:.5px solid var(--line);background:light-dark(#f6f6f8ee,#1c1c1eee)}
+body.mac #faner button{flex-direction:row;gap:6px;font-size:13px;color:var(--ink);min-height:30px;border-radius:7px;padding:0 14px;justify-content:center;background:light-dark(#e3e3e8,#2c2c2e)}
+body.mac #faner svg{width:15px;height:15px;color:var(--ind)}
+body.mac #faner button[aria-current=page]{background:light-dark(#fff,#636366);font-weight:600;box-shadow:0 1px 2px #0002}
+body.mac #vStilling,body.mac #vSpor,body.mac #vSok{grid-column:1 / -1;margin:0 auto;width:100%;padding:16px 32px 60px;max-width:980px}
 body.mac #vMote h1{font-size:26px}
-body.mac #vListe{position:sticky;top:0;height:100vh;overflow:auto;padding:16px 14px 40px;background:light-dark(#f2f2f7,#111);border-right:.5px solid var(--line)}
+body.mac #vListe{position:sticky;top:47px;height:calc(100vh - 47px);overflow:auto;padding:16px 14px 40px;background:light-dark(#f2f2f7,#111);border-right:.5px solid var(--line)}
 body.mac #vListe h1{font-size:22px}
 body.mac #vListe .list li{padding:8px 12px}
 body.mac #vListe .list li.valgt{background:var(--ind);color:#fff}
@@ -219,6 +219,7 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
   <div class="row" style="justify-content:space-between"><div class="row"><button id="tilbake">‹ Møter</button><span class="st" id="tilbakeSt"></span></div>
     <select id="moteVisning" class="kunMac" aria-label="Visning i dette møtet"><option value="utvid">Sakene folder seg ut i lista</option><option value="meny">Sakslista i menyen til venstre</option></select></div>
   <h1 id="mTittel" style="margin-top:8px"></h1>
+  <div class="row" style="margin:4px 4px 0"><button id="endreProg">Endre program og saker …</button></div>
   <div class="st" id="mMeta" style="margin:2px 4px 0"></div>
   <div class="info" id="mInfo"></div>
   <div id="mSum"></div>
@@ -234,6 +235,26 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
     </div>
   </div>
 </section>
+
+<!-- ENDRE PROGRAM OG SAKER (Tor 3.12.2026) -->
+<div id="progArk" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px">
+  <div style="background:var(--bg,#f2f2f7);border-radius:14px;max-width:640px;width:100%;padding:16px 16px 20px">
+    <div class="row" style="justify-content:space-between"><button id="progAvbryt">Avbryt</button><b>Program og saker</b><button id="progLagre" style="font-weight:700">Lagre</button></div>
+    <h2>Programmet</h2>
+    <div class="groupe" id="progRader"></div>
+    <div class="row" style="margin-top:8px"><button id="progNy">+ Legg til punkt</button></div>
+    <div class="st">Punktene sorteres etter tid når du lagrer. Saker: skriv saksnumrene, skilt med komma.</div>
+    <h2>Sakene</h2>
+    <div class="groupe" id="progSaker"></div>
+    <h2>Ny sak</h2>
+    <div class="groupe" style="padding:10px;display:flex;flex-direction:column;gap:8px">
+      <input id="nySakNr" placeholder="Nummer (valgfritt)">
+      <input id="nySakTittel" placeholder="Tittel">
+      <select id="nySakType"><option value="vedtak">Vedtak</option><option value="orientering">Orientering</option><option value="diskusjon">Diskusjon</option><option value="valg">Valg</option><option value="annet">Annet</option></select>
+      <button id="nySakLegg">Legg til saken</button><span class="st" id="nySakSt"></span>
+    </div>
+  </div>
+</div>
 
 <!-- OPPTAK (egen skjerm, som opptaksvisningen i appen) -->
 <section id="vOpptak" class="hide">
@@ -294,6 +315,56 @@ const organKort=o=>String(o||'').split(',')[0];
 const b64=s=>{const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i+=0x8000)r+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(r)};
 const fraB64=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
 const tekstSql=v=>v==null?'null':`convert_from(decode('${b64(String(v))}','base64'),'utf8')`;
+// ---- Endre program og saker (Tor 3.12.2026) ----
+let progUtkast=[];
+const tilLokal=d=>{const z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`};
+function visProgArk(){
+  progUtkast=(curMote.tidsplan||[]).map(p=>({tid:tilLokal(new Date(p.tid)),tekst:p.tekst||'',type:p.type||'sak',saker:(p.saker||[]).join(', ')})).sort((a,b)=>a.tid.localeCompare(b.tid));
+  tegnProgArk();document.getElementById('progArk').classList.remove('hide');
+}
+function tegnProgArk(){
+  document.getElementById('progRader').innerHTML=progUtkast.map((p,i)=>`<div style="padding:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:.5px solid var(--line,#ddd)">
+    <input type="datetime-local" value="${esc(p.tid)}" data-pi="${i}" data-pf="tid">
+    <select data-pi="${i}" data-pf="type">${[['sak','Sak'],['pause','Pause'],['maltid','Måltid'],['slutt','Slutt for dagen']].map(([v,t])=>`<option value="${v}"${p.type===v?' selected':''}>${t}</option>`).join('')}</select>
+    <input style="flex:1;min-width:180px" placeholder="Hva skjer" value="${esc(p.tekst)}" data-pi="${i}" data-pf="tekst">
+    <input style="width:90px" placeholder="Saker" value="${esc(p.saker)}" data-pi="${i}" data-pf="saker" ${p.type==='sak'?'':'disabled'}>
+    <button data-pslett="${i}" aria-label="Ta bort punktet">✕</button></div>`).join('')||'<div class="st" style="padding:10px">Ingen punkter ennå.</div>';
+  const s=sakerCache[curMote.id]||[];
+  document.getElementById('progSaker').innerHTML=s.map(k=>`<div class="row" style="padding:8px 10px;justify-content:space-between"><span style="${k.status==='trukket'?'text-decoration:line-through;color:var(--mut)':''}">${esc((k.nr?k.nr+'  ':'')+k.tittel)}</span><button data-stryk="${esc(k.id)}">${k.status==='trukket'?'Ta inn igjen':'Stryk'}</button></div>`).join('');
+}
+async function strykSak(id){
+  const k=(sakerCache[curMote.id]||[]).find(x=>x.id===id);if(!k)return;
+  const ny=k.status==='trukket'?'aktiv':'trukket';
+  try{await sql(`update mote_saker set status='${ny}' where id='${id}'`);k.status=ny;syncSt(ny==='trukket'?'Saken er strøket':'Saken er tatt inn igjen');visSaker();if(!document.getElementById('progArk').classList.contains('hide'))tegnProgArk()}
+  catch(err){syncSt('Kunne ikke endre saken')}
+}
+async function lagreProg(){
+  const plan=progUtkast.filter(p=>p.tid).map(p=>{const d=new Date(p.tid);const o={tid:d.toISOString().replace(/\.\d{3}Z$/,'Z'),tekst:p.tekst||({pause:'Pause',maltid:'Måltid',slutt:'Slutt for dagen'}[p.type]||''),type:p.type};
+    if(p.type==='sak')o.saker=p.saker.split(',').map(x=>x.trim()).filter(Boolean);return o}).sort((a,b)=>a.tid.localeCompare(b.tid));
+  try{await sql(`update mote_moter set tidsplan=${tekstSql(JSON.stringify(plan))}::jsonb where id='${curMote.id}'`);curMote.tidsplan=plan;const m=moter.find(x=>x.id===curMote.id);if(m)m.tidsplan=plan;
+    document.getElementById('progArk').classList.add('hide');syncSt('Programmet er lagret');visSaker()}
+  catch(err){syncSt('Kunne ikke lagre programmet')}
+}
+async function leggTilSak(){
+  const nr=document.getElementById('nySakNr').value.trim(),tittel=document.getElementById('nySakTittel').value.trim(),type=document.getElementById('nySakType').value;
+  if(!tittel)return;const st=document.getElementById('nySakSt');st.textContent='Legger til …';
+  try{await sql(`insert into mote_saker(mote_id,nr,tittel,type,status,rekkefolge) values('${curMote.id}',${nr?tekstSql(nr):'null'},${tekstSql(tittel)},'${type}','ny',(select coalesce(max(rekkefolge),0)+1 from mote_saker where mote_id='${curMote.id}'))`);
+    document.getElementById('nySakNr').value='';document.getElementById('nySakTittel').value='';st.textContent='Lagt til';
+    await hentSaker(curMote,true);tegnProgArk();visSaker()}
+  catch(err){st.textContent='Kunne ikke legge til saken'}
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('#endreProg')){visProgArk();return}
+  if(e.target.closest('#progAvbryt')){document.getElementById('progArk').classList.add('hide');return}
+  if(e.target.closest('#progLagre')){lagreProg();return}
+  if(e.target.closest('#progNy')){const siste=progUtkast.map(p=>p.tid).sort().pop();const d=siste?new Date(new Date(siste).getTime()+30*60000):new Date(curMote.start||Date.now());progUtkast.push({tid:tilLokal(d),tekst:'',type:'sak',saker:''});tegnProgArk();return}
+  const ps=e.target.closest('[data-pslett]');if(ps){progUtkast.splice(+ps.dataset.pslett,1);tegnProgArk();return}
+  const sk=e.target.closest('[data-stryk]');if(sk){e.preventDefault();strykSak(sk.dataset.stryk);return}
+  if(e.target.closest('#nySakLegg')){leggTilSak();return}
+});
+document.addEventListener('input',e=>{const t=e.target.closest('[data-pi]');if(!t)return;progUtkast[+t.dataset.pi][t.dataset.pf]=t.value;if(t.dataset.pf==='type')tegnProgArk()});
+document.addEventListener('change',e=>{const t=e.target.closest('[data-pi]');if(t&&t.dataset.pf==='type'){progUtkast[+t.dataset.pi].type=t.value;tegnProgArk()}});
+
 async function sql(query){const r=await mcp.callTool(SERVER,'execute_sql',{project_id:PROSJEKT,query});const p=r&&r.payload!==undefined?r.payload:r;return typeof p==='string'?p:JSON.stringify(p)}
 async function hentJson(sub){
   const ut=await sql(`select 'B64:'||translate(encode(convert_to(coalesce((${sub})::text,'[]'),'utf8'),'base64'),E'\\n','')||':B64' as b`);
@@ -603,7 +674,7 @@ function visSaker(){
       ${tekst}${dokHtml}${andreDok}
       <div class="row"><input data-spq="${esc(k.id)}" placeholder="Spør om saken …" style="flex:1;background:var(--soft)"><button data-spsend="${esc(k.id)}">Spør</button></div><div data-spsvar="${esc(k.id)}"></div>
       <div class="row"><label class="knapp" for="fil-${esc(k.id)}">Legg til vedlegg</label><input type="file" id="fil-${esc(k.id)}" class="hide" data-fil="${esc(k.id)}"><span class="st" data-filst="${esc(k.id)}"></span></div>
-      <div class="row"><button data-her="${esc(k.id)}">Vi er her</button><button data-taopp="${esc(k.id)}">Ta opp denne saken</button><span class="st" data-st="${esc(k.id)}"></span></div>
+      <div class="row"><button data-her="${esc(k.id)}">Vi er her</button><button data-taopp="${esc(k.id)}">Ta opp denne saken</button><button data-stryk="${esc(k.id)}">${k.status==='trukket'?'Ta inn igjen':'Stryk saken'}</button><span class="st" data-st="${esc(k.id)}"></span></div>
     </div></details>`};
   // Sakslista med tidene fra programmet flettet inn: én liste per dag, med pauser og måltider imellom (Tor 3.12.2026)
   if(s&&s.length){

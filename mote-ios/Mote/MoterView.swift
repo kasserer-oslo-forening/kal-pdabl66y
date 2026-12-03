@@ -14,6 +14,9 @@ struct MoterView: View {
     static let utenMote = "opptak-uten-mote"
 
     #if os(macOS)
+    /// Mac: Møter, Ta stilling, Spør eller Søk – valgt med knappene øverst (Tor 3.12.2026)
+    var fane: Binding<String> = .constant("moter")
+    init(fane: Binding<String> = .constant("moter")) { self.fane = fane }
     /// Mac (Tor 2.12.2026): når et møte åpnes, blir sakslista menyen til venstre, og saken åpnes til høyre.
     @State private var detalj: MacDetalj?
     /// Møtet som har sakslista i menyen (bare når visningen for møtet er «meny»)
@@ -32,7 +35,13 @@ struct MoterView: View {
                 moteliste
             }
         } detail: {
-            if valgt == Self.utenMote && aapent == nil {
+            if fane.wrappedValue == "stilling" {
+                TaStillingView()
+            } else if fane.wrappedValue == "spor" {
+                SporView()
+            } else if fane.wrappedValue == "sok" {
+                SokView()
+            } else if valgt == Self.utenMote && aapent == nil {
                 NavigationStack { OpptakView(moteId: nil) }
             } else if let d = detalj {
                 MacDetaljVisning(detalj: d).id(d)
@@ -41,8 +50,24 @@ struct MoterView: View {
             }
         }
         .onChange(of: valgt) { _, ny in
+            if ny != nil { fane.wrappedValue = "moter" }
             guard let ny, ny != Self.utenMote else { return }
             withAnimation { detalj = .oversikt(ny) }
+        }
+        .toolbar {
+            // Fanene som knapper midt i verktøylinja, som Dag/Uke/Måned i Kalender
+            ToolbarItem(placement: .principal) {
+                Picker("Vis", selection: fane) {
+                    Label("Møter", systemImage: "calendar").tag("moter")
+                    Label("Ta stilling", systemImage: "checklist").tag("stilling")
+                    Label("Spør", systemImage: "sparkles").tag("spor")
+                    Label("Søk", systemImage: "magnifyingglass").tag("sok")
+                }
+                .pickerStyle(.segmented)
+                .labelStyle(.titleAndIcon)
+                .fixedSize()
+            }
+            ToolbarItem(placement: .primaryAction) { DesignVelger() }
         }
         .onChange(of: aapent) { _, ny in
             // Byttet til «folder seg ut i lista»: vis møtet til høyre, ikke en enkelt sak

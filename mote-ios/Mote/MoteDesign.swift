@@ -27,7 +27,7 @@ enum MoteDesign: String, CaseIterable, Identifiable {
     }
 }
 
-/// Menyknappen nederst i sidemenyen
+/// Menyknappen for møtedesign i verktøylinja
 struct DesignVelger: View {
     @AppStorage(MoteDesign.nokkel) private var design = MoteDesign.klassisk.rawValue
     var body: some View {
@@ -37,10 +37,9 @@ struct DesignVelger: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Label("Design: \((MoteDesign(rawValue: design) ?? .klassisk).navn)", systemImage: "paintpalette")
+            Label("Design", systemImage: "paintpalette")
         }
-        .menuStyle(.borderlessButton)
-        .padding(.horizontal, 12).padding(.vertical, 8)
+        .help("Møtedesign: \((MoteDesign(rawValue: design) ?? .klassisk).navn)")
         .accessibilityLabel("Velg møtedesign")
     }
 }
@@ -281,6 +280,7 @@ struct DesignRamme<Innhold: View>: View {
     @State private var macSak: String?
     @State private var macOpptak: OpptakLenke?
     @State private var visKI = false
+    @State private var visProgram = false
 
     var body: some View {
         Group {
@@ -296,6 +296,7 @@ struct DesignRamme<Innhold: View>: View {
         .toolbar {
             ToolbarItemGroup {
                 SakVisningMeny(moteId: moteId)
+                Button("Endre program og saker", systemImage: "clock.arrow.2.circlepath") { visProgram = true }
                 Button("Spør om møtet", systemImage: "sparkles") { visKI = true }
             }
         }
@@ -308,6 +309,9 @@ struct DesignRamme<Innhold: View>: View {
             NavigationStack { SakView(sakId: l.id) }
                 .frame(minWidth: 560, minHeight: 620)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Lukk") { macSak = nil } } }
+        }
+        .sheet(isPresented: $visProgram) {
+            NavigationStack { ProgramRedigering(moteId: moteId) }.environment(store)
         }
         .sheet(isPresented: $visKI) {
             KIArk(moteId: moteId, sakId: nil, tittel: store.mote(moteId)?.tittel ?? "Spør om møtet", forslag: [

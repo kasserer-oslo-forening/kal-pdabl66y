@@ -179,6 +179,25 @@ final class Store {
         Task { do { try await api.update("mote_moter", id: id, felt, stamp: false) } catch { feil = error.localizedDescription } }
     }
 
+    /// Lagrer et endret program (tidsplan) for møtet (Tor 3.12.2026)
+    func lagreTidsplan(_ moteId: String, _ plan: [Programpunkt]) {
+        if let i = moter.firstIndex(where: { $0.id == moteId }) { moter[i].tidsplan = plan }
+        let rader: [[String: Any]] = plan.map { p in
+            var r: [String: Any] = ["tid": p.tid, "tekst": p.tekst, "type": p.type ?? "sak"]
+            if let s = p.saker { r["saker"] = s }
+            return r
+        }
+        Task { do { try await api.update("mote_moter", id: moteId, ["tidsplan": rader], stamp: false) } catch { feil = error.localizedDescription } }
+    }
+
+    /// Ny sak lagt til i møtet (for eksempel en sak som kommer inn under møtet)
+    func nySak(moteId: String, nr: String?, tittel: String, type: String) async {
+        let rekke = ((saker[moteId] ?? []).map(\.rekkefolge).max() ?? 0) + 1
+        var felt: [String: Any] = ["mote_id": moteId, "tittel": tittel, "type": type, "rekkefolge": rekke, "status": "ny"]
+        if let nr { felt["nr"] = nr }
+        do { try await api.insert("mote_saker", felt); await lastMote(moteId) } catch { feil = error.localizedDescription }
+    }
+
     // MARK: Saker
 
     func oppdaterSak(_ sak: Sak, _ felt: [String: Any]) {

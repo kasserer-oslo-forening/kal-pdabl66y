@@ -274,6 +274,9 @@ struct SaksMeny: View {
                     Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
                         store.oppdaterSak(sak, ["lest": !sak.lest])
                     }
+                    Button(sak.status == "trukket" ? "Ta saken inn igjen" : "Stryk saken", systemImage: sak.status == "trukket" ? "arrow.uturn.backward" : "strikethrough") {
+                        store.oppdaterSak(sak, ["status": sak.status == "trukket" ? "aktiv" : "trukket"])
+                    }
                     Divider()
                     Button("Ta opp denne saken", systemImage: "waveform") {
                         detalj = .opptak(moteId: moteId, opptakId: nil, sakId: sak.id)

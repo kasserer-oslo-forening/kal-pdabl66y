@@ -10,6 +10,9 @@ struct MoteView: View {
     var sakslisteIMenyen = false
     @State private var notater = ""
     @State private var visKI = false
+    @State private var visProgram = false
+    /// Sakene som er foldet ut på Mac (klikk på tittelen folder ut, ikke bare pila) (Tor 3.12.2026)
+    @State private var utfoldet: Set<String> = []
     @State private var kiStart: String?
     @State private var velgFil = false
     @State private var lasterOpp = false
@@ -167,6 +170,7 @@ struct MoteView: View {
             #endif
             ToolbarItemGroup(placement: .oppe) {
                 Menu("Mer", systemImage: "ellipsis.circle") {
+                    Button("Endre program og saker …", systemImage: "clock.arrow.2.circlepath") { visProgram = true }
                     Button(oppsummerer ? "Oppsummerer …" : "Lag sammendrag på nytt", systemImage: "text.badge.star") {
                         Task { oppsummerer = true; await store.oppsummer(moteId); oppsummerer = false }
                     }
@@ -206,6 +210,9 @@ struct MoteView: View {
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Lukk") { macSak = nil } } }
         }
         #endif
+        .sheet(isPresented: $visProgram) {
+            NavigationStack { ProgramRedigering(moteId: moteId) }.environment(store)
+        }
         .sheet(isPresented: $visKI) {
             KIArk(moteId: moteId, sakId: nil, tittel: "Spør om møtet", forslag: [
                 "Hva er de viktigste sakene, og hva må jeg ta stilling til?",
@@ -266,22 +273,38 @@ struct MoteView: View {
     @ViewBuilder private func sakMedOpptak(_ sak: Sak, klokke: String? = nil, naa: Bool = false) -> some View {
         #if os(macOS)
         // Mac, visningen «folder seg ut i lista»: alt om saken rett under tittelen (Tor 2.12.2026)
-        DisclosureGroup {
+        DisclosureGroup(isExpanded: Binding(
+            get: { utfoldet.contains(sak.id) },
+            set: { på in withAnimation(.snappy) { if på { utfoldet.insert(sak.id) } else { utfoldet.remove(sak.id) } } })) {
             SakUtvidet(sak: sak, aapneOpptak: { macOpptak = $0 }, aapneSak: { macSak = sak.id })
         } label: {
-            SakRad(sak: sak, klokke: klokke, naa: naa)
-        }
-        .contextMenu {
-            ForEach(Standpunkt.allCases) { s in
-                Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
+            Button {
+                withAnimation(.snappy) { if utfoldet.contains(sak.id) { utfoldet.remove(sak.id) } else { utfoldet.insert(sak.id) } }
+            } label: {
+                SakRad(sak: sak, klokke: klokke, naa: naa).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
-            Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
-                store.oppdaterSak(sak, ["lest": !sak.lest])
-            }
+            .buttonStyle(.plain)
+            .accessibilityHint(utfoldet.contains(sak.id) ? "Fold sammen saken" : "Fold ut saken")
         }
+        .contextMenu { sakMeny(sak) }
         #else
         sakMedOpptakIOS(sak, klokke: klokke, naa: naa)
         #endif
+    }
+
+    /// Menyen på en sak: standpunkt, lest, stryk og endre programmet
+    @ViewBuilder private func sakMeny(_ sak: Sak) -> some View {
+        ForEach(Standpunkt.allCases) { s in
+            Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
+        }
+        Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
+            store.oppdaterSak(sak, ["lest": !sak.lest])
+        }
+        Divider()
+        Button(sak.status == "trukket" ? "Ta saken inn igjen" : "Stryk saken", systemImage: sak.status == "trukket" ? "arrow.uturn.backward" : "strikethrough") {
+            store.oppdaterSak(sak, ["status": sak.status == "trukket" ? "aktiv" : "trukket"])
+        }
+        Button("Endre program og saker …", systemImage: "clock.arrow.2.circlepath") { visProgram = true }
     }
 
     /// Åpner et opptak: på Mac i et eget vindu over møtet, på iPhone som neste skjerm
@@ -326,14 +349,7 @@ struct MoteView: View {
                     Button("Usikker", systemImage: "questionmark.circle") { store.settStandpunkt(sak, .usikker) }.tint(.gray)
                 }
             }
-            .contextMenu {
-                ForEach(Standpunkt.allCases) { s in
-                    Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
-                }
-                Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
-                    store.oppdaterSak(sak, ["lest": !sak.lest])
-                }
-            }
+            .contextMenu { sakMeny(sak) }
         ForEach(OpptakStore.shared.opptak(forSak: sak)) { o in
             NavigationLink { OpptakView(moteId: moteId, opptakId: o.id, sakId: sak.id) } label: {
                 OpptakRad(opptak: o).padding(.leading, 34)

@@ -175,3 +175,8 @@ Nyeste øverst.
 | 3.12.2026 | Gjøreliste (iPhone) | Ny widget «Dagsmålet» (låseskjerm og hjemskjerm) og kombo-nedtelling i Dynamic Island. | Fjern DagsmalWidget og KomboLiveActivity fra widget-samlingen |
 | 3.12.2026 | Brev | iOS 0.60 / Mac 0.24: lenker åpnes i Brev (Safari-arket på iPhone, eget vindu på Mac), «Send til Fiken» på fakturaradene på Mac. | `git revert` på commiten |
 | 3.12.2026 | Brev | iOS 0.62 / Mac 0.26: kalenderforslaget samlet i én boble med uka bak «Vis uka»; gjøremålet flyttet fra toppen av e-posten til en knapp (søylen på iPhone, verktøylinja på Mac). | `git revert` på commiten |
+
+## 2026-12-03 – Møter: endre programmet underveis, to kolonner på Mac (iOS 0.8.5, Mac 0.4.1, artefakten)
+- «Endre program og saker …» (Mer-menyen, høyreklikk på en sak, verktøylinja i de nye designene, knapp under tittelen i artefakten): flytt tider, legg til/ta bort punkter, velg hvilke saker et punkt gjelder, stryk saker eller ta dem inn igjen, og legg til nye saker.
+- Mac: klikk på sakstittelen folder ut saken (før bare den lille pila).
+- Mac og artefakten på stor skjerm: to kolonner i stedet for tre. Møter / Ta stilling / Spør / Søk er en knapperad midt i verktøylinja (som Dag/Uke/Måned i Kalender), og Design-knappen står i verktøylinja. Hurtigtastene ⌘1–3 virker som før.

@@ -61,6 +61,7 @@ struct MacComposeView: View {
                             context.to = ContactDirectory.complete(context.to, with: første)
                         }
                     }
+                    .tabVelgerForslag($context.to, forslag: { forslag(for: $0) })
                 if !showCc || !showBcc {
                     Button(showCc ? "Bcc" : "Kopi/Bcc") {
                         if showCc { showBcc = true; focus = .bcc } else { showCc = true; focus = .cc }
@@ -70,11 +71,11 @@ struct MacComposeView: View {
             }
             forslagsliste(for: .to, tekst: $context.to)
             if showCc {
-                field("Kopi:") { TextField("", text: $context.cc).focused($focus, equals: .cc) }
+                field("Kopi:") { TextField("", text: $context.cc).focused($focus, equals: .cc).tabVelgerForslag($context.cc, forslag: { forslag(for: $0) }) }
                 forslagsliste(for: .cc, tekst: $context.cc)
             }
             if showBcc {
-                field("Bcc:") { TextField("", text: $context.bcc).focused($focus, equals: .bcc) }
+                field("Bcc:") { TextField("", text: $context.bcc).focused($focus, equals: .bcc).tabVelgerForslag($context.bcc, forslag: { forslag(for: $0) }) }
                 forslagsliste(for: .bcc, tekst: $context.bcc)
             }
             field("Emne:") { TextField("", text: $context.subject).focused($focus, equals: .subject) }
@@ -434,5 +435,18 @@ enum ComposeView {
         text.split(whereSeparator: { $0 == "," || $0 == ";" || $0 == " " || $0 == "\n" })
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) }
             .filter { $0.contains("@") }
+    }
+}
+
+
+private extension View {
+    /// Tab velger det øverste forslaget fra kontaktene, som i Mail (Tor 3.12.2026).
+    /// Uten forslag går Tab videre til neste felt som vanlig.
+    func tabVelgerForslag(_ tekst: Binding<String>, forslag: @escaping (String) -> [ContactDirectory.Contact]) -> some View {
+        onKeyPress(.tab) {
+            guard let første = forslag(tekst.wrappedValue).first else { return .ignored }
+            tekst.wrappedValue = ContactDirectory.complete(tekst.wrappedValue, with: første)
+            return .handled
+        }
     }
 }

@@ -378,3 +378,4 @@ Design: claude.ai/artifact/GPzef1AfaoBWHcCaeWd6Gq (raden «Ryddigere e-post»).
 ## Mac 0.27 (Tor 3.12.2026)
 - Enkelttastene (A, E, Delete …) virker bare i hovedvinduet, ikke i nettleser-, skrive- eller kalendervinduet. Før åpnet A «Ny e-post» når du skrev i et felt på en nettside.
 - Passord-appen fyller ikke ut i nettleseren inne i Brev (Apple gir ikke andre apper det på Mac). Har siden et passordfelt, blir knappen «Logg inn i Safari» tydelig i verktøylinja. Logger du inn i Brev-nettleseren for hånd én gang, huskes innloggingen.
+- Mac 0.28: Tab i Til/Kopi/Bcc velger det øverste kontaktforslaget (uten forslag går Tab til neste felt).

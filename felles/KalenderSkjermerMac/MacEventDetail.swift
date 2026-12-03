@@ -347,7 +347,7 @@ struct MacSearchResults: View {
                 treff = unike(calendar.localMatches(tekst) + fra)
             } catch {
                 guard !Task.isCancelled else { return }
-                feil = ErrorText.describe(error)
+                feil = KalenderApp.beskriv(error)
             }
             søker = false
         }

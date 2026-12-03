@@ -11,6 +11,8 @@ struct BrevMacApp: App {
     @StateObject private var state = MacState()
     @StateObject private var calendar: CalendarStore
     @StateObject private var tasks: TaskStore
+    /// Været i kalendervinduet (felles Mac-skjermer fra Almanakk, 3.12.2026)
+    @StateObject private var weather: WeatherStore
 
     init() {
         BrevFelles.start()
@@ -18,6 +20,7 @@ struct BrevMacApp: App {
         let prefs = SettingsStore()
         _accounts = StateObject(wrappedValue: store)
         _settings = StateObject(wrappedValue: prefs)
+        _weather = StateObject(wrappedValue: WeatherStore(settings: prefs))
         _mail = StateObject(wrappedValue: MailStore(accounts: store, settings: prefs))
         let kalender = CalendarStore(accounts: store, settings: prefs)
         _calendar = StateObject(wrappedValue: kalender)
@@ -57,10 +60,25 @@ struct BrevMacApp: App {
 
         // Månedskalenderen, som på iPhone (Tor 2.12.2026)
         Window("Kalender", id: "kalender") {
-            MacCalendarView()
+            MacKalenderVindu()
                 .environmentObject(accounts)
                 .environmentObject(settings)
                 .environmentObject(calendar)
+                .environmentObject(weather)
+                // Kontakter fra e-posten i skjemaet, og forslaget fjernes når hendelsen er lagt inn
+                .environment(\.kalenderTillegg, KalenderTillegg(
+                    kontakter: { [mail] tekst in
+                        var sett = Set<String>()
+                        return mail.items.compactMap { item -> (navn: String, adresse: String)? in
+                            let adresse = item.senderAddress.lowercased()
+                            guard adresse.contains(tekst) || item.senderName.lowercased().contains(tekst),
+                                  sett.insert(adresse).inserted else { return nil }
+                            return (navn: item.senderName, adresse: item.senderAddress)
+                        }.prefix(4).map { $0 }
+                    },
+                    lagret: { [mail] draft in
+                        if let kilde = draft.sourceItemID { mail.dismissSuggestion(kilde) }
+                    }))
                 .tint(Theme.accent)
                 .preferredColorScheme(colorScheme)
                 .frame(minWidth: 900, minHeight: 600)

@@ -30,7 +30,7 @@
 
 ## Vedtatt (Tor 1.12.2026, morgen)
 - Arkiver står øverst i søylen i leseren, som første knapp under tilbake-pila.
-- Kalenderen i Brev følger Almanakk (bånd for flerdagshendelser med navnet én gang). **Fra 3.12.2026 er skjermene felles** (`felles/KalenderSkjermer`, Tor: «Som Almanakk + e-post»): endringer i kalenderskjermene gjøres der og gjelder begge appene. Invitasjoner og forslag fra e-post er Brevs tillegg (`brev-ios/Brev/Views/Kalenderforslag.swift`). Brev Mac har fortsatt sin egen kalender (MacCalendarView) – skal over på Almanakk Macs skjermer i neste steg.
+- Kalenderen i Brev følger Almanakk (bånd for flerdagshendelser med navnet én gang). **Fra 3.12.2026 er skjermene felles** (`felles/KalenderSkjermer`, Tor: «Som Almanakk + e-post»): endringer i kalenderskjermene gjøres der og gjelder begge appene. Invitasjoner og forslag fra e-post er Brevs tillegg (`brev-ios/Brev/Views/Kalenderforslag.swift`). Brev Mac bruker Almanakk Macs skjermer (`felles/KalenderSkjermerMac`) i kalendervinduet (`MacKalenderVindu`) fra 3.12.2026.
 - Invitasjoner som Spark: datoflis, tid, sted, arrangør, deltakere, beskrivelse og «Åpne tilhørende melding». Året vises når møtet ikke er i år.
 - Uka under invitasjonen: måned og år tydelig, ingen ukenummer, knapp for å vise uka før og etter.
 - Ny regel som arkiverer: tilbake til innboksen med en gang, treffene skjules mens de arkiveres. Feiler noe, kommer e-posten tilbake etter et minutt med rødt emne og forklaring.

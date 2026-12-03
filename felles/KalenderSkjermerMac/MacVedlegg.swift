@@ -152,7 +152,7 @@ enum MacVedleggLagring {
             _ = try await calendar.save(d, in: cal, scope: .this, send: false)
             return nil
         } catch {
-            return ErrorText.describe(error)
+            return KalenderApp.beskriv(error)
         }
     }
 }

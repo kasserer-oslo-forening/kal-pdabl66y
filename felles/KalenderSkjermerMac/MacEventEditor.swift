@@ -4,6 +4,7 @@ import SwiftUI
 struct MacEventEditor: View {
     @EnvironmentObject var calendar: CalendarStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.kalenderTillegg) private var tillegg
 
     @State private var draft: EventDraft
     @State private var calendarKey: String
@@ -187,9 +188,15 @@ struct MacEventEditor: View {
         let t = newAttendee.trimmingCharacters(in: .whitespaces).lowercased()
         guard t.count >= 2 else { return [] }
         let tatt = Set(draft.attendees.map { $0.email.lowercased() })
-        return Array(calendar.knownPeople.filter {
+        var liste = calendar.knownPeople.filter {
             !tatt.contains($0.address.lowercased()) && ($0.address.lowercased().contains(t) || $0.name.lowercased().contains(t))
-        }.prefix(5))
+        }
+        // Appens egne forslag (Brev: avsendere fra e-posten)
+        var sett = Set(liste.map { $0.address.lowercased() })
+        for k in tillegg.kontakter(t) where !tatt.contains(k.adresse.lowercased()) && sett.insert(k.adresse.lowercased()).inserted {
+            liste.append(CalendarStore.Person(name: k.navn, address: k.adresse))
+        }
+        return Array(liste.prefix(5))
     }
 
     private var deltakere: some View {
@@ -265,6 +272,7 @@ struct MacEventEditor: View {
         var d = draft
         d.title = d.title.trimmingCharacters(in: .whitespaces)
         let id = calendar.lagreIBakgrunnen(d, in: target, scope: chosenScope, send: send)
+        tillegg.lagret(d)
         onSaved?(id)
         dismiss()
     }
@@ -439,7 +447,7 @@ struct MacHurtigView: View {
             ui.dato = CalendarMath.cal.startOfDay(for: r.start)
             dismiss()
         } catch {
-            feil = ErrorText.describe(error)
+            feil = KalenderApp.beskriv(error)
         }
     }
 }

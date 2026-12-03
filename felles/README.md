@@ -28,7 +28,12 @@ koden kompileres rett inn i appen og kan bruke appens egne `AccountStore` og `Se
   Brev legger invitasjoner/forslag oppå (`proposal`/`focus` på `CalendarMonthView`, `Forslag.swift`) og gir kontakter fra
   e-posten og fjerner forslag ved lagring via `.environment(\.kalenderTillegg, …)` i `BrevApp`.
   Designsjekken kjøres bare på appmappene – sjekk også `felles/KalenderSkjermer` når du endrer der.
-  Mac: Almanakk Mac har egne Mac-skjermer; Brev Mac har fortsatt sin egen enkle kalender (neste steg).
+- **Mac-skjermene er også felles** (`felles/KalenderSkjermerMac/`, 3.12.2026): MacMonthView, MacTimeGrid, MacEventDetail
+  (med MacDayAgenda og søk), MacEventEditor (med hurtigvinduet), MacVedlegg og MacKalenderUI (Visning, MacUI, MacFlytt).
+  Bare i Mac-prosjektene. Almanakk har sitt hovedvindu (`MainView`, sidemeny, møteforslag) og Brev sitt kalendervindu
+  (`brev-mac/BrevMac/MacKalenderVindu.swift`) rundt de samme skjermene.
+- `GoogleDrive.swift`, `Hurtigtolk.swift`, `KalenderTillegg.swift` og `Dupliser.swift` ligger i `felles/Kalender` (alle fire mål).
+  NB: Brev ber ikke om Google Disk-tilgang, så opplasting av vedlegg virker bare i Almanakk.
 - Endringer i `felles/Kalender/` bygger bare Almanakk og Brev. Endrer du kalenderlogikken i én av dem,
   gjelder det begge – sjekk at Brev fortsatt virker.
 

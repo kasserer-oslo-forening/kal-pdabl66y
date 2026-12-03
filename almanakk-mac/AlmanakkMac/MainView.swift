@@ -180,35 +180,6 @@ struct MainView: View {
     }
 }
 
-/// Flytte en hendelse som er dratt til en annen dag eller tid
-enum MacFlytt {
-    /// Spør først når hendelsen har deltakere. Gjentakende: bare denne forekomsten.
-    @MainActor
-    static func start(_ e: CalEvent, til start: Date, calendar: CalendarStore) {
-        let varighet = e.end.timeIntervalSince(e.start)
-        let slutt = start.addingTimeInterval(varighet)
-        guard abs(start.timeIntervalSince(e.start)) >= 60 else { return }
-        if e.attendees.contains(where: { !$0.isSelf }) {
-            MacUI.shared.flytting = Flytting(event: e, start: start, end: slutt)
-        } else {
-            utfør(e, start: start, end: slutt, send: false, calendar: calendar)
-        }
-    }
-
-    @MainActor
-    static func utfør(_ e: CalEvent, start: Date, end: Date, send: Bool, calendar: CalendarStore) {
-        guard let cal = calendar.calendar(e.calendarKey) else { return }
-        var d = EventDraft.editing(e)
-        d.start = start
-        // Heldags: skjemaet bruker siste dag, ikke dagen etter
-        d.end = e.allDay ? max(start, CalendarMath.add(.day, -1, to: end)) : end
-        Task {
-            do { _ = try await calendar.save(d, in: cal, scope: .this, send: send) }
-            catch { calendar.error = ErrorText.describe(error) }
-        }
-    }
-}
-
 /// Første skjerm: logg inn med Google
 struct MacWelcome: View {
     @EnvironmentObject var accounts: AccountStore

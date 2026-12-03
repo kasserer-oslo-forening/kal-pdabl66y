@@ -182,7 +182,8 @@ final class AlmanakkSynk: ObservableObject {
             værsted: s.weatherPlace,
             varsler: s.eventAlerts,
             varselMinutter: s.eventAlertMinutes,
-            skjulBursdager: s.hideBirthdays
+            skjulBursdager: s.hideBirthdays,
+            skjulteHendelser: s.hiddenEvents.sorted()
         )
     }
 
@@ -200,6 +201,7 @@ final class AlmanakkSynk: ObservableObject {
         if o.varsler != s.eventAlerts { s.eventAlerts = o.varsler }
         if o.varselMinutter != s.eventAlertMinutes { s.eventAlertMinutes = o.varselMinutter }
         if o.skjulBursdager != s.hideBirthdays { s.hideBirthdays = o.skjulBursdager }
+        if let h = o.skjulteHendelser, Set(h) != s.hiddenEvents { s.hiddenEvents = Set(h) }
     }
 
     // MARK: Nettverk
@@ -214,6 +216,8 @@ final class AlmanakkSynk: ObservableObject {
         var varsler = false
         var varselMinutter = 10
         var skjulBursdager = false
+        /// Skjulte hendelser (3.12.2026) – valgfri, så eldre rader fortsatt kan leses
+        var skjulteHendelser: [String]? = nil
 
         var harInnhold: Bool { !sett.isEmpty || standardkalender != nil || !skjulte.isEmpty }
     }

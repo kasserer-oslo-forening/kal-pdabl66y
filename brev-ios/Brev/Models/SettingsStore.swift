@@ -38,6 +38,8 @@ final class SettingsStore: ObservableObject {
     @Published var suggestEvents: Bool { didSet { save() } }
     /// Kalendere som er skjult i kalendervisningen (nøkkel: GCalendar.id)
     @Published var hiddenCalendars: Set<String> { didSet { save() } }
+    /// Hendelser skjult med «Skjul» i slettedialogen (felles kalender, 3.12.2026)
+    @Published var hiddenEvents: Set<String> { didSet { save() } }
     /// Kalenderen nye hendelser havner i som standard
     @Published var defaultCalendar: String? { didSet { save() } }
     /// Egne kalendersett, og hvilket som vises nå (nil = alle kalendere)
@@ -117,6 +119,7 @@ final class SettingsStore: ObservableObject {
         var mirrorArchive: Bool? = nil
         var searchPlacement: SearchPlacement? = nil
         var groupThreads: Bool? = nil
+        var hiddenEvents: [String]? = nil
     }
 
     private let key = "brev.settings"
@@ -138,6 +141,7 @@ final class SettingsStore: ObservableObject {
         rules = s.rules
         suggestEvents = s.suggestEvents ?? true
         hiddenCalendars = Set(s.hiddenCalendars ?? [])
+        hiddenEvents = Set(s.hiddenEvents ?? [])
         defaultCalendar = s.defaultCalendar
         calendarSets = s.calendarSets ?? []
         activeCalendarSet = s.activeCalendarSet
@@ -183,7 +187,8 @@ final class SettingsStore: ObservableObject {
                        eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes,
                        suggestTasks: suggestTasks, undoSendSeconds: undoSendSeconds,
                        fikenAddress: fikenAddress, mirrorArchive: mirrorArchive,
-                       searchPlacement: searchPlacement, groupThreads: groupThreads)
+                       searchPlacement: searchPlacement, groupThreads: groupThreads,
+                       hiddenEvents: Array(hiddenEvents))
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: key)
         }

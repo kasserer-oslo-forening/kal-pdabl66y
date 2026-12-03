@@ -30,7 +30,7 @@ final class WidgetBridge {
         var seen = Set<String>()
         var events: [WidgetSnapshot.Event] = []
         for (day, list) in store.byDay where day >= from && day < to {
-            for e in list where seen.insert(e.id).inserted {
+            for e in list where !store.erSkjult(e) && seen.insert(e.id).inserted {
                 events.append(.init(id: e.id, calendarKey: e.calendarKey, title: e.title,
                                     start: e.start, end: e.end, allDay: e.allDay,
                                     location: e.location, birthday: e.isBirthday))

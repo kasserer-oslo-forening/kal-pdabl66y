@@ -22,6 +22,8 @@ final class SettingsStore: ObservableObject {
     @Published var visibleWeeks: Int { didSet { save() } }
     /// Skjul bursdager i kalenderen
     @Published var hideBirthdays: Bool { didSet { save() } }
+    /// Hendelser Tor har skjult med «Skjul» i slettedialogen (Googles eventID, eller seriens id) – 3.12.2026
+    @Published var hiddenEvents: Set<String> { didSet { save() } }
 
     private struct Stored: Codable {
         var hiddenCalendars: [String]? = nil
@@ -35,6 +37,7 @@ final class SettingsStore: ObservableObject {
         var eventAlertMinutes: Int? = nil
         var weeksOnScreen: Int? = nil
         var hideBirthdays: Bool? = nil
+        var hiddenEvents: [String]? = nil
     }
 
     private let key = "almanakk.settings"
@@ -57,6 +60,7 @@ final class SettingsStore: ObservableObject {
         eventAlertMinutes = s.eventAlertMinutes ?? 10
         visibleWeeks = s.weeksOnScreen ?? 5
         hideBirthdays = s.hideBirthdays ?? false
+        hiddenEvents = Set(s.hiddenEvents ?? [])
         loading = false
     }
 
@@ -66,7 +70,8 @@ final class SettingsStore: ObservableObject {
                        calendarSets: calendarSets, activeCalendarSet: activeCalendarSet,
                        appearance: appearance, showWeather: showWeather, weatherPlace: weatherPlace,
                        eventAlerts: eventAlerts, eventAlertMinutes: eventAlertMinutes,
-                       weeksOnScreen: visibleWeeks, hideBirthdays: hideBirthdays)
+                       weeksOnScreen: visibleWeeks, hideBirthdays: hideBirthdays,
+                       hiddenEvents: Array(hiddenEvents))
         if let data = try? JSONEncoder().encode(s) {
             UserDefaults.standard.set(data, forKey: key)
         }

@@ -95,10 +95,19 @@ struct EventDetailView: View {
             } else {
                 Button("Slett hendelse", role: .destructive) { Task { await delete(event, .this) } }
             }
+            // «Skjul» (Tor 3.12.2026): fjerner møtet bare fra din kalender – ingen avlysning til deltakerne
+            if harAndre(event) {
+                if event.recurring {
+                    Button("Skjul bare denne") { skjul(event, serie: false) }
+                    Button("Skjul hele serien") { skjul(event, serie: true) }
+                } else {
+                    Button("Skjul") { skjul(event, serie: false) }
+                }
+            }
             Button("Avbryt", role: .cancel) {}
         } message: {
-            if event.attendees.contains(where: { !$0.isSelf }) {
-                Text("Deltakerne får beskjed om at møtet er avlyst.")
+            if harAndre(event) {
+                Text("Deltakerne får beskjed om at møtet er avlyst. «Skjul» fjerner det bare fra din kalender.")
             }
         }
     }
@@ -279,6 +288,13 @@ struct EventDetailView: View {
 
     private func edit(_ event: CalEvent, _ field: EditorField) {
         editing = EditRequest(draft: EventDraft.editing(event, recurrence: rule), focus: field)
+    }
+
+    private func harAndre(_ event: CalEvent) -> Bool { event.attendees.contains { !$0.isSelf } }
+
+    private func skjul(_ event: CalEvent, serie: Bool) {
+        calendar.skjul(event, serie: serie)
+        dismiss()
     }
 
     private func delete(_ event: CalEvent, _ scope: EditScope) async {

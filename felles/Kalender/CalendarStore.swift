@@ -19,6 +19,8 @@ final class CalendarStore: ObservableObject {
     @Published private(set) var needsAccess: Set<UUID> = []
     @Published var error: String?
     @Published private(set) var isLoading = false
+    /// Sist skjulte hendelse – viser angre-boblen (Skjul.swift, 3.12.2026)
+    @Published var sistSkjult: SkjultHendelse?
 
     let accounts: AccountStore
     let settings: SettingsStore
@@ -264,6 +266,7 @@ final class CalendarStore: ObservableObject {
     /// Om en hendelse vises: kalendersettet og «Skjul bursdager» gjelder
     func isVisible(_ event: CalEvent) -> Bool {
         if settings.hideBirthdays && event.isBirthday { return false }
+        if erSkjult(event) { return false }
         guard let set = activeSet else { return true }
         return set.calendarKeys.contains(event.calendarKey)
     }
@@ -611,7 +614,7 @@ final class CalendarStore: ObservableObject {
     /// Planlegger kalendervarsler for kalenderne i settet som vises
     func scheduleAlerts() async {
         let visible = activeSet.map { Set($0.calendarKeys) }
-        let events = allEvents.values.filter { visible?.contains($0.calendarKey) ?? true }
+        let events = allEvents.values.filter { (visible?.contains($0.calendarKey) ?? true) && !erSkjult($0) }
         await NotificationManager.shared.scheduleEventAlerts(Array(events),
                                                              minutesBefore: settings.eventAlertMinutes,
                                                              enabled: settings.eventAlerts)

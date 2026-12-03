@@ -35,11 +35,20 @@ struct MacKalenderVindu: View {
                     } else {
                         Button("Slett", role: .destructive) { slett(e, .this) }
                     }
+                    // «Skjul» (Tor 3.12.2026): fjerner møtet bare fra din kalender – ingen avlysning til deltakerne
+                    if e.attendees.contains(where: { !$0.isSelf }) {
+                        if e.recurring {
+                            Button("Skjul bare denne") { skjul(e, serie: false) }
+                            Button("Skjul hele serien") { skjul(e, serie: true) }
+                        } else {
+                            Button("Skjul") { skjul(e, serie: false) }
+                        }
+                    }
                 }
                 Button("Avbryt", role: .cancel) {}
             } message: {
                 if valgt?.attendees.contains(where: { !$0.isSelf }) == true {
-                    Text("Deltakerne får beskjed om at møtet er avlyst.")
+                    Text("Deltakerne får beskjed om at møtet er avlyst. «Skjul» fjerner det bare fra din kalender.")
                 }
             }
             .confirmationDialog("Sende oppdatering til deltakerne?",
@@ -51,6 +60,7 @@ struct MacKalenderVindu: View {
             } message: { f in
                 Text("«\(f.event.title)» flyttes til \(f.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute().locale(Locale(identifier: "nb_NO")))).")
             }
+            .skjulAngreBoble(calendar)
             .alert("Kalender", isPresented: Binding(get: { calendar.error != nil }, set: { if !$0 { calendar.error = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -132,6 +142,11 @@ struct MacKalenderVindu: View {
     private var slettTittel: String {
         guard let e = valgt else { return "Slett" }
         return e.recurring ? "«\(e.title)» er en gjentakende hendelse" : "Slette «\(e.title)»?"
+    }
+
+    private func skjul(_ e: CalEvent, serie: Bool) {
+        calendar.skjul(e, serie: serie)
+        ui.valgtHendelse = nil
     }
 
     private func slett(_ e: CalEvent, _ scope: EditScope) {

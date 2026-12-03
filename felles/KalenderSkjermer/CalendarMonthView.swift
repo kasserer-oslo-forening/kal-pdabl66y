@@ -118,6 +118,7 @@ struct CalendarMonthView: View {
                 Task { try? await Task.sleep(for: .seconds(0.45)); newEvent = EventDraft.at(day.date) }
             }
                 .presentationDetents([.medium, .large])
+                .skjulAngreBoble(calendar)
         }
         .sheet(item: $newEvent) { draft in
             EventEditorView(draft: draft)
@@ -125,6 +126,8 @@ struct CalendarMonthView: View {
         .sheet(item: $openEvent) { ref in
             NavigationStack { EventDetailView(eventID: ref.id, fitsSheet: true) }
         }
+        // Angre-boble etter «Skjul» i slettedialogen (3.12.2026)
+        .skjulAngreBoble(calendar)
     }
 
     // MARK: Topp

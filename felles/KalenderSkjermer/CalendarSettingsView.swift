@@ -59,6 +59,17 @@ struct CalendarsAndSetsView: View {
                 }
             }
 
+            // Skjulte hendelser (3.12.2026): vis dem igjen
+            if !settings.hiddenEvents.isEmpty {
+                Section {
+                    Button("Vis skjulte hendelser igjen") { calendar.visAlleSkjulte() }
+                } footer: {
+                    Text(settings.hiddenEvents.count == 1
+                         ? "1 hendelse er skjult med «Skjul»."
+                         : "\(settings.hiddenEvents.count) hendelser er skjult med «Skjul».")
+                }
+            }
+
             if let error = calendar.error {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }

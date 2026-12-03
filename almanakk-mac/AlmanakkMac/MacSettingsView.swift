@@ -143,8 +143,14 @@ private struct GenereltFane: View {
                     Text("Mørkt").tag("dark")
                 }
                 Toggle("Skjul bursdager", isOn: $settings.hideBirthdays)
+                // Skjulte hendelser (3.12.2026): vis dem igjen
+                if !settings.hiddenEvents.isEmpty {
+                    LabeledContent(settings.hiddenEvents.count == 1 ? "1 skjult hendelse" : "\(settings.hiddenEvents.count) skjulte hendelser") {
+                        Button("Vis igjen") { calendar.visAlleSkjulte() }
+                    }
+                }
             } footer: {
-                Text("Bursdager er hendelser med «bursdag» i navnet eller beskrivelsen.")
+                Text("Bursdager er hendelser med «bursdag» i navnet eller beskrivelsen. Hendelser skjules med «Skjul» når du sletter et møte med deltakere.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

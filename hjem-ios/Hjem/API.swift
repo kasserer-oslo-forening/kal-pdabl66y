@@ -1,27 +1,17 @@
 import Foundation
+import Felles
 import Security
 
 /// Supabase-prosjektet «gjoreliste». Nøkkelen er den offentlige (publishable) nøkkelen.
 /// Tabellene hjem_liste, hjem_beskjed og hjem_innstillinger er beskyttet med RLS (is_owner()).
 enum Config {
-    static let url = URL(string: "https://oqdjxiokzjepznvhbvkn.supabase.co")!
-    static let key = "sb_publishable_PxQBW9-6M1Xm3YKiSWI6ow_1XNsT0YH"
+    static let url = Supabase.url
+    static let key = Supabase.nokkel
 }
 
-struct Session: Codable {
-    var access_token: String
-    var refresh_token: String
-    var expires_at: Double
-    var email: String?
-}
+/// Innloggingen (felles type i felles/Sources/Felles/Supabase.swift)
+typealias Session = SupabaseOkt
 
-private struct AuthResponse: Decodable {
-    let access_token: String
-    let refresh_token: String
-    let expires_in: Double?
-    let user: AuthUser?
-}
-private struct AuthUser: Decodable { let email: String? }
 
 enum APIError: LocalizedError {
     case http(Int, String)
@@ -52,10 +42,7 @@ final class API: @unchecked Sendable {
     var email: String? { session?.email }
 
     func signIn(email: String, password: String) async throws {
-        let r: AuthResponse = try await auth(grant: "password", body: ["email": email, "password": password])
-        session = Session(access_token: r.access_token, refresh_token: r.refresh_token,
-                          expires_at: Date().timeIntervalSince1970 + (r.expires_in ?? 3600),
-                          email: r.user?.email ?? email)
+        session = try await Supabase.loggInn(epost: email, passord: password)
     }
 
     func signOut() { session = nil }
@@ -63,31 +50,13 @@ final class API: @unchecked Sendable {
     private func refresh() async throws {
         guard let s = session else { throw APIError.notLoggedIn }
         do {
-            let r: AuthResponse = try await auth(grant: "refresh_token", body: ["refresh_token": s.refresh_token])
-            session = Session(access_token: r.access_token, refresh_token: r.refresh_token,
-                              expires_at: Date().timeIntervalSince1970 + (r.expires_in ?? 3600),
-                              email: s.email)
-        } catch APIError.http(let code, _) where code == 400 || code == 401 {
+            session = try await Supabase.forny(s)
+        } catch let feil as SupabaseFeil where feil.erUtlopt {
             session = nil
             throw APIError.notLoggedIn
         }
     }
 
-    private func auth<T: Decodable>(grant: String, body: [String: String]) async throws -> T {
-        var comps = URLComponents(url: Config.url.appendingPathComponent("auth/v1/token"), resolvingAgainstBaseURL: false)!
-        comps.queryItems = [URLQueryItem(name: "grant_type", value: grant)]
-        var req = URLRequest(url: comps.url!)
-        req.httpMethod = "POST"
-        req.setValue(Config.key, forHTTPHeaderField: "apikey")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(code) else {
-            throw APIError.http(code, String(data: data, encoding: .utf8) ?? "")
-        }
-        return try JSONDecoder().decode(T.self, from: data)
-    }
 
     /// Ett kall mot PostgREST, f.eks. rest("GET", "hjem_liste", query: [...]).
     @discardableResult

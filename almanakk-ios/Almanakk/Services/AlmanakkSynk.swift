@@ -20,9 +20,9 @@ final class AlmanakkSynk: ObservableObject {
     @Published private(set) var jobber = false
     @Published var feil: String?
 
-    nonisolated static let supabaseURL = "https://oqdjxiokzjepznvhbvkn.supabase.co"
+    nonisolated static let supabaseURL = Supabase.url.absoluteString
     /// Den offentlige (publishable) nøkkelen – samme som i krasjrapportene. Tilgangen styres av innloggingen.
-    nonisolated static let nokkel = "sb_publishable_PxQBW9-6M1Xm3YKiSWI6ow_1XNsT0YH"
+    nonisolated static let nokkel = Supabase.nokkel
 
     private weak var settings: SettingsStore?
     private weak var accounts: AccountStore?
@@ -292,138 +292,16 @@ final class AlmanakkSynk: ObservableObject {
 
     // MARK: Innlogging i Supabase (som i Brev, men egen oppføring i nøkkelringen)
 
+    /// Selve innloggingen ligger i felles/Sources/Felles/Supabase.swift (3.12.2026); oppføringen i nøkkelringen er den samme som før
     enum Innlogging {
-        struct Okt: Codable { var access_token: String; var refresh_token: String; var expires_at: Double; var email: String? }
-        private struct Svar: Decodable { let access_token: String; let refresh_token: String; let expires_in: Double?; let user: Bruker? }
-        private struct Bruker: Decodable { let email: String? }
+        typealias Okt = SupabaseOkt
+        private static let lagret = LagretInnlogging(tjeneste: "no.sparhell.almanakk.synk", konto: "gjoreliste-okt")
 
-        private static var base: [String: Any] {
-            var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: "no.sparhell.almanakk.synk",
-                                    kSecAttrAccount as String: "gjoreliste-okt"]
-            #if os(macOS)
-            q[kSecUseDataProtectionKeychain as String] = true
-            #endif
-            return q
-        }
-
-        static func les() -> Okt? {
-            var q = base
-            q[kSecReturnData as String] = true
-            q[kSecMatchLimit as String] = kSecMatchLimitOne
-            var ut: AnyObject?
-            guard SecItemCopyMatching(q as CFDictionary, &ut) == errSecSuccess, let d = ut as? Data else { return nil }
-            return try? JSONDecoder().decode(Okt.self, from: d)
-        }
-
-        static func lagre(_ o: Okt?) {
-            SecItemDelete(base as CFDictionary)
-            guard let o, let d = try? JSONEncoder().encode(o) else { return }
-            var q = base
-            q[kSecValueData as String] = d
-            q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            SecItemAdd(q as CFDictionary, nil)
-        }
-
-        struct InnloggingFeil: LocalizedError { let errorDescription: String? }
-
-        private static func auth(_ grant: String, _ body: [String: Any]) async throws -> Okt {
-            var c = URLComponents(string: AlmanakkSynk.supabaseURL + "/auth/v1/token")!
-            c.queryItems = [URLQueryItem(name: "grant_type", value: grant)]
-            var r = URLRequest(url: c.url!)
-            r.httpMethod = "POST"
-            r.setValue(AlmanakkSynk.nokkel, forHTTPHeaderField: "apikey")
-            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            r.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, resp) = try await URLSession.shared.data(for: r)
-            let kode = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200..<300).contains(kode) else {
-                if kode == 400 || kode == 401 { throw InnloggingFeil(errorDescription: "Feil e-post eller passord.") }
-                throw InnloggingFeil(errorDescription: "Innloggingen feilet (HTTP \(kode)).")
-            }
-            let s = try JSONDecoder().decode(Svar.self, from: data)
-            return Okt(access_token: s.access_token, refresh_token: s.refresh_token,
-                       expires_at: Date().timeIntervalSince1970 + (s.expires_in ?? 3600), email: s.user?.email ?? les()?.email)
-        }
-
-        static func loggInn(epost: String, passord: String) async throws {
-            lagre(try await auth("password", ["email": epost.trimmingCharacters(in: .whitespaces).lowercased(), "password": passord]))
-        }
+        static func les() -> Okt? { lagret.les() }
+        static func lagre(_ o: Okt?) { lagret.lagre(o) }
+        static func loggInn(epost: String, passord: String) async throws { try await lagret.loggInn(epost: epost, passord: passord) }
 
         /// Gyldig tilgangsnøkkel, fornyet ved behov. nil = ikke logget inn.
-        static func tilgang() async -> String? {
-            guard var o = les() else { return nil }
-            if o.expires_at - 60 < Date().timeIntervalSince1970 {
-                do { o = try await auth("refresh_token", ["refresh_token": o.refresh_token]); lagre(o) }
-                catch is InnloggingFeil { lagre(nil); return nil }
-                catch { return o.access_token }   // uten nett: prøv med den vi har
-            }
-            return o.access_token
-        }
-    }
-}
-
-/// Skjema for synk (Innstillinger → Synk med Mac/iPhone)
-struct AlmanakkSynkView: View {
-    @ObservedObject var synk = AlmanakkSynk.shared
-    @State private var epost = ""
-    @State private var passord = ""
-    @State private var logger = false
-
-    var body: some View {
-        Form {
-            if let som = synk.innloggetSom {
-                Section {
-                    LabeledContent("Logget inn som", value: som)
-                    if let sist = synk.sistSynket {
-                        LabeledContent("Sist synket", value: sist.formatted(.relative(presentation: .named)))
-                    }
-                    Button {
-                        Task { await synk.synk() }
-                    } label: {
-                        HStack {
-                            Text("Synk nå")
-                            if synk.jobber { Spacer(); ProgressView().controlSize(.small) }
-                        }
-                    }
-                    .disabled(synk.jobber)
-                    Button("Logg ut", role: .destructive) { synk.loggUt() }
-                } footer: {
-                    Text("Kalendersett, standardkalender, skjulte kalendere, vær, varsler og «Skjul bursdager» er like på iPhone og Mac. Hendelsene synkes alltid gjennom Google.")
-                }
-            } else {
-                Section {
-                    TextField("E-post", text: $epost)
-                        .textContentType(.username)
-                        #if os(iOS)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .autocorrectionDisabled()
-                    SecureField("Passord", text: $passord)
-                        .textContentType(.password)
-                    Button {
-                        Task {
-                            logger = true
-                            do { try await synk.loggInn(epost: epost, passord: passord); passord = "" }
-                            catch { synk.feil = ErrorText.describe(error) }
-                            logger = false
-                        }
-                    } label: {
-                        HStack {
-                            Text("Logg inn")
-                            if logger { Spacer(); ProgressView().controlSize(.small) }
-                        }
-                    }
-                    .disabled(logger || epost.isEmpty || passord.isEmpty)
-                } footer: {
-                    Text("Samme e-post og passord som i Gjøreliste. Gjøres én gang på iPhone og én gang på Mac.")
-                }
-            }
-            if let feil = synk.feil {
-                Section { Text(feil).foregroundStyle(.red) }
-            }
-        }
-        .navigationTitle("Synk")
+        static func tilgang() async -> String? { await lagret.tilgang() }
     }
 }

@@ -13,6 +13,7 @@ så en endring her bygger alle appene som bruker pakken.
 | `Krasjrapport.swift` | Krasjrapporter til Supabase (MetricKit) | Alle iOS- og Mac-appene |
 | `GoogleAuth.swift` | «Logg inn med Google» (OAuth + PKCE), fornying av tilgangsnøkler | Almanakk og Brev (iOS/Mac) |
 | `Yr.swift` | `DayWeather` og henting av værvarsel fra Yr | Almanakk og Brev (iOS/Mac) |
+| `Supabase.swift` | Prosjektadresse og nøkkel, innlogging med Gjøreliste-kontoen (`Supabase.loggInn`/`forny`, `SupabaseOkt`), og `LagretInnlogging` (nøkkelring + fornying) | Alle appene |
 
 ## Kalenderen (`felles/Kalender/`, fra 3.12.2026)
 `CalendarModels.swift`, `GoogleCalendarAPI.swift` og `CalendarStore.swift` (henting fra Google, hurtigbuffer,
@@ -35,7 +36,8 @@ De andre appene har bare `import Felles` i `<App>App.swift`, der `Krasjrapport.s
 1. ✅ Pilot i Almanakk: Krasjrapport, Google-innlogging, Yr.
 2. ✅ Brev bruker de samme filene, og Krasjrapport er felles i alle appene (3.12.2026).
 3. ✅ Kalenderlogikken (`felles/Kalender/`) felles for Almanakk og Brev (3.12.2026). Neste: vurdere skjermene.
-4. Supabase-tilgang, lagringskø uten nett, innlogging med Gjøreliste-kontoen.
+4. ✅ Innlogging i Supabase felles (3.12.2026). Hver app beholder sin egen oppføring i nøkkelringen, så ingen ble logget ut.
+   Senere: logge inn én gang for alle appene (krever delt nøkkelring-gruppe i alle appene), felles REST-kall og lagringskø.
 5. Gjøremål og poeng (Gjøreliste, Brev, Møter, Almanakk teller likt).
 
 ## Regler

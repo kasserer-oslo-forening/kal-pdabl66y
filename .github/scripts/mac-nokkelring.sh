@@ -10,7 +10,7 @@
 #   fjern <kc>      Som over, men bare for én bestemt nøkkelring.
 #   vakt <kc> <sek> Kjører i bakgrunnen etter at jobben er ferdig; rydder <kc> hvis den fortsatt
 #                   henger igjen etter <sek> sekunder (målt på klokka, så søvn teller med).
-set -u
+# Ikke «set -u»: Macens bash 3.2 regner tomme lister som ukjente variabler.
 LOGIN="$HOME/Library/Keychains/login.keychain-db"
 
 er_bygg() { case "$(basename "$1")" in bygg.keychain-db|bygg-*.keychain-db) return 0;; esac; return 1; }
@@ -62,5 +62,5 @@ case "${1:-}" in
     rydd en "$kc"
     rm -f "$0"
     ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

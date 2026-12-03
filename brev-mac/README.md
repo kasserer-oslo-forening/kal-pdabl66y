@@ -75,3 +75,4 @@ Kalender, gjøremål og vær kommer i neste steg.
 - Sveip bruker Apples egne sveip-handlinger (`swipeActions`, samme som Mail på Mac): kort sveip viser knappene, langt sveip gjør den første handlingen med en gang. Knappene og fargene er de samme som på iPhone (Innstillinger → Sveip).
 - Arkiver/slett (sveip, E, Delete, høyreklikk) skjuler raden med systemets animasjon før serveren er ferdig (`MacState.fjern`), og neste e-post blir valgt når «Etter arkivering» er «Gå til neste e-post», som i Mail.
 - 0.18 hadde et eget sveip med grønn boks; det er fjernet.
+- 0.20: «Gjør handlingen med en gang» (Innstillinger → Generelt, samme valg som på iPhone): bare den første handlingen, og den skjer idet du slipper, uten stopp med knapper. Bruker Apples sveip med `onPresentationChanged` (macOS 27) og en monitor som bare ser når fingrene slipper styreflaten.

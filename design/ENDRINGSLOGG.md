@@ -157,3 +157,4 @@ Nyeste øverst.
 ## 2026-12-03 – Møter: tidsplanen flettet inn i sakslista (iOS 0.8.3, Mac 0.3.3, artefakten)
 - Programmet og sakslista er nå én liste per dag. Hver sak står med klokkeslettet fra tidsplanen, pauser og måltider står som grå rader imellom, og en sak som tas opp igjen senere får en kort «Sak N fortsetter»-rad. Saker som ikke står i programmet havner under «Saker uten tid i programmet». Uten program (eller når møtet er over) er sakslista som før.
 | 3.12.2026 | Brev | Mac 0.19: det egne sveipet fra 0.9/0.18 er byttet ut med Apples swipeActions (som Mail), og neste e-post velges etter arkivering. | `git revert` på commiten |
+| 3.12.2026 | Brev | Mac 0.20: direkte sveip på Apples swipeActions (handlingen skjer idet du slipper), valget «Gjør handlingen med en gang» også i Mac-innstillingene. | `git revert` på commiten |

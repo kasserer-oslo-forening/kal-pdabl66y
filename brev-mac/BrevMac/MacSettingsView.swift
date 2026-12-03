@@ -54,9 +54,24 @@ private struct GeneralPane: View {
                 Text("Høyreklikk en faktura → Send til Fiken, eller trykk Fiken-knappen over e-posten. Brev videresender e-posten med vedleggene til denne adressen.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("Sveip på styreflaten") {
-                Picker("Mot venstre", selection: $settings.swipeLeftFirst) { swipeOptions }
-                Picker("Mot høyre", selection: $settings.swipeRightFirst) { swipeOptions }
+            Section {
+                // Samme valg som på iPhone (Tor 3.12.2026)
+                Toggle("Gjør handlingen med en gang", isOn: $settings.directSwipe)
+                Picker(settings.directSwipe ? "Mot venstre" : "Mot venstre (helt over)", selection: $settings.swipeLeftFirst) { swipeOptions }
+                if !settings.directSwipe {
+                    Picker("Mot venstre (ekstra knapp)", selection: $settings.swipeLeftSecond) { swipeOptions }
+                }
+                Picker(settings.directSwipe ? "Mot høyre" : "Mot høyre (helt over)", selection: $settings.swipeRightFirst) { swipeOptions }
+                if !settings.directSwipe {
+                    Picker("Mot høyre (ekstra knapp)", selection: $settings.swipeRightSecond) { swipeOptions }
+                }
+            } header: {
+                Text("Sveip på styreflaten")
+            } footer: {
+                Text(settings.directSwipe
+                     ? "Handlingen skjer idet du slipper, uten knapper i mellom."
+                     : "Sveiper du helt over, skjer handlingen med en gang. Sveiper du litt, ser du begge knappene.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

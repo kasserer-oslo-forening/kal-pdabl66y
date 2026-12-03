@@ -11,6 +11,12 @@ struct MessageListView: View {
     @State private var search = ""
     @State private var searchScope: SearchScope = .current
     @State private var hovered: String?
+    /// Direkte sveip (Tor 3.12.2026): Apples egne sveip-handlinger, men handlingen skjer idet du slipper,
+    /// uten stopp med knapper. `fingreNede` følger styreflaten; `venter` er en rad som er sveipet opp.
+    @State private var fingreNede = false
+    @State private var venter: (id: String, action: SwipeAction)?
+    @State private var lukk: [String: Int] = [:]
+    @State private var monitor: Any?
     @ObservedObject private var oppfolging = OppfolgingStore.shared
 
     private var isSearchActive: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -159,6 +165,11 @@ struct MessageListView: View {
         }
         .overlay(alignment: .bottom) { MacUndoSendBar() }
         .onChange(of: samtaleRekkefølge, initial: true) { _, ider in state.rekkefølge = ider }
+        .onAppear { følgFingre() }
+        .onDisappear {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
         .onChange(of: settings.afterAction, initial: true) { _, valg in state.gåTilNeste = valg == .next }
         .onChange(of: state.avsluttSøk) { _, _ in avsluttSøk() }
         .onChange(of: state.sidebar) { _, _ in avsluttSøk() }
@@ -179,16 +190,8 @@ struct MessageListView: View {
                       showAccount: mail.accountFilter == nil && accounts.active.count > 1,
                       showRecipient: showsRecipient,
                       snoozedUntil: mail.snoozeDate(for: item))
-            // Apples egne sveip-handlinger (samme som Mail på Mac): kort sveip viser knappene,
-            // langt sveip gjør handlingen med en gang og raden glir ut (Tor 3.12.2026)
-            .swipeActions(edge: .trailing, allowsFullSwipe: settings.swipeLeftFirst != .none) {
-                swipeButton(settings.swipeLeftFirst, item)
-                swipeButton(settings.swipeLeftSecond, item)
-            }
-            .swipeActions(edge: .leading, allowsFullSwipe: settings.swipeRightFirst != .none) {
-                swipeButton(settings.swipeRightFirst, item)
-                swipeButton(settings.swipeRightSecond, item)
-            }
+            .modifier(sveip(item))
+            .id("\(item.id)#\(lukk[item.id] ?? 0)")
             .onHover { inne in
                 if inne { hovered = item.id } else if hovered == item.id { hovered = nil }
             }
@@ -265,6 +268,64 @@ struct MessageListView: View {
     // MARK: Handlinger
 
     @ViewBuilder
+    /// Apples egne sveip-handlinger (samme som Mail på Mac). Med «Gjør handlingen med en gang»
+    /// vises bare den første handlingen, og den utføres idet du slipper (Tor 3.12.2026).
+    private func sveip(_ item: MailItem) -> MacSveip<some View> {
+        MacSveip(direkte: settings.directSwipe,
+                 venstre: settings.swipeLeftFirst, venstre2: settings.swipeLeftSecond,
+                 høyre: settings.swipeRightFirst, høyre2: settings.swipeRightSecond,
+                 knapp: { swipeButton($0, item) },
+                 vist: { action, synlig in
+                     if synlig {
+                         venter = (item.id, action)
+                         if !fingreNede { utførVenter() }
+                     } else if venter?.id == item.id {
+                         venter = nil
+                     }
+                 })
+    }
+
+    private func utførVenter() {
+        guard let v = venter else { return }
+        venter = nil
+        let id = v.id, action = v.action
+        guard let item = mail.item(id) else { return }
+        switch action {
+        case .archive: state.fjern(expanded([item])) { await mail.archive($0) }
+        case .trash: state.fjern(expanded([item])) { await mail.trash($0) }
+        case .toggleRead:
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            Task { await mail.toggleSeen(item) }
+            withAnimation(.snappy) { lukk[id, default: 0] += 1 }
+        case .flag:
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            Task { await mail.toggleFlag(item) }
+            withAnimation(.snappy) { lukk[id, default: 0] += 1 }
+        case .snooze:
+            state.snoozing = item
+            lukk[id, default: 0] += 1
+        default: break
+        }
+    }
+
+    /// Ser bare på styreflaten (svelger ingenting): når slipper fingrene?
+    private func følgFingre() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { e in
+            switch e.phase {
+            case .began, .mayBegin, .changed: fingreNede = true
+            case .ended, .cancelled:
+                fingreNede = false
+                if settings.directSwipe, venter != nil {
+                    // Gi systemet et øyeblikk til å legge knappen i ro først
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { utførVenter() }
+                }
+            default: break
+            }
+            return e
+        }
+    }
+
     private func swipeButton(_ action: SwipeAction, _ item: MailItem) -> some View {
         switch action {
         case .none:
@@ -439,6 +500,39 @@ struct MacUndoSendBar: View {
                 .padding(.bottom, 12)
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+
+/// Sveip med Apples egne `swipeActions`. Direkte: bare første handling, og den gjøres idet du slipper
+/// (krever macOS 27 for å vite når knappen vises; ellers vanlig sveip med knapper).
+struct MacSveip<Knapp: View>: ViewModifier {
+    let direkte: Bool
+    let venstre: SwipeAction, venstre2: SwipeAction
+    let høyre: SwipeAction, høyre2: SwipeAction
+    let knapp: (SwipeAction) -> Knapp
+    let vist: (SwipeAction, Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if direkte, #available(macOS 27, *) {
+            content
+                .swipeActions(edge: .trailing, allowsFullSwipe: venstre != .none) {
+                    knapp(venstre)
+                } onPresentationChanged: { vist(venstre, $0) }
+                .swipeActions(edge: .leading, allowsFullSwipe: høyre != .none) {
+                    knapp(høyre)
+                } onPresentationChanged: { vist(høyre, $0) }
+        } else {
+            content
+                .swipeActions(edge: .trailing, allowsFullSwipe: venstre != .none) {
+                    knapp(venstre)
+                    if !direkte { knapp(venstre2) }
+                }
+                .swipeActions(edge: .leading, allowsFullSwipe: høyre != .none) {
+                    knapp(høyre)
+                    if !direkte { knapp(høyre2) }
+                }
         }
     }
 }

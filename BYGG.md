@@ -25,7 +25,7 @@ Flyttet hit fra CLAUDE.md 3.12.2026 (Tor), så chatter som ikke bygger slipper �
    - Si fra til Tor bare når en versjon er i TestFlight eller noe trenger ham, kort, med versjonsnummer.
 
 ## Flere chatter i samme repo samtidig (Tor 3.12.2026)
-Etter gjennomgang av byggene 3.12.2026: flytting til delt kode brakk Almanakk og Brev iOS mens andre chatter pushet. Samme regler står i chat-instruksen (config `chat`).
+Etter gjennomgang av byggene 3.12.2026: flytting til delt kode brakk Almanakk og Brev iOS mens andre chatter pushet.
 1. **Endrer du delt kode** (`felles/` eller filer flere apper bruker): følg med på byggene til *alle* appene endringen berører, ikke bare din egen, og rett selv det som brekker.
 2. **Feiler et bygg på grunn av en fil du ikke har endret** (sjekk `git log` for de siste commitene): ikke rett det selv. Det er jobben til chatten som endret fila, så ikke to chatter retter det samme samtidig. Si fra til Tor hvis det ikke er rettet innen ca. 20 minutter.
 3. **Store flyttinger til delt kode** gjøres helst når ingen andre chatter jobber med de samme appene. Sjekk `git log` først: har andre chatter pushet til appene de siste ca. 15 minuttene, si fra til Tor før du starter.

@@ -29,10 +29,6 @@ struct MessageDetailView: View {
     @State private var showingCalendar = false
     /// Gjøremål-arket fra knappen i søylen (Tor 3.12.2026)
     @State private var visGjoremal = false
-    /// Avmeldingslenke trykket i e-posten, og resultatet etterpå (Tor 3.12.2026)
-    @State private var avmeldLenke: URL?
-    @State private var visAvmeldResultat = false
-    @ObservedObject private var avmelder = Unsubscriber.shared
 
     /// Den nyeste e-posten i samtalen (svar går til den)
     private var latest: MailItem? { thread.last ?? item }
@@ -104,35 +100,6 @@ struct MessageDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .quickLookPreview($previewURL)
-        .confirmationDialog("Meld deg av e-poster fra \(item?.senderName ?? "avsenderen")?",
-                            isPresented: Binding(get: { avmeldLenke != nil }, set: { if !$0 { avmeldLenke = nil } }),
-                            titleVisibility: .visible) {
-            Button("Meld av", role: .destructive) {
-                let url = avmeldLenke
-                avmeldLenke = nil
-                guard let item else { return }
-                let header = messages[item.id]?.header ?? item.info
-                Task {
-                    await avmelder.unsubscribe(item, info: header, clicked: url)
-                    visAvmeldResultat = true
-                }
-            }
-            Button("Åpne avmeldingssiden") {
-                if let url = avmeldLenke { NettleserIOS.apne(url) }
-                avmeldLenke = nil
-            }
-            Button("Avbryt", role: .cancel) { avmeldLenke = nil }
-        } message: {
-            Text("Brev melder deg av i bakgrunnen, uten å åpne nettsiden.")
-        }
-        .alert(avmeldTittel, isPresented: $visAvmeldResultat) {
-            if let item, case .needsPage(let side) = avmelder.status[item.id] {
-                Button("Åpne siden") { NettleserIOS.apne(side) }
-            }
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(avmeldTekst)
-        }
         .sheet(isPresented: $visGjoremal) {
             if let item {
                 GjoremalArk(item: item, composing: $composingTask) {
@@ -289,24 +256,6 @@ struct MessageDetailView: View {
 
     // MARK: Verktøylinje
 
-    private var avmeldTittel: String {
-        switch item.flatMap({ avmelder.status[$0.id] }) {
-        case .done: "Meldt av"
-        case .needsPage: "Siden må bekreftes"
-        case .failed: "Kunne ikke melde av"
-        default: "Melder av …"
-        }
-    }
-
-    private var avmeldTekst: String {
-        switch item.flatMap({ avmelder.status[$0.id] }) {
-        case .done(let t): t
-        case .needsPage: "Avsenderen vil at du bekrefter på nettsiden deres."
-        case .failed(let t): t
-        default: ""
-        }
-    }
-
     /// Det som ellers står i kalenderen den dagen, på én linje
     private func sammeDag(_ s: EventSuggestion) -> String? {
         let andre = kalenderen.events(on: s.start).filter { kalenderen.isOwn($0.calendarKey) && $0.title != s.title }
@@ -448,6 +397,8 @@ private struct MessageCard: View {
     @Environment(\.colorScheme) private var scheme
     @State private var showDetails = false
     @State private var showHistory = false
+    /// Avmeldingslenke trykket i e-posten: spør først og vis hvordan det gikk (Tor 3.12.2026)
+    @State private var avmeldLenke: URL?
     @State private var showRelated = false
     @State private var webHeight: CGFloat = 120
     @State private var heightRestored = false
@@ -720,6 +671,7 @@ private struct MessageCard: View {
                              },
                              height: $webHeight)
                         .frame(height: webHeight)
+                        .modifier(AvmeldDialog(item: item, header: message.header, lenke: $avmeldLenke))
                         .onAppear {
                             if !heightRestored, let h = HTMLHeightCache.get(item.id) { webHeight = h }
                             heightRestored = true
@@ -1549,6 +1501,65 @@ struct OutgoingCard: View {
             }
         } else {
             Label("Sender …", systemImage: "paperplane").foregroundStyle(.secondary)
+        }
+    }
+}
+
+
+/// «Meld deg av …?» når du trykker på en avmeldingslenke i e-posten, og hvordan det gikk etterpå (Tor 3.12.2026)
+private struct AvmeldDialog: ViewModifier {
+    let item: MailItem
+    let header: MessageInfo
+    @Binding var lenke: URL?
+    @State private var visResultat = false
+    @ObservedObject private var avmelder = Unsubscriber.shared
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog("Meld deg av e-poster fra \(item.senderName)?",
+                                isPresented: Binding(get: { lenke != nil }, set: { if !$0 { lenke = nil } }),
+                                titleVisibility: .visible) {
+                Button("Meld av", role: .destructive) {
+                    let url = lenke
+                    lenke = nil
+                    Task {
+                        await avmelder.unsubscribe(item, info: header, clicked: url)
+                        visResultat = true
+                    }
+                }
+                Button("Åpne avmeldingssiden") {
+                    if let url = lenke { NettleserIOS.apne(url) }
+                    lenke = nil
+                }
+                Button("Avbryt", role: .cancel) { lenke = nil }
+            } message: {
+                Text("Brev melder deg av i bakgrunnen, uten å åpne nettsiden.")
+            }
+            .alert(tittel, isPresented: $visResultat) {
+                if case .needsPage(let side) = avmelder.status[item.id] {
+                    Button("Åpne siden") { NettleserIOS.apne(side) }
+                }
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(tekst)
+            }
+    }
+
+    private var tittel: String {
+        switch avmelder.status[item.id] {
+        case .done: return "Meldt av"
+        case .needsPage: return "Siden må bekreftes"
+        case .failed: return "Kunne ikke melde av"
+        default: return "Melder av …"
+        }
+    }
+
+    private var tekst: String {
+        switch avmelder.status[item.id] {
+        case .done(let t): return t
+        case .needsPage: return "Avsenderen vil at du bekrefter på nettsiden deres."
+        case .failed(let t): return t
+        default: return ""
         }
     }
 }

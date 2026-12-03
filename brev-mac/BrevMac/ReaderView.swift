@@ -425,7 +425,6 @@ struct ReaderView: View {
         return "<div class=\"brev-svar\">" + k.map { "<a href=\"brev-handling:\($0.0)\">\($0.1)</a>" }.joined() + "</div>"
     }
 
-    @ViewBuilder
     private var avmeldTittel: String {
         switch avmelder.status[item.id] {
         case .done: "Meldt av"
@@ -444,6 +443,7 @@ struct ReaderView: View {
         }
     }
 
+    @ViewBuilder
     private var innhold: some View {
         if let message, let html = Self.visning(item.id, message) {
             MacHTMLView(html: html, bunn: svarKnapperHTML, fullHøyde: iSamtale,

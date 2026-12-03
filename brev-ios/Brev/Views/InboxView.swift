@@ -742,7 +742,15 @@ struct InboxView: View {
     /// Trykk på et e-postvarsel: åpne den e-posten
     private func openFromNotification() async {
         guard let id = notifications.openItemID else { return }
-        if mail.item(id) == nil { await mail.refresh() }
+        // Hent bare denne e-posten (raskt). Går ikke det, vent på vanlig oppdatering – også en som alt er i gang.
+        if await mail.hentEnkelt(itemID: id) == nil {
+            await mail.refresh()
+            var forsøk = 0
+            while mail.item(id) == nil, mail.isLoading, forsøk < 60 {
+                try? await Task.sleep(for: .milliseconds(500))
+                forsøk += 1
+            }
+        }
         if let item = mail.item(id) {
             showCalendar = false
             path = [item]

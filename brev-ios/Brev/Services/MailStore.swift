@@ -1488,6 +1488,21 @@ final class MailStore: ObservableObject {
         }
     }
 
+    /// Trykk på et varsel om en e-post som ikke er i lista ennå: hent bare den ene e-posten, så den åpnes
+    /// med en gang, i stedet for å vente på at alle innboksene er hentet på nytt (Tor 3.12.2026: tok ~30 s).
+    @discardableResult
+    func hentEnkelt(itemID: String) async -> MailItem? {
+        if let funnet = item(itemID) { return funnet }
+        guard let skille = itemID.lastIndex(of: "-"),
+              let uid = UInt32(itemID[itemID.index(after: skille)...]),
+              let kontoID = UUID(uuidString: String(itemID[..<skille])),
+              let account = accounts.account(kontoID),
+              let hentet = try? await service(for: account).fetchInboxItem(uid: uid) else { return nil }
+        if let funnet = item(itemID) { return funnet }   // kom inn med en vanlig oppdatering i mellomtiden
+        items.insert(hentet, at: items.firstIndex(where: { $0.date < hentet.date }) ?? items.endIndex)
+        return hentet
+    }
+
     /// Varsel om ny e-post: hent hele e-posten med bildene i bakgrunnen med en gang (Tor 1.12.2026)
     func prefetchFromPush(accountID: UUID, uid: UInt32) async {
         guard let account = accounts.account(accountID) else { return }

@@ -88,9 +88,13 @@ struct MainView: View {
         .onChange(of: notifications.openItemID) { _, id in
             guard let id else { return }
             state.sidebar = .inbox(nil)
-            state.selection = [id]
             NSApp.activate()
             notifications.openItemID = nil
+            // Ikke i lista ennå: hent bare denne e-posten, så den vises med en gang (Tor 3.12.2026)
+            Task {
+                await mail.hentEnkelt(itemID: id)
+                state.selection = [id]
+            }
         }
         .confirmationDialog("Utsett til", isPresented: Binding(
             get: { state.snoozing != nil }, set: { if !$0 { state.snoozing = nil } }),

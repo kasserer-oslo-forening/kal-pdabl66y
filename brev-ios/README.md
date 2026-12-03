@@ -381,3 +381,4 @@ Design: claude.ai/artifact/GPzef1AfaoBWHcCaeWd6Gq (raden «Ryddigere e-post»).
 - Mac 0.28: Tab i Til/Kopi/Bcc velger det øverste kontaktforslaget (uten forslag går Tab til neste felt).
 - Mac 0.29: Svar, Svar alle og Videresend skrives under samtalen i hovedvinduet, som i Gmail. Knappen ↗ flytter svaret til eget vindu. Bytter du e-post, står svaret der når du kommer tilbake; starter du et nytt svar et annet sted, flyttes det påbegynte til eget vindu. I e-poster åpnet i eget vindu åpnes fortsatt et skrivevindu.
 - Mac 0.30: Stor «Send og arkiver»-knapp (grønn) ved siden av Send når du svarer, både under e-posten og i skrivevinduet (⌥⌘↩).
+- iOS 0.63 / Mac 0.31: Trykk på et e-postvarsel henter bare den ene e-posten, så den åpnes med en gang i stedet for å vente på at alle innboksene er hentet (tok ~30 s).

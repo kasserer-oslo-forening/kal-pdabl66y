@@ -29,3 +29,12 @@
 
 ## Mac (Tor 2.12.2026)
 Mac-appen (`gjoreliste-mac/`) har samme designspråk tilpasset Mac: tre kolonner som Påminnelser (poengtoppen uendret og listene i sidepanelet | oppgavene | oppgaven), viktighet som «+poeng»-pille til høyre, høyreklikk-meny, sveip på styreflaten (venstre stryker, høyre i morgen), husarbeid-kjedene i verktøylinja, angre-boble nederst, menyer og hurtigtaster, innstillinger i ⌘,. Nye funksjoner på iPhone og nettsiden skal også inn på Mac.
+
+## Spill og eksperimenter (Tor 3.12.2026)
+Tor vil ha mer dopamin og teste hva som virker. Hver spillfunksjon er et eksperiment med tommel opp/ned (`Spill.swift`, `SpillViews.swift`, tabellen `spill_logg`), likt på iPhone, Mac og nettsiden:
+- **Dagsmål «mer ut enn inn»:** det som kom inn i dag + 5 (8–20 oppgaver), gjort og strøket teller likt. Toppen er uendret i oppsett: stort poengtall og «poeng i dag», men linja under og stripa viser «N oppgaver til dagsmålet». Av = 100 poeng som før.
+- **Ajour-dato** som brikke (🎯 «Ajour 21. des»), ut fra de siste sju dagene. Aldri det totale antallet åpne.
+- **Gull ×3** (ca. 12 %) og **kombo** (3+ oppgaver med under 10 min mellom: +5 til +20) som bonus i angre-boblen. Bonusen lagres som en `wins`-rad (`spill-…`) og fjernes ved angre. I Auto er de på ca. 7 av 10 dager (fast per dag), så dager med og uten kan sammenlignes.
+- **Sorteringsrunde:** kort for kort, 20 om gangen: Stryk til venstre, I morgen i midten, Behold til høyre (sveip eller piltaster). Knappen i verktøylinja/søylen har merke med antallet i runden (maks 20), aldri hele bunken.
+- **Spørsmålsboblen** står der angre-boblen står (aldri samtidig), med 👍/👎, i 10 sekunder. Maks én gang per eksperiment per dag og tre om dagen.
+- Innstillinger → «Spill og eksperimenter»: Auto/På/Av per eksperiment, med 👍/👎, «fortsatte innen 10 min» mot vanlig, og snitt på dager med/uten.

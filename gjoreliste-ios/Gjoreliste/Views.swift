@@ -67,6 +67,7 @@ struct MainView: View {
     @State private var extraChores = 0
     @State private var showSettings = false
     @State private var showNew = false
+    @State private var showSort = false
     @State private var liste: SideList? = .idag
     /// Søk i oppgavene (2.12.2026, likt på nettsiden)
     @State private var sok = ""
@@ -87,9 +88,11 @@ struct MainView: View {
             NewTaskSheet().environmentObject(store)
         }
         .overlay(alignment: .bottom) {
-            if let u = store.undoItem { UndoBanner(item: u) }
+            BunnBobler { UndoBanner(item: $0) }
         }
-        .animation(.spring(duration: 0.3), value: store.undoItem?.id)
+        .sheet(isPresented: $showSort) {
+            SorteringView().environmentObject(store)
+        }
     }
 
     // MARK: Ytre skjerm: én liste
@@ -327,6 +330,15 @@ struct MainView: View {
         ForEach(Chains.groups, id: \.id) { g in
             ToolbarItem(placement: .topBarTrailing) { ChainToolbarButton(group: g) }
         }
+        // Sorteringsrunden for nye oppgaver fra Claude (Tor 3.12.2026). Merket viser bare én runde (maks 20).
+        if store.aktiv(.sortering) && !store.sorteringsListe().isEmpty {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showSort = true } label: {
+                    Label("Sorter nye oppgaver", systemImage: "rectangle.stack")
+                }
+                .badge(min(store.sorteringsListe().count, SorteringView.rundeStr))
+            }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Button { showSettings = true } label: {
                 Label("Innstillinger og historikk", systemImage: "ellipsis.circle")
@@ -452,14 +464,15 @@ struct HeroView: View {
     var body: some View {
         let st = store.todayStats()
         let goal = store.goal
-        let reached = st.p >= goal
+        let ms = store.malStatus()
+        let reached = ms.nadd
         Group {
             if reached {
                 reachedCard(st)
             } else if store.settings.topp == "strekning" {
-                strekning(st, goal: goal)
+                strekning(st, goal: goal, ms: ms)
             } else {
-                tavle(st, goal: goal)
+                tavle(st, goal: goal, ms: ms)
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.3), value: st.p)
@@ -478,18 +491,18 @@ struct HeroView: View {
 
     // MARK: A · Poengtavla
 
-    private func tavle(_ st: (n: Int, p: Int), goal: Int) -> some View {
+    private func tavle(_ st: (n: Int, p: Int), goal: Int, ms: (verdi: Int, mal: Int, tekst: String, nadd: Bool)) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(Self.greeting()).font(.subheadline).foregroundStyle(.secondary)
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 bigNumber(st.p)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("poeng i dag").font(.headline)
-                    Text("\(goal - st.p) til dagsmålet").font(.subheadline).foregroundStyle(.secondary)
+                    Text(ms.tekst).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             .overlay(alignment: .topTrailing) { gainBadge }
-            bar(value: Double(st.p) / Double(goal))
+            bar(value: Double(ms.verdi) / Double(max(1, ms.mal)))
             chips(st)
             syncNote
         }
@@ -498,20 +511,21 @@ struct HeroView: View {
 
     // MARK: B · Dagens strekning
 
-    private func strekning(_ st: (n: Int, p: Int), goal: Int) -> some View {
-        let frac = min(1, Double(st.p) / Double(goal))
+    private func strekning(_ st: (n: Int, p: Int), goal: Int, ms: (verdi: Int, mal: Int, tekst: String, nadd: Bool)) -> some View {
+        let frac = min(1, Double(ms.verdi) / Double(max(1, ms.mal)))
+        let dagsmal = store.aktiv(.dagsmal)
         let next = ((st.p / 25) + 1) * 25
         return VStack(alignment: .leading, spacing: 8) {
             Text("\(Self.greeting()) · \(st.n) gjort").font(.subheadline).foregroundStyle(.secondary)
             HStack(alignment: .lastTextBaseline, spacing: 10) {
                 bigNumber(st.p)
-                Text("av \(goal)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+                Text(dagsmal ? "poeng · \(ms.verdi) av \(ms.mal) unna" : "av \(goal)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
             }
             .overlay(alignment: .topTrailing) { gainBadge }
             TrackView(fraction: frac)
                 .frame(height: 54)
                 .accessibilityHidden(true)
-            Text(next >= goal ? "\(goal - st.p) poeng igjen til målet." : "Neste stasjon om \(next - st.p) poeng.")
+            Text(dagsmal ? "\(ms.tekst)." : (next >= goal ? "\(goal - st.p) poeng igjen til målet." : "Neste stasjon om \(next - st.p) poeng."))
                 .font(.subheadline).foregroundStyle(.secondary)
             syncNote
         }
@@ -523,7 +537,7 @@ struct HeroView: View {
     private func reachedCard(_ st: (n: Int, p: Int)) -> some View {
         let streak = store.streak()
         let best = store.weekBest()
-        var extra: [String] = ["\(st.n) gjort"]
+        var extra: [String] = [store.aktiv(.dagsmal) ? "\(store.lukket(on: store.today)) unna" : "\(st.n) gjort"]
         if streak > 1 { extra.append("\(streak) dager på rad") }
         if st.p > best, best > 0 { extra.append("ny ukerekord") }
         return VStack(alignment: .leading, spacing: 4) {
@@ -590,6 +604,7 @@ struct HeroView: View {
         if streak > 0 { Chip(symbol: "flame.fill", tint: .orange, text: "\(streak) d") .accessibilityLabel("\(streak) dager på rad") }
         Chip(symbol: "checkmark.circle.fill", tint: accent, text: "\(st.n) gjort")
         if best > 0 { Chip(symbol: "trophy.fill", tint: .yellow, text: "\(best)").accessibilityLabel("Ukas beste \(best)") }
+        if store.aktiv(.ajour) { Chip(symbol: "target", tint: .teal, text: store.ajourTekst()) }
     }
 
     @ViewBuilder private var syncNote: some View {
@@ -1124,6 +1139,7 @@ struct SettingsView: View {
             List {
                 // Lista og toppen først, historikken for husarbeid lenger ned (design-review 1.12.2026)
                 ListSettingsSections()
+                EksperimentSections()
                 Section {
                     Toggle("Synk med Påminnelser", isOn: $store.syncReminders)
                 }

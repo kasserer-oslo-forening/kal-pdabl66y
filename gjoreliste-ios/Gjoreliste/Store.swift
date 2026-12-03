@@ -96,6 +96,8 @@ struct UndoItem: Identifiable {
     let text: String
     let prev: TaskRow?
     var choreId: String? = nil
+    /// Bonuspoeng fra spillet (gull, kombo) som skal fjernes hvis Tor angrer.
+    var bonusWin: String? = nil
     /// Egen angre-handling for ting som ikke bare er en endret oppgave (for eksempel en ny oppgave).
     var action: (@MainActor () async -> Void)? = nil
 }
@@ -189,6 +191,10 @@ final class Store: ObservableObject {
     @Published var loggedIn = API.shared.isLoggedIn
     @Published var error: String?
     @Published var undoItem: UndoItem?
+    /// Spill og eksperimenter (Spill.swift)
+    @Published var spillLogg: [SpillHendelse] = []
+    @Published var sporsmal: Sporsmal?
+    var lukketTider: [Date] = []
     @Published var openTaskId: String?
     @Published var chores: [ChoreEntry] = []
     /// true mens appen henter nytt fra databasen i bakgrunnen.
@@ -281,6 +287,9 @@ final class Store: ObservableObject {
                 if let t = tasks.first(where: { $0.id == id }), isOpen(t) {
                     await complete(t, fromReminders: true)
                 }
+            }
+            if let sl: [SpillHendelse] = try? await API.shared.select("spill_logg", [URLQueryItem(name: "dag", value: "gte.\(Day.add(today, -30))")]) {
+                spillLogg = sl
             }
             publishWidget()
             if syncReminders { await RemindersSync.shared.run(store: self) }
@@ -496,7 +505,7 @@ final class Store: ObservableObject {
             n += k; p += k * pts(t)
         }
         for w in waiting { let k = (w.log ?? []).filter { $0 == day }.count; n += k; p += k * 10 }
-        for w in wins where w.d == day { n += 1; p += w.pts ?? 15 }
+        for w in wins where w.d == day { if !w.id.hasPrefix("spill-") { n += 1 }; p += w.pts ?? 15 }
         return (n, p)
     }
 
@@ -519,7 +528,7 @@ final class Store: ObservableObject {
         ["done": t.done ?? false, "done_at": nn(t.done_at), "dropped": t.dropped ?? false,
          "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next), "kl": nn(t.kl),
          "imp": nn(t.imp), "score_juster": nn(t.score_juster), "p": nn(t.p),
-         "t": t.t, "w": nn(t.w)]
+         "t": t.t, "w": nn(t.w), "needs_triage": t.needs_triage ?? false]
     }
     /// Endrer teksten på en oppgave: tittel og notat (2.12.2026, likt på nettsiden). Kan angres.
     func endreTekst(_ t: TaskRow, tittel: String, notat: String) async {
@@ -601,7 +610,11 @@ final class Store: ObservableObject {
         if !fromReminders { Haptikk.suksess() }
         let left = openList().filter { $0.id != t.id && bucket($0) == 0 }.count
         let msg = (left == 0 && bucket(cur) == 0) ? "Alt som hastet i dag er gjort." : (praise.randomElement() ?? "Bra.")
-        await apply(n, undoText: fromReminders ? nil : "\(msg) +\(pts(cur)) poeng", prev: cur)
+        var spill: (bonus: Int, tekst: String?, winId: String?) = (0, nil, nil)
+        if !fromReminders { spill = await spillVedLukk(cur, gjort: true) }
+        let tekst = spill.tekst.map { "\($0)! +\(pts(cur)) poeng" } ?? "\(msg) +\(pts(cur)) poeng"
+        await apply(n, undoText: fromReminders ? nil : tekst, prev: cur)
+        if let w = spill.winId, undoItem != nil { undoItem?.bonusWin = w }
     }
     func snooze(_ t: TaskRow, to: String) async {
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
@@ -611,8 +624,11 @@ final class Store: ObservableObject {
     func drop(_ t: TaskRow) async {
         if let sid = Chains.stepId(fromTask: t.id) { await logStep(sid, kind: "na"); return }
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
-        var n = cur; n.dropped = true; n.done_at = Day.nowISO()
-        await apply(n, undoText: "Strøket.", prev: cur)
+        var n = cur; n.dropped = true; n.done_at = Day.nowISO(); n.needs_triage = false
+        lastAction = Date()
+        let spill = await spillVedLukk(cur, gjort: false)
+        await apply(n, undoText: spill.tekst.map { "Strøket. \($0)!" } ?? "Strøket.", prev: cur)
+        if let w = spill.winId, undoItem != nil { undoItem?.bonusWin = w }
     }
     func star(_ t: TaskRow, _ v: Int) async {
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
@@ -623,6 +639,11 @@ final class Store: ObservableObject {
     func undo(_ item: UndoItem) async {
         undoItem = nil
         Haptikk.valg()
+        if let w = item.bonusWin {
+            wins.removeAll { $0.id == w }
+            lukketTider = Array(lukketTider.dropLast())
+            await iKo(.slett("wins", w))
+        }
         if let a = item.action { await a(); return }
         if let cid = item.choreId { await removeChore(cid); return }
         if let prev = item.prev { await apply(prev, undoText: nil, prev: prev) }

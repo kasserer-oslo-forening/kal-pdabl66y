@@ -111,7 +111,7 @@ struct MacVedleggKnapper: View {
             }
             Button("OK", role: .cancel) {}
         } message: {
-            Text(feil.map(ErrorText.describe) ?? "")
+            Text(feil.map { KalenderApp.beskriv($0) } ?? "")
         }
     }
 

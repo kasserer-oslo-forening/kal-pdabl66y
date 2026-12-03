@@ -297,7 +297,8 @@ struct MacDetaljVisning: View {
         NavigationStack {
             switch detalj {
             case .oversikt(let id):
-                MoteView(moteId: id, sakslisteIMenyen: true)
+                // Sakslista og opptakene står i menyen bare når møtet vises med «sakslista i menyen» (feil i 0.3.3–0.3.4: alltid skjult)
+                MoteView(moteId: id, sakslisteIMenyen: MacVisning.shared.visning(for: id) == .meny)
             case .sak(let id):
                 SakView(sakId: id)
             case .opptak(let moteId, let opptakId, let sakId):

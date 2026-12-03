@@ -27,6 +27,8 @@ struct MessageDetailView: View {
     @State private var composingTask: TaskComposeRequest?
     @State private var makingRule: MailItem?
     @State private var showingCalendar = false
+    /// Gjøremål-arket fra knappen i søylen (Tor 3.12.2026)
+    @State private var visGjoremal = false
 
     /// Den nyeste e-posten i samtalen (svar går til den)
     private var latest: MailItem? { thread.last ?? item }
@@ -45,22 +47,21 @@ struct MessageDetailView: View {
                             .padding(.bottom, 4)
 
                         if let suggestion = mail.suggestion(for: item.id) {
+                            // Én boble: forslaget, «Samme dag: …», og uka bak «Vis uka» (Tor 3.12.2026)
                             SuggestionBanner(suggestion: suggestion,
-                                             altIKalenderen: suggestion.iKalenderen ?? kalenderen.samme(som: suggestion)?.title) {
+                                             altIKalenderen: suggestion.iKalenderen ?? kalenderen.samme(som: suggestion)?.title,
+                                             sammeDag: sammeDag(suggestion),
+                                             uke: AnyView(InvitationWeek(event: ProposedEvent(title: suggestion.title, start: suggestion.start,
+                                                                                            end: suggestion.end, allDay: suggestion.allDay)) {
+                                                 addingEvent = suggestion.draft(from: item.id, subject: item.subject, sender: item.senderName)
+                                                 return nil
+                                             })) {
                                 addingEvent = suggestion.draft(from: item.id, subject: item.subject, sender: item.senderName)
                             } onDismiss: {
                                 mail.dismissSuggestion(item.id)
                             }
-                            // Uka forslaget er i, fra kalenderen din, så du har kontekst – som ved invitasjoner (Tor 2.12.2026)
-                            InvitationWeek(event: ProposedEvent(title: suggestion.title, start: suggestion.start,
-                                                                end: suggestion.end, allDay: suggestion.allDay)) {
-                                addingEvent = suggestion.draft(from: item.id, subject: item.subject, sender: item.senderName)
-                                return nil
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.bottom, 10)
                         }
-                        TaskBanner(item: item, composing: $composingTask)
+                        // Gjøremålet ligger bak knappen i søylen (Tor 3.12.2026)
 
                         ForEach(thread) { mailItem in
                             MessageCard(item: mailItem,
@@ -99,6 +100,21 @@ struct MessageDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .quickLookPreview($previewURL)
+        .sheet(isPresented: $visGjoremal) {
+            if let item {
+                GjoremalArk(item: item, composing: $composingTask) {
+                    visGjoremal = false
+                    // Hele samtalen arkiveres, som med Arkiver-knappen; gjøremålet blir gjort
+                    let inInbox = thread.filter { $0.folder == "INBOX" }
+                    let targets = inInbox.isEmpty ? [item] : inInbox
+                    act(on: item, leaving: .archive, items: targets) {
+                        for t in targets { await mail.archive(t) }
+                    }
+                }
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+            }
+        }
         .sheet(item: $composingTask) { request in
             TaskComposerView(item: request.item, suggestion: request.suggestion)
         }
@@ -240,6 +256,13 @@ struct MessageDetailView: View {
 
     // MARK: Verktøylinje
 
+    /// Det som ellers står i kalenderen den dagen, på én linje
+    private func sammeDag(_ s: EventSuggestion) -> String? {
+        let andre = kalenderen.events(on: s.start).filter { kalenderen.isOwn($0.calendarKey) && $0.title != s.title }
+        guard !andre.isEmpty else { return nil }
+        return andre.prefix(3).map(\.title).joined(separator: " · ")
+    }
+
     /// Tilbake øverst (gir systemet) med Arkiver rett under; svar, videresend og «…» nederst, der tommelen er.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
@@ -258,6 +281,18 @@ struct MessageDetailView: View {
                     .tint(Theme.accent)
                     .accessibilityLabel("Fortsett utkastet \(draft.subject)")
                 }
+            }
+        }
+        // Gjøremålet til e-posten (eller Claudes forslag): knapp i søylen, oransje med poengene (Tor 3.12.2026)
+        ToolbarItem(placement: .topBarTrailing) {
+            if let item, tasks.task(for: item) != nil || tasks.suggestion(for: item) != nil {
+                let t = tasks.task(for: item)
+                Button { visGjoremal = true } label: {
+                    Label(t.map { $0.isOpen ? "Gjøremål +\($0.pts ?? 10)" : "Gjøremål (gjort)" } ?? "Forslag til gjøremål",
+                          systemImage: t?.done == true ? "checklist.checked" : "checklist")
+                }
+                .tint(t?.isOpen == true ? .orange : Theme.accent)
+                .accessibilityLabel(t.map { $0.isOpen ? "Gjøremål: \($0.t), \($0.pts ?? 10) poeng" : "Gjøremålet er gjort" } ?? "Forslag til gjøremål")
             }
         }
         // Lag regel fra denne e-posten (som «Filtrer meldinger som dette» i Gmail), Claude foreslår mønster

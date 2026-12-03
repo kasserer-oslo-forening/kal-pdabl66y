@@ -192,3 +192,81 @@ struct TaskComposeRequest: Identifiable {
     let item: MailItem
     var suggestion: GjorelisteAPI.Suggestion?
 }
+
+/// Gjøremålet til e-posten, fra knappen i søylen (Tor 3.12.2026): tittel, frist, poeng og «Huk av og arkiver».
+/// Er det bare et forslag fra Claude, vises forslaget med «Legg til» og «Avvis».
+struct GjoremalArk: View {
+    let item: MailItem
+    @Binding var composing: TaskComposeRequest?
+    let arkiver: () -> Void
+    @EnvironmentObject var tasks: TaskStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let t = tasks.task(for: item) {
+                    Section {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: t.done == true ? "checkmark.circle.fill" : "circle")
+                                .font(.title2)
+                                .foregroundStyle(t.isOpen ? Color.orange : Theme.archive)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(t.t).font(.headline)
+                                Text(status(t)).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 4)
+                            if let p = t.pts {
+                                Text(t.isOpen ? "+\(p)" : "✓ \(p)")
+                                    .font(.title2.weight(.heavy))
+                                    .monospacedDigit()
+                                    .foregroundStyle(t.isOpen ? Color.orange : Theme.archive)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    } footer: {
+                        if t.isOpen { Text("Arkiverer du e-posten, er gjøremålet gjort og du får poengene.") }
+                    }
+                    if t.isOpen, t.gjentar != true, item.folder == "INBOX" {
+                        Section {
+                            Button {
+                                arkiver()
+                            } label: {
+                                Label("Huk av og arkiver", systemImage: "checkmark.circle")
+                            }
+                            .tint(.orange)
+                        }
+                    }
+                } else if let s = tasks.suggestion(for: item) {
+                    Section("Forslag til gjøremål") {
+                        Text(s.forslag.t ?? item.subject).font(.headline)
+                        Button {
+                            dismiss()
+                            composing = TaskComposeRequest(item: item, suggestion: s)
+                        } label: { Label("Legg til i Gjøreliste", systemImage: "plus.circle") }
+                        Button(role: .destructive) {
+                            Task { await tasks.reject(s); dismiss() }
+                        } label: { Label("Avvis", systemImage: "xmark.circle") }
+                    }
+                }
+            }
+            .navigationTitle("Gjøremål")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } }
+            }
+        }
+    }
+
+    private func status(_ t: GjorelisteAPI.LinkedTask) -> String {
+        if t.done == true { return "Gjort" }
+        if t.dropped == true { return "Strøket" }
+        if let d = TaskStore.parseDay(t.d) {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "nb_NO")
+            f.dateFormat = "d. MMM"
+            return "I Gjøreliste – frist \(f.string(from: d))"
+        }
+        return "I Gjøreliste"
+    }
+}

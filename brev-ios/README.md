@@ -369,3 +369,8 @@ Samme poeng og dagsmål («mer ut enn inn») som Gjøreliste. Databasen regner (
 - Av/på: Innstillinger → «Åpne lenker i Brev» (`Nettleser.nokkel`, standard på). mailto: og tel: går til systemet.
 - Mac: «Send til Fiken»-knappen på fakturaradene i lista, som på iPhone.
 - iOS 0.61 / Mac 0.25: står møtet alt i kalenderen, vises forslaget likevel – med «Står alt i kalenderen: «…»», uka og OK, men uten «Legg til» (før ble det skjult helt, og Tor lurte på hvorfor det ikke kom noe). Kalenderikonet på raden vises bare for møter som ikke står der. ScanCache versjon 4.
+
+## Ryddigere e-post (iOS 0.62 / Mac 0.26, Tor 3.12.2026)
+Design: claude.ai/artifact/GPzef1AfaoBWHcCaeWd6Gq (raden «Ryddigere e-post»).
+- Kalenderforslaget er én boble: tittel, når og hvor, «Samme dag: …» (det andre i kalenderen den dagen), Legg til / Nei takk og «Vis uka». Uka er lukket som standard og åpnes inni boblen.
+- Gjøremålet står ikke lenger øverst i e-posten. iPhone: knapp i søylen (oransje «Gjøremål +20», eller «Forslag til gjøremål»), som åpner et ark med frist, poeng og «Huk av og arkiver». Mac: oransje knapp i verktøylinja med et lite vindu med det samme. Uten gjøremål: knappen lager et nytt, som før.

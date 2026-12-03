@@ -170,6 +170,8 @@ struct MacSuggestionCard: View {
     @EnvironmentObject var calendar: CalendarStore
     @State private var adding = false
     @State private var result: String?
+    /// Uka er lukket som standard; «Vis uka» åpner den (Tor 3.12.2026)
+    @State private var visUka = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -177,10 +179,17 @@ struct MacSuggestionCard: View {
                 Image(systemName: "calendar.badge.plus").foregroundStyle(Theme.accent).font(.title3)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(suggestion.title).fontWeight(.semibold)
-                    Text(suggestion.whenText + (suggestion.location.isEmpty ? "" : " · " + suggestion.location))
-                        .font(.callout).foregroundStyle(.secondary)
+                    Text(suggestion.whenText + (suggestion.location.isEmpty ? "" : " · " + suggestion.location)
+                         + (sammeDag.map { " · samme dag: " + $0 } ?? ""))
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
+                Button {
+                    withAnimation(.snappy) { visUka.toggle() }
+                } label: {
+                    Label(visUka ? "Skjul uka" : "Vis uka", systemImage: visUka ? "chevron.up" : "chevron.down")
+                }
+                .buttonStyle(.borderless)
                 if let alt = altIKalenderen {
                     Label("Står alt i kalenderen: «\(alt)»", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green).font(.callout.weight(.semibold))
@@ -197,10 +206,19 @@ struct MacSuggestionCard: View {
                 }
             }
             if let result { Text(result).font(.callout).foregroundStyle(.secondary) }
-            MacUkeKalender(tittel: suggestion.title, start: suggestion.start, slutt: suggestion.end, heleDagen: suggestion.allDay)
+            if visUka {
+                MacUkeKalender(tittel: suggestion.title, start: suggestion.start, slutt: suggestion.end, heleDagen: suggestion.allDay)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .padding(12)
         .background(Theme.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Det som ellers står i kalenderen den dagen
+    private var sammeDag: String? {
+        let andre = calendar.events(on: suggestion.start).filter { calendar.isOwn($0.calendarKey) && $0.title != suggestion.title }
+        return andre.isEmpty ? nil : andre.prefix(3).map(\.title).joined(separator: " · ")
     }
 
     /// Står forslaget alt i kalenderen? (Claude fant det, eller samme dag og tid/navn)
@@ -869,5 +887,46 @@ struct MacPoengKort: View {
         .padding(.bottom, 6)
         .task { await poeng.oppdater(tving: true) }
         .help("Gjort og strøket i dag mot dagsmålet (det som kom inn i dag pluss 5). Samme poeng som i Gjøreliste.")
+    }
+}
+
+
+/// Gjøremålet til e-posten, fra den oransje knappen i verktøylinja (Tor 3.12.2026)
+struct MacGjoremalPopover: View {
+    let task: GjorelisteAPI.LinkedTask
+    let kanArkivere: Bool
+    let arkiver: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: task.done == true ? "checkmark.circle.fill" : "circle")
+                    .font(.title2).foregroundStyle(task.isOpen ? Color.orange : Color.green)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(task.t).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Text(task.done == true ? "Gjort" : (task.d.map { "I Gjøreliste – frist \($0)" } ?? "I Gjøreliste"))
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if let p = task.pts {
+                    Text(task.isOpen ? "+\(p)" : "✓ \(p)").font(.title2.weight(.heavy)).monospacedDigit()
+                        .foregroundStyle(task.isOpen ? Color.orange : Color.green)
+                }
+            }
+            if task.isOpen {
+                Text("Arkiverer du e-posten, er gjøremålet gjort og du får poengene.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            if kanArkivere {
+                Button(action: arkiver) {
+                    Label("Huk av og arkiver", systemImage: "checkmark.circle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(16)
+        .frame(width: 360)
     }
 }

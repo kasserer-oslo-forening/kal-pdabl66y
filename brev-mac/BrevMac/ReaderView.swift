@@ -43,6 +43,9 @@ struct ReaderView: View {
     /// Alle mottakerne vist (standard: samlet til én linje)
     @State private var visMottakere = false
     @State private var lagerGjøremål = false
+    /// Gjøremålet til e-posten, fra knappen i verktøylinja (Tor 3.12.2026)
+    @State private var visGjoremal = false
+    @EnvironmentObject var tasks: TaskStore
     /// Raden i samtalen musa står over (viser Svar/Videresend for den e-posten)
     @State private var svevendeDel: MailItem.ID?
     @EnvironmentObject var settings: SettingsStore
@@ -174,10 +177,28 @@ struct ReaderView: View {
                     Label("Lag regel", systemImage: "wand.and.stars")
                 }
                 .help("Lag en regel for e-poster som denne – Claude foreslår mønsteret")
-                Button { lagerGjøremål = true } label: {
-                    Label("Gjøremål", systemImage: "checklist")
+                // Har e-posten et gjøremål: oransje knapp med poengene, klikk for å se det (Tor 3.12.2026)
+                if let t = tasks.task(for: item) {
+                    Button { visGjoremal = true } label: {
+                        Label(t.isOpen ? "Gjøremål +\(t.pts ?? 10)" : "Gjøremål (gjort)",
+                              systemImage: t.done == true ? "checklist.checked" : "checklist")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .tint(t.isOpen ? .orange : .green)
+                    .buttonStyle(.borderedProminent)
+                    .help(t.t)
+                    .popover(isPresented: $visGjoremal, arrowEdge: .bottom) {
+                        MacGjoremalPopover(task: t, kanArkivere: t.isOpen && t.gjentar != true && item.folder == "INBOX") {
+                            visGjoremal = false
+                            state.fjern(samtale.filter { $0.folder == "INBOX" }.isEmpty ? [item] : samtale.filter { $0.folder == "INBOX" }) { await mail.archive($0) }
+                        }
+                    }
+                } else {
+                    Button { lagerGjøremål = true } label: {
+                        Label("Gjøremål", systemImage: "checklist")
+                    }
+                    .help("Lag et gjøremål i gjørelista fra denne e-posten")
                 }
-                .help("Lag et gjøremål i gjørelista fra denne e-posten")
                 Menu {
                     if mail.snoozeDate(for: item) != nil {
                         Button("Avbryt utsettelse") { mail.unsnooze(item) }

@@ -413,44 +413,68 @@ struct SuggestionBanner: View {
     let suggestion: EventSuggestion
     /// Står alt i kalenderen under dette navnet: da vises det i stedet for «Legg til» (Tor 3.12.2026)
     var altIKalenderen: String? = nil
+    /// Det som ellers står i kalenderen den dagen, på én linje (Tor 3.12.2026)
+    var sammeDag: String? = nil
+    /// Uka i kalenderen: lukket som standard, åpnes med «Vis uka» inni boblen (Tor 3.12.2026)
+    var uke: AnyView? = nil
     let onAdd: () -> Void
     let onDismiss: () -> Void
+    @State private var visUka = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: "calendar.badge.plus")
-                .font(.title2)
-                .foregroundStyle(Theme.accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(suggestion.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
-                Text(suggestion.whenText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if !suggestion.location.isEmpty {
-                    Text(suggestion.location).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "calendar.badge.plus")
+                    .font(.title2)
+                    .foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(suggestion.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    Text(suggestion.whenText + (suggestion.location.isEmpty ? "" : " · \(suggestion.location)"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    if let altIKalenderen {
+                        Label("Står alt i kalenderen: «\(altIKalenderen)»", systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.green)
+                    } else if let sammeDag, !sammeDag.isEmpty {
+                        Text("Samme dag: \(sammeDag)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-                if let altIKalenderen {
-                    Label("Står alt i kalenderen: «\(altIKalenderen)»", systemImage: "checkmark.circle.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.green)
-                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 4)
-            if altIKalenderen != nil {
-                Button("OK", action: onDismiss)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-            } else {
-                VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                if altIKalenderen != nil {
+                    Button("OK", action: onDismiss)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                } else {
                     Button("Legg til", action: onAdd)
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
                     Button("Nei takk", action: onDismiss)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .buttonStyle(.borderless)
+                        .controlSize(.small)
                 }
+                Spacer(minLength: 0)
+                if uke != nil {
+                    Button {
+                        withAnimation(.snappy) { visUka.toggle() }
+                    } label: {
+                        Label(visUka ? "Skjul uka" : "Vis uka", systemImage: visUka ? "chevron.up" : "chevron.down")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .sensoryFeedback(.selection, trigger: visUka)
+                }
+            }
+            if visUka, let uke {
+                uke.transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(12)

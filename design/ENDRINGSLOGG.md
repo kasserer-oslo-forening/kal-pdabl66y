@@ -174,3 +174,4 @@ Nyeste øverst.
 - Bryter bevisst med noen regler (Tor sa ja 3.12.2026 for å prøve dem): egne kortflater, organisasjonsfarger, store saksnummer og titler (skaleres med Dynamic Type), stor rød opptaksknapp. Klassisk er uendret. Når Tor har valgt, bygges valget på iPhone og i artefakten, og reglene oppdateres.
 | 3.12.2026 | Gjøreliste (iPhone) | Ny widget «Dagsmålet» (låseskjerm og hjemskjerm) og kombo-nedtelling i Dynamic Island. | Fjern DagsmalWidget og KomboLiveActivity fra widget-samlingen |
 | 3.12.2026 | Brev | iOS 0.60 / Mac 0.24: lenker åpnes i Brev (Safari-arket på iPhone, eget vindu på Mac), «Send til Fiken» på fakturaradene på Mac. | `git revert` på commiten |
+| 3.12.2026 | Brev | iOS 0.62 / Mac 0.26: kalenderforslaget samlet i én boble med uka bak «Vis uka»; gjøremålet flyttet fra toppen av e-posten til en knapp (søylen på iPhone, verktøylinja på Mac). | `git revert` på commiten |

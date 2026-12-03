@@ -76,3 +76,7 @@ Kalender, gjøremål og vær kommer i neste steg.
 - Arkiver/slett (sveip, E, Delete, høyreklikk) skjuler raden med systemets animasjon før serveren er ferdig (`MacState.fjern`), og neste e-post blir valgt når «Etter arkivering» er «Gå til neste e-post», som i Mail.
 - 0.18 hadde et eget sveip med grønn boks; det er fjernet.
 - 0.20: «Gjør handlingen med en gang» (Innstillinger → Generelt, samme valg som på iPhone): bare den første handlingen, og den skjer idet du slipper, uten stopp med knapper. Bruker Apples sveip med `onPresentationChanged` (macOS 27) og en monitor som bare ser når fingrene slipper styreflaten.
+
+## Mindre overskrift, vedlegg nederst (0.21, Tor 3.12.2026)
+- Mottakerne er samlet til én linje som standard («Til deg og 14 andre ⌄», blå når andre også fikk e-posten). Klikk for å se alle; hvert navn har da menyen med kopier/ny e-post/Kontakter.
+- Vedleggene ligger nederst: rett under HTML-e-posten, og etter teksten (før svarknappene) i ren tekst. Quick Look med mellomrom virker som før.

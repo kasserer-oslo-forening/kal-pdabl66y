@@ -32,6 +32,8 @@ struct ReaderView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var message: Message?
     @State private var loadError: String?
+    /// Alle mottakerne vist (standard: samlet til én linje)
+    @State private var visMottakere = false
     @State private var lagerGjøremål = false
     /// Raden i samtalen musa står over (viser Svar/Videresend for den e-posten)
     @State private var svevendeDel: MailItem.ID?
@@ -187,20 +189,29 @@ struct ReaderView: View {
                     }
                     .textSelection(.enabled)
                     .contextMenu { if let fra = item.sender { PersonMeny(adresse: fra, nyEpost: nyEpost) } }
-                    // Hvert navn kan klikkes: kopier adressen, ny e-post, legg til i Kontakter (Tor 2.12.2026)
+                    // Mottakerne er samlet til én linje som standard, som i Mail; klikk for å se alle (Tor 3.12.2026).
+                    // Hvert navn kan da klikkes: kopier adressen, ny e-post, legg til i Kontakter.
                     let til = MailItem.all(item.info.toAddresses)
-                    if !til.isEmpty {
-                        MacMottakerLinje(etikett: "Til", adresser: til, nyEpost: nyEpost)
-                    }
-                    // Kopi og antall andre mottakere synlig, så du ser om «Svar alle» når flere (Tor 2.12.2026)
                     let kopi = MailItem.all(item.info.ccAddresses)
-                    if !kopi.isEmpty {
-                        MacMottakerLinje(etikett: "Kopi", adresser: kopi, nyEpost: nyEpost)
-                    }
-                    if !item.andreMottakere.isEmpty {
-                        Label("Sendt til \(item.andreMottakere.count) til foruten deg", systemImage: "person.2")
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(Theme.accent)
+                    if visMottakere {
+                        if !til.isEmpty { MacMottakerLinje(etikett: "Til", adresser: til, nyEpost: nyEpost) }
+                        if !kopi.isEmpty { MacMottakerLinje(etikett: "Kopi", adresser: kopi, nyEpost: nyEpost) }
+                        Button("Skjul mottakere") { withAnimation(.snappy) { visMottakere = false } }
+                            .buttonStyle(.link).font(.callout)
+                    } else if !til.isEmpty || !kopi.isEmpty {
+                        Button { withAnimation(.snappy) { visMottakere = true } } label: {
+                            HStack(spacing: 4) {
+                                Text(mottakerSammendrag(til + kopi))
+                                    .foregroundStyle(item.andreMottakere.isEmpty ? Color.secondary : Theme.accent)
+                                    .fontWeight(item.andreMottakere.isEmpty ? .regular : .medium)
+                                Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                            .lineLimit(1)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .font(.callout)
+                        .help("Vis alle mottakerne")
                     }
                 }
                 Spacer()
@@ -280,15 +291,47 @@ struct ReaderView: View {
             } else if let suggestion = mail.suggestion(for: item.id) {
                 MacSuggestionCard(item: item, suggestion: suggestion)
             }
-            if let message {
-                let filer = vedlegg(message)
-                if !filer.isEmpty { MacAttachmentsRow(parts: filer) }
-            }
         }
         .padding(20)
     }
 
-    private var content: some View { innhold }
+    /// «Til deg og 14 andre» / «Til Kristian Wolner» – kort, som i Mail
+    private func mottakerSammendrag(_ alle: [EmailAddress]) -> String {
+        let egne = MailItem.egneAdresser
+        let meg = alle.contains { egne.contains($0.address.lowercased()) }
+        let andre = alle.filter { !egne.contains($0.address.lowercased()) }
+        func navn(_ a: EmailAddress) -> String { a.name?.isEmpty == false ? a.name! : a.address }
+        if meg {
+            return andre.isEmpty ? "Til deg" : "Til deg og \(andre.count) \(andre.count == 1 ? "annen" : "andre")"
+        }
+        guard let første = andre.first else { return "" }
+        return andre.count == 1 ? "Til \(navn(første))" : "Til \(navn(første)) og \(andre.count - 1) \(andre.count == 2 ? "annen" : "andre")"
+    }
+
+    /// Vedleggene nederst, etter teksten (Tor 3.12.2026)
+    @ViewBuilder
+    private var vedleggNederst: some View {
+        if let message {
+            let filer = vedlegg(message)
+            if !filer.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Divider()
+                    MacAttachmentsRow(parts: filer)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                }
+            }
+        }
+    }
+
+    private var content: some View {
+        // HTML-e-post ruller i sin egen visning, så vedleggene ligger rett under den.
+        // Ren tekst: vedleggene kommer etter teksten, før svarknappene.
+        VStack(spacing: 0) {
+            innhold
+            if let message, Self.visning(item.id, message) != nil { vedleggNederst }
+        }
+    }
 
     /// Svar / Svar alle / Videresend helt nederst i e-posten, etter teksten, som i Spark (Tor 2.12.2026).
     /// De ruller med teksten og dekker aldri tekst eller lenker. «Svar alle» bare når andre også fikk den.
@@ -344,6 +387,7 @@ struct ReaderView: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(20)
+                    vedleggNederst
                     svarKnapper
                 }
             }

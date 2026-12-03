@@ -158,3 +158,4 @@ Nyeste øverst.
 - Programmet og sakslista er nå én liste per dag. Hver sak står med klokkeslettet fra tidsplanen, pauser og måltider står som grå rader imellom, og en sak som tas opp igjen senere får en kort «Sak N fortsetter»-rad. Saker som ikke står i programmet havner under «Saker uten tid i programmet». Uten program (eller når møtet er over) er sakslista som før.
 | 3.12.2026 | Brev | Mac 0.19: det egne sveipet fra 0.9/0.18 er byttet ut med Apples swipeActions (som Mail), og neste e-post velges etter arkivering. | `git revert` på commiten |
 | 3.12.2026 | Brev | Mac 0.20: direkte sveip på Apples swipeActions (handlingen skjer idet du slipper), valget «Gjør handlingen med en gang» også i Mac-innstillingene. | `git revert` på commiten |
+| 3.12.2026 | Brev | Mac 0.21: mottakerne samlet til én linje som standard (klikk for alle), vedleggene flyttet fra overskriften til bunnen av e-posten. | `git revert` på commiten |

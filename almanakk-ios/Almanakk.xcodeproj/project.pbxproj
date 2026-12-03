@@ -8,6 +8,7 @@
 
 
 /* Begin PBXBuildFile section */
+		FE0000000000000000000003 /* Felles in Frameworks */ = {isa = PBXBuildFile; productRef = FE0000000000000000000002 /* Felles */; };
 		CC000000000000000000000B /* AlmanakkWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000001 /* AlmanakkWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -66,6 +67,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FE0000000000000000000003 /* Felles in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -124,6 +126,7 @@
 			);
 			name = Almanakk;
 			packageProductDependencies = (
+				FE0000000000000000000002 /* Felles */,
 			);
 			productName = Almanakk;
 			productReference = 0B8FE8C58B23D2288819C897 /* Almanakk.app */;
@@ -180,6 +183,9 @@
 			);
 			mainGroup = FAD58DE7366495DB4650CFEF;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				FE0000000000000000000001 /* XCLocalSwiftPackageReference "../felles" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
 			projectDirPath = "";
@@ -430,6 +436,21 @@
 		};
 /* End XCConfigurationList section */
 
+
+/* Begin XCLocalSwiftPackageReference section */
+		FE0000000000000000000001 /* XCLocalSwiftPackageReference "../felles" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../felles;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		FE0000000000000000000002 /* Felles */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FE0000000000000000000001 /* XCLocalSwiftPackageReference "../felles" */;
+			productName = Felles;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 4DC844ABCCFC0D132D087C1C /* Project object */;
 }

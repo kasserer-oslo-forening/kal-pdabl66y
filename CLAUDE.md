@@ -34,6 +34,9 @@ Turnusfilene (R27, .ics) er fjernet fra repoet 01.12.2026 (Tor). Legg aldri turn
 
 **Møter: iPhone-appen, Mac-appen og artefakten «Møter» (claude.ai/artifact/EgYcfrGUB6pGZi5CY688ns) skal alltid være like i funksjoner og design** (Tor 2.12.2026): saksliste, program med tider, standpunkt, notater, dokumenter, opptak og referat under saken, «Claude følger med» osv. Artefakten skal se ut som appen (Apples grupperte lister, systemskrift, systemfarger, appens indigo). Endrer du én, endrer du de andre i samme omgang. Kilden til artefakten ligger i `mote-web/artefakt.html`. Publiser aldri artefakten mens Tor tar opp med den.
 
+## Felles kode (`felles/`, fra 3.12.2026)
+Kode som flere apper trenger (krasjrapporter, Google-innlogging, Yr – etter hvert kalender, Supabase, gjøremål og poeng) ligger i Swift-pakken `felles/`. **Les `felles/README.md` før du endrer noe der.** Endringer i `felles/` bygger alle appene som bruker den. Lag ikke nye kopier av kode som finnes i `felles/` – bruk pakken. Ser du kode som er kopiert mellom apper, foreslå å flytte den hit.
+
 ## Fellesting – ikke endre uten at Tor ber om det
 - **Bundle-ID-er.** De er registrert hos Apple og koblet til appene i App Store Connect, og de kan ikke endres der. En ny ID betyr at Tor må lage appen på nytt.
 - **`.github/workflows/`** for andre apper enn din egen.

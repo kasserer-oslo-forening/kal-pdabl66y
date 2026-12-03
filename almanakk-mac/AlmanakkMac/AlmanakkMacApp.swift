@@ -11,7 +11,7 @@ struct AlmanakkMacApp: App {
     @StateObject private var ui = MacUI.shared
 
     init() {
-        Krasjrapport.start(app: "almanakk")
+        AlmanakkFelles.start()
         let store = AccountStore()
         let prefs = SettingsStore()
         _accounts = StateObject(wrappedValue: store)

@@ -1,11 +1,11 @@
 import Foundation
 import MetricKit
 
-/// Krasjrapporter (01.12.2026): iOS/macOS samler krasj, heng og diskfeil (MetricKit) og leverer dem til appen
+/// Felles for alle appene (flyttet hit 3.12.2026). Krasjrapporter (01.12.2026): iOS/macOS samler krasj, heng og diskfeil (MetricKit) og leverer dem til appen
 /// én gang i døgnet. De sendes til Supabase-tabellen `krasjrapporter` med den offentlige nøkkelen.
 /// Rapportene inneholder bare stakkspor og enhetstype, ingen innhold fra appen.
 /// Uten nett lagres de på enheten og sendes neste gang appen starter.
-final class Krasjrapport: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
+public final class Krasjrapport: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
     static let shared = Krasjrapport()
     private var app = ""
     private static let url = URL(string: "https://oqdjxiokzjepznvhbvkn.supabase.co/rest/v1/krasjrapporter")!
@@ -19,13 +19,13 @@ final class Krasjrapport: NSObject, MXMetricManagerSubscriber, @unchecked Sendab
     }
 
     /// Kalles når appen starter
-    static func start(app: String) {
+    public static func start(app: String) {
         shared.app = app
         MXMetricManager.shared.add(shared)
         Task.detached(priority: .background) { await shared.sendLagrede() }
     }
 
-    func didReceive(_ payloads: [MXDiagnosticPayload]) {
+    public func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for p in payloads {
             let data = p.jsonRepresentation()
             let fil = Self.mappe.appendingPathComponent(UUID().uuidString + ".json")

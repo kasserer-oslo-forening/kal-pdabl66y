@@ -7,39 +7,60 @@ import UIKit
 import AppKit
 #endif
 
-enum GoogleAuthError: LocalizedError {
+public enum GoogleAuthError: LocalizedError {
     case cancelled, noCode, noRefreshToken, needsSignIn, server(String)
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .cancelled: return "Innloggingen ble avbrutt."
         case .noCode, .noRefreshToken: return "Google svarte ikke som forventet. Prøv å logge inn på nytt."
-        case .needsSignIn: return "Google-innloggingen har gått ut. Gå til Innstillinger → Google-kontoer og logg inn på nytt."
+        case .needsSignIn: return GoogleAuth.oppsett.utgattTekst
         case .server(let text): return "Google: \(text)"
         }
     }
 }
 
-/// «Logg inn med Google» (OAuth 2.0 med PKCE). Almanakk ber bare om tilgang til kalenderen.
+/// Det hver app må sette før første innlogging (i appens init).
+public struct GoogleOppsett: Sendable {
+    /// Hvilke Google-tilganger appen ber om (mellomromsdelt)
+    public var scopes: String
+    /// Teksten brukeren ser når innloggingen har gått ut – si hvor i appen man logger inn på nytt
+    public var utgattTekst: String
+    /// Henter lagret refresh token for kontoen fra appens nøkkelring
+    public var refreshToken: @Sendable (UUID) -> String?
+
+    public init(scopes: String, utgattTekst: String, refreshToken: @escaping @Sendable (UUID) -> String?) {
+        self.scopes = scopes
+        self.utgattTekst = utgattTekst
+        self.refreshToken = refreshToken
+    }
+}
+
+/// «Logg inn med Google» (OAuth 2.0 med PKCE), felles for Almanakk, Brev og senere de andre appene.
 /// Appen lagrer bare en «refresh token» i nøkkelringen – aldri passordet ditt.
-actor GoogleAuth {
-    static let shared = GoogleAuth()
+public actor GoogleAuth {
+    public static let shared = GoogleAuth()
+
+    /// Settes av appen ved oppstart (GoogleAuth.oppsett = GoogleOppsett(...))
+    nonisolated(unsafe) public static var oppsett = GoogleOppsett(
+        scopes: "openid email",
+        utgattTekst: "Google-innloggingen har gått ut. Logg inn på nytt under Innstillinger.",
+        refreshToken: { _ in nil })
 
     /// OAuth-klienten «Brev iOS» i Google Cloud-prosjektet brev-516113 (torsparhell@gmail.com)
-    static let clientID = "519873067283-3ncrts506266do5o4nvgafrrvbj5a5ne.apps.googleusercontent.com"
-    static var redirectScheme: String {
+    public static let clientID = "519873067283-3ncrts506266do5o4nvgafrrvbj5a5ne.apps.googleusercontent.com"
+    public static var redirectScheme: String {
         "com.googleusercontent.apps." + clientID.replacingOccurrences(of: ".apps.googleusercontent.com", with: "")
     }
-    static var redirectURI: String { redirectScheme + ":/oauthredirect" }
-    /// drive.file (2.12.2026): bare filer Almanakk selv lager eller laster opp (møtenotater, vedlegg) – ikke resten av Disk
-    static let scopes = "https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/drive.file openid email"
+    public static var redirectURI: String { redirectScheme + ":/oauthredirect" }
+    public static var scopes: String { oppsett.scopes }
 
     private static let tokenURL = URL(string: "https://oauth2.googleapis.com/token")!
 
-    struct SignInResult: Sendable {
-        let email: String
-        let refreshToken: String
-        let accessToken: String
-        let expiresIn: Double
+    public struct SignInResult: Sendable {
+        public let email: String
+        public let refreshToken: String
+        public let accessToken: String
+        public let expiresIn: Double
     }
 
     private var cache: [UUID: (token: String, expires: Date)] = [:]
@@ -47,7 +68,7 @@ actor GoogleAuth {
     // MARK: Innlogging
 
     @MainActor
-    static func signIn(hint: String?) async throws -> SignInResult {
+    public static func signIn(hint: String?) async throws -> SignInResult {
         let verifier = randomString(64)
         let challenge = base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
 
@@ -85,17 +106,17 @@ actor GoogleAuth {
     }
 
     /// Husk den ferske tilgangsnøkkelen fra innloggingen, så første henting går rett på.
-    func remember(_ result: SignInResult, for id: UUID) {
+    public func remember(_ result: SignInResult, for id: UUID) {
         cache[id] = (result.accessToken, Date().addingTimeInterval(result.expiresIn))
     }
 
-    func forget(_ id: UUID) { cache[id] = nil }
+    public func forget(_ id: UUID) { cache[id] = nil }
 
     // MARK: Tilgangsnøkkel (fornyes automatisk)
 
-    func accessToken(for id: UUID) async throws -> String {
+    public func accessToken(for id: UUID) async throws -> String {
         if let c = cache[id], c.expires.timeIntervalSinceNow > 60 { return c.token }
-        guard let refresh = Keychain.password(for: id), !refresh.isEmpty else { throw GoogleAuthError.needsSignIn }
+        guard let refresh = Self.oppsett.refreshToken(id), !refresh.isEmpty else { throw GoogleAuthError.needsSignIn }
         let tokens = try await Self.tokenRequest([
             "client_id": Self.clientID,
             "refresh_token": refresh,
@@ -161,11 +182,11 @@ actor GoogleAuth {
 
 /// Viser Googles innloggingsside i et sikkert nettleservindu fra iOS.
 @MainActor
-final class WebAuth: NSObject, ASWebAuthenticationPresentationContextProviding {
+public final class WebAuth: NSObject, ASWebAuthenticationPresentationContextProviding {
     private static var current: WebAuth?
     private var session: ASWebAuthenticationSession?
 
-    static func start(url: URL, scheme: String) async throws -> URL {
+    public static func start(url: URL, scheme: String) async throws -> URL {
         let auth = WebAuth()
         current = auth
         defer { current = nil }
@@ -186,7 +207,7 @@ final class WebAuth: NSObject, ASWebAuthenticationPresentationContextProviding {
         }
     }
 
-    nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    nonisolated public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         MainActor.assumeIsolated {
             #if os(iOS)
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }

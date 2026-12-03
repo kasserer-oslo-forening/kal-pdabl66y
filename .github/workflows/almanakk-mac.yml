@@ -15,7 +15,7 @@ on:
       - "almanakk-ios/Almanakk/Services/**"
       - "almanakk-ios/Almanakk/Theme.swift"
       - "almanakk-ios/Almanakk/Support.swift"
-      - "almanakk-ios/Almanakk/Krasjrapport.swift"
+      - "felles/**"
       - ".github/workflows/almanakk-mac.yml"
       - "!**/*.md"
   workflow_dispatch:

@@ -1,6 +1,10 @@
 # Bygger Android-appen Vaner (habittracker for Elisabeth) som AAB-fil til Google Play.
 # Kjører når noe i vaner-android/ endres på main, eller manuelt (Actions → «Vaner Android → AAB» → Run workflow).
 #
+# KVALITETSSPERRE (Tor 03.12.2026): Funksjonstestene (app/src/test/.../Funksjonstester.kt) kjøres FØR bygget.
+# Feiler én test, stopper alt – ingen ny versjon til Play. Se vaner-android/KVALITET.md.
+# Grener som heter vaner-test/… kjører bare testene og bygget, uten release og uten Play – til å prøve ut før main.
+#
 # Signeres med opplastingsnøkkelen i hemmelighetene ANDROID_KEYSTORE_B64 og ANDROID_KEYSTORE_PASSWORD
 # (samme nøkkel som Hjem, alias «hjem»). Google Play signerer selve appen (Play App Signing).
 #
@@ -11,7 +15,7 @@ name: Vaner Android → AAB
 
 on:
   push:
-    branches: [main]
+    branches: [main, "vaner-test/**"]
     paths:
       - "vaner-android/**"
       - "!vaner-android/agent/**"
@@ -57,11 +61,24 @@ jobs:
           echo "VANER_KEYSTORE=$RUNNER_TEMP/vaner.jks" >> "$GITHUB_ENV"
           echo "VANER_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
 
+      - name: Funksjonstester (sperre – feiler en, kommer ingen ny versjon ut)
+        working-directory: vaner-android
+        run: |
+          set -o pipefail
+          gradle --no-daemon :app:testDebugUnitTest --tests "no.sparhell.vaner.Funksjonstester" 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Testrapport (bare ved feil)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vaner-testrapport
+          path: vaner-android/app/build/reports/tests/
+
       - name: Bygg
         working-directory: vaner-android
         run: |
           set -o pipefail
-          gradle --no-daemon bundleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          gradle --no-daemon bundleRelease 2>&1 | tee -a "$RUNNER_TEMP/build.log"
           cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Vaner.aab"
 
       - name: Feilsammendrag (kort utdrag for Claude)
@@ -69,11 +86,13 @@ jobs:
         run: python3 .github/scripts/feilsammendrag.py "$RUNNER_TEMP/build.log"
 
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
         with:
           name: Vaner-aab
           path: ${{ runner.temp }}/Vaner.aab
 
       - name: Legg ut som release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -88,6 +107,7 @@ jobs:
       # Sender bygget rett til Intern testing i Google Play når hemmeligheten PLAY_SERVICE_ACCOUNT_JSON finnes.
       # Krever at appen er laget i Play Console og at første versjon er lastet opp for hånd.
       - name: Sjekk Play-nøkkelen
+        if: github.ref == 'refs/heads/main'
         env:
           PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |

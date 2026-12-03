@@ -1,5 +1,12 @@
 [
   {
+    "versjon": "0.6.7",
+    "dato": "2026-12-03",
+    "punkter": [
+      "Du kan nå legge vaner i en rutine: åpne rutinen og kryss av vanene, eller trykk «Ny vane i rutinen» for å lage en ny rett der."
+    ]
+  },
+  {
     "versjon": "0.6.6",
     "dato": "2026-12-03",
     "punkter": [

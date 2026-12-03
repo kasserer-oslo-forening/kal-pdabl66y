@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.6.6"
+        versionName = "0.6.7"
     }
 
     signingConfigs {
@@ -79,4 +79,10 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     systemProperty("roborazzi.test.record", "true")
+    // Funksjonstestene skal si i klartekst hva som feilet (vises i byggeloggen og feilsammendraget).
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = false
+    }
 }

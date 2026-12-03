@@ -103,6 +103,8 @@ final class MacUI: ObservableObject {
     /// Dagen som er valgt (styrer hvilken uke/måned som vises og dagslista i panelet)
     @Published var dato = CalendarMath.cal.startOfDay(for: Date())
     @Published var valgtHendelse: String?
+    /// Måneden som fyller mest av månedsvisningen mens du ruller (tittelen følger den)
+    @Published var synligMåned: Date?
     @Published var skjema: EventDraft?
     /// Hendelsen som dupliseres til andre dager (arket med kalenderen)
     @Published var dupliser: CalEvent?
@@ -131,7 +133,13 @@ final class MacUI: ObservableObject {
         switch visning {
         case .dag: dato = CalendarMath.add(.day, retning, to: dato)
         case .uke: dato = CalendarMath.add(.day, 7 * retning, to: dato)
-        case .maaned: dato = CalendarMath.add(.month, retning, to: dato)
+        case .maaned:
+            // Har du rullet til en annen måned, blar pilene fra den du ser
+            if let s = synligMåned, !CalendarMath.sameMonth(s, dato) {
+                dato = CalendarMath.add(.month, retning, to: s)
+            } else {
+                dato = CalendarMath.add(.month, retning, to: dato)
+            }
         }
     }
 
@@ -167,7 +175,7 @@ final class MacUI: ObservableObject {
             return "Uke \(CalendarMath.weekNumber(dato)) · " + måned
         case .maaned:
             f.dateFormat = "LLLL yyyy"
-            return f.string(from: dato).capitalizedFirst
+            return f.string(from: synligMåned ?? dato).capitalizedFirst
         }
     }
 }

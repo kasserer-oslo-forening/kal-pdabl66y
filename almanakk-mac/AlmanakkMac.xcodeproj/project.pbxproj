@@ -129,7 +129,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.10.2;
+				MARKETING_VERSION = 0.10.3;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.almanakk;
 				PRODUCT_NAME = Almanakk;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -161,7 +161,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.10.2;
+				MARKETING_VERSION = 0.10.3;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.almanakk;
 				PRODUCT_NAME = Almanakk;
 				SWIFT_EMIT_LOC_STRINGS = YES;

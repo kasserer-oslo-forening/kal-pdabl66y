@@ -49,20 +49,26 @@ struct MacSpenn: Identifiable {
     }
 }
 
+/// Månedsvisningen ruller jevnt gjennom ukene, som på iPhone (Tor 3.12.2026).
+/// Pilene, «I dag» og valgt dato flytter visningen; rulling endrer bare måneden i tittelen.
 struct MacMonthView: View {
     @EnvironmentObject var calendar: CalendarStore
     @ObservedObject var ui = MacUI.shared
+    @State private var toppUke: Date?
+    @State private var uker: [Date] = MacMonthView.lagUker(rundt: Date())
+    /// Hvor mange uker som vises på skjermen om gangen
+    private let synligeUker = 6
 
-    private var uker: [Date] {
-        let første = CalendarMath.startOfMonth(ui.dato)
-        let siste = CalendarMath.add(.day, -1, to: CalendarMath.add(.month, 1, to: første))
-        var man = CalendarMath.monday(of: første)
-        var ut: [Date] = []
-        while man <= siste {
-            ut.append(man)
-            man = CalendarMath.add(.day, 7, to: man)
-        }
-        return ut
+    private static func lagUker(rundt dato: Date) -> [Date] {
+        let første = CalendarMath.add(.weekOfYear, -104, to: CalendarMath.monday(of: dato))
+        return (0..<260).map { CalendarMath.add(.weekOfYear, $0, to: første) }
+    }
+
+    /// Mandagen øverst når en måned skal vises (uka med den 1.)
+    private func toppFor(_ dato: Date) -> Date { CalendarMath.monday(of: CalendarMath.startOfMonth(dato)) }
+
+    private var måned: Date {
+        ui.synligMåned ?? CalendarMath.startOfMonth(ui.dato)
     }
 
     var body: some View {
@@ -80,16 +86,57 @@ struct MacMonthView: View {
             .padding(.vertical, 6)
             Divider()
             GeometryReader { geo in
-                let høyde = geo.size.height / CGFloat(max(uker.count, 1))
-                VStack(spacing: 0) {
-                    ForEach(uker, id: \.self) { man in
-                        MacUkeRad(mandag: man, høyde: høyde)
+                let høyde = geo.size.height / CGFloat(synligeUker)
+                ScrollView(.vertical) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(uker, id: \.self) { man in
+                            MacUkeRad(mandag: man, høyde: høyde, måned: måned)
+                                .id(man)
+                        }
                     }
+                    .scrollTargetLayout()
                 }
+                .scrollPosition(id: $toppUke, anchor: .top)
+                .scrollIndicators(.automatic)
             }
         }
         .background(Color(nsColor: .textBackgroundColor))
         .gesture(MagnifyGesture().onEnded { v in if v.magnification > 1.3 { ui.visning = .uke } })
+        .onAppear {
+            sørgForUke(toppFor(ui.dato))
+            toppUke = toppFor(ui.dato)
+            ui.synligMåned = CalendarMath.startOfMonth(ui.dato)
+        }
+        .onDisappear { ui.synligMåned = nil }
+        .onChange(of: toppUke) { _, man in
+            guard let man else { return }
+            // Måneden som fyller mest av skjermen: torsdagen i uke nr. 2 fra toppen
+            let ny = CalendarMath.startOfMonth(CalendarMath.add(.day, 10, to: man))
+            if ny != ui.synligMåned { ui.synligMåned = ny }
+            // Nær kanten: legg til flere uker, så rullingen aldri stopper
+            if let i = uker.firstIndex(of: man), i > uker.count - 30 {
+                let siste = uker[uker.count - 1]
+                uker += (1...104).map { CalendarMath.add(.weekOfYear, $0, to: siste) }
+            }
+        }
+        .onChange(of: ui.synligMåned) { _, m in
+            guard let m else { return }
+            Task { await calendar.ensureLoaded(around: m) }
+        }
+        .onChange(of: ui.dato) { _, dato in
+            // Valgt dag utenfor ukene du ser (pilene, «I dag», søk): rull dit
+            let man = CalendarMath.monday(of: dato)
+            if let topp = toppUke, man >= topp, man < CalendarMath.add(.weekOfYear, synligeUker, to: topp) { return }
+            let mål = toppFor(dato)
+            sørgForUke(mål)
+            withAnimation(.snappy) { toppUke = mål }
+        }
+    }
+
+    /// Lager ukene på nytt hvis datoen ligger utenfor det som finnes
+    private func sørgForUke(_ man: Date) {
+        guard let første = uker.first, let siste = uker.last, man < CalendarMath.add(.weekOfYear, 10, to: første) || man > CalendarMath.add(.weekOfYear, -10, to: siste) else { return }
+        uker = Self.lagUker(rundt: man)
     }
 }
 
@@ -97,6 +144,8 @@ struct MacMonthView: View {
 struct MacUkeRad: View {
     let mandag: Date
     let høyde: CGFloat
+    /// Måneden som vises (dagene utenfor er dempet)
+    var måned: Date? = nil
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var weather: WeatherStore
     @Environment(\.colorScheme) private var scheme
@@ -144,7 +193,7 @@ struct MacUkeRad: View {
     }
 
     private func dagCelle(_ dag: Date, tidsatte: [CalEvent], reservert: Int, skjulteBånd: Int, linjer: Int) -> some View {
-        let iMåned = CalendarMath.sameMonth(dag, ui.dato)
+        let iMåned = CalendarMath.sameMonth(dag, måned ?? ui.dato)
         let iDag = CalendarMath.cal.isDateInToday(dag)
         let valgt = CalendarMath.cal.isDate(dag, inSameDayAs: ui.dato)
         let plass = max(0, linjer - reservert)

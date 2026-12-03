@@ -152,7 +152,7 @@ struct EventSearchView: View {
             results = merged(calendar.localMatches(query), remote)
         } catch {
             guard !Task.isCancelled else { return }
-            self.error = ErrorText.describe(error)
+            self.error = KalenderApp.beskriv(error)
         }
         searching = false
         searchedFor = query

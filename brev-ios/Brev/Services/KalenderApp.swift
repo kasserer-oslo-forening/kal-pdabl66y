@@ -19,4 +19,6 @@ enum KalenderApp {
 /// Brev har ikke «Skjul bursdager» (det har Almanakk); den felles kalenderen spør etter innstillingen.
 extension SettingsStore {
     var hideBirthdays: Bool { false }
+    /// Uker på skjermen i månedsvisningen (Almanakk har det som innstilling; Brev viser 5 som før)
+    var visibleWeeks: Int { 5 }
 }

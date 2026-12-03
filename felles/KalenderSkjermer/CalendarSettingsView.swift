@@ -29,7 +29,7 @@ struct CalendarsAndSetsView: View {
             ForEach(calendar.googleAccounts) { account in
                 Section(account.email) {
                     if calendar.needsAccess.contains(account.id) {
-                        Button("Gi Almanakk tilgang til kalenderen") {
+                        Button("Gi \(KalenderApp.navn) tilgang til kalenderen") {
                             Task { await calendar.grantAccess(account) }
                         }
                     }

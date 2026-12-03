@@ -181,7 +181,4 @@ enum GoogleAccounts {
     }
 }
 
-extension Notification.Name {
-    /// «I dag» i søylen: måneden ruller til i dag (design-review 30.11.2026)
-    static let almanakkIDag = Notification.Name("almanakk.idag")
-}
+// Notification.Name.almanakkIDag ligger nå i felles/KalenderSkjermer/CalendarMonthView.swift

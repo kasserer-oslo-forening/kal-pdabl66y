@@ -9,6 +9,8 @@ struct InboxView: View {
     @State private var compose: ComposeContext?
     @ObservedObject private var oppfolging = OppfolgingStore.shared
     @State private var showSettings = false
+    /// Dagen i panelet på den indre skjermen (felles kalenderskjermer, 3.12.2026)
+    @State private var valgtDag = CalendarMath.cal.startOfDay(for: Date())
     @State private var showOutbox = false
     @State private var fikenAddressDraft = ""
     /// Bredden på lista, til søkefeltet i topplinja (i stedet for UIScreen.main, som ikke vet hvilken skjerm på Duo)
@@ -72,7 +74,7 @@ struct InboxView: View {
     private var innhold: some View {
             Group {
                 if showCalendar {
-                    CalendarMonthView(newEvent: $newEvent)
+                    CalendarMonthView(newEvent: $newEvent, valgtDag: $valgtDag)
                 } else {
                     mailList
                 }

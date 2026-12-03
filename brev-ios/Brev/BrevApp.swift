@@ -66,6 +66,20 @@ struct BrevApp: App {
                 .environmentObject(calendar)
                 .environmentObject(tasks)
                 .environmentObject(weather)
+                // Brevs tillegg i de felles kalenderskjermene: kontakter fra e-posten, og forslaget fjernes når hendelsen er lagt inn
+                .environment(\.kalenderTillegg, KalenderTillegg(
+                    kontakter: { [mail] tekst in
+                        var sett = Set<String>()
+                        return mail.items.compactMap { item -> (navn: String, adresse: String)? in
+                            let adresse = item.senderAddress.lowercased()
+                            guard adresse.contains(tekst) || item.senderName.lowercased().contains(tekst),
+                                  sett.insert(adresse).inserted else { return nil }
+                            return (navn: item.senderName, adresse: item.senderAddress)
+                        }.prefix(4).map { $0 }
+                    },
+                    lagret: { [mail] draft in
+                        if let kilde = draft.sourceItemID { mail.dismissSuggestion(kilde) }
+                    }))
                 .tint(Theme.accent)
                 .preferredColorScheme(colorScheme)
                 .background(Theme.background.ignoresSafeArea())

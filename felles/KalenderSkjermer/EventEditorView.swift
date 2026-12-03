@@ -1,15 +1,29 @@
 import SwiftUI
 
+// FELLES KALENDERSKJERMER (felles/KalenderSkjermer, fra 3.12.2026) – brukes av Almanakk og Brev på iPhone.
+
+/// Appens tillegg til hendelsesskjemaet. Brev gir kontakter fra e-posten og fjerner forslaget når hendelsen lagres.
+struct KalenderTillegg {
+    /// Flere forslag til deltakere (navn, adresse) for teksten som skrives
+    var kontakter: @MainActor (String) -> [(navn: String, adresse: String)] = { _ in [] }
+    /// Kalles når hendelsen er lagret
+    var lagret: @MainActor (EventDraft) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    @Entry var kalenderTillegg = KalenderTillegg()
+}
+
 /// Feltene i skjemaet – brukes for å hoppe rett til feltet man trykket på i hendelseskortet.
 enum EditorField: Hashable {
-    case title, time, repeatRule, location, calendar, attendees, notes
+    case title, time, repeatRule, location, calendar, attendees, notes, alert
 }
 
 /// Skjema for ny eller endret kalenderhendelse.
 struct EventEditorView: View {
     @EnvironmentObject var calendar: CalendarStore
-    @EnvironmentObject var mail: MailStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.kalenderTillegg) private var tillegg
 
     @State private var draft: EventDraft
     @State private var calendarKey: String
@@ -54,6 +68,17 @@ struct EventEditorView: View {
 
                     Section {
                         Toggle("Hele dagen", isOn: $draft.allDay)
+                            .onChange(of: draft.allDay) { _, allDay in
+                                // Som i Apples Kalender: slår du av «Hele dagen», får hendelsen 09:00–10:00
+                                guard !allDay else { return }
+                                let cal = CalendarMath.cal
+                                let day = cal.startOfDay(for: draft.start)
+                                if draft.start == day {
+                                    let start = cal.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day
+                                    draft.start = start
+                                    draft.end = start.addingTimeInterval(3600)
+                                }
+                            }
                         DatePicker("Starter", selection: $draft.start,
                                    displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
                         DatePicker("Slutter", selection: $draft.end, in: draft.start...,
@@ -61,6 +86,19 @@ struct EventEditorView: View {
                     }
                     .environment(\.locale, Locale(identifier: "nb_NO"))
                     .id(EditorField.time)
+
+                    Section {
+                        Picker("Varsel", selection: $draft.alertMinutes) {
+                            Text("Standard").tag(Int?.none)
+                            Text("Ingen").tag(Int?.some(-1))
+                            ForEach([0, 5, 10, 15, 30, 60, 120, 1440, 2880], id: \.self) { m in
+                                Text(CalEvent.varselTekst(m)).tag(Int?.some(m))
+                            }
+                        }
+                    } footer: {
+                        if draft.alertMinutes == nil { Text("Standard bruker innstillingen for varsler i \(KalenderApp.navn).") }
+                    }
+                    .id(EditorField.alert)
 
                     Section("Gjentakelse") {
                         if recurrenceLoaded {
@@ -86,11 +124,13 @@ struct EventEditorView: View {
                     }
                     .id(EditorField.notes)
 
-                    if let error {
-                        Text(error).font(.footnote).foregroundStyle(.red)
-                    }
                 }
                 .onAppear {
+                    // Ny hendelse: tastaturet kommer med en gang, med markøren i tittelen (Tor 1.12.2026)
+                    if !isEditing && initialFocus == nil {
+                        focused = .title
+                        return
+                    }
                     guard let field = initialFocus else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                         withAnimation { proxy.scrollTo(field, anchor: .top) }
@@ -112,6 +152,11 @@ struct EventEditorView: View {
                             .disabled(calendar.calendar(calendarKey) == nil)
                     }
                 }
+            }
+            .alert("Kunne ikke lagre", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(error ?? "")
             }
             .confirmationDialog("Dette er en gjentakende hendelse", isPresented: $askScope, titleVisibility: .visible) {
                 if draft.recurrence == originalRecurrence {
@@ -162,7 +207,7 @@ struct EventEditorView: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(missing) { account in
-                Button("Gi Brev tilgang til kalenderen for \(account.email)") {
+                Button("Gi \(KalenderApp.navn) tilgang til kalenderen for \(account.email)") {
                     Task {
                         await calendar.grantAccess(account)
                         if calendarKey.isEmpty { calendarKey = calendar.defaultCalendar?.id ?? "" }
@@ -197,13 +242,24 @@ struct EventEditorView: View {
         let taken = Set(draft.attendees.map { $0.email.lowercased() })
         var seen = Set<String>()
         var result: [Contact] = []
-        for item in mail.items {
-            let address = item.senderAddress.lowercased()
+        // Forslag fra deltakere i hendelser som allerede er hentet
+        for person in calendar.knownPeople {
+            let address = person.address.lowercased()
             guard !address.isEmpty, !taken.contains(address), !seen.contains(address) else { continue }
-            guard address.contains(text) || item.senderName.lowercased().contains(text) else { continue }
+            guard address.contains(text) || person.name.lowercased().contains(text) else { continue }
             seen.insert(address)
-            result.append(Contact(name: item.senderName, address: item.senderAddress))
+            result.append(Contact(name: person.name, address: person.address))
             if result.count == 4 { break }
+        }
+        // Appens egne forslag (Brev: avsendere fra e-posten)
+        if result.count < 4 {
+            for k in tillegg.kontakter(text) {
+                let address = k.adresse.lowercased()
+                guard !address.isEmpty, !taken.contains(address), !seen.contains(address) else { continue }
+                seen.insert(address)
+                result.append(Contact(name: k.navn, address: k.adresse))
+                if result.count == 4 { break }
+            }
         }
         return result
     }
@@ -288,18 +344,13 @@ struct EventEditorView: View {
         }
     }
 
+    /// Lukker med en gang; Google oppdateres i bakgrunnen (Tor 2.12.2026). Feil vises som varsel i kalenderen.
     private func save(send: Bool) async {
         guard let target = calendar.calendar(calendarKey) else { return }
-        saving = true
-        defer { saving = false }
-        do {
-            let id = try await calendar.save(draft, in: target, scope: chosenScope, send: send)
-            if let source = draft.sourceItemID { mail.dismissSuggestion(source) }
-            onSaved?(id)
-            dismiss()
-        } catch {
-            self.error = MailStore.describe(error)
-        }
+        let id = calendar.lagreIBakgrunnen(draft, in: target, scope: chosenScope, send: send)
+        tillegg.lagret(draft)
+        onSaved?(id)
+        dismiss()
     }
 }
 
@@ -405,81 +456,5 @@ struct RecurrenceEditor: View {
         next?.until = until
         next?.count = until == nil ? count : nil
         rule = next
-    }
-}
-
-/// Forslag om kalenderhendelse øverst i en e-post.
-struct SuggestionBanner: View {
-    let suggestion: EventSuggestion
-    /// Står alt i kalenderen under dette navnet: da vises det i stedet for «Legg til» (Tor 3.12.2026)
-    var altIKalenderen: String? = nil
-    /// Det som ellers står i kalenderen den dagen, på én linje (Tor 3.12.2026)
-    var sammeDag: String? = nil
-    /// Uka i kalenderen: lukket som standard, åpnes med «Vis uka» inni boblen (Tor 3.12.2026)
-    var uke: AnyView? = nil
-    let onAdd: () -> Void
-    let onDismiss: () -> Void
-    @State private var visUka = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "calendar.badge.plus")
-                    .font(.title2)
-                    .foregroundStyle(Theme.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(suggestion.title)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(2)
-                    Text(suggestion.whenText + (suggestion.location.isEmpty ? "" : " · \(suggestion.location)"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    if let altIKalenderen {
-                        Label("Står alt i kalenderen: «\(altIKalenderen)»", systemImage: "checkmark.circle.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.green)
-                    } else if let sammeDag, !sammeDag.isEmpty {
-                        Text("Samme dag: \(sammeDag)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            HStack(spacing: 8) {
-                if altIKalenderen != nil {
-                    Button("OK", action: onDismiss)
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                } else {
-                    Button("Legg til", action: onAdd)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                    Button("Nei takk", action: onDismiss)
-                        .buttonStyle(.borderless)
-                        .controlSize(.small)
-                }
-                Spacer(minLength: 0)
-                if uke != nil {
-                    Button {
-                        withAnimation(.snappy) { visUka.toggle() }
-                    } label: {
-                        Label(visUka ? "Skjul uka" : "Vis uka", systemImage: visUka ? "chevron.up" : "chevron.down")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .sensoryFeedback(.selection, trigger: visUka)
-                }
-            }
-            if visUka, let uke {
-                uke.transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .padding(12)
-        .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal)
-        .padding(.bottom, 10)
     }
 }

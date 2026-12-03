@@ -1,3 +1,5 @@
+// FELLES KALENDERSKJERMER (felles/KalenderSkjermer, fra 3.12.2026): brukes av Almanakk og Brev på iPhone.
+// Brev legger invitasjoner og forslag fra e-post oppå (proposal/focus). Se felles/README.md.
 import SwiftUI
 
 /// Månedsvisning i Fantastical-stil: uker som ruller loddrett, ukenummer, prikker og heldagsfelt.
@@ -12,6 +14,10 @@ struct CalendarMonthView: View {
     /// Styres fra sidemenyen («+»)
     @Binding var newEvent: EventDraft?
     @State private var openEvent: EventRef?
+    /// Dato å åpne på (Brev: møtet i en invitasjon)
+    var focus: Date? = nil
+    /// Invitasjon som ikke står i kalenderen (Brev), vist i tydelig farge
+    var proposal: ProposedEvent? = nil
     @Environment(\.horizontalSizeClass) private var bredde
     /// Dagen som vises til høyre på den indre skjermen (eies av RootView, så «+» i søylen bruker den)
     @Binding var valgtDag: Date
@@ -53,7 +59,8 @@ struct CalendarMonthView: View {
                                 onTap: { dag in
                                     if bredde == .regular { valgtDag = dag } else { selectedDay = DayItem(date: dag) }
                                 },
-                                onEventTap: { openEvent = EventRef(id: $0.id) })
+                                onEventTap: { openEvent = EventRef(id: $0.id) },
+                                proposal: proposal)
                         .id(monday)
                     }
                 }
@@ -85,7 +92,14 @@ struct CalendarMonthView: View {
             }
         }
         .onAppear {
-            if topWeek == nil { topWeek = CalendarMath.add(.weekOfYear, -1, to: CalendarMath.monday(of: Date())) }
+            if topWeek == nil {
+                let day = focus ?? Date()
+                if focus != nil {
+                    visibleMonth = CalendarMath.startOfMonth(day)
+                    valgtDag = CalendarMath.cal.startOfDay(for: day)
+                }
+                topWeek = CalendarMath.add(.weekOfYear, -1, to: CalendarMath.monday(of: day))
+            }
         }
         .task { await calendar.ensureLoaded(around: visibleMonth) }
         .task { await weather.refreshIfNeeded() }
@@ -170,7 +184,7 @@ struct CalendarMonthView: View {
                     await calendar.reload(around: visibleMonth)
                 }
             } label: {
-                Label("Gi Almanakk tilgang til kalenderen for \(account.email)", systemImage: "calendar.badge.exclamationmark")
+                Label("Gi \(KalenderApp.navn) tilgang til kalenderen for \(account.email)", systemImage: "calendar.badge.exclamationmark")
                     .font(.subheadline.weight(.semibold))
                     .padding(12)
                     .frame(maxWidth: .infinity)
@@ -233,12 +247,35 @@ struct WeekRow: View {
     let height: CGFloat
     let onTap: (Date) -> Void
     let onEventTap: (CalEvent) -> Void
+    /// Invitasjon som ikke står i kalenderen ennå (Brev): vises i oransje
+    var proposal: ProposedEvent? = nil
+    var showsMonthBorder = true
+    var showsWeekNumber = true
+    /// Under en invitasjon: alt annet dempes, så møtet skiller seg ut (Tor 2.12.2026)
+    var dimOthers = false
     @EnvironmentObject var calendar: CalendarStore
     @Environment(\.colorScheme) private var scheme
 
+    /// Trykk på invitasjonen åpner dagen (den finnes ikke i kalenderen ennå)
+    private func tapped(_ event: CalEvent) {
+        if event.isProposal { onTap(CalendarMath.cal.startOfDay(for: event.start)) } else { onEventTap(event) }
+    }
+
     var body: some View {
         let days = (0..<7).map { CalendarMath.add(.day, $0, to: monday) }
-        let dayEvents = days.map { calendar.events(on: $0) }
+        let dayEvents = days.map { day -> [CalEvent] in
+            var list = calendar.events(on: day)
+            if let proposal {
+                if let id = proposal.existingID, let i = list.firstIndex(where: { $0.id == id }) {
+                    // Står alt i kalenderen: den hendelsen vises i oransje med hake, først på dagen
+                    let e = list.remove(at: i)
+                    list.insert(e.markedAsInvitation(), at: 0)
+                } else if proposal.existingID == nil, proposal.covers(day) {
+                    list.insert(proposal.asEvent(), at: 0)
+                }
+            }
+            return list
+        }
         let spans = Self.layout(dayEvents)
         let totalLines = CellMetrics.lines(for: height)
 
@@ -251,14 +288,16 @@ struct WeekRow: View {
                     let covering = spans.filter { $0.startCol <= i && $0.endCol >= i }
                     let lanes = covering.map { $0.lane + 1 }.max() ?? 0
                     DayCell(day: day,
-                            weekNumber: i == 0 ? CalendarMath.weekNumber(day) : nil,
+                            weekNumber: i == 0 && showsWeekNumber ? CalendarMath.weekNumber(day) : nil,
                             inMonth: CalendarMath.sameMonth(day, displayedMonth),
                             timedEvents: dayEvents[i].filter { !CellMetrics.isSpanning($0) },
                             reservedLanes: min(lanes, totalLines),
                             hiddenSpans: covering.filter { $0.lane >= totalLines }.count,
                             totalLines: totalLines,
-                            border: monthBorder(day, index: i),
-                            onEventTap: onEventTap)
+                            border: showsMonthBorder ? monthBorder(day, index: i) : [],
+                            onEventTap: tapped,
+                            highlighted: proposal?.covers(day) == true,
+                            dimOthers: dimOthers)
                         .frame(width: cellWidth, height: height, alignment: .topLeading)
                         .clipped()
                         .contentShape(Rectangle())
@@ -271,6 +310,14 @@ struct WeekRow: View {
 
             // Bånd for heldags- og flerdagshendelser: ett bånd med navnet én gang
             ForEach(spans.filter { $0.lane < totalLines }) { span in
+              if span.event.isProposal {
+                ProposalLine(event: span.event)
+                    .frame(width: CGFloat(span.endCol - span.startCol + 1) * cellWidth - 3, height: CellMetrics.bar)
+                    .contentShape(Rectangle())
+                    .onTapGesture { tapped(span.event) }
+                    .offset(x: CGFloat(span.startCol) * cellWidth + 1.5,
+                            y: CellMetrics.header + CGFloat(span.lane) * CellMetrics.line)
+              } else {
                 let cal = calendar.calendar(span.event.calendarKey)
                 let color = cal?.color ?? Theme.accent
                 let width = CGFloat(span.endCol - span.startCol + 1) * cellWidth - 3
@@ -284,10 +331,12 @@ struct WeekRow: View {
                     .clipped()
                     .background(color.opacity(scheme == .dark ? 0.30 : 0.22),
                                 in: RoundedRectangle(cornerRadius: 3))
+                    .opacity(dimOthers ? 0.35 : 1)
                     .contentShape(Rectangle())
                     .onTapGesture { onEventTap(span.event) }
                     .offset(x: CGFloat(span.startCol) * cellWidth + 1.5,
                             y: CellMetrics.header + CGFloat(span.lane) * CellMetrics.line)
+              }
             }
         }
         }
@@ -373,6 +422,10 @@ struct DayCell: View {
     let totalLines: Int
     var border: Edge.Set = []
     var onEventTap: (CalEvent) -> Void = { _ in }
+    /// Dagen invitasjonen gjelder (Brev): oransje ramme
+    var highlighted = false
+    /// Demp alt annet enn invitasjonen (Brev)
+    var dimOthers = false
     @EnvironmentObject var calendar: CalendarStore
     @EnvironmentObject var weather: WeatherStore
 
@@ -405,10 +458,12 @@ struct DayCell: View {
             ForEach(shown) { event in
                 EventLine(event: event, calendar: calendar.calendar(event.calendarKey))
                     .frame(height: CellMetrics.line)
+                    .opacity(dimOthers && !event.isProposal ? 0.35 : 1)
                     .contentShape(Rectangle())
                     .onTapGesture { onEventTap(event) }
                     // Langt trykk på en hendelse: Åpne og Del (design-review 1.12.2026)
                     .contextMenu {
+                      if !event.isProposal {
                         Button { onEventTap(event) } label: { Label("Åpne", systemImage: "info.circle") }
                         ShareLink(item: "\(event.title)\n\(event.whenText)") { Label("Del", systemImage: "square.and.arrow.up") }
                         // Bare egne, enkle hendelser (ikke serier, ikke møter med andre)
@@ -416,6 +471,7 @@ struct DayCell: View {
                            let cal = calendar.calendar(event.calendarKey) {
                             Button { flyttTilIMorgen(event, cal) } label: { Label("Flytt til i morgen", systemImage: "arrow.turn.up.right") }
                         }
+                      }
                     }
             }
             if hidden > 0 {
@@ -430,6 +486,11 @@ struct DayCell: View {
         .background(inMonth ? Color(.systemBackground) : Color(.secondarySystemBackground),
                     ignoresSafeAreaEdges: [])
         .overlay { MonthBorder(edges: border) }
+        .overlay {
+            if highlighted {
+                Rectangle().strokeBorder(ProposalLine.color, lineWidth: 2).allowsHitTesting(false)
+            }
+        }
         .clipped()
     }
 
@@ -497,7 +558,9 @@ struct EventLine: View {
 
     var body: some View {
         let color = calendar?.color ?? Theme.accent
-        if event.allDay || event.end.timeIntervalSince(event.start) >= 20 * 3600 {
+        if event.isProposal {
+            ProposalLine(event: event)
+        } else if event.allDay || event.end.timeIntervalSince(event.start) >= 20 * 3600 {
             Text(event.title)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(calendar?.text(for: scheme) ?? color)
@@ -682,4 +745,9 @@ struct DayEventRow: View {
         f.dateFormat = "HH:mm"
         return "\(f.string(from: event.start))–\(f.string(from: event.end))"
     }
+}
+
+extension Notification.Name {
+    /// «I dag» i søylen: måneden ruller til i dag (design-review 30.11.2026). Brukes av Almanakk; Brev kan sende den også.
+    static let almanakkIDag = Notification.Name("almanakk.idag")
 }

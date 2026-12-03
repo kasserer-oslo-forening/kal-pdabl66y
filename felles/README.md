@@ -23,7 +23,12 @@ koden kompileres rett inn i appen og kan bruke appens egne `AccountStore` og `Se
 - Hver app har `Services/KalenderApp.swift` med navn, feiltekst og kroker (Almanakk: widgetene).
 - Brevs egne ting (egne kalendere, kalenderforslag fra e-post, invitasjoner) ligger i
   `brev-ios/Brev/Services/CalendarStore+Brev.swift` som utvidelse.
-- Skjermene (måned, hendelseskort, redigering) er fortsatt egne i hver app (Tor 3.12.2026: «logikken først»).
+- **Skjermene på iPhone er også felles** (`felles/KalenderSkjermer/`, Tor 3.12.2026: «Som Almanakk + e-post»):
+  måned, dagspanel og tidslinje, søk, hendelseskort, redigering, kalendersett. Bare i iOS-prosjektene (Almanakk, Brev).
+  Brev legger invitasjoner/forslag oppå (`proposal`/`focus` på `CalendarMonthView`, `Forslag.swift`) og gir kontakter fra
+  e-posten og fjerner forslag ved lagring via `.environment(\.kalenderTillegg, …)` i `BrevApp`.
+  Designsjekken kjøres bare på appmappene – sjekk også `felles/KalenderSkjermer` når du endrer der.
+  Mac: Almanakk Mac har egne Mac-skjermer; Brev Mac har fortsatt sin egen enkle kalender (neste steg).
 - Endringer i `felles/Kalender/` bygger bare Almanakk og Brev. Endrer du kalenderlogikken i én av dem,
   gjelder det begge – sjekk at Brev fortsatt virker.
 

@@ -332,6 +332,7 @@
 			fileSystemSynchronizedGroups = (
 				63AD9D34F3503826E5F649AE,
 				FE0000000000000000000010,
+				FE0000000000000000000011,
 			);
 			name = Brev;
 			packageProductDependencies = (
@@ -545,6 +546,7 @@
 				63AD9D34F3503826E5F649AE,
 				86024CAD1E83101D97359D73,
 				FE0000000000000000000010,
+				FE0000000000000000000011,
 			);
 			sourceTree = "<group>";
 		};
@@ -560,6 +562,9 @@
 		FE0000000000000000000003 = {isa = PBXBuildFile; productRef = FE0000000000000000000002; };
 		FE0000000000000000000010 = {
 			isa = PBXFileSystemSynchronizedRootGroup; name = FellesKalender; path = ../felles/Kalender; sourceTree = "<group>";
+		};
+		FE0000000000000000000011 = {
+			isa = PBXFileSystemSynchronizedRootGroup; name = FellesKalenderSkjermer; path = ../felles/KalenderSkjermer; sourceTree = "<group>";
 		};
 	};
 	rootObject = 4DC844ABCCFC0D132D087C1C;

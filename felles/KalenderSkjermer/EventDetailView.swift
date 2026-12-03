@@ -289,7 +289,7 @@ struct EventDetailView: View {
             try await calendar.delete(event, scope: scope, send: notify)
             dismiss()
         } catch {
-            self.error = ErrorText.describe(error)
+            self.error = KalenderApp.beskriv(error)
         }
     }
 }

@@ -140,7 +140,9 @@ jobs:
       - name: Midlertidig nøkkelring (bare MacBooken)
         if: runner.environment == 'self-hosted'
         run: |
-          KC="$RUNNER_TEMP/bygg.keychain-db"; PW=$(uuidgen)
+          # Rydd først bort nøkkelringer som et avbrutt bygg har latt bli igjen (3.12.2026).
+          bash .github/scripts/mac-nokkelring.sh rydd
+          KC="$RUNNER_TEMP/bygg-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.keychain-db"; PW=$(uuidgen)
           echo "::add-mask::$PW"
           security list-keychains -d user | xargs > "$RUNNER_TEMP/gamle-nokkelringer"
           security default-keychain -d user | xargs > "$RUNNER_TEMP/gammel-standard"
@@ -154,6 +156,10 @@ jobs:
           security default-keychain -d user -s "$KC"
           echo "BYGG_KC=$KC" >> "$GITHUB_ENV"
           echo "BYGG_KC_PW=$PW" >> "$GITHUB_ENV"
+          # Vakt som overlever jobben: blir bygget drept før oppryddingen, settes pålogging tilbake etter en time.
+          VAKT="/tmp/nokkelring-vakt-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.sh"
+          cp .github/scripts/mac-nokkelring.sh "$VAKT"
+          RUNNER_TRACKING_ID="" nohup bash "$VAKT" vakt "$KC" 3600 >/dev/null 2>&1 &
 
       - name: Bygg arkiv (signeres med utviklersertifikat, lastes opp med skysignering)
         env:
@@ -241,12 +247,15 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          [ -n "$BYGG_KC" ] && [ -f "$BYGG_KC" ] || exit 0
-          python3 .github/scripts/mac-signering.py trekk-tilbake-nokkelring "$BYGG_KC"
+          if [ -n "${BYGG_KC:-}" ] && [ -f "$BYGG_KC" ]; then
+            python3 .github/scripts/mac-signering.py trekk-tilbake-nokkelring "$BYGG_KC" || true
+          fi
           [ -s "$RUNNER_TEMP/gamle-nokkelringer" ] && security list-keychains -d user -s $(cat "$RUNNER_TEMP/gamle-nokkelringer")
           [ -s "$RUNNER_TEMP/gammel-standard" ] && security default-keychain -d user -s "$(cat "$RUNNER_TEMP/gammel-standard")"
-          security delete-keychain "$BYGG_KC" || true
+          # Uansett hva som skjedde over: ingen bygg-nøkkelring skal bli igjen, og pålogging skal være standard.
+          bash .github/scripts/mac-nokkelring.sh rydd
           security default-keychain -d user
+          security list-keychains -d user
 
       - name: Rydd arkiv og eksport (Macen beholder bare DerivedData)
         if: always()

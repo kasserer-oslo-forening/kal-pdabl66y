@@ -174,6 +174,37 @@ struct DesignOpptaksknapp: View {
     }
 }
 
+/// Ta opp rett til en sak (Tor 3.12.2026). Går et opptak i møtet allerede, flyttes opptaket hit («Vi er her»),
+/// så hele møtet blir ett opptak delt opp per sak.
+struct SakOpptaksknapp: View {
+    let sak: Sak
+    let aapne: (OpptakLenke) -> Void
+    @State private var trykk = 0
+    private var o: OpptakStore { OpptakStore.shared }
+    private var merket: String { "SAK " + (sak.nr.map { $0 + ": " } ?? "") + sak.tittel }
+
+    var body: some View {
+        let aktiv = o.erAktivt(forMote: sak.mote_id)
+        let her = aktiv && o.aktivt?.notes.last(where: { $0.erSak })?.text == merket
+        Button {
+            if aktiv { if !her { o.viErHer(sak); trykk += 1 } }
+            else { aapne(OpptakLenke(moteId: sak.mote_id, opptakId: nil, sakId: sak.id)) }
+        } label: {
+            Label(her ? "Tar opp" : (aktiv ? "Flytt opptaket hit" : "Ta opp saken"),
+                  systemImage: her ? "waveform" : (aktiv ? "mappin.and.ellipse" : "mic.fill"))
+                .font(.caption.bold())
+                .symbolEffect(.variableColor.iterative, isActive: her)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .foregroundStyle(her || !aktiv ? Color.white : Color.red)
+                .background(her ? AnyShapeStyle(Color.red) : (aktiv ? AnyShapeStyle(Color.red.opacity(0.18)) : AnyShapeStyle(Color.red.opacity(0.85))), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: trykk)
+        .help(aktiv ? "Merk at opptaket nå handler om sak \(sak.nr ?? "")" : "Start et opptak for sak \(sak.nr ?? "")")
+        .accessibilityLabel(her ? "Tar opp sak \(sak.nr ?? "")" : (aktiv ? "Flytt opptaket til sak \(sak.nr ?? "")" : "Ta opp sak \(sak.nr ?? "")"))
+    }
+}
+
 /// Toppen av møtet: organisasjon, stor tittel, tid og sted
 struct DesignHelt: View {
     let d: DesignData
@@ -300,12 +331,12 @@ struct TidslinjeDesign: View {
                     }
                     Faktakort(d: d)
                     if d.dager.isEmpty {
-                        VStack(spacing: 8) { ForEach(d.saker) { s in SakKort(sak: s, d: d) { aapneSak(s.id) } } }
+                        VStack(spacing: 8) { ForEach(d.saker) { s in SakKort(sak: s, d: d, taOpp: aapneOpptak) { aapneSak(s.id) } } }
                     } else {
                         ForEach(d.dager) { dag in
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(dag.tittel.capitalized(with: Locale(identifier: "nb_NO"))).font(.title2.bold())
-                                ForEach(dag.punkter) { l in tidslinjeRad(l, d: d, aapneSak: aapneSak) }
+                                ForEach(dag.punkter) { l in tidslinjeRad(l, d: d, aapneSak: aapneSak, aapneOpptak: aapneOpptak) }
                             }
                         }
                     }
@@ -318,7 +349,7 @@ struct TidslinjeDesign: View {
         }
     }
 
-    @ViewBuilder private func tidslinjeRad(_ l: Programdag.Linje, d: DesignData, aapneSak: @escaping (String) -> Void) -> some View {
+    @ViewBuilder private func tidslinjeRad(_ l: Programdag.Linje, d: DesignData, aapneSak: @escaping (String) -> Void, aapneOpptak: @escaping (OpptakLenke) -> Void) -> some View {
         let saker = d.saker(i: l)
         HStack(alignment: .top, spacing: 14) {
             Text(l.klokke).font(.title3.monospacedDigit().bold())
@@ -328,7 +359,7 @@ struct TidslinjeDesign: View {
                 .padding(.top, l.punkt.erSak ? 18 : 6)
             if l.punkt.erSak && !saker.isEmpty {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: min(2, saker.count)), spacing: 8) {
-                    ForEach(saker) { s in SakKort(sak: s, d: d, tekst: saker.count == 1 && l.punkt.tekst != s.tittel ? l.punkt.tekst : nil, naa: l.naa) { aapneSak(s.id) } }
+                    ForEach(saker) { s in SakKort(sak: s, d: d, tekst: saker.count == 1 && l.punkt.tekst != s.tittel ? l.punkt.tekst : nil, naa: l.naa, taOpp: aapneOpptak) { aapneSak(s.id) } }
                 }
             } else {
                 Label(l.punkt.tekst, systemImage: l.punkt.symbol).font(.callout).foregroundStyle(.secondary)
@@ -369,6 +400,7 @@ struct SakKort: View {
     let d: DesignData
     var tekst: String? = nil
     var naa = false
+    var taOpp: ((OpptakLenke) -> Void)? = nil
     let aapne: () -> Void
     var body: some View {
         let farge = DesignFarge.sak(sak)
@@ -392,6 +424,7 @@ struct SakKort: View {
                 if naa { Text("NÅ").font(.caption2.bold()).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3).background(.red, in: .capsule) }
             }
             .padding(14)
+            .padding(.bottom, taOpp == nil ? 0 : 18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(naa ? AnyShapeStyle(Color.indigo.opacity(0.2)) : AnyShapeStyle(DesignFarge.flate), in: .rect(cornerRadius: 14))
             .overlay { if naa { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.indigo, lineWidth: 1.5) } }
@@ -399,6 +432,9 @@ struct SakKort: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Sak \(sak.nr ?? ""): \(sak.tittel)")
+        .overlay(alignment: .bottomTrailing) {
+            if let taOpp { SakOpptaksknapp(sak: sak, aapne: taOpp).padding(10) }
+        }
     }
 }
 
@@ -443,10 +479,10 @@ struct KalenderDesign: View {
                     Divider()
                     if d.dager.isEmpty {
                         ScrollView {
-                            VStack(spacing: 8) { ForEach(d.saker) { s in SakKort(sak: s, d: d) { valgt = s.id } } }.padding(24)
+                            VStack(spacing: 8) { ForEach(d.saker) { s in SakKort(sak: s, d: d, taOpp: aapneOpptak) { valgt = s.id } } }.padding(24)
                         }
                     } else {
-                        ScrollView([.vertical]) { kalender(d) .padding(.horizontal, 16).padding(.vertical, 12) }
+                        ScrollView([.vertical]) { kalender(d, aapneOpptak: aapneOpptak) .padding(.horizontal, 16).padding(.vertical, 12) }
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -457,7 +493,7 @@ struct KalenderDesign: View {
         }
     }
 
-    @ViewBuilder private func kalender(_ d: DesignData) -> some View {
+    @ViewBuilder private func kalender(_ d: DesignData, aapneOpptak: @escaping (OpptakLenke) -> Void) -> some View {
         let kal = Calendar.current
         let fra = d.dager.flatMap(\.punkter).map { kal.component(.hour, from: $0.tid) }.min() ?? 9
         let til = max(fra + 1, min(24, (d.dager.flatMap { dag in dag.punkter.map { d.slutt(for: $0, i: dag) } }.map { kal.component(.hour, from: $0) + 1 }.max() ?? 18)))
@@ -477,7 +513,7 @@ struct KalenderDesign: View {
                         .frame(height: 24, alignment: .top)
                     ZStack(alignment: .topLeading) {
                         VStack(spacing: 0) { ForEach(fra..<til, id: \.self) { _ in Divider().frame(height: timeHoyde, alignment: .top) } }
-                        ForEach(dag.punkter) { l in blokk(l, dag: dag, d: d, fra: fra) }
+                        ForEach(dag.punkter) { l in blokk(l, dag: dag, d: d, fra: fra, aapneOpptak: aapneOpptak) }
                         if kal.isDateInToday(dag.dato) {
                             let naaY = y(for: Date(), fra: fra)
                             if naaY > 0 && naaY < CGFloat(til - fra) * timeHoyde {
@@ -497,7 +533,7 @@ struct KalenderDesign: View {
         return (CGFloat((k.hour ?? 0) - fra) + CGFloat(k.minute ?? 0) / 60) * timeHoyde
     }
 
-    @ViewBuilder private func blokk(_ l: Programdag.Linje, dag: Programdag, d: DesignData, fra: Int) -> some View {
+    @ViewBuilder private func blokk(_ l: Programdag.Linje, dag: Programdag, d: DesignData, fra: Int, aapneOpptak: @escaping (OpptakLenke) -> Void) -> some View {
         let start = y(for: l.tid, fra: fra)
         let h = max(16, y(for: d.slutt(for: l, i: dag), fra: fra) - start - 2)
         let saker = d.saker(i: l)
@@ -518,6 +554,14 @@ struct KalenderDesign: View {
                     .contentShape(.rect(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    ForEach(saker) { s in
+                        Button("Ta opp sak \(s.nr ?? "")", systemImage: "mic.fill") {
+                            let o = OpptakStore.shared
+                            if o.erAktivt(forMote: s.mote_id) { o.viErHer(s) } else { aapneOpptak(OpptakLenke(moteId: s.mote_id, opptakId: nil, sakId: s.id)) }
+                        }
+                    }
+                }
             } else {
                 Label(l.punkt.tekst, systemImage: l.punkt.symbol).font(.caption2).foregroundStyle(.secondary)
                     .padding(.horizontal, 8).padding(.vertical, 3)
@@ -587,7 +631,7 @@ struct Inspektor: View {
                     HStack {
                         Button("Åpne hele saken", systemImage: "arrow.up.forward.square") { aapneSak(sak.id) }
                         Spacer()
-                        DesignOpptaksknapp(moteId: sak.mote_id, sakId: sak.id, aapne: aapneOpptak)
+                        SakOpptaksknapp(sak: sak, aapne: aapneOpptak).controlSize(.large)
                     }
                 }
                 .padding(22)
@@ -630,7 +674,7 @@ struct FokusDesign: View {
                     }
                     if !d.dager.isEmpty { Framdrift(d: d, aapneSak: aapneSak) }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
-                        ForEach(d.saker) { s in FokusKort(sak: s, d: d) { aapneSak(s.id) } }
+                        ForEach(d.saker) { s in FokusKort(sak: s, d: d, taOpp: aapneOpptak) { aapneSak(s.id) } }
                     }
                     OpptakListe(d: d, aapne: aapneOpptak)
                     DesignNotaterOgDokumenter(moteId: moteId)
@@ -762,6 +806,7 @@ struct Framdrift: View {
 struct FokusKort: View {
     let sak: Sak
     let d: DesignData
+    var taOpp: ((OpptakLenke) -> Void)? = nil
     let aapne: () -> Void
     var body: some View {
         let typeFarge = DesignFarge.sak(sak)
@@ -782,6 +827,7 @@ struct FokusKort: View {
                 if let s = sak.mitt_standpunkt.flatMap(Standpunkt.init(rawValue:)) { Label(s.navn, systemImage: s.symbol).font(.caption).foregroundStyle(farge(s)) }
             }
             .padding(14)
+            .padding(.bottom, taOpp == nil ? 0 : 34)
             .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
             .background(naa ? AnyShapeStyle(Color.indigo.opacity(0.22)) : (sak.skalVedtas && sak.mitt_standpunkt == nil && !sak.vedtatt ? AnyShapeStyle(Color.orange.opacity(0.12)) : AnyShapeStyle(DesignFarge.flate)), in: .rect(cornerRadius: 16))
             .overlay { if naa { RoundedRectangle(cornerRadius: 16).strokeBorder(Color.indigo, lineWidth: 2) } }
@@ -789,6 +835,9 @@ struct FokusKort: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Sak \(sak.nr ?? ""): \(sak.tittel)")
+        .overlay(alignment: .bottomLeading) {
+            if let taOpp { SakOpptaksknapp(sak: sak, aapne: taOpp).padding(12) }
+        }
     }
 }
 #endif

@@ -100,9 +100,9 @@ struct ProgramRedigering: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Lagre") {
                     lagrer = true
-                    let plan = punkter.sorted { $0.tid < $1.tid }.map {
-                        Programpunkt(tid: Dato.skriv($0.tid), tekst: $0.tekst.isEmpty ? (Self.typer.first { t in t.0 == $0.type }?.1 ?? "") : $0.tekst,
-                                     type: $0.type, saker: $0.type == "sak" ? $0.saker : nil)
+                    let plan = punkter.sorted { $0.tid < $1.tid }.map { p in
+                        Programpunkt(tid: Dato.skriv(p.tid), tekst: p.tekst.isEmpty ? (Self.typer.first { $0.0 == p.type }?.1 ?? "") : p.tekst,
+                                     type: p.type, saker: p.type == "sak" ? p.saker : nil)
                     }
                     store.lagreTidsplan(moteId, plan)
                     lukk()

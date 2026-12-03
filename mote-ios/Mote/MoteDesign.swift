@@ -103,6 +103,7 @@ extension Mote {
 }
 
 /// Alt designene trenger om ett møte
+@MainActor
 struct DesignData {
     let mote: Mote
     let saker: [Sak]

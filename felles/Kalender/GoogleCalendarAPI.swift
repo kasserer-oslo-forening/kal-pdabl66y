@@ -1,3 +1,4 @@
+// FELLES KALENDER (felles/Kalender, fra 3.12.2026) – se felles/README.md.
 import Foundation
 
 enum CalendarAPIError: LocalizedError {
@@ -7,7 +8,7 @@ enum CalendarAPIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .needsCalendarAccess:
-            return "Brev har ikke tilgang til Google-kalenderen ennå. Trykk «Gi tilgang til kalender»."
+            return "\(KalenderApp.navn) har ikke tilgang til Google-kalenderen ennå. Trykk «Gi tilgang til kalender»."
         case .server(let text):
             return "Google Kalender: \(text)"
         }
@@ -60,6 +61,29 @@ enum GoogleCalendarAPI {
         let start: TimeDTO?
         let end: TimeDTO?
         let attendees: [AttendeeDTO]?
+        let reminders: RemindersDTO?
+        let hangoutLink: String?
+        let conferenceData: ConferenceDTO?
+        let attachments: [AttachmentDTO]?
+    }
+
+    private struct AttachmentDTO: Decodable {
+        let fileUrl: String?
+        let title: String?
+        let mimeType: String?
+        let iconLink: String?
+        let fileId: String?
+    }
+
+    private struct RemindersDTO: Decodable {
+        struct Override: Decodable { let method: String?; let minutes: Int? }
+        let useDefault: Bool?
+        let overrides: [Override]?
+    }
+
+    private struct ConferenceDTO: Decodable {
+        struct Entry: Decodable { let entryPointType: String?; let uri: String? }
+        let entryPoints: [Entry]?
     }
 
     private struct TimeDTO: Decodable {
@@ -106,6 +130,22 @@ enum GoogleCalendarAPI {
         return result
     }
 
+    /// Søk i én kalender. Google søker i tittel, beskrivelse, sted og deltakere.
+    static func search(_ text: String, in calendar: GCalendar, from: Date, to: Date, limit: Int) async throws -> [CalEvent] {
+        struct Page: Decodable { let items: [EventDTO]? }
+        let query = [
+            URLQueryItem(name: "q", value: text),
+            URLQueryItem(name: "timeMin", value: iso.string(from: from)),
+            URLQueryItem(name: "timeMax", value: iso.string(from: to)),
+            URLQueryItem(name: "singleEvents", value: "true"),
+            URLQueryItem(name: "orderBy", value: "startTime"),
+            URLQueryItem(name: "maxResults", value: String(limit))
+        ]
+        let data = try await request(calendar.accountID, path: eventsPath(calendar), query: query)
+        let page = try JSONDecoder().decode(Page.self, from: data)
+        return (page.items ?? []).compactMap { event($0, in: calendar) }
+    }
+
     /// Henter én hendelse (brukes for «hovedhendelsen» i en gjentakende serie). Gir også gjentakelsesreglene.
     static func get(_ eventID: String, in calendar: GCalendar) async throws -> (event: CalEvent, recurrence: [String]) {
         let data = try await request(calendar.accountID, path: eventsPath(calendar) + "/" + encode(eventID))
@@ -126,12 +166,21 @@ enum GoogleCalendarAPI {
         if draft.allDay {
             let first = CalendarMath.cal.startOfDay(for: start)
             let last = max(first, CalendarMath.cal.startOfDay(for: end))
-            body["start"] = ["date": dateOnly.string(from: first)]
-            body["end"] = ["date": dateOnly.string(from: CalendarMath.add(.day, 1, to: last))]
+            // PATCH slår sammen med det som ligger hos Google: tøm klokkeslettet eksplisitt,
+            // ellers blir en hendelse med klokkeslett aldri gjort om til heldags (og omvendt)
+            body["start"] = ["date": dateOnly.string(from: first), "dateTime": NSNull(), "timeZone": NSNull()]
+            body["end"] = ["date": dateOnly.string(from: CalendarMath.add(.day, 1, to: last)),
+                           "dateTime": NSNull(), "timeZone": NSNull()]
         } else {
             let realEnd = end > start ? end : start.addingTimeInterval(3600)
-            body["start"] = ["dateTime": iso.string(from: start), "timeZone": TimeZone.current.identifier]
-            body["end"] = ["dateTime": iso.string(from: realEnd), "timeZone": TimeZone.current.identifier]
+            body["start"] = ["dateTime": iso.string(from: start), "timeZone": TimeZone.current.identifier, "date": NSNull()]
+            body["end"] = ["dateTime": iso.string(from: realEnd), "timeZone": TimeZone.current.identifier, "date": NSNull()]
+        }
+        // Varsel (0.9): standard, ingen eller et bestemt antall minutter før
+        switch draft.alertMinutes {
+        case nil: body["reminders"] = ["useDefault": true]
+        case -1: body["reminders"] = ["useDefault": false, "overrides": [[String: Any]]()]
+        case let m?: body["reminders"] = ["useDefault": false, "overrides": [["method": "popup", "minutes": m]]]
         }
         body["attendees"] = draft.attendees.map { a -> [String: Any] in
             var item: [String: Any] = ["email": a.email]
@@ -139,19 +188,34 @@ enum GoogleCalendarAPI {
             if let status = a.status { item["responseStatus"] = status }
             return item
         }
+        // Vedlegg (2.12.2026): bare når skjemaet har dem, ellers røres de ikke
+        if let vedlegg = draft.vedlegg {
+            body["attachments"] = vedlegg.map { v -> [String: Any] in
+                var a: [String: Any] = ["fileUrl": v.url.absoluteString, "title": v.tittel]
+                if let m = v.mimeType { a["mimeType"] = m }
+                if let i = v.ikon { a["iconLink"] = i.absoluteString }
+                if let f = v.fileId { a["fileId"] = f }
+                return a
+            }
+        }
         return body
     }
 
     static func create(_ fields: [String: Any], in calendar: GCalendar, send: Bool) async throws -> CalEvent {
+        // Tomme felt (NSNull) trengs bare ved endring; ta dem bort for nye hendelser
+        var fields = fields
+        for key in ["start", "end"] {
+            if let time = fields[key] as? [String: Any] { fields[key] = time.filter { !($0.value is NSNull) } }
+        }
         let data = try await request(calendar.accountID, path: eventsPath(calendar),
-                                     query: [sendUpdates(send)],
+                                     query: [sendUpdates(send), URLQueryItem(name: "supportsAttachments", value: "true")],
                                      method: "POST", body: try JSONSerialization.data(withJSONObject: fields))
         return try decodeEvent(data, in: calendar)
     }
 
     static func patch(_ eventID: String, in calendar: GCalendar, fields: [String: Any], send: Bool) async throws -> CalEvent {
         let data = try await request(calendar.accountID, path: eventsPath(calendar) + "/" + encode(eventID),
-                                     query: [sendUpdates(send)],
+                                     query: [sendUpdates(send), URLQueryItem(name: "supportsAttachments", value: "true")],
                                      method: "PATCH", body: try JSONSerialization.data(withJSONObject: fields))
         return try decodeEvent(data, in: calendar)
     }
@@ -195,6 +259,13 @@ enum GoogleCalendarAPI {
             return Attendee(email: email, name: a.displayName, status: a.responseStatus,
                             organizer: a.organizer ?? false, isSelf: a.isSelf ?? false)
         }
+        var varsel: Int? = nil
+        if let r = dto.reminders, r.useDefault == false {
+            varsel = (r.overrides ?? []).compactMap(\.minutes).min() ?? -1
+        }
+        let video = dto.conferenceData?.entryPoints?.first { $0.entryPointType == "video" }?.uri.flatMap(URL.init(string:))
+            ?? dto.hangoutLink.flatMap(URL.init(string:))
+            ?? CalEvent.videoLenke([dto.location, dto.description])
         return CalEvent(id: calendar.id + "|" + dto.id,
                         calendarKey: calendar.id,
                         eventID: dto.id,
@@ -203,7 +274,16 @@ enum GoogleCalendarAPI {
                         location: dto.location,
                         notes: dto.description,
                         recurringEventID: dto.recurringEventId,
-                        attendees: attendees)
+                        attendees: attendees,
+                        alertMinutes: varsel,
+                        videoURL: video,
+                        vedlegg: dto.attachments.map { liste in
+                            liste.compactMap { a -> Vedlegg? in
+                                guard let u = a.fileUrl.flatMap(URL.init(string:)) else { return nil }
+                                return Vedlegg(tittel: a.title ?? u.lastPathComponent, url: u, mimeType: a.mimeType,
+                                               ikon: a.iconLink.flatMap(URL.init(string:)), fileId: a.fileId)
+                            }
+                        })
     }
 
     private static func parse(_ t: TimeDTO) -> Date? {

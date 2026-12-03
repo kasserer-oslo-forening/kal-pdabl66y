@@ -1,3 +1,5 @@
+// FELLES KALENDER (felles/Kalender, fra 3.12.2026): kompileres inn i Almanakk og Brev (iOS og Mac).
+// Appens egne tilpasninger ligger i <app>/Services/KalenderApp.swift. Se felles/README.md.
 import Foundation
 import SwiftUI
 
@@ -283,6 +285,8 @@ struct EventSuggestion: Codable, Hashable, Sendable {
     var end: Date
     var allDay: Bool
     var location: String
+    /// Står alt i kalenderen under dette navnet (Claude fant det, f.eks. «SV FSmøte» for «Fylkesstyremøte»)
+    var iKalenderen: String? = nil
 
     var whenText: String {
         let f = DateFormatter()

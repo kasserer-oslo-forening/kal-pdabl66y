@@ -14,6 +14,18 @@ så en endring her bygger alle appene som bruker pakken.
 | `GoogleAuth.swift` | «Logg inn med Google» (OAuth + PKCE), fornying av tilgangsnøkler | Almanakk og Brev (iOS/Mac) |
 | `Yr.swift` | `DayWeather` og henting av værvarsel fra Yr | Almanakk og Brev (iOS/Mac) |
 
+## Kalenderen (`felles/Kalender/`, fra 3.12.2026)
+`CalendarModels.swift`, `GoogleCalendarAPI.swift` og `CalendarStore.swift` (henting fra Google, hurtigbuffer,
+kø uten nett, søk, varsler) er felles for Almanakk og Brev. De er **ikke** en del av Swift-pakken: mappen er lagt
+inn som synkronisert mappe (`../felles/Kalender`) i Xcode-prosjektene til Almanakk og Brev (iOS og Mac), så
+koden kompileres rett inn i appen og kan bruke appens egne `AccountStore` og `SettingsStore`.
+- Hver app har `Services/KalenderApp.swift` med navn, feiltekst og kroker (Almanakk: widgetene).
+- Brevs egne ting (egne kalendere, kalenderforslag fra e-post, invitasjoner) ligger i
+  `brev-ios/Brev/Services/CalendarStore+Brev.swift` som utvidelse.
+- Skjermene (måned, hendelseskort, redigering) er fortsatt egne i hver app (Tor 3.12.2026: «logikken først»).
+- Endringer i `felles/Kalender/` bygger bare Almanakk og Brev. Endrer du kalenderlogikken i én av dem,
+  gjelder det begge – sjekk at Brev fortsatt virker.
+
 Almanakk og Brev setter sitt eget oppsett ved oppstart i `Services/FellesOppsett.swift`
 (Google-tilganger, teksten når innloggingen går ut, og hvor refresh token ligger i nøkkelringen).
 Den filen har `@_exported import Felles`, så resten av appen ser typene uten egen `import`.
@@ -22,8 +34,7 @@ De andre appene har bare `import Felles` i `<App>App.swift`, der `Krasjrapport.s
 ## Plan (rekkefølge)
 1. ✅ Pilot i Almanakk: Krasjrapport, Google-innlogging, Yr.
 2. ✅ Brev bruker de samme filene, og Krasjrapport er felles i alle appene (3.12.2026).
-3. Kalenderen: `CalendarModels`, `GoogleCalendarAPI`, `CalendarStore` fra Almanakk og Brev slås sammen hit
-   (de har glidd fra hverandre – må gjøres med omhu).
+3. ✅ Kalenderlogikken (`felles/Kalender/`) felles for Almanakk og Brev (3.12.2026). Neste: vurdere skjermene.
 4. Supabase-tilgang, lagringskø uten nett, innlogging med Gjøreliste-kontoen.
 5. Gjøremål og poeng (Gjøreliste, Brev, Møter, Almanakk teller likt).
 

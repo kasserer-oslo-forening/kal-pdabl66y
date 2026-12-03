@@ -100,6 +100,7 @@
 				CC0000000000000000000011 /* AlmanakkWidgets.entitlements */,
 				63AD9D34F3503826E5F649AE /* Almanakk */,
 				86024CAD1E83101D97359D73 /* Products */,
+				FE0000000000000000000010,
 			);
 			sourceTree = "<group>";
 		};
@@ -123,6 +124,7 @@
 			fileSystemSynchronizedGroups = (
 				63AD9D34F3503826E5F649AE /* Almanakk */,
 				CC0000000000000000000003 /* Shared */,
+				FE0000000000000000000010,
 			);
 			name = Almanakk;
 			packageProductDependencies = (
@@ -451,6 +453,9 @@
 			productName = Felles;
 		};
 /* End XCSwiftPackageProductDependency section */
+		FE0000000000000000000010 = {
+			isa = PBXFileSystemSynchronizedRootGroup; name = FellesKalender; path = ../felles/Kalender; sourceTree = "<group>";
+		};
 	};
 	rootObject = 4DC844ABCCFC0D132D087C1C /* Project object */;
 }

@@ -1,3 +1,5 @@
+// FELLES KALENDER (felles/Kalender, fra 3.12.2026) – se felles/README.md.
+// Appens kroker (navn, feiltekst, widget) ligger i <app>/Services/KalenderApp.swift.
 import Foundation
 import Combine
 import Network
@@ -21,7 +23,8 @@ final class CalendarStore: ObservableObject {
     let accounts: AccountStore
     let settings: SettingsStore
 
-    private var allEvents: [String: CalEvent] = [:]
+    /// Ikke private: appenes egne utvidelser (f.eks. Brevs invitasjoner) bruker dem
+    var allEvents: [String: CalEvent] = [:]
     private var loadedMonths: Set<String> = []
     private var loadingMonths: Set<String> = []
     private var calendarsLoaded = false
@@ -37,10 +40,10 @@ final class CalendarStore: ObservableObject {
         settings.objectWillChange
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
-                WidgetBridge.shared.scheduleWrite()
+                KalenderApp.oppdatert()
             }
             .store(in: &bag)
-        WidgetBridge.shared.calendar = self
+        KalenderApp.koble(self)
         // Vis det som sist ble hentet med en gang, også uten nett (fra 30.11.2026)
         if let c = Self.lesCache() {
             calendars = c.calendars
@@ -87,7 +90,7 @@ final class CalendarStore: ObservableObject {
     nonisolated private static var koURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("almanakk-ko.json")
+        return dir.appendingPathComponent("almanakk-ko.json")   // navnet beholdes (ligger i hver apps egen mappe)
     }
     nonisolated private static func lesKo() -> [KoOp] {
         guard let d = try? Data(contentsOf: koURL) else { return [] }
@@ -186,7 +189,7 @@ final class CalendarStore: ObservableObject {
                 return
             } catch {
                 ko.removeAll { $0.id == op.id }; lagreKo()
-                self.error = "En endring i kalenderen kunne ikke lagres: " + ErrorText.describe(error)
+                self.error = "En endring i kalenderen kunne ikke lagres: " + KalenderApp.beskriv(error)
                 // Det som ble vist med en gang, stemmer ikke: hent fra Google på nytt
                 if let t = op.tempId { allEvents[t] = nil; rebuild() }
                 await reloadEvents()
@@ -213,7 +216,7 @@ final class CalendarStore: ObservableObject {
     nonisolated private static var cacheURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("almanakk-cache.json")
+        return dir.appendingPathComponent("almanakk-cache.json")   // navnet beholdes (ligger i hver apps egen mappe)
     }
 
     nonisolated private static func lesCache() -> Cache? {
@@ -356,7 +359,7 @@ final class CalendarStore: ObservableObject {
                 // Uten nett: behold kalenderne vi hadde for denne kontoen
                 result += calendars.filter { $0.accountID == account.id }
                 allOK = false
-                if !(error is URLError) { self.error = ErrorText.describe(error) }
+                if !(error is URLError) { self.error = KalenderApp.beskriv(error) }
             }
         }
         calendars = result
@@ -420,7 +423,7 @@ final class CalendarStore: ObservableObject {
     }
 
     /// Hent på nytt etter endringer i en serie (forekomstene kan ha endret seg)
-    private func reloadEvents() async {
+    func reloadEvents() async {
         loadedMonths = []
         masterCache = [:]
         await ensureLoaded(around: lastMonth)
@@ -574,13 +577,13 @@ final class CalendarStore: ObservableObject {
             await loadCalendars()
         } catch GoogleAuthError.cancelled {
         } catch {
-            self.error = ErrorText.describe(error)
+            self.error = KalenderApp.beskriv(error)
         }
     }
 
     // MARK: Indeks per dag
 
-    private func rebuild() {
+    func rebuild() {
         let cal = CalendarMath.cal
         var map: [Date: [CalEvent]] = [:]
         for event in allEvents.values {
@@ -601,7 +604,7 @@ final class CalendarStore: ObservableObject {
         }
         byDay = map
         lagreCache()
-        WidgetBridge.shared.scheduleWrite()
+        KalenderApp.oppdatert()
         if settings.eventAlerts { Task { await scheduleAlerts() } }
     }
 

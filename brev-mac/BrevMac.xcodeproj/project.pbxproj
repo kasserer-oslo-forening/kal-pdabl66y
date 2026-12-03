@@ -102,7 +102,7 @@
 			name = Debug;
 		};
 		95A25081A629A6F24AB3467A = {
-			isa = PBXNativeTarget; buildConfigurationList = 03D92EE11E909C6460BAA315; buildPhases = ( B0DC746BF4D077245859CD70, 1BFE77E9D07178B5A931C344, A87475459841DC8F50B9A155, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( C50F3D2BB7318B9A06DCD4F1, 085A76B1F942B7DF2AE7BC5F, 41C2369A6742D28A69AF490C, ); name = BrevMac; packageProductDependencies = ( 4BD72AAB25332059CAC104E8, FE0000000000000000000002, ); productName = Brev; productReference = 96A6B885C262E770A37A8C2D; productType = "com.apple.product-type.application";
+			isa = PBXNativeTarget; buildConfigurationList = 03D92EE11E909C6460BAA315; buildPhases = ( B0DC746BF4D077245859CD70, 1BFE77E9D07178B5A931C344, A87475459841DC8F50B9A155, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( C50F3D2BB7318B9A06DCD4F1, 085A76B1F942B7DF2AE7BC5F, 41C2369A6742D28A69AF490C, FE0000000000000000000010, ); name = BrevMac; packageProductDependencies = ( 4BD72AAB25332059CAC104E8, FE0000000000000000000002, ); productName = Brev; productReference = 96A6B885C262E770A37A8C2D; productType = "com.apple.product-type.application";
 		};
 		96A6B885C262E770A37A8C2D = {
 			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Brev.app; sourceTree = BUILT_PRODUCTS_DIR;
@@ -146,7 +146,7 @@
 			isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/Cocoanetics/SwiftMail"; requirement = { kind = revision; revision = 88c45cbd31b347b373f7c87e197be63eb95efbc2; };
 		};
 		E14B712468FEE2CE30489AFB = {
-			isa = PBXGroup; children = ( C50F3D2BB7318B9A06DCD4F1, 085A76B1F942B7DF2AE7BC5F, 41C2369A6742D28A69AF490C, 10DD3143841CF0E4E89C25BA, 78D842DE58BABC91567DBF8E, ); sourceTree = "<group>";
+			isa = PBXGroup; children = ( C50F3D2BB7318B9A06DCD4F1, 085A76B1F942B7DF2AE7BC5F, 41C2369A6742D28A69AF490C, 10DD3143841CF0E4E89C25BA, 78D842DE58BABC91567DBF8E, FE0000000000000000000010, ); sourceTree = "<group>";
 		};
 		F7ECDD0E9B82977550FDA2B1 = {
 			isa = XCBuildConfiguration;
@@ -178,6 +178,9 @@
 			productName = Felles;
 		};
 		FE0000000000000000000003 = {isa = PBXBuildFile; productRef = FE0000000000000000000002; };
+		FE0000000000000000000010 = {
+			isa = PBXFileSystemSynchronizedRootGroup; name = FellesKalender; path = ../felles/Kalender; sourceTree = "<group>";
+		};
 	};
 	rootObject = 6C88B4AC4B877BDD40E199A4;
 }

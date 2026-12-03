@@ -75,12 +75,17 @@ extension Store {
 
     /// Viktighet 1–5 (5 viktigst). Uten eget valg brukes standarden for kilden.
     func imp(_ t: TaskRow) -> Int { t.imp ?? settings.std(kilde(t)) }
+    func prioritet(_ t: TaskRow) -> Prioritet { Prioritet(imp: imp(t)) }
+    /// Ett klikk: hev (eller tilbake til normal hvis den alt er hevet).
+    func hev(_ t: TaskRow) async { await setImp(t, prioritet(t) == .hevet ? 3 : 5) }
+    /// Ett klikk: demp (eller tilbake til normal hvis den alt er dempet).
+    func demp(_ t: TaskRow) async { await setImp(t, prioritet(t) == .dempet ? 3 : 1) }
 
     func scoreParts(_ t: TaskRow) -> [ScorePart] {
         let adj = t.score_juster ?? [:]
         var parts: [ScorePart] = []
         let i = imp(t)
-        parts.append(ScorePart(key: "viktighet", title: "Viktighet \(i)",
+        parts.append(ScorePart(key: "viktighet", title: "Prioritet: \(Prioritet(imp: i).navn)",
                                detail: t.imp != nil ? "Satt av deg." : "Standard for \(kildeNavn(kilde(t)).lowercased()).",
                                raw: Double(i * 10), weight: 1, adjust: 1))
         // Frist: ekte frist, eller forfallsdagen for husarbeid.
@@ -171,5 +176,19 @@ extension ISO8601DateFormatter {
         if let d = f.date(from: s) { return d }
         f.formatOptions = [.withInternetDateTime]
         return f.date(from: s)
+    }
+}
+
+/// Tors prioritet (Tor 3.12.2026): bare tre nivåer, hev eller demp med ett klikk.
+/// Lagres i tasks.imp: dempet 1, normal 3, hevet 5 (gamle 2 og 4 leses som dempet og hevet).
+enum Prioritet: Int, CaseIterable, Identifiable {
+    case hevet = 5, normal = 3, dempet = 1
+    var id: Int { rawValue }
+    init(imp: Int) { self = imp >= 4 ? .hevet : (imp <= 2 ? .dempet : .normal) }
+    var navn: String {
+        switch self { case .hevet: return "Hevet"; case .normal: return "Normal"; case .dempet: return "Dempet" }
+    }
+    var symbol: String {
+        switch self { case .hevet: return "arrow.up"; case .normal: return "minus"; case .dempet: return "arrow.down" }
     }
 }

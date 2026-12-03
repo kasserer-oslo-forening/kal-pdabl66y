@@ -89,12 +89,15 @@ struct GjorelisteCommands: Commands {
             Button("Hent tilbake til i dag") { if let t = valgt { Task { await store.bringBack(t) } } }
                 .disabled(valgt?.snooze == nil)
             Divider()
-            Menu("Viktighet") {
-                ForEach([5, 4, 3, 2, 1], id: \.self) { n in
-                    Button("\(n) – \(MacImportance.names[n] ?? "")") { if let t = valgt { Task { await store.setImp(t, n) } } }
-                        .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: [.command, .option])
-                }
+            Button(valgt.map { store.prioritet($0) == .hevet } == true ? "Normal prioritet" : "Hev prioriteten") {
+                if let t = valgt { Task { await store.hev(t) } }
             }
+            .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            .disabled(valgt == nil)
+            Button(valgt.map { store.prioritet($0) == .dempet } == true ? "Normal prioritet" : "Demp prioriteten") {
+                if let t = valgt { Task { await store.demp(t) } }
+            }
+            .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             .disabled(valgt == nil)
             Button(valgt?.star == 1 ? "Ikke viktig for meg" : "Viktig for meg") { if let t = valgt { Task { await store.star(t, 1) } } }
                 .keyboardShortcut("s", modifiers: [.command, .option])

@@ -759,13 +759,7 @@ struct TaskRowView: View {
         .contextMenu {
             Button { Task { await store.complete(task) } } label: { Label("Gjort", systemImage: "checkmark.circle") }
             Button { Task { await store.snooze(task, to: Day.add(store.today, 1)) } } label: { Label("I morgen", systemImage: "arrow.turn.up.right") }
-            Menu {
-                ForEach([5, 4, 3, 2, 1], id: \.self) { n in
-                    Button { Task { await store.setImp(task, n) } } label: {
-                        if store.imp(task) == n { Label("\(n)", systemImage: "checkmark") } else { Text("\(n)") }
-                    }
-                }
-            } label: { Label("Viktighet", systemImage: "flag") }
+            PrioritetMenyvalg(task: task)
             Button(action: open) { Label("Åpne", systemImage: "info.circle") }
             Divider()
             Button(role: .destructive) { Task { await store.drop(task) } } label: { Label("Stryk", systemImage: "xmark") }
@@ -794,19 +788,14 @@ struct ImportanceMenu: View {
     static let names = [5: "Haster mest", 4: "Viktig", 3: "Vanlig", 2: "Kan vente litt", 1: "Kan vente"]
 
     var body: some View {
-        let v = store.imp(task)
+        let pr = store.prioritet(task)
         Menu {
-            Picker("Viktighet", selection: Binding(get: { store.imp(task) },
-                                                  set: { n in Task { await store.setImp(task, n) } })) {
-                ForEach([5, 4, 3, 2, 1], id: \.self) { n in
-                    Text("\(n) – \(Self.names[n] ?? "")").tag(n)
-                }
-            }
+            PrioritetMenyvalg(task: task)
         } label: {
-            // Bonuspoengene for å fullføre, ikke 1–5-tallet (Tor 1.12.2026: mest dopaminvennlig).
-            // De viktigste (4–5) har fylt grønn kapsel. Trykk for å endre viktigheten.
+            // Bonuspoengene for å fullføre (Tor 1.12.2026: mest dopaminvennlig).
+            // Hevede oppgaver har fylt grønn kapsel. Trykk for å heve eller dempe.
             let p = store.pts(task)
-            let topp = v >= 4
+            let topp = pr == .hevet
             Text("+\(p)")
                 .font(.footnote.weight(.bold).monospacedDigit())
                 .foregroundStyle(topp ? Color.white : accent)
@@ -816,8 +805,8 @@ struct ImportanceMenu: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("\(store.pts(task)) poeng. Viktighet \(v) av 5")
-        .accessibilityHint("Trykk for å endre viktigheten")
+        .accessibilityLabel("\(store.pts(task)) poeng. Prioritet \(pr.navn.lowercased())")
+        .accessibilityHint("Trykk for å heve eller dempe")
     }
     /// Myke farger: grønn (appens farge) for de viktige, grått for resten.
     static func color(_ v: Int) -> Color {
@@ -917,11 +906,7 @@ struct DetailView: View {
                 .listRowSeparator(.hidden)
             }
             Section {
-                Picker("Viktighet", selection: Binding(get: { store.imp(t) },
-                                                      set: { n in Task { await store.setImp(t, n) } })) {
-                    ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.segmented)
+                PrioritetKnapper(task: t)
                 HStack {
                     Text("Score").bold()
                     Spacer()
@@ -952,9 +937,9 @@ struct DetailView: View {
                 }
                 }
             } header: {
-                Text("Viktighet og score")
+                Text("Prioritet og score")
             } footer: {
-                Text("Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.")
+                Text("Lista sorteres etter scoren. Hev eller demp med ett trykk; trykk igjen for normal. Er du uenig i en del, sett den til Halv eller Av.")
             }
             ForEach(Array((t.weeks ?? []).enumerated()), id: \.offset) { _, wk in
                 Section(wk.title ?? "Uka") {
@@ -1222,7 +1207,7 @@ struct ListSettingsSections: View {
         Binding(get: { store.settings[keyPath: kp] }, set: { v in var s = store.settings; s[keyPath: kp] = v; store.saveSettings(s) })
     }
     private func stdBind(_ k: String) -> Binding<Int> {
-        Binding(get: { store.settings.std(k) }, set: { v in var s = store.settings; s.standard[k] = v; store.saveSettings(s) })
+        Binding(get: { Prioritet(imp: store.settings.std(k)).rawValue }, set: { v in var s = store.settings; s.standard[k] = v; store.saveSettings(s) })
     }
     private func vektBind(_ k: String) -> Binding<Double> {
         Binding(get: { store.settings.w(k) }, set: { v in var s = store.settings; s.vekt[k] = v; store.saveSettings(s) })
@@ -1245,13 +1230,13 @@ struct ListSettingsSections: View {
         Section {
             ForEach(ListSettings.kilder, id: \.key) { k in
                 Picker(k.name, selection: stdBind(k.key)) {
-                    ForEach([5, 4, 3, 2, 1], id: \.self) { Text("\($0)").tag($0) }
+                    ForEach(Prioritet.allCases) { Text($0.navn).tag($0.rawValue) }
                 }
             }
         } header: {
-            Text("Standard viktighet")
+            Text("Standard prioritet")
         } footer: {
-            Text("Hvor nye oppgaver starter, etter hvor de kommer fra. Oppgaver der du har valgt viktighet selv, endres ikke.")
+            Text("Hvor nye oppgaver starter, etter hvor de kommer fra. Oppgaver du har hevet eller dempet selv, endres ikke.")
         }
         Section {
             ForEach(ListSettings.deler, id: \.key) { d in
@@ -1266,7 +1251,7 @@ struct ListSettingsSections: View {
         } header: {
             Text("Hvor mye teller")
         } footer: {
-            Text("Scoren er opptil 100: din viktighet × 10 (opptil 50) og Claudes del (opptil 50) – frist (opptil 20), Claudes vurdering av hast (opptil 20) og hvor lenge oppgaven har ventet (opptil 10).")
+            Text("Scoren er opptil 100: din prioritet (dempet 10, normal 30, hevet 50) og Claudes del (opptil 50) – frist (opptil 20), Claudes vurdering av hast (opptil 20) og hvor lenge oppgaven har ventet (opptil 10).")
         }
     }
 }

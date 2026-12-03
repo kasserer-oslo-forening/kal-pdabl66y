@@ -458,6 +458,10 @@ function openList(){return allTasks().filter(isOpen).concat(purrTasks()).sort(so
 const KILDER=[["egen","Egne (app, nettside, Påminnelser)"],["epost","E-post"],["signal","Signal"],["whatsapp","WhatsApp"],["claude","Chat med Claude"],["dokument","Dokumenter"],["tody","Husarbeid (Tody)"],["annet","Annet"]];
 const DELER=[["frist","Frist"],["hast","Claudes vurdering av hast"],["venting","Hvor lenge den har ventet"]];
 const IMPNAVN={5:"Haster mest",4:"Viktig",3:"Vanlig",2:"Kan vente litt",1:"Kan vente"};
+/* Prioritet (Tor 3.12.2026): bare hevet (5), normal (3) og dempet (1); gamle 4 og 2 leses som hevet og dempet */
+const prio=v=>v>=4?"hevet":v<=2?"dempet":"normal",PRIONAVN={hevet:"Hevet",normal:"Normal",dempet:"Dempet"};
+function hev(t){setImp(t,prio(impOf(t))==="hevet"?3:5)}
+function demp(t){setImp(t,prio(impOf(t))==="dempet"?3:1)}
 function SET(){let o={};try{o=JSON.parse((CONFIG["gjoreliste-innstillinger"]||{}).tekst||"{}")}catch(e){}return Object.assign({antall:5,tody_samlet:false,topp:"tavle"},o,{standard:Object.assign({},o.standard),vekt:Object.assign({},o.vekt)})}
 function saveSet(o){const tekst=JSON.stringify(o);CONFIG["gjoreliste-innstillinger"]=Object.assign({},CONFIG["gjoreliste-innstillinger"],{id:"gjoreliste-innstillinger",tekst});render();
   koLegg({op:"update",table:"config",id:"gjoreliste-innstillinger",row:{tekst,oppdatert:new Date().toISOString()}})}
@@ -470,7 +474,7 @@ const kildeNavn=k=>(KILDER.find(x=>x[0]===k)||[k,k])[1];
 function impOf(t){const s=st(t.id);return s.imp||SET().standard[kilde(t)]||3}
 function scoreParts(t){
   const o=SET(),s=st(t.id),adj=s.juster||{},r=ROWS.tasks[t.id]||{},w=k=>o.vekt[k]==null?1:o.vekt[k],a=k=>adj[k]==null?1:adj[k];
-  const i=impOf(t),P=[{key:"viktighet",title:"Viktighet "+i,detail:s.imp?"Satt av deg.":"Standard for "+kildeNavn(kilde(t)).toLowerCase()+".",raw:i*10,weight:1,adjust:1}];
+  const i=impOf(t),P=[{key:"viktighet",title:"Prioritet: "+PRIONAVN[prio(i)],detail:s.imp?"Satt av deg.":"Standard for "+kildeNavn(kilde(t)).toLowerCase()+".",raw:i*10,weight:1,adjust:1}];
   const f=isChore(t)?dueOf(t):(t.purr||t.purrDeleg)?t.d:r.frist;
   if(f){const k=diff(f,TODAY);P.push({key:"frist",title:"Frist",detail:k<0?"Fristen har gått ut.":k===0?"Frist i dag.":"Frist "+(k===1?"i morgen":fmt(f))+".",raw:k<=0?20:k<=2?14:k<=7?7:0,weight:w("frist"),adjust:a("frist")})}
   if(!isChore(t)){
@@ -494,7 +498,7 @@ function ranked(list){
 }
 function todoList(){const o=openList();return ranked(SET().tody_samlet?o:o.filter(t=>!isChore(t)))}
 function choreList(){return SET().tody_samlet?[]:ranked(openList().filter(isChore))}
-function setImp(t,v){if(impOf(t)===v)return;freeze();const p=put(t.id,{imp:v},true);render();toast("Viktighet "+v+".",()=>restore(t.id,p))}
+function setImp(t,v){if(impOf(t)===v)return;freeze();const p=put(t.id,{imp:v},true);render();toast("Prioritet: "+PRIONAVN[prio(v)].toLowerCase()+".",()=>restore(t.id,p))}
 function setAdjust(t,key,v){freeze();const j=Object.assign({},st(t.id).juster||{});if(v===1)delete j[key];else j[key]=v;
   const p=put(t.id,{juster:Object.keys(j).length?j:null},true);render();toast((DELER.find(d=>d[0]===key)||[0,key])[1]+": "+(v===1?"full.":v===0?"av.":"halv."),()=>restore(t.id,p))}
 /* Myke farger, ingen rødfarge: grønn for de viktige, grått for resten. */
@@ -503,18 +507,19 @@ function impPicker(t){
   const v=impOf(t),own=!!st(t.id).imp;
   const w=document.createElement("span");w.className="impw"+(own?" own":"");w.style.setProperty("--ic",impColor(v));
   // Bonuspoengene for å fullføre, ikke 1–5-tallet (Tor 1.12.2026), som i appen. 4–5 har fylt grønn kapsel.
-  w.innerHTML='<span class="impn'+(v>=4?' topp':'')+'">+'+ptsTask(t)+'</span>';
-  const sel=document.createElement("select");sel.setAttribute("aria-label",ptsTask(t)+" poeng. Viktighet "+v+" av 5. Velg for å endre");
-  [5,4,3,2,1].forEach(n=>{const op=document.createElement("option");op.value=n;op.textContent=n+" – "+IMPNAVN[n];if(n===v)op.selected=true;sel.appendChild(op)});
+  w.innerHTML='<span class="impn'+(prio(v)==="hevet"?' topp':'')+'">+'+ptsTask(t)+'</span>';
+  const sel=document.createElement("select");sel.setAttribute("aria-label",ptsTask(t)+" poeng. Prioritet "+PRIONAVN[prio(v)].toLowerCase()+". Velg for å heve eller dempe");
+  [[5,"↑ Hevet"],[3,"Normal"],[1,"↓ Dempet"]].forEach(([n,l])=>{const op=document.createElement("option");op.value=n;op.textContent=l;if(prio(n)===prio(v))op.selected=true;sel.appendChild(op)});
   sel.onclick=e=>e.stopPropagation();sel.onchange=()=>setImp(t,+sel.value);
   w.onclick=e=>e.stopPropagation();w.appendChild(sel);
   return w;
 }
 function scoreBox(t){
   const d=document.createElement("div");d.className="score";d.onclick=e=>e.stopPropagation();
-  d.innerHTML='<div class="srch">Viktighet og score</div>';
-  const seg=document.createElement("div");seg.className="seg";
-  [1,2,3,4,5].forEach(n=>{const b=document.createElement("button");b.className="btn"+(impOf(t)===n?" on":"");b.textContent=n;b.onclick=()=>setImp(t,n);seg.appendChild(b)});
+  d.innerHTML='<div class="srch">Prioritet og score</div>';
+  /* Hev eller demp med ett trykk; trykk igjen for normal (Tor 3.12.2026) */
+  const pr=prio(impOf(t)),seg=document.createElement("div");seg.className="seg prio";
+  [["hevet","↑ "+(pr==="hevet"?"Hevet":"Hev"),hev],["dempet","↓ "+(pr==="dempet"?"Dempet":"Demp"),demp]].forEach(([k,l,fn])=>{const b=document.createElement("button");b.className="btn"+(pr===k?" on":"");b.textContent=l;b.setAttribute("aria-pressed",pr===k);b.onclick=()=>fn(t);seg.appendChild(b)});
   d.appendChild(seg);
   d.insertAdjacentHTML("beforeend",'<div class="spt tot"><span>Score</span><b>'+score(t)+' av 100</b></div>');
   // Delene bak «Vis hvorfor», som i appen (1.12.2026)
@@ -525,7 +530,7 @@ function scoreBox(t){
     if(x.key!=="viktighet"&&x.raw>0){const sg=document.createElement("div");sg.className="seg";
       [["Full",1],["Halv",.5],["Av",0]].forEach(([l,v])=>{const b=document.createElement("button");b.className="btn"+(x.adjust===v?" on":"");b.textContent=l;b.onclick=()=>setAdjust(t,x.key,v);sg.appendChild(b)});row.appendChild(sg)}
     why.appendChild(row)});
-  why.insertAdjacentHTML("beforeend",'<div class="spd">Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.</div>');
+  why.insertAdjacentHTML("beforeend",'<div class="spd">Lista sorteres etter scoren. Hev eller demp med ett trykk; trykk igjen for normal. Er du uenig i en del, sett den til Halv eller Av.</div>');
   return d;
 }
 function settingsBox(root){
@@ -537,12 +542,12 @@ function settingsBox(root){
   const fs=document.createElement("input");fs.type="checkbox";fs.checked=!!o.forste_stor;fs.onchange=()=>{o.forste_stor=fs.checked;saveSet(o)};row("Første oppgave stor",fs);
   row("Toppen",sel([["tavle","Poengtavla"],["strekning","Dagens strekning"]],o.topp||"tavle",v=>{o.topp=v;saveSet(o)}));
   row("Vis om gangen",sel([3,4,5,6,7,8,10,12,15].map(n=>[n,n]),o.antall,v=>{o.antall=+v;saveSet(o)}));
-  f.insertAdjacentHTML("beforeend",'<div class="lbl">Standard viktighet – hvor nye oppgaver starter</div>');
-  KILDER.forEach(([k,n])=>row(n,sel([5,4,3,2,1].map(x=>[x,x]),o.standard[k]||3,v=>{o.standard[k]=+v;saveSet(o)})));
+  f.insertAdjacentHTML("beforeend",'<div class="lbl">Standard prioritet – hvor nye oppgaver starter</div>');
+  KILDER.forEach(([k,n])=>{const cur=o.standard[k]||3;row(n,sel([[5,"Hevet"],[3,"Normal"],[1,"Dempet"]],prio(cur)==="hevet"?5:prio(cur)==="dempet"?1:3,v=>{o.standard[k]=+v;saveSet(o)}))});
   f.insertAdjacentHTML("beforeend",'<div class="lbl">Hvor mye teller</div>');
   DELER.forEach(([k,n])=>row(n,sel([[0,"Teller ikke"],[0.5,"Halvt"],[1,"Vanlig"],[1.5,"Mye"],[2,"Dobbelt"]],o.vekt[k]==null?1:o.vekt[k],v=>{o.vekt[k]=+v;saveSet(o)})));
   eksperimentBox(f,o,row,sel);
-  f.insertAdjacentHTML("beforeend",'<p class="spd">Scoren er opptil 100: din viktighet × 10 (opptil 50) og Claudes del (opptil 50) – frist (opptil 20), Claudes vurdering av hast (opptil 20) og hvor lenge oppgaven har ventet (opptil 10). Oppgaver der du har valgt viktighet selv, endres ikke av standardene.</p>');
+  f.insertAdjacentHTML("beforeend",'<p class="spd">Scoren er opptil 100: din prioritet (dempet 10, normal 30, hevet 50) og Claudes del (opptil 50) – frist (opptil 20), Claudes vurdering av hast (opptil 20) og hvor lenge oppgaven har ventet (opptil 10). Oppgaver du har hevet eller dempet selv, endres ikke av standardene.</p>');
   d.appendChild(f);root.appendChild(d);
 }
 
@@ -1045,7 +1050,7 @@ function vNaa(root){
   const sn=allTasks().filter(t=>{const s=st(t.id);return !s.done&&!s.drop&&!s.deleg&&!t.e&&s.snooze&&s.snooze>TODAY});
   if(sn.length){const d=document.createElement("details");d.className="help";d.innerHTML="<summary>Utsatt ("+sn.length+")</summary>";const u=document.createElement("ul");sn.forEach(t=>{const li=document.createElement("li");li.innerHTML=esc(t.t)+" – kommer tilbake "+fmt(st(t.id).snooze)+" ";const b=document.createElement("button");b.className="btn";b.textContent="Hent tilbake nå";b.onclick=()=>put(t.id,{snooze:null});li.appendChild(b);u.appendChild(li)});d.appendChild(u);root.appendChild(d)}
   settingsBox(root);
-  root.insertAdjacentHTML("beforeend",'<details class="help"><summary>Slik bruker du lista</summary><ul><li>Gjør oppgavene ovenfra. De er sortert etter score. Tallet til høyre er viktigheten (1–5, 5 viktigst); trykk på det for å endre.</li><li>Trykk på sirkelen når noe er gjort. Oppgaven forsvinner, og du kan angre i noen sekunder.</li><li>Trykk på teksten for detaljer, og for å markere den som viktig, utsette den, gi den til noen eller stryke den.</li><li>Det du venter på fra andre, ligger under Venter. Det dukker opp her bare når du må purre.</li></ul></details>');
+  root.insertAdjacentHTML("beforeend",'<details class="help"><summary>Slik bruker du lista</summary><ul><li>Gjør oppgavene ovenfra. De er sortert etter score. Tallet til høyre er poengene; trykk på det for å heve eller dempe oppgaven.</li><li>Trykk på sirkelen når noe er gjort. Oppgaven forsvinner, og du kan angre i noen sekunder.</li><li>Trykk på teksten for detaljer, og for å markere den som viktig, utsette den, gi den til noen eller stryke den.</li><li>Det du venter på fra andre, ligger under Venter. Det dukker opp her bare når du må purre.</li></ul></details>');
 }
 function vProj(root){
   const tasks=allTasks();

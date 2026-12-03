@@ -42,3 +42,8 @@ Tor vil ha mer dopamin og teste hva som virker. Hver spillfunksjon er et eksperi
 - **Kombo-nedtelling i Dynamic Island** (Live Activity): starter etter to oppgaver med under 10 minutter mellom, viser ×k og nedtelling til komboen ryker, og hva neste gir. Ingen varsler.
 - **Brev** har poeng i samme system (Brev iOS 0.59 / Mac 0.24, se `brev-ios/README.md`): svar på e-post (`brev-svar-…`) teller som unna i dagsmålet her; arkiv og tom innboks er bare bonuspoeng.
 - **Flagget for sorteringsrunden er `tasks.sorteres`**, ikke `needs_triage` (som er Claudes triage av det Tor skriver inn).
+
+## Prioritet i stedet for viktighet 1–5 (Tor 3.12.2026)
+- Bare tre nivåer: **Hevet** (↑), **Normal** og **Dempet** (↓). I oppgaven: to knapper, «↑ Hev» og «↓ Demp», ett trykk; trykk på den valgte igjen for normal. I raden: poengkapselen (fylt grønn når hevet), trykk for Hev/Demp. Langt trykk / høyreklikk: Hev og Demp. Mac: ⌥⌘↑ og ⌥⌘↓.
+- Lagres i `tasks.imp`: dempet 1, normal 3, hevet 5 (gir 10, 30 eller 50 poeng i scoren). Gamle 2 og 4 er gjort om til 1 og 5.
+- «Vis hvorfor»: hele teksten kan trykkes/klikkes, ikke bare pila.

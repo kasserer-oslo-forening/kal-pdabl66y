@@ -181,3 +181,4 @@ Nyeste øverst.
 - Mac: klikk på sakstittelen folder ut saken (før bare den lille pila).
 - Mac og artefakten på stor skjerm: to kolonner i stedet for tre. Møter / Ta stilling / Spør / Søk er en knapperad midt i verktøylinja (som Dag/Uke/Måned i Kalender), og Design-knappen står i verktøylinja. Hurtigtastene ⌘1–3 virker som før.
 | 3.12.2026 | Brev Mac | 0.29: svar skrives inne i hovedvinduet under samtalen (som Gmail) i stedet for i eget vindu; ↗ flytter det til eget vindu. | `git revert` på commiten |
+| 3.12.2026 | Gjøreliste (iPhone, Mac, nettside) | Viktighet 1–5 erstattet av prioritet: ↑ Hev / ↓ Demp med ett trykk (tre nivåer). «Vis hvorfor» klikkbar på hele teksten (Mac). | Gå tilbake til commiten før «Gjøreliste: prioritet» |

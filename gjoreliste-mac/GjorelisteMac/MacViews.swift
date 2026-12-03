@@ -352,14 +352,7 @@ struct MacTaskMenu: View {
         Button { Task { await store.complete(task) } } label: { Label("Gjort", systemImage: "checkmark.circle") }
         Button { Task { await store.snooze(task, to: Day.add(store.today, 1)) } } label: { Label("I morgen", systemImage: "arrow.turn.up.right") }
         Button { Task { await store.snooze(task, to: Day.nextMonday(store.today)) } } label: { Label("Mandag", systemImage: "calendar") }
-        Menu {
-            ForEach([5, 4, 3, 2, 1], id: \.self) { n in
-                Button { Task { await store.setImp(task, n) } } label: {
-                    if store.imp(task) == n { Label("\(n) – \(MacImportance.names[n] ?? "")", systemImage: "checkmark") }
-                    else { Text("\(n) – \(MacImportance.names[n] ?? "")") }
-                }
-            }
-        } label: { Label("Viktighet", systemImage: "flag") }
+        PrioritetMenyvalg(task: task)
         if !store.projects.isEmpty {
             Menu {
                 ForEach(store.projects.keys.sorted { (store.projects[$0] ?? $0) < (store.projects[$1] ?? $1) }, id: \.self) { k in
@@ -383,14 +376,10 @@ struct MacImportance: View {
     static let names = [5: "Haster mest", 4: "Viktig", 3: "Vanlig", 2: "Kan vente litt", 1: "Kan vente"]
 
     var body: some View {
-        let v = store.imp(task)
-        let topp = v >= 4
+        let pr = store.prioritet(task)
+        let topp = pr == .hevet
         Menu {
-            Picker("Viktighet", selection: Binding(get: { store.imp(task) },
-                                                  set: { n in Task { await store.setImp(task, n) } })) {
-                ForEach([5, 4, 3, 2, 1], id: \.self) { n in Text("\(n) – \(Self.names[n] ?? "")").tag(n) }
-            }
-            .pickerStyle(.inline)
+            PrioritetMenyvalg(task: task)
         } label: {
             Text("+\(store.pts(task))")
                 .font(.callout.weight(.bold).monospacedDigit())
@@ -403,8 +392,8 @@ struct MacImportance: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Viktighet \(v) av 5 – klikk for å endre")
-        .accessibilityLabel("\(store.pts(task)) poeng. Viktighet \(v) av 5")
+        .help("Prioritet: \(pr.navn.lowercased()) – klikk for å heve eller dempe (⌥⌘↑ / ⌥⌘↓)")
+        .accessibilityLabel("\(store.pts(task)) poeng. Prioritet \(pr.navn.lowercased())")
     }
 }
 
@@ -580,6 +569,7 @@ struct MacDetailView: View {
     @EnvironmentObject var store: Store
     let taskId: String
     @State private var date = Date().addingTimeInterval(86_400)
+    @State private var visHvorfor = false
 
     var body: some View {
         if let t = store.tasks.first(where: { $0.id == taskId }) {
@@ -625,13 +615,9 @@ struct MacDetailView: View {
                 }
             }
             Section {
-                Picker("Viktighet", selection: Binding(get: { store.imp(t) },
-                                                      set: { n in Task { await store.setImp(t, n) } })) {
-                    ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.segmented)
+                PrioritetKnapper(task: t)
                 LabeledContent("Score") { Text("\(store.score(t)) av 100").bold().monospacedDigit() }
-                DisclosureGroup("Vis hvorfor") {
+                DisclosureGroup(isExpanded: $visHvorfor) {
                     ForEach(store.scoreParts(t)) { part in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .firstTextBaseline) {
@@ -654,11 +640,17 @@ struct MacDetailView: View {
                         }
                         .padding(.vertical, 2)
                     }
+                } label: {
+                    // Hele teksten kan klikkes, ikke bare pila (Tor 3.12.2026)
+                    Text("Vis hvorfor")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture { withAnimation(.snappy) { visHvorfor.toggle() } }
                 }
             } header: {
-                Text("Viktighet og score")
+                Text("Prioritet og score")
             } footer: {
-                Text("Lista sorteres etter scoren. Er du uenig i en del, sett den til Halv eller Av.")
+                Text("Lista sorteres etter scoren. Hev eller demp med ett klikk; klikk igjen for normal. Er du uenig i en del, sett den til Halv eller Av.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             ForEach(Array((t.weeks ?? []).enumerated()), id: \.offset) { _, wk in
@@ -937,7 +929,7 @@ struct MacListSettings: View {
         Binding(get: { store.settings[keyPath: kp] }, set: { v in var s = store.settings; s[keyPath: kp] = v; store.saveSettings(s) })
     }
     private func stdBind(_ k: String) -> Binding<Int> {
-        Binding(get: { store.settings.std(k) }, set: { v in var s = store.settings; s.standard[k] = v; store.saveSettings(s) })
+        Binding(get: { Prioritet(imp: store.settings.std(k)).rawValue }, set: { v in var s = store.settings; s.standard[k] = v; store.saveSettings(s) })
     }
     private func vektBind(_ k: String) -> Binding<Double> {
         Binding(get: { store.settings.w(k) }, set: { v in var s = store.settings; s.vekt[k] = v; store.saveSettings(s) })
@@ -954,10 +946,10 @@ struct MacListSettings: View {
             } footer: {
                 Text("Innstillingene er de samme på iPhone, Mac og nettsiden.").font(.footnote).foregroundStyle(.secondary)
             }
-            Section("Standard viktighet") {
+            Section("Standard prioritet") {
                 ForEach(ListSettings.kilder, id: \.key) { k in
                     Picker(k.name, selection: stdBind(k.key)) {
-                        ForEach([5, 4, 3, 2, 1], id: \.self) { Text("\($0)").tag($0) }
+                        ForEach(Prioritet.allCases) { Text($0.navn).tag($0.rawValue) }
                     }
                 }
             }
@@ -974,7 +966,7 @@ struct MacListSettings: View {
             } header: {
                 Text("Hvor mye teller")
             } footer: {
-                Text("Scoren er opptil 100: din viktighet × 10 (opptil 50) og Claudes del (opptil 50) – frist (opptil 20), Claudes vurdering av hast (opptil 20) og hvor lenge oppgaven har ventet (opptil 10).")
+                Text("Scoren er opptil 100: din prioritet (dempet 10, normal 30, hevet 50) og Claudes del (opptil 50) – frist (opptil 20), Claudes vurdering av hast (opptil 20) og hvor lenge oppgaven har ventet (opptil 10).")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }

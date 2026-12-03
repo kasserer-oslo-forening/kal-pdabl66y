@@ -311,3 +311,55 @@ struct EksperimentSections: View {
         return d.joined(separator: " · ")
     }
 }
+
+// MARK: - Prioritet: hev eller demp med ett klikk (Tor 3.12.2026, delt mellom iPhone og Mac)
+
+/// To knapper i oppgaven: ↑ Hev og ↓ Demp. Trykk igjen på den som er valgt for å gå tilbake til normal.
+struct PrioritetKnapper: View {
+    @EnvironmentObject var store: Store
+    let task: TaskRow
+
+    var body: some View {
+        let p = store.prioritet(task)
+        HStack(spacing: 8) {
+            Text("Prioritet")
+            Spacer(minLength: 8)
+            knapp(p == .hevet ? "Hevet" : "Hev", symbol: "arrow.up", aktiv: p == .hevet, farge: accent) {
+                Task { await store.hev(task) }
+            }
+            .accessibilityHint(p == .hevet ? "Trykk for normal prioritet" : "Hever prioriteten")
+            knapp(p == .dempet ? "Dempet" : "Demp", symbol: "arrow.down", aktiv: p == .dempet, farge: .gray) {
+                Task { await store.demp(task) }
+            }
+            .accessibilityHint(p == .dempet ? "Trykk for normal prioritet" : "Demper prioriteten")
+        }
+        .sensoryFeedback(.selection, trigger: p)
+    }
+
+    @ViewBuilder
+    private func knapp(_ tekst: String, symbol: String, aktiv: Bool, farge: Color, _ handling: @escaping () -> Void) -> some View {
+        if aktiv {
+            Button(action: handling) { Label(tekst, systemImage: symbol).frame(minHeight: 30) }
+                .buttonStyle(.borderedProminent)
+                .tint(farge)
+        } else {
+            Button(action: handling) { Label(tekst, systemImage: symbol).frame(minHeight: 30) }
+                .buttonStyle(.bordered)
+        }
+    }
+}
+
+/// Valgene i menyer (langt trykk, høyreklikk og poengkapselen).
+struct PrioritetMenyvalg: View {
+    @EnvironmentObject var store: Store
+    let task: TaskRow
+    var body: some View {
+        let p = store.prioritet(task)
+        Button { Task { await store.hev(task) } } label: {
+            Label(p == .hevet ? "Hevet – trykk for normal" : "Hev", systemImage: p == .hevet ? "checkmark" : "arrow.up")
+        }
+        Button { Task { await store.demp(task) } } label: {
+            Label(p == .dempet ? "Dempet – trykk for normal" : "Demp", systemImage: p == .dempet ? "checkmark" : "arrow.down")
+        }
+    }
+}

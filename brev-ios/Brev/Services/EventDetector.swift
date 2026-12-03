@@ -6,9 +6,17 @@ import FoundationModels
 /// Finner møter, avtaler og datoer i e-post – helt på telefonen.
 /// Bruker Apples innebygde språkmodell når den finnes, ellers vanlig datogjenkjenning.
 enum EventDetector {
+    /// Sjekker om et forslag alt står i kalenderen (samme dag og omtrent samme tid, eller samme navn). Settes av appen.
+    @MainActor static var finnesIKalender: ((EventSuggestion) async -> Bool)?
 
-    static func detect(subject: String, body: String, sender: String, received: Date) async -> EventSuggestion? {
-        let text = String(body.prefix(3500))
+    static func detect(subject: String, body: String, sender: String, received: Date, vedlegg: String = "") async -> EventSuggestion? {
+        // Med PDF-vedlegg: Claude leser vedleggene og sjekker kalenderen (Tor 3.12.2026). Ellers gratis på enheten.
+        if !vedlegg.isEmpty {
+            let (funnet, tilgjengelig) = await HendelseAI.finn(subject: subject, body: body, vedlegg: vedlegg,
+                                                             sender: sender, received: received)
+            if tilgjengelig { return funnet }
+        }
+        let text = String((body + (vedlegg.isEmpty ? "" : "\n\nVedlegg:\n" + vedlegg)).prefix(3500))
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             if case .available = SystemLanguageModel.default.availability {
@@ -36,7 +44,8 @@ enum EventDetector {
         (f.eks. «Jernbaneforum arrangeres på Oslo Kongressenter 3. mars 2027» → found = true, hele dagen). \
         Svar found = false for ren reklame for varer, salg og tilbud, kvitteringer, fakturaer, \
         forfallsdatoer, påmeldingsfrister alene og datoer som allerede har vært. \
-        Regn ut riktig dato ut fra når e-posten ble sendt (f.eks. «tirsdag» = førstkommende tirsdag etter sendedatoen).
+        Regn ut riktig dato ut fra når e-posten ble sendt (f.eks. «tirsdag» = førstkommende tirsdag etter sendedatoen). \
+        Gjett aldri et klokkeslett: står det ikke i teksten, la time være tom.
         """
         let prompt = """
         E-posten ble sendt \(day.string(from: received)).

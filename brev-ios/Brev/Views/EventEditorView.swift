@@ -411,6 +411,8 @@ struct RecurrenceEditor: View {
 /// Forslag om kalenderhendelse øverst i en e-post.
 struct SuggestionBanner: View {
     let suggestion: EventSuggestion
+    /// Står alt i kalenderen under dette navnet: da vises det i stedet for «Legg til» (Tor 3.12.2026)
+    var altIKalenderen: String? = nil
     let onAdd: () -> Void
     let onDismiss: () -> Void
 
@@ -429,15 +431,26 @@ struct SuggestionBanner: View {
                 if !suggestion.location.isEmpty {
                     Text(suggestion.location).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
+                if let altIKalenderen {
+                    Label("Står alt i kalenderen: «\(altIKalenderen)»", systemImage: "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.green)
+                }
             }
             Spacer(minLength: 4)
-            VStack(spacing: 6) {
-                Button("Legg til", action: onAdd)
-                    .buttonStyle(.borderedProminent)
+            if altIKalenderen != nil {
+                Button("OK", action: onDismiss)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
-                Button("Nei takk", action: onDismiss)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 6) {
+                    Button("Legg til", action: onAdd)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    Button("Nei takk", action: onDismiss)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(12)

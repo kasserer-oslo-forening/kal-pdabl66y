@@ -10,6 +10,7 @@ struct MessageDetailView: View {
     @Binding var compose: ComposeContext?
     @Binding var path: [MailItem]
     @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var kalenderen: CalendarStore
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var tasks: TaskStore
@@ -44,7 +45,8 @@ struct MessageDetailView: View {
                             .padding(.bottom, 4)
 
                         if let suggestion = mail.suggestion(for: item.id) {
-                            SuggestionBanner(suggestion: suggestion) {
+                            SuggestionBanner(suggestion: suggestion,
+                                             altIKalenderen: suggestion.iKalenderen ?? kalenderen.samme(som: suggestion)?.title) {
                                 addingEvent = suggestion.draft(from: item.id, subject: item.subject, sender: item.senderName)
                             } onDismiss: {
                                 mail.dismissSuggestion(item.id)

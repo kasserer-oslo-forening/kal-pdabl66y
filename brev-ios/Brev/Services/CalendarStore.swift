@@ -55,6 +55,49 @@ final class CalendarStore: ObservableObject {
 
     var activeSetName: String { activeSet?.name ?? "Alle kalendere" }
 
+    /// Kalenderen de neste fire månedene som korte linjer til Claude («2026-12-10 17:30 SV FSmøte»)
+    func utdrag() -> [String] {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        let nå = CalendarMath.cal.startOfDay(for: Date())
+        let slutt = CalendarMath.add(.month, 4, to: nå)
+        return byDay.filter { $0.key >= nå && $0.key < slutt }
+            .flatMap(\.value)
+            .filter { isOwn($0.calendarKey) }
+            .sorted { $0.start < $1.start }
+            .map { e in
+                let s = f.string(from: e.start)
+                return (e.allDay ? String(s.prefix(10)) + " hele dagen" : s) + " " + e.title
+            }
+    }
+
+    /// Hendelsen i kalenderen som er det samme som forslaget: samme dag og under en halvtime fra
+    /// hverandre, eller samme eller lignende navn (Tor 3.12.2026)
+    func samme(som s: EventSuggestion) -> CalEvent? {
+        let dag = events(on: s.start).filter { isOwn($0.calendarKey) }
+        if let navn = s.iKalenderen?.lowercased(), let e = dag.first(where: { $0.title.lowercased() == navn }) { return e }
+        let ord = Self.ord(s.title)
+        return dag.first { e in
+            (!s.allDay && !e.allDay && abs(e.start.timeIntervalSince(s.start)) < 30 * 60)
+                || e.title.lowercased() == s.title.lowercased()
+                || !ord.isDisjoint(with: Self.ord(e.title))
+        }
+    }
+
+    /// Ord som sier noe (minst 5 bokstaver, ikke «møte» o.l.)
+    private static func ord(_ t: String) -> Set<String> {
+        let vanlige: Set<String> = ["møte", "møtet", "invitasjon", "innkalling", "påminnelse"]
+        return Set(t.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
+            .filter { $0.count >= 5 && !vanlige.contains($0) })
+    }
+
+    /// Henter måneden forslaget gjelder, og sjekker
+    func finnes(_ s: EventSuggestion) async -> Bool {
+        await ensureLoaded(around: s.start)
+        return samme(som: s) != nil
+    }
+
     func events(on day: Date) -> [CalEvent] {
         let list = byDay[CalendarMath.cal.startOfDay(for: day)] ?? []
         guard let set = activeSet else { return list }

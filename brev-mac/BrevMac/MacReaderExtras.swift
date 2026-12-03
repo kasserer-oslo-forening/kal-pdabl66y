@@ -181,7 +181,11 @@ struct MacSuggestionCard: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if result == nil {
+                if let alt = altIKalenderen {
+                    Label("Står alt i kalenderen: «\(alt)»", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green).font(.callout.weight(.semibold))
+                    Button("OK") { mail.dismissSuggestion(item.id) }
+                } else if result == nil {
                     Button {
                         Task { await leggTil() }
                     } label: {
@@ -197,6 +201,11 @@ struct MacSuggestionCard: View {
         }
         .padding(12)
         .background(Theme.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Står forslaget alt i kalenderen? (Claude fant det, eller samme dag og tid/navn)
+    private var altIKalenderen: String? {
+        suggestion.iKalenderen ?? calendar.samme(som: suggestion)?.title
     }
 
     /// Legger hendelsen rett i hovedkalenderen til kontoen e-posten kom til, uten skjema (som på iPhone)

@@ -25,7 +25,11 @@ struct BrevApp: App {
         _settings = StateObject(wrappedValue: prefs)
         let mailStore = MailStore(accounts: store, settings: prefs)
         _mail = StateObject(wrappedValue: mailStore)
-        _calendar = StateObject(wrappedValue: CalendarStore(accounts: store, settings: prefs))
+        let kalender = CalendarStore(accounts: store, settings: prefs)
+        _calendar = StateObject(wrappedValue: kalender)
+        // Forslag fra e-post sjekkes mot kalenderen før de vises (Tor 3.12.2026)
+        HendelseAI.kalender = { [weak kalender] in kalender?.utdrag() ?? [] }
+        EventDetector.finnesIKalender = { [weak kalender] s in await kalender?.finnes(s) ?? false }
         _tasks = StateObject(wrappedValue: TaskStore(settings: prefs))
         _weather = StateObject(wrappedValue: WeatherStore(settings: prefs))
         // Gjør Brev til mottaker av varseltrykk, og gir varselhandlingene (arkiver/svar) tilgang til kontoene

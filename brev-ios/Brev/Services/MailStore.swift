@@ -1626,8 +1626,12 @@ final class MailStore: ObservableObject {
 
     private func scan(_ item: MailItem, _ message: Message) async {
         let text = message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? ""
-        let found = await EventDetector.detect(subject: item.subject, body: text,
-                                               sender: item.senderName, received: item.date)
+        let vedlegg = HendelseAI.vedleggTekst(message)
+        var found = await EventDetector.detect(subject: item.subject, body: text,
+                                               sender: item.senderName, received: item.date, vedlegg: vedlegg)
+        // Står møtet alt i kalenderen? Da foreslås det ikke (Tor 3.12.2026)
+        if let f = found, f.iKalenderen != nil { found = nil }
+        if let f = found, let sjekk = EventDetector.finnesIKalender, await sjekk(f) { found = nil }
         if let found {
             scanCache.found[item.id] = found
             if !scanCache.dismissed.contains(item.id) { suggestions[item.id] = found }
@@ -2158,7 +2162,7 @@ struct ScanCache: Codable {
     var dismissed: [String] = []
     /// Øk når gjenkjenningen blir bedre, så e-post uten treff sjekkes på nytt
     var versjon: Int?
-    static let gjeldende = 2
+    static let gjeldende = 3
 
     private static let key = "brev.scanCache"
 
@@ -2168,7 +2172,8 @@ struct ScanCache: Codable {
         guard let data = UserDefaults.standard.data(forKey: key),
               var cache = try? JSONDecoder().decode(ScanCache.self, from: data) else { return ScanCache(versjon: gjeldende) }
         // 0.45: konferanser og arrangementer (f.eks. «Jernbaneforum 3. mars 2027») ble ikke foreslått før (Tor 2.12.2026)
-        if cache.versjon != gjeldende { cache.none = []; cache.versjon = gjeldende }
+        // 3 (3.12.2026): PDF-vedlegg leses og kalenderen sjekkes – sjekk alt på nytt, også gamle forslag (f.eks. gjettet kl. 09:00)
+        if cache.versjon != gjeldende { cache.none = []; cache.found = [:]; cache.versjon = gjeldende }
         return cache
     }
 

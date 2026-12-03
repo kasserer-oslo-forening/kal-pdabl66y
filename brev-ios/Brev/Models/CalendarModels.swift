@@ -237,6 +237,8 @@ struct EventSuggestion: Codable, Hashable, Sendable {
     var end: Date
     var allDay: Bool
     var location: String
+    /// Står alt i kalenderen under dette navnet (Claude fant det, f.eks. «SV FSmøte» for «Fylkesstyremøte»)
+    var iKalenderen: String? = nil
 
     var whenText: String {
         let f = DateFormatter()

@@ -159,3 +159,4 @@ Nyeste øverst.
 | 3.12.2026 | Brev | Mac 0.19: det egne sveipet fra 0.9/0.18 er byttet ut med Apples swipeActions (som Mail), og neste e-post velges etter arkivering. | `git revert` på commiten |
 | 3.12.2026 | Brev | Mac 0.20: direkte sveip på Apples swipeActions (handlingen skjer idet du slipper), valget «Gjør handlingen med en gang» også i Mac-innstillingene. | `git revert` på commiten |
 | 3.12.2026 | Brev | Mac 0.21: mottakerne samlet til én linje som standard (klikk for alle), vedleggene flyttet fra overskriften til bunnen av e-posten. | `git revert` på commiten |
+| 3.12.2026 | Brev | iOS 0.58 / Mac 0.22: møteforslaget viser «Står alt i kalenderen: «…»» + OK i stedet for «Legg til» når møtet finnes. | `git revert` på commiten |

@@ -347,3 +347,9 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Ren tekst: Outlook-lenker (`tekst<https://…>`) og Proofpoint-lenker («urldefense») vises bare som teksten, og den peker til den ekte adressen. Gjelder også sitatet når du svarer.
 - Hold på et navn i Fra/Til/Kopi (Mac: klikk): Kopier adressen, Kopier navn og adresse, Ny e-post, Legg til i Kontakter.
 - Adresseforslagene husker alle du har hatt e-post med (lagres i `brev-kjente.json`), ikke bare det som er lastet. Folk du har skrevet til, kommer først. Mac bruker nå også Kontakter.
+
+## Møteforslag leser vedlegg og sjekker kalenderen (iOS 0.58 / Mac 0.22, Tor 3.12.2026)
+- E-post med PDF-vedlegg (innkallinger, sakslister): teksten i PDF-ene leses (PDFKit), og Claude (Edge-funksjonen `brev-hendelse`, Haiku) finner tid og sted og sjekker mot kalenderen de neste fire månedene – også forkortede navn («SV FSmøte» = «Fylkesstyremøte»). Bare e-post med PDF bruker Claude; resten gjøres gratis på enheten. Ikke innlogget/ingen nett: modellen på enheten får vedleggsteksten.
+- Modellen gjetter aldri klokkeslett lenger.
+- Står møtet alt i kalenderen (samme dag og under en halvtime fra hverandre, samme navn, eller Claude fant det), foreslås det ikke. Kommer det likevel opp, står «Står alt i kalenderen: «…»» med OK i stedet for «Legg til».
+- Alle e-poster sjekkes på nytt én gang (ScanCache versjon 3).

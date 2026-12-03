@@ -10,17 +10,18 @@ så en endring her bygger alle appene som bruker pakken.
 ## Hva som ligger her
 | Fil | Innhold | Brukes av |
 |---|---|---|
-| `Krasjrapport.swift` | Krasjrapporter til Supabase (MetricKit) | Almanakk iOS/Mac |
-| `GoogleAuth.swift` | «Logg inn med Google» (OAuth + PKCE), fornying av tilgangsnøkler | Almanakk iOS/Mac |
-| `Yr.swift` | `DayWeather` og henting av værvarsel fra Yr | Almanakk iOS/Mac |
+| `Krasjrapport.swift` | Krasjrapporter til Supabase (MetricKit) | Alle iOS- og Mac-appene |
+| `GoogleAuth.swift` | «Logg inn med Google» (OAuth + PKCE), fornying av tilgangsnøkler | Almanakk og Brev (iOS/Mac) |
+| `Yr.swift` | `DayWeather` og henting av værvarsel fra Yr | Almanakk og Brev (iOS/Mac) |
 
-Hver app setter sitt eget oppsett ved oppstart, se `almanakk-ios/Almanakk/Services/FellesOppsett.swift`
+Almanakk og Brev setter sitt eget oppsett ved oppstart i `Services/FellesOppsett.swift`
 (Google-tilganger, teksten når innloggingen går ut, og hvor refresh token ligger i nøkkelringen).
 Den filen har `@_exported import Felles`, så resten av appen ser typene uten egen `import`.
+De andre appene har bare `import Felles` i `<App>App.swift`, der `Krasjrapport.start(app:)` kalles.
 
 ## Plan (rekkefølge)
 1. ✅ Pilot i Almanakk: Krasjrapport, Google-innlogging, Yr.
-2. Brev går over til de samme filene (har nesten like kopier), deretter Krasjrapport i alle de andre appene.
+2. ✅ Brev bruker de samme filene, og Krasjrapport er felles i alle appene (3.12.2026).
 3. Kalenderen: `CalendarModels`, `GoogleCalendarAPI`, `CalendarStore` fra Almanakk og Brev slås sammen hit
    (de har glidd fra hverandre – må gjøres med omhu).
 4. Supabase-tilgang, lagringskø uten nett, innlogging med Gjøreliste-kontoen.

@@ -35,14 +35,8 @@
 		DA33AAF80BC94169A2171531 = {
 			isa = PBXBuildFile; fileRef = 1A889A3E1995442AACA2A003;
 		};
-		84499CE18829485AB088694F = {
-			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Krasjrapport.swift; path = ../budsjett-ios/Budsjett/Krasjrapport.swift; sourceTree = "<group>";
-		};
-		6B0F3A67DD92403AA3E439F0 = {
-			isa = PBXBuildFile; fileRef = 84499CE18829485AB088694F;
-		};
 		589F62B404FD43ECBDBB3DFA = {
-			isa = PBXGroup; children = ( FD3E08EFEC564B918276633E, 2F78B785AC31440BA2795454, 9EE1634174A246E58B47EC82, 881A497F88DF4E10B2D79313, 1A889A3E1995442AACA2A003, 84499CE18829485AB088694F, ); name = Delt; sourceTree = "<group>";
+			isa = PBXGroup; children = ( FD3E08EFEC564B918276633E, 2F78B785AC31440BA2795454, 9EE1634174A246E58B47EC82, 881A497F88DF4E10B2D79313, 1A889A3E1995442AACA2A003, ); name = Delt; sourceTree = "<group>";
 		};
 		4C6A3CB1C2DA4A60B4E204F7 = {
 			isa = PBXFileSystemSynchronizedRootGroup; path = BudsjettMac; sourceTree = "<group>";
@@ -57,19 +51,21 @@
 			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Budsjett.app; sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		2EE33105B2D24428836EB8A7 = {
-			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( F1D32EE74D5940A29C5D84DC, 286155241E3B493792583951, 3E751B06A3294E33B7524904, 3A06B25E17CF4CA1B0AA82DD, DA33AAF80BC94169A2171531, 6B0F3A67DD92403AA3E439F0, ); runOnlyForDeploymentPostprocessing = 0;
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( F1D32EE74D5940A29C5D84DC, 286155241E3B493792583951, 3E751B06A3294E33B7524904, 3A06B25E17CF4CA1B0AA82DD, DA33AAF80BC94169A2171531, ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		B172768BFBA34E41A1F8FFC6 = {
-			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( FE0000000000000000000003, ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		6EEC2C2937344B6BBCFB542C = {
 			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		97BA93653118473282EB83F1 = {
-			isa = PBXNativeTarget; buildConfigurationList = A075F5E041FB42D1A9DA81BF; buildPhases = ( 2EE33105B2D24428836EB8A7, B172768BFBA34E41A1F8FFC6, 6EEC2C2937344B6BBCFB542C, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( 4C6A3CB1C2DA4A60B4E204F7, ); name = BudsjettMac; productName = Budsjett; productReference = 11A3C009740B4EA9AB20D347; productType = "com.apple.product-type.application";
+			isa = PBXNativeTarget; buildConfigurationList = A075F5E041FB42D1A9DA81BF; buildPhases = ( 2EE33105B2D24428836EB8A7, B172768BFBA34E41A1F8FFC6, 6EEC2C2937344B6BBCFB542C, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( 4C6A3CB1C2DA4A60B4E204F7, ); name = BudsjettMac;
+			packageProductDependencies = ( FE0000000000000000000002, ); productName = Budsjett; productReference = 11A3C009740B4EA9AB20D347; productType = "com.apple.product-type.application";
 		};
 		B66DEC3BB36E4C6CBFBF032C = {
-			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 97BA93653118473282EB83F1 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 399A7BAC4E5043D7B7BB44C0; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = A669F83DE03F496B9AF686FE; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = E3800FC99F9C4283972803A4; projectDirPath = ""; projectRoot = ""; targets = ( 97BA93653118473282EB83F1, );
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 97BA93653118473282EB83F1 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 399A7BAC4E5043D7B7BB44C0; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = A669F83DE03F496B9AF686FE; minimizedProjectReferenceProxies = 1;
+			packageReferences = ( FE0000000000000000000001, ); preferredProjectObjectVersion = 77; productRefGroup = E3800FC99F9C4283972803A4; projectDirPath = ""; projectRoot = ""; targets = ( 97BA93653118473282EB83F1, );
 		};
 		399A7BAC4E5043D7B7BB44C0 = {
 			isa = XCConfigurationList; buildConfigurations = ( 7AEC2F69E6ED48F3974EBBC5, 13348AC0EF5F439CB117673A, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
@@ -186,6 +182,16 @@
 			};
 			name = Release;
 		};
+		FE0000000000000000000001 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../felles;
+		};
+		FE0000000000000000000002 = {
+			isa = XCSwiftPackageProductDependency;
+			package = FE0000000000000000000001;
+			productName = Felles;
+		};
+		FE0000000000000000000003 = {isa = PBXBuildFile; productRef = FE0000000000000000000002; };
 	};
 	rootObject = B66DEC3BB36E4C6CBFBF032C;
 }

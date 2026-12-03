@@ -8,7 +8,7 @@ import WidgetKit
 ///   telefonen er låst (filbeskyttelse «complete unless open»).
 /// - Innlogginger ligger i nøkkelringen med «bare denne enheten» (synkes ikke med iCloud-nøkkelringen).
 /// - Widgeten «Neste tog» får tognummer, tider og stasjoner via den delte nøkkelringen (bare denne enheten).
-/// - Ingenting sendes til Tors server eller andre steder enn jobbsidene selv, bortsett fra anonyme krasjrapporter (Krasjrapport.swift).
+/// - Ingenting sendes til Tors server eller andre steder enn jobbsidene selv, bortsett fra anonyme krasjrapporter (felles/Sources/Felles/Krasjrapport.swift).
 /// «Slett alt på denne telefonen» i Innstillinger fjerner alt.
 enum Personvern {
     /// Tar fila ut av iCloud-sikkerhetskopien og krypterer den når telefonen er låst

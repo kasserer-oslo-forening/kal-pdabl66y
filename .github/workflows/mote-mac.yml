@@ -15,6 +15,7 @@ on:
     branches: [main]
     paths:
       - "mote-mac/**"
+      - "felles/**"
       - "mote-ios/Mote/**"
       - ".github/workflows/mote-mac.yml"
       - "!**/*.md"

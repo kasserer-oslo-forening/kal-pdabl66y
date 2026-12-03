@@ -29,12 +29,6 @@
 		975BC598201248F8A1E33ECA = {
 			isa = PBXBuildFile; fileRef = 9A1D249C708C4BC79D87DFEB;
 		};
-		0A20D9662F45408E9FBFB7C2 = {
-			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Krasjrapport.swift; path = ../gjoreliste-ios/Gjoreliste/Krasjrapport.swift; sourceTree = "<group>";
-		};
-		4B57E6FB903546D0BEA6B41F = {
-			isa = PBXBuildFile; fileRef = 0A20D9662F45408E9FBFB7C2;
-		};
 		8F587C9B2C1C47BEBD3187B5 = {
 			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Spill.swift; path = ../gjoreliste-ios/Gjoreliste/Spill.swift; sourceTree = "<group>";
 		};
@@ -54,7 +48,7 @@
 			isa = PBXBuildFile; fileRef = 918C57F6EB0246CD928D7C46;
 		};
 		125BFA8764F94B92AFC3524F = {
-			isa = PBXGroup; children = ( 8B96E8B509EB4F09ADBCC99D, EB300020B90445F380EB44DB, 20716CC8F4E2431D81D39758, 9A1D249C708C4BC79D87DFEB, 0A20D9662F45408E9FBFB7C2, 7BC825F80AAD4C3282D8316A, 8F587C9B2C1C47BEBD3187B5, 918C57F6EB0246CD928D7C46, ); name = Delt; sourceTree = "<group>";
+			isa = PBXGroup; children = ( 8B96E8B509EB4F09ADBCC99D, EB300020B90445F380EB44DB, 20716CC8F4E2431D81D39758, 9A1D249C708C4BC79D87DFEB, 7BC825F80AAD4C3282D8316A, 8F587C9B2C1C47BEBD3187B5, 918C57F6EB0246CD928D7C46, ); name = Delt; sourceTree = "<group>";
 		};
 		E8867DBD69194F7090AC0326 = {
 			isa = PBXFileSystemSynchronizedRootGroup; path = GjorelisteMac; sourceTree = "<group>";
@@ -69,19 +63,21 @@
 			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gjoreliste.app; sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		E48A4A0E5F534BE788750842 = {
-			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 99C97BCAC63C4E47AB99763A, 0425047AE0214580B323BD7F, E531035F9BB249188EC2A0C6, 975BC598201248F8A1E33ECA, 4B57E6FB903546D0BEA6B41F, A90A5BC6B54E447698215474, 1858F60A09F94EA7A48B0275, 096DD476664B449FA7598D79, ); runOnlyForDeploymentPostprocessing = 0;
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 99C97BCAC63C4E47AB99763A, 0425047AE0214580B323BD7F, E531035F9BB249188EC2A0C6, 975BC598201248F8A1E33ECA, A90A5BC6B54E447698215474, 1858F60A09F94EA7A48B0275, 096DD476664B449FA7598D79, ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		AA4FCE940951494AA573B8C6 = {
-			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( FE0000000000000000000003, ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		3F02691B8FC643B4909A76B3 = {
 			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		21372B7B9ECF4FDC868B6675 = {
-			isa = PBXNativeTarget; buildConfigurationList = 46E444701B7B438F8983CAEB; buildPhases = ( E48A4A0E5F534BE788750842, AA4FCE940951494AA573B8C6, 3F02691B8FC643B4909A76B3, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( E8867DBD69194F7090AC0326, ); name = GjorelisteMac; productName = "Gjøreliste"; productReference = 227EF1EFB79B4709BE70BBEB; productType = "com.apple.product-type.application";
+			isa = PBXNativeTarget; buildConfigurationList = 46E444701B7B438F8983CAEB; buildPhases = ( E48A4A0E5F534BE788750842, AA4FCE940951494AA573B8C6, 3F02691B8FC643B4909A76B3, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( E8867DBD69194F7090AC0326, ); name = GjorelisteMac;
+			packageProductDependencies = ( FE0000000000000000000002, ); productName = "Gjøreliste"; productReference = 227EF1EFB79B4709BE70BBEB; productType = "com.apple.product-type.application";
 		};
 		BFCB8DE099A148FAAEEDA2B5 = {
-			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 21372B7B9ECF4FDC868B6675 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 139CD2D288D241DCB9A637BA; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = D3A3DA1B2CCE42D9B39E7644; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = E10BBE9AD2904ED2A710EB5C; projectDirPath = ""; projectRoot = ""; targets = ( 21372B7B9ECF4FDC868B6675, );
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 21372B7B9ECF4FDC868B6675 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 139CD2D288D241DCB9A637BA; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = D3A3DA1B2CCE42D9B39E7644; minimizedProjectReferenceProxies = 1;
+			packageReferences = ( FE0000000000000000000001, ); preferredProjectObjectVersion = 77; productRefGroup = E10BBE9AD2904ED2A710EB5C; projectDirPath = ""; projectRoot = ""; targets = ( 21372B7B9ECF4FDC868B6675, );
 		};
 		139CD2D288D241DCB9A637BA = {
 			isa = XCConfigurationList; buildConfigurations = ( A6687228A31A4269A96A7CFB, DB9E11AA5F1A4987AEA97D09, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
@@ -198,6 +194,16 @@
 			};
 			name = Release;
 		};
+		FE0000000000000000000001 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../felles;
+		};
+		FE0000000000000000000002 = {
+			isa = XCSwiftPackageProductDependency;
+			package = FE0000000000000000000001;
+			productName = Felles;
+		};
+		FE0000000000000000000003 = {isa = PBXBuildFile; productRef = FE0000000000000000000002; };
 	};
 	rootObject = BFCB8DE099A148FAAEEDA2B5;
 }

@@ -29,14 +29,8 @@
 		A1595D742420452984B2FC88 = {
 			isa = PBXBuildFile; fileRef = C196A3AC7C0B4A7382BCC340;
 		};
-		E9FEA60569444E52A1000FA1 = {
-			isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Krasjrapport.swift; path = ../hjem-ios/Hjem/Krasjrapport.swift; sourceTree = "<group>";
-		};
-		9FF82FF94973471D81B5EC32 = {
-			isa = PBXBuildFile; fileRef = E9FEA60569444E52A1000FA1;
-		};
 		A379AB001FFA498CBAF4D148 = {
-			isa = PBXGroup; children = ( 18A7D1BF97804C39988E5772, D0B55D662D5F481191C43C86, 3B7957AF1A374AC5A691453D, C196A3AC7C0B4A7382BCC340, E9FEA60569444E52A1000FA1, ); name = Delt; sourceTree = "<group>";
+			isa = PBXGroup; children = ( 18A7D1BF97804C39988E5772, D0B55D662D5F481191C43C86, 3B7957AF1A374AC5A691453D, C196A3AC7C0B4A7382BCC340, ); name = Delt; sourceTree = "<group>";
 		};
 		2AF1FAF2E3944ADBB6567BFE = {
 			isa = PBXFileSystemSynchronizedRootGroup; path = HjemMac; sourceTree = "<group>";
@@ -51,19 +45,21 @@
 			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hjem.app; sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		9FFA9D3E7FAF4A8C8FFAA6CE = {
-			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 4A52D5F3CCDF49C6BF4B8BCE, F1E03DE0DC2D4217BD0349B1, 5928FCD94E0F40F9B7837CD7, A1595D742420452984B2FC88, 9FF82FF94973471D81B5EC32, ); runOnlyForDeploymentPostprocessing = 0;
+			isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 4A52D5F3CCDF49C6BF4B8BCE, F1E03DE0DC2D4217BD0349B1, 5928FCD94E0F40F9B7837CD7, A1595D742420452984B2FC88, ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		94A15CB509D94BD2A1EDD24E = {
-			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( FE0000000000000000000003, ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		74954346D88C424B8872C46C = {
 			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		ADD62F31B594472DBC8D6574 = {
-			isa = PBXNativeTarget; buildConfigurationList = 22289BEBA44B46B68A6A6149; buildPhases = ( 9FFA9D3E7FAF4A8C8FFAA6CE, 94A15CB509D94BD2A1EDD24E, 74954346D88C424B8872C46C, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( 2AF1FAF2E3944ADBB6567BFE, ); name = HjemMac; productName = Hjem; productReference = 3A442AA1CC9E471A86168340; productType = "com.apple.product-type.application";
+			isa = PBXNativeTarget; buildConfigurationList = 22289BEBA44B46B68A6A6149; buildPhases = ( 9FFA9D3E7FAF4A8C8FFAA6CE, 94A15CB509D94BD2A1EDD24E, 74954346D88C424B8872C46C, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( 2AF1FAF2E3944ADBB6567BFE, ); name = HjemMac;
+			packageProductDependencies = ( FE0000000000000000000002, ); productName = Hjem; productReference = 3A442AA1CC9E471A86168340; productType = "com.apple.product-type.application";
 		};
 		71C20453D9684598B91CBF5C = {
-			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { ADD62F31B594472DBC8D6574 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = B961AB2B19E64485882E8BAF; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = 5277CF019A654EC59507983D; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = D873C96178644A8D9012798E; projectDirPath = ""; projectRoot = ""; targets = ( ADD62F31B594472DBC8D6574, );
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { ADD62F31B594472DBC8D6574 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = B961AB2B19E64485882E8BAF; developmentRegion = nb; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = 5277CF019A654EC59507983D; minimizedProjectReferenceProxies = 1;
+			packageReferences = ( FE0000000000000000000001, ); preferredProjectObjectVersion = 77; productRefGroup = D873C96178644A8D9012798E; projectDirPath = ""; projectRoot = ""; targets = ( ADD62F31B594472DBC8D6574, );
 		};
 		B961AB2B19E64485882E8BAF = {
 			isa = XCConfigurationList; buildConfigurations = ( C017B1667313448083F3359E, 1234148114984F1AAF59BBDE, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
@@ -188,6 +184,16 @@
 			};
 			name = Release;
 		};
+		FE0000000000000000000001 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../felles;
+		};
+		FE0000000000000000000002 = {
+			isa = XCSwiftPackageProductDependency;
+			package = FE0000000000000000000001;
+			productName = Felles;
+		};
+		FE0000000000000000000003 = {isa = PBXBuildFile; productRef = FE0000000000000000000002; };
 	};
 	rootObject = 71C20453D9684598B91CBF5C;
 }

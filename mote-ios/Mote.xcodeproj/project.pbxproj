@@ -20,6 +20,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FE0000000000000000000003,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -63,6 +64,7 @@
 			);
 			name = Mote;
 			packageProductDependencies = (
+				FE0000000000000000000002,
 			);
 			productName = Mote;
 			productReference = DD0000000000000000000001 /* Mote.app */;
@@ -92,6 +94,7 @@
 			);
 			mainGroup = DD0000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = ( FE0000000000000000000001, );
 			preferredProjectObjectVersion = 77;
 			productRefGroup = DD0000000000000000000005 /* Products */;
 			projectDirPath = "";
@@ -248,6 +251,16 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+		FE0000000000000000000001 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../felles;
+		};
+		FE0000000000000000000002 = {
+			isa = XCSwiftPackageProductDependency;
+			package = FE0000000000000000000001;
+			productName = Felles;
+		};
+		FE0000000000000000000003 = {isa = PBXBuildFile; productRef = FE0000000000000000000002; };
 	};
 	rootObject = DD0000000000000000000009 /* Project object */;
 }

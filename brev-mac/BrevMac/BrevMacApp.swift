@@ -13,7 +13,7 @@ struct BrevMacApp: App {
     @StateObject private var tasks: TaskStore
 
     init() {
-        Krasjrapport.start(app: "brev")
+        BrevFelles.start()
         let store = AccountStore()
         let prefs = SettingsStore()
         _accounts = StateObject(wrappedValue: store)

@@ -1,3 +1,4 @@
+import Felles
 import SwiftUI
 
 /// Møter for Mac. Bruker de samme skjermene og dataene som iPhone-appen (mote-ios/Mote),

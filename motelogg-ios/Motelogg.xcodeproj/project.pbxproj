@@ -51,6 +51,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FE0000000000000000000003,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -106,6 +107,7 @@
 			);
 			name = Motelogg;
 			packageProductDependencies = (
+				FE0000000000000000000002,
 			);
 			productName = Motelogg;
 			productReference = AA0000000000000000000001 /* Motelogg.app */;
@@ -160,6 +162,7 @@
 			);
 			mainGroup = AA0000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = ( FE0000000000000000000001, );
 			preferredProjectObjectVersion = 77;
 			productRefGroup = AA0000000000000000000005 /* Products */;
 			projectDirPath = "";
@@ -396,6 +399,16 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+		FE0000000000000000000001 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../felles;
+		};
+		FE0000000000000000000002 = {
+			isa = XCSwiftPackageProductDependency;
+			package = FE0000000000000000000001;
+			productName = Felles;
+		};
+		FE0000000000000000000003 = {isa = PBXBuildFile; productRef = FE0000000000000000000002; };
 	};
 	rootObject = AA0000000000000000000009 /* Project object */;
 }

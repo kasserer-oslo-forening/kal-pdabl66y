@@ -15,6 +15,7 @@ on:
     branches: [main]
     paths:
       - "brev-ios/**"
+      - "felles/**"
       - ".github/workflows/brev-ios.yml"
       - "!**/*.md"
   workflow_dispatch:

@@ -15,6 +15,7 @@ on:
     branches: [main]
     paths:
       - "brev-mac/**"
+      - "felles/**"
       - "brev-ios/Brev/Models/**"
       - "brev-ios/Brev/Services/**"
       - "brev-ios/Brev/Theme.swift"

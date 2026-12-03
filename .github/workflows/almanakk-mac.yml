@@ -1,6 +1,6 @@
 # Bygger Mac-utgaven av kalenderappen Almanakk og sender den til TestFlight.
 # Kjører når noe i almanakk-mac/ eller den delte koden i almanakk-ios/Almanakk (Models, Services,
-# Theme.swift, Support.swift, Krasjrapport.swift) endres på main, eller manuelt (Actions → Run workflow).
+# Theme.swift, Support.swift og felles/) endres på main, eller manuelt (Actions → Run workflow).
 #
 # Trenger hemmelighetene ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 og APPLE_TEAM_ID (felles for alle appene).
 

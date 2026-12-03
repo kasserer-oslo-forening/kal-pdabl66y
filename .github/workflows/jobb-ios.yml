@@ -14,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "jobb-ios/**"
+      - "felles/**"
       - ".github/workflows/jobb-ios.yml"
       - "!**/*.md"
   workflow_dispatch:

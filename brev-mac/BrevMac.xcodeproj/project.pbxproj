@@ -18,7 +18,7 @@
 			isa = PBXBuildFile; fileRef = 10DD3143841CF0E4E89C25BA;
 		};
 		1BFE77E9D07178B5A931C344 = {
-			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( B04CF6EF8FDA14537F1C1330, ); runOnlyForDeploymentPostprocessing = 0;
+			isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( B04CF6EF8FDA14537F1C1330, FE0000000000000000000003, ); runOnlyForDeploymentPostprocessing = 0;
 		};
 		41C2369A6742D28A69AF490C = {
 			isa = PBXFileSystemSynchronizedRootGroup; name = Services; path = ../brev-ios/Brev/Services; sourceTree = "<group>";
@@ -63,7 +63,7 @@
 			isa = XCConfigurationList; buildConfigurations = ( B4C1183A8AD5E25BACB942F6, F7ECDD0E9B82977550FDA2B1, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;
 		};
 		6C88B4AC4B877BDD40E199A4 = {
-			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 95A25081A629A6F24AB3467A = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 613905677DE2A5DB03025CD5; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = E14B712468FEE2CE30489AFB; minimizedProjectReferenceProxies = 1; packageReferences = ( D87E0ADF669355ECB7E3BF57, ); preferredProjectObjectVersion = 77; productRefGroup = 78D842DE58BABC91567DBF8E; projectDirPath = ""; projectRoot = ""; targets = ( 95A25081A629A6F24AB3467A, );
+			isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = { 95A25081A629A6F24AB3467A = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 613905677DE2A5DB03025CD5; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = ( en, Base, nb, ); mainGroup = E14B712468FEE2CE30489AFB; minimizedProjectReferenceProxies = 1; packageReferences = ( D87E0ADF669355ECB7E3BF57, FE0000000000000000000001, ); preferredProjectObjectVersion = 77; productRefGroup = 78D842DE58BABC91567DBF8E; projectDirPath = ""; projectRoot = ""; targets = ( 95A25081A629A6F24AB3467A, );
 		};
 		78D842DE58BABC91567DBF8E = {
 			isa = PBXGroup; children = ( 96A6B885C262E770A37A8C2D, ); name = Products; sourceTree = "<group>";
@@ -102,7 +102,7 @@
 			name = Debug;
 		};
 		95A25081A629A6F24AB3467A = {
-			isa = PBXNativeTarget; buildConfigurationList = 03D92EE11E909C6460BAA315; buildPhases = ( B0DC746BF4D077245859CD70, 1BFE77E9D07178B5A931C344, A87475459841DC8F50B9A155, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( C50F3D2BB7318B9A06DCD4F1, 085A76B1F942B7DF2AE7BC5F, 41C2369A6742D28A69AF490C, ); name = BrevMac; packageProductDependencies = ( 4BD72AAB25332059CAC104E8, ); productName = Brev; productReference = 96A6B885C262E770A37A8C2D; productType = "com.apple.product-type.application";
+			isa = PBXNativeTarget; buildConfigurationList = 03D92EE11E909C6460BAA315; buildPhases = ( B0DC746BF4D077245859CD70, 1BFE77E9D07178B5A931C344, A87475459841DC8F50B9A155, ); buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( C50F3D2BB7318B9A06DCD4F1, 085A76B1F942B7DF2AE7BC5F, 41C2369A6742D28A69AF490C, ); name = BrevMac; packageProductDependencies = ( 4BD72AAB25332059CAC104E8, FE0000000000000000000002, ); productName = Brev; productReference = 96A6B885C262E770A37A8C2D; productType = "com.apple.product-type.application";
 		};
 		96A6B885C262E770A37A8C2D = {
 			isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Brev.app; sourceTree = BUILT_PRODUCTS_DIR;
@@ -168,6 +168,16 @@
 			};
 			name = Release;
 		};
+		FE0000000000000000000001 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../felles;
+		};
+		FE0000000000000000000002 = {
+			isa = XCSwiftPackageProductDependency;
+			package = FE0000000000000000000001;
+			productName = Felles;
+		};
+		FE0000000000000000000003 = {isa = PBXBuildFile; productRef = FE0000000000000000000002; };
 	};
 	rootObject = 6C88B4AC4B877BDD40E199A4;
 }

@@ -1,5 +1,5 @@
 # Bygger Mac-utgaven av Hjem i skyen (eller på MacBooken) og sender den til TestFlight.
-# Kjører når noe i hjem-mac/ eller den delte koden fra iPhone-appen (hjem-ios/Hjem: API, Models, Store, Vaer, Krasjrapport) endres på main,
+# Kjører når noe i hjem-mac/ eller den delte koden fra iPhone-appen (hjem-ios/Hjem: API, Models, Store, Vaer) eller felles/ endres på main,
 # eller manuelt (Actions → «Hjem Mac → TestFlight» → Run workflow).
 #
 # Samme bundle-ID som iPhone-appen (no.sparhell.hjem): Mac er en plattform på samme app i App Store Connect.
@@ -16,7 +16,7 @@ on:
       - "hjem-ios/Hjem/Models.swift"
       - "hjem-ios/Hjem/Store.swift"
       - "hjem-ios/Hjem/Vaer.swift"
-      - "hjem-ios/Hjem/Krasjrapport.swift"
+      - "felles/**"
       - ".github/workflows/hjem-mac.yml"
       - "!**/*.md"
   workflow_dispatch:

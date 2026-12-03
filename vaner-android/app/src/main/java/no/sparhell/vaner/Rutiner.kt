@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,7 +29,10 @@ import java.time.format.DateTimeFormatter
 
 /** Ny eller rediger rutine: navn, klokkeslett, påminnelse og hvilke vaner som er med. */
 @Composable
-fun RutineSkjerm(d: Data, eksisterende: Rutine?, onAvbryt: () -> Unit, onLagre: (Rutine) -> Unit, onSlett: (String) -> Unit) {
+fun RutineSkjerm(
+    d: Data, eksisterende: Rutine?, onAvbryt: () -> Unit, onLagre: (Rutine) -> Unit, onSlett: (String) -> Unit,
+    onNyVane: (Vane) -> Unit,
+) {
     val ctx = LocalContext.current
     val start = eksisterende ?: Rutine(navn = "")
     var navn by remember { mutableStateOf(start.navn) }
@@ -37,9 +41,21 @@ fun RutineSkjerm(d: Data, eksisterende: Rutine?, onAvbryt: () -> Unit, onLagre: 
     var valgte by remember { mutableStateOf(start.vaner.filter { id -> d.vaner.any { it.id == id } }) }
     var visTid by remember { mutableStateOf(false) }
     var bekreftSlett by remember { mutableStateOf(false) }
+    var nyVane by remember { mutableStateOf(false) }
 
     val tillatelse = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val kanLagre = navn.isNotBlank()
+
+    // «Ny vane i rutinen» (03.12.2026): lager vanen her og krysser den av i rutinen, uten å miste det som er skrevet inn.
+    if (nyVane) {
+        androidx.activity.compose.BackHandler { nyVane = false }
+        RedigerSkjerm(
+            eksisterende = null,
+            onAvbryt = { nyVane = false },
+            onLagre = { v -> onNyVane(v); valgte = valgte + v.id; nyVane = false },
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -99,7 +115,7 @@ fun RutineSkjerm(d: Data, eksisterende: Rutine?, onAvbryt: () -> Unit, onLagre: 
 
             Text("Vaner i rutinen", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (d.vaner.isEmpty()) {
-                Text("Du har ingen vaner ennå. Lag en vane først.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Du har ingen vaner ennå. Lag den første rett her.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 d.vaner.forEach { v ->
@@ -128,6 +144,10 @@ fun RutineSkjerm(d: Data, eksisterende: Rutine?, onAvbryt: () -> Unit, onLagre: 
                         }
                     }
                 }
+            }
+
+            TextButton(onClick = { nyVane = true }) {
+                Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Ny vane i rutinen")
             }
 
             if (eksisterende != null) {

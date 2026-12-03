@@ -24,7 +24,13 @@ Du kjører i en GitHub Actions-maskin med repoet sjekket ut på `main`. Ingen se
 3. Les `CLAUDE.md` og `vaner-android/README.md`. Gjør det hun ba om (se `tekst` og `oppgave`) i `vaner-android/`
    (Kotlin + Jetpack Compose), og ikke noe annet. Endre ikke etablert design hun ikke har bedt om å få endret.
    Er en melding uten `oppgave` (live-svaret feilet), avgjør selv: trenger den en endring i appen, bygg den. Hvis ikke, svar henne bare.
-4. Sjekk at det kompilerer: `cd vaner-android && gradle --no-daemon assembleDebug`. Retter du feil, kompiler igjen (gi opp etter tre forsøk, og gå til punkt 9).
+4. **Kvalitetssjekk (Tor 03.12.2026) – følg `vaner-android/KVALITET.md`.** Før du skriver kode: skriv ned hva hun skal kunne gjøre
+   og hva som ikke er sagt, men må være på plass (tomtilstand, hvordan hun kommer dit, lagring, synk, påminnelser).
+   Lag eller utvid en test i `vaner-android/app/src/test/java/no/sparhell/vaner/Funksjonstester.kt` som trykker seg gjennom appen
+   fra start og sjekker både skjermen og det som er lagret. Kjør så
+   `cd vaner-android && gradle --no-daemon assembleDebug :app:testDebugUnitTest --tests "no.sparhell.vaner.Funksjonstester"`.
+   Alt må være grønt. Retter du feil, kjør igjen (gi opp etter tre forsøk, og gå til punkt 9). Fjern eller svekk aldri en test
+   for å få det grønt. Svar på sluttkontrollen i KVALITET.md punkt 5 i commit-meldingen under «Sjekket:».
 5. Øk `versionName` i `vaner-android/app/build.gradle.kts`, og legg en ny oppføring øverst i
    `vaner-android/app/src/main/assets/patchnotes.json` for den nye versjonen: 1–3 korte, vennlige punkter til Elisabeth om hva som er nytt
    (de vises i appen etter oppdateringen). Ikke skriv noe om dataene hennes i patchnotes; repoet er offentlig.

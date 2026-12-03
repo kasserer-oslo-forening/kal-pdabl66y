@@ -201,6 +201,10 @@ fun VanerApp() {
                     Paminnelser.avbrytRutine(ctx, id)
                     tilbake()
                 },
+                onNyVane = { v ->
+                    Lager.lagreVane(ctx, v)
+                    Paminnelser.planlegg(ctx, v)
+                },
             )
             is Side.Chat -> ClaudeChatSkjerm(chatBilde, s.skjerm, onTilbake = { chatBilde = null; tilbake() })
             is Side.Rediger -> RedigerSkjerm(

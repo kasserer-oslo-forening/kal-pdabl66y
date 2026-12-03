@@ -302,8 +302,9 @@ ${e.tekst || "(tom)"}`;
     method: "POST",
     headers: { "x-api-key": nokkel, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: modell, max_tokens: 300, system: SYSTEM, tools: [VERKTOY],
-      tool_choice: { type: "tool", name: "dom" },
+      // Sonnet 5.5 tillater ikke tvunget verktøyvalg, så den får «auto» og beskjed i systemteksten
+      model: modell, max_tokens: modell === HAIKU ? 300 : 2000, system: SYSTEM + "\n\nSvar alltid ved å bruke verktøyet «dom».", tools: [VERKTOY],
+      tool_choice: modell === HAIKU ? { type: "tool", name: "dom" } : { type: "auto" },
       messages: [{ role: "user", content: melding }],
     }),
   });

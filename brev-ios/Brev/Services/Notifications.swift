@@ -204,8 +204,7 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         guard let to = info["replyTo"] as? String else { return }
         let sending = accounts?.sendingAccount(for: account.id) ?? account
         let subject = info["subject"] as? String ?? ""
-        let lower = subject.lowercased()
-        let replySubject = ["sv:", "re:", "svar:"].contains(where: { lower.hasPrefix($0) }) ? subject : "Sv: " + subject
+        let replySubject = Emne.svar(subject)
 
         var body = text
         let signature = (account.signature ?? sending.signature)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

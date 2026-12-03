@@ -98,8 +98,7 @@ extension Oppfolging {
     var composeContext: ComposeContext {
         var c = ComposeContext(accountID: accountID)
         c.to = toAddress
-        let s = subject.trimmingCharacters(in: .whitespaces)
-        c.subject = s.lowercased().hasPrefix("re:") || s.lowercased().hasPrefix("sv:") ? s : "Re: " + s
+        c.subject = Emne.svar(subject)
         let rå = messageID.trimmingCharacters(in: CharacterSet(charactersIn: "<> "))
         if let mid = MessageID(messageID) ?? MessageID(rå) ?? MessageID("<" + rå + ">") {
             c.inReplyTo = mid

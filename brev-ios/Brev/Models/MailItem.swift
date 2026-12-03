@@ -35,7 +35,7 @@ struct MailItem: Identifiable, Hashable, Sendable {
     }
 
     var subject: String {
-        let s = info.subject?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let s = Emne.ryddet(info.subject ?? "")
         return s.isEmpty ? "(Uten emne)" : s
     }
 

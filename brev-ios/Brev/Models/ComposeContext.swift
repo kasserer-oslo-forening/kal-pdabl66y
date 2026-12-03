@@ -93,7 +93,7 @@ struct ComposeContext: Identifiable {
             // Uten deg selv og uten avsenderen (Tor 2.12.2026)
             c.cc = item.andreMottakere.map(\.address).joined(separator: ", ")
         }
-        c.subject = prefixed("Sv: ", item.subject, skip: ["sv:", "re:", "svar:"])
+        c.subject = Emne.svar(item.subject)
         c.body = ""
         c.sitatHode = "\(DateText.long.string(from: item.date)) skrev \(item.senderName):"
         c.sitat = bodyText(message)
@@ -106,7 +106,7 @@ struct ComposeContext: Identifiable {
 
     static func forward(_ item: MailItem, _ message: Message?) -> ComposeContext {
         var c = ComposeContext(accountID: item.accountID)
-        c.subject = prefixed("Vs: ", item.subject, skip: ["vs:", "fw:", "fwd:"])
+        c.subject = Emne.videresend(item.subject)
         c.body = """
 
 
@@ -135,11 +135,6 @@ struct ComposeContext: Identifiable {
             } ?? "application/octet-stream"
             return Attachment(filename: part.suggestedFilename, mimeType: type, data: data)
         }
-    }
-
-    private static func prefixed(_ prefix: String, _ subject: String, skip: [String]) -> String {
-        let lower = subject.lowercased()
-        return skip.contains(where: { lower.hasPrefix($0) }) ? subject : prefix + subject
     }
 
     private static func bodyText(_ message: Message?) -> String {

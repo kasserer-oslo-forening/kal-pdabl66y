@@ -37,6 +37,7 @@ struct Provider: TimelineProvider {
         if s.day != ShortDate.today {
             s.points = 0
             s.doneToday = 0
+            if s.lukket != nil { s.lukket = 0 }
             s.urgentLeft = s.items.filter(\.urgent).count
         }
         return s
@@ -324,6 +325,126 @@ struct NextWidget: Widget {
     }
 }
 
+// MARK: - Dagsmålet (Tor 3.12.2026): ring med «9 av 14» og ajour-datoen
+
+struct DagsmalView: View {
+    @Environment(\.widgetFamily) var family
+    let entry: Entry
+
+    var body: some View {
+        let s = entry.snap
+        let verdi = s.mal != nil ? (s.lukket ?? 0) : s.points
+        let mal = s.mal ?? s.goal
+        let frac = min(1, Double(verdi) / Double(max(1, mal)))
+        switch family {
+        case .accessoryCircular:
+            Gauge(value: frac) {
+                Image(systemName: "checklist")
+            } currentValueLabel: {
+                Text("\(verdi)").font(.system(.title3, design: .rounded).weight(.bold))
+            }
+            .gaugeStyle(.accessoryCircularCapacity)
+            .widgetAccentable()
+            .widgetURL(appURL)
+            .accessibilityLabel("\(verdi) av \(mal) til dagsmålet")
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verdi >= mal ? "Dagsmålet er nådd" : (s.mal != nil ? "\(verdi) av \(mal) unna" : "\(verdi) av \(mal) poeng"))
+                    .font(.headline).widgetAccentable()
+                Gauge(value: frac) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity)
+                if let a = s.ajour { Text("🎯 " + a).font(.caption) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .widgetURL(appURL)
+        default:
+            VStack(alignment: .leading, spacing: 6) {
+                ZStack {
+                    Circle().stroke(accent.opacity(0.15), lineWidth: 9)
+                    Circle().trim(from: 0, to: frac)
+                        .stroke(accentLight, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: -2) {
+                        Text("\(verdi)").font(.system(.title, design: .rounded).weight(.heavy)).foregroundStyle(accent)
+                        Text("av \(mal)").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                Text(s.ajour.map { "🎯 " + $0 } ?? "\(s.points) poeng i dag")
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+            }
+            .widgetURL(appURL)
+        }
+    }
+}
+
+struct DagsmalWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "GjorelisteDagsmal", provider: Provider()) { entry in
+            DagsmalView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Dagsmålet")
+        .description("Hvor mange som er unna i dag, og når du er ajour.")
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .systemSmall])
+    }
+}
+
+// MARK: - Kombo-nedtelling i Dynamic Island (Tor 3.12.2026)
+
+struct KomboLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: KomboAttributes.self) { context in
+            // Låseskjermen
+            HStack(spacing: 12) {
+                Image(systemName: "bolt.fill").font(.title2).foregroundStyle(.yellow)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(context.isStale ? "Komboen er over" : "Kombo ×\(context.state.k)").font(.headline)
+                    Text(context.isStale ? "\(context.state.poeng) poeng i dag" : "Én til gir +\(context.state.nesteBonus)")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if !context.isStale {
+                    Text(timerInterval: Date()...max(Date(), context.state.slutt), countsDown: true)
+                        .font(.title2.monospacedDigit().weight(.semibold))
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 80)
+                }
+            }
+            .padding()
+            .activityBackgroundTint(nil)
+            .widgetURL(appURL)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label("×\(context.state.k)", systemImage: "bolt.fill").font(.title3.weight(.bold)).foregroundStyle(.yellow)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(timerInterval: Date()...max(Date(), context.state.slutt), countsDown: true)
+                        .font(.title3.monospacedDigit())
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 70)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text("Én oppgave til før tiden er ute gir +\(context.state.nesteBonus) poeng")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            } compactLeading: {
+                Label("×\(context.state.k)", systemImage: "bolt.fill").labelStyle(.titleAndIcon).foregroundStyle(.yellow)
+            } compactTrailing: {
+                Text(timerInterval: Date()...max(Date(), context.state.slutt), countsDown: true)
+                    .monospacedDigit()
+                    .frame(width: 42)
+            } minimal: {
+                Image(systemName: "bolt.fill").foregroundStyle(.yellow)
+            }
+            .widgetURL(appURL)
+            .keylineTint(.yellow)
+        }
+    }
+}
+
 // MARK: - Knapp på låst skjerm og i kontrollsenteret
 
 struct OpenControl: ControlWidget {
@@ -346,6 +467,8 @@ struct GjorelisteWidgetBundle: WidgetBundle {
         HomeWidget()
         IconWidget()
         NextWidget()
+        DagsmalWidget()
         OpenControl()
+        KomboLiveActivity()
     }
 }

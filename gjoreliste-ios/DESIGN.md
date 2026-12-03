@@ -38,3 +38,7 @@ Tor vil ha mer dopamin og teste hva som virker. Hver spillfunksjon er et eksperi
 - **Sorteringsrunde:** kort for kort, 20 om gangen: Stryk til venstre, I morgen i midten, Behold til høyre (sveip eller piltaster). Knappen i verktøylinja/søylen har merke med antallet i runden (maks 20), aldri hele bunken.
 - **Spørsmålsboblen** står der angre-boblen står (aldri samtidig), med 👍/👎, i 10 sekunder. Maks én gang per eksperiment per dag og tre om dagen.
 - Innstillinger → «Spill og eksperimenter»: Auto/På/Av per eksperiment, med 👍/👎, «fortsatte innen 10 min» mot vanlig, og snitt på dager med/uten.
+- **Widget «Dagsmålet»** (Tor 3.12.2026): låseskjerm rund (ring med antall unna), låseskjerm rektangel («9 av 14 unna», stripe, 🎯 ajour) og liten på hjemskjermen.
+- **Kombo-nedtelling i Dynamic Island** (Live Activity): starter etter to oppgaver med under 10 minutter mellom, viser ×k og nedtelling til komboen ryker, og hva neste gir. Ingen varsler.
+- **Brev** viser «N av M unna» og ajour-datoen øverst i innboksen (iPhone) og nederst i sidemenyen (Mac), kan slås av. Svar på e-post i Brev teller som unna (10 poeng), arkivert e-post 2 poeng (maks 30/dag), tom innboks 25 poeng.
+- **Flagget for sorteringsrunden er `tasks.sorteres`**, ikke `needs_triage` (som er Claudes triage av det Tor skriver inn).

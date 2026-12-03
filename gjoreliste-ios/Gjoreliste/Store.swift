@@ -62,6 +62,7 @@ struct TaskRow: Codable, Identifiable, Hashable {
     var log: [String]?
     var next: String?
     var needs_triage: Bool?
+    var sorteres: Bool?      // venter på sorteringsrunden (Tor 3.12.2026)
     var reminder_id: String?
     var created_at: String?
     var weeks: [WeekProp]?
@@ -397,9 +398,12 @@ final class Store: ObservableObject {
                        minutes: t.m ?? 0, context: t.c ?? "", pts: pts(t), kl: t.kl)
         }
         let st = todayStats()
+        let dm = aktiv(.dagsmal)
         Shared.saveSnapshot(WidgetSnapshot(points: st.p, goal: goal, doneToday: st.n,
                                            urgentLeft: urgentCount(openList(ignoringTime: true)), items: Array(items),
-                                           day: today, loggedIn: true))
+                                           day: today, loggedIn: true,
+                                           lukket: dm ? lukket(on: today) : nil, mal: dm ? dagsmal : nil,
+                                           ajour: aktiv(.ajour) ? ajourTekst() : nil))
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -505,7 +509,7 @@ final class Store: ObservableObject {
             n += k; p += k * pts(t)
         }
         for w in waiting { let k = (w.log ?? []).filter { $0 == day }.count; n += k; p += k * 10 }
-        for w in wins where w.d == day { if !w.id.hasPrefix("spill-") { n += 1 }; p += w.pts ?? 15 }
+        for w in wins where w.d == day { if !Self.bareBonus(w.id) { n += 1 }; p += w.pts ?? 15 }
         return (n, p)
     }
 
@@ -528,7 +532,7 @@ final class Store: ObservableObject {
         ["done": t.done ?? false, "done_at": nn(t.done_at), "dropped": t.dropped ?? false,
          "snooze": nn(t.snooze), "star": nn(t.star), "log": t.log ?? [], "next": nn(t.next), "kl": nn(t.kl),
          "imp": nn(t.imp), "score_juster": nn(t.score_juster), "p": nn(t.p),
-         "t": t.t, "w": nn(t.w), "needs_triage": t.needs_triage ?? false]
+         "t": t.t, "w": nn(t.w), "sorteres": t.sorteres ?? false]
     }
     /// Endrer teksten på en oppgave: tittel og notat (2.12.2026, likt på nettsiden). Kan angres.
     func endreTekst(_ t: TaskRow, tittel: String, notat: String) async {
@@ -624,7 +628,7 @@ final class Store: ObservableObject {
     func drop(_ t: TaskRow) async {
         if let sid = Chains.stepId(fromTask: t.id) { await logStep(sid, kind: "na"); return }
         guard let cur = tasks.first(where: { $0.id == t.id }) else { return }
-        var n = cur; n.dropped = true; n.done_at = Day.nowISO(); n.needs_triage = false
+        var n = cur; n.dropped = true; n.done_at = Day.nowISO(); n.sorteres = false
         lastAction = Date()
         let spill = await spillVedLukk(cur, gjort: false)
         await apply(n, undoText: spill.tekst.map { "Strøket. \($0)!" } ?? "Strøket.", prev: cur)

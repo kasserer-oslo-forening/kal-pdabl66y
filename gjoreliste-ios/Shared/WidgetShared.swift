@@ -88,6 +88,11 @@ struct WidgetSnapshot: Codable {
     var items: [WidgetItem]
     var day: String          // datoen øyeblikksbildet gjelder (YYYY-MM-DD)
     var loggedIn: Bool
+    /// Dagsmålet «mer ut enn inn» (Tor 3.12.2026): gjøremål unna i dag og målet. nil = dagsmålet er av (100 poeng).
+    var lukket: Int? = nil
+    var mal: Int? = nil
+    /// «Ajour 21. des», eller nil når ajour-datoen er slått av.
+    var ajour: String? = nil
 
     /// Det widgeten skal vise på et gitt tidspunkt: oppgaver med klokkeslett dukker opp når tiden er inne.
     func visible(at d: Date) -> WidgetSnapshot {
@@ -130,12 +135,28 @@ struct CompleteTaskIntent: AppIntent {
             let item = snap.items.remove(at: i)
             snap.points += item.pts
             snap.doneToday += 1
+            if let l = snap.lukket { snap.lukket = l + 1 }
             if item.urgent { snap.urgentLeft = max(0, snap.urgentLeft - 1) }
             Shared.saveSnapshot(snap)
         }
         return .result()
     }
 }
+
+#if os(iOS)
+import ActivityKit
+
+/// Kombo-nedtellingen i Dynamic Island og på låseskjermen (Tor 3.12.2026).
+/// Starter når to oppgaver er gjort med under 10 minutter mellom; én til før tiden er ute gir bonus.
+struct KomboAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var k: Int            // oppgaver på rad
+        var slutt: Date       // når komboen ryker
+        var nesteBonus: Int   // bonusen for neste oppgave
+        var poeng: Int        // poeng i dag
+    }
+}
+#endif
 
 /// Åpner appen. Brukes av knappen på låst skjerm (kontrollsenteret og låseskjermen).
 struct OpenGjorelisteIntent: AppIntent {

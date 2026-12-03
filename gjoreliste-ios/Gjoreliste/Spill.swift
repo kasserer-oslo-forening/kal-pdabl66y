@@ -78,6 +78,8 @@ private func nn<T>(_ x: T?) -> Any { x.map { $0 as Any } ?? NSNull() }
 
 extension Store {
     static let startSpill = "2026-12-03"
+    /// Bonuspoeng som ikke er «noe gjort»: spillbonus, arkivert e-post og tom innboks i Brev.
+    static func bareBonus(_ id: String) -> Bool { id.hasPrefix("spill-") || id.hasPrefix("brev-arkiv-") || id.hasPrefix("brev-tom-") }
 
     // MARK: På eller av
 
@@ -164,6 +166,10 @@ extension Store {
         }
         var bonus = 0
         var deler: [String] = []
+        #if os(iOS)
+        // Nedtellingen i Dynamic Island fra andre oppgave på rad (k = 2 gir bonus på neste)
+        if k >= 2 && aktiv(.kombo) { KomboAktivitet.oppdater(k: k, poeng: todayStats().p) }
+        #endif
         if k >= 3 && aktiv(.kombo) {
             let b = min(20, 5 * (k - 2))
             bonus += b
@@ -283,7 +289,7 @@ extension Store {
 
     func sorteringsListe() -> [TaskRow] {
         tasks.filter { t in
-            t.needs_triage == true && t.done != true && t.dropped != true && !isChore(t)
+            t.sorteres == true && t.done != true && t.dropped != true && !isChore(t)
                 && !Self.egneKilder.contains(t.origin ?? "")
         }
         .sorted { ($0.created_at ?? "") < ($1.created_at ?? "") }
@@ -294,8 +300,8 @@ extension Store {
     func sorter(_ t: TaskRow, _ valg: SortValg) async -> TaskRow? {
         guard let cur = tasks.first(where: { $0.id == t.id }), let idx = tasks.firstIndex(where: { $0.id == t.id }) else { return nil }
         var n = cur
-        n.needs_triage = false
-        var felt: [String: Any] = ["needs_triage": false]
+        n.sorteres = false
+        var felt: [String: Any] = ["sorteres": false]
         switch valg {
         case .behold: break
         case .imorgen:
@@ -317,7 +323,7 @@ extension Store {
         guard let idx = tasks.firstIndex(where: { $0.id == prev.id }) else { return }
         tasks[idx] = prev
         Haptikk.valg()
-        await iKo(.oppdater("tasks", prev.id, ["needs_triage": true, "snooze": nn(prev.snooze),
+        await iKo(.oppdater("tasks", prev.id, ["sorteres": true, "snooze": nn(prev.snooze),
                                                "dropped": prev.dropped ?? false, "done_at": nn(prev.done_at)]))
         publishWidget()
         scheduleSync()

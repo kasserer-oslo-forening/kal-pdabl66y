@@ -106,14 +106,47 @@ struct SorteringView: View {
     }
 
     private func kort(_ t: TaskRow) -> some View {
-        let dx = drag.width
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                if let k = store.kildeKort(t) { Label(k.0, systemImage: k.1) }
-                if let p = t.p, let n = store.projects[p] { Label(n, systemImage: "folder") }
-                Spacer()
+        let dx: CGFloat = drag.width
+        let grader: Double = reduceMotion ? 0 : Double(dx) / 25
+        return kortInnhold(t)
+            .overlay(alignment: .topTrailing) { kortStempel(dx) }
+            .offset(x: dx, y: drag.height * 0.2)
+            .rotationEffect(.degrees(grader))
+            .gesture(kortSveip(t))
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: "Behold") { velg(t, .behold) }
+            .accessibilityAction(named: "I morgen") { velg(t, .imorgen) }
+            .accessibilityAction(named: "Stryk") { velg(t, .stryk) }
+    }
+
+    @ViewBuilder
+    private func kortStempel(_ dx: CGFloat) -> some View {
+        if dx > 40 { stempel("Behold", accent) } else if dx < -40 { stempel("Stryk", .red) }
+    }
+
+    private func kortSveip(_ t: TaskRow) -> some Gesture {
+        DragGesture()
+            .onChanged { drag = $0.translation }
+            .onEnded { v in
+                if v.translation.width > 110 { velg(t, .behold) }
+                else if v.translation.width < -110 { velg(t, .stryk) }
+                else { withAnimation(.spring(duration: 0.3)) { drag = .zero } }
             }
-            .font(.caption).foregroundStyle(.secondary)
+    }
+
+    private func kortMeta(_ t: TaskRow) -> some View {
+        HStack(spacing: 8) {
+            if let k = store.kildeKort(t) { Label(k.0, systemImage: k.1) }
+            if let p = t.p, let n = store.projects[p] { Label(n, systemImage: "folder") }
+            Spacer()
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    private func kortInnhold(_ t: TaskRow) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            kortMeta(t)
             Text(t.t).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             if let w = t.w, !w.isEmpty {
                 Text(w).font(.subheadline).foregroundStyle(.secondary).lineLimit(5)
@@ -126,24 +159,6 @@ struct SorteringView: View {
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.background.secondary, in: .rect(cornerRadius: 22))
-        .overlay(alignment: .topTrailing) {
-            if dx > 40 { stempel("Behold", accent) } else if dx < -40 { stempel("Stryk", .red) }
-        }
-        .offset(x: dx, y: drag.height * 0.2)
-        .rotationEffect(.degrees(reduceMotion ? 0 : Double(dx) / 25))
-        .gesture(
-            DragGesture()
-                .onChanged { drag = $0.translation }
-                .onEnded { v in
-                    if v.translation.width > 110 { velg(t, .behold) }
-                    else if v.translation.width < -110 { velg(t, .stryk) }
-                    else { withAnimation(.spring(duration: 0.3)) { drag = .zero } }
-                }
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityAction(named: "Behold") { velg(t, .behold) }
-        .accessibilityAction(named: "I morgen") { velg(t, .imorgen) }
-        .accessibilityAction(named: "Stryk") { velg(t, .stryk) }
     }
 
     private func stempel(_ tekst: String, _ farge: Color) -> some View {

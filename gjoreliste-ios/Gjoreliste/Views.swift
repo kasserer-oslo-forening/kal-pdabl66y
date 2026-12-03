@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-private let accent = Color(red: 0.12, green: 0.42, blue: 0.33)
+let accent = Color(red: 0.12, green: 0.42, blue: 0.33)
 
 struct LoginView: View {
     @EnvironmentObject var store: Store

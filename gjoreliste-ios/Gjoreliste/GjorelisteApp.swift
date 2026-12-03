@@ -18,6 +18,7 @@ struct GjorelisteApp: App {
             .environmentObject(store)
             .task { if store.loggedIn { await store.load() } }
             .onChange(of: phase) { _, p in
+                if p == .active { KomboAktivitet.ryddUtlopt() }
                 if p == .active, store.loggedIn { Task { await store.load() } }
             }
             .onOpenURL { store.handle($0) }

@@ -135,6 +135,26 @@ final class MacState: ObservableObject {
     /// Logget inn i gjørelista? Vises tydelig i hovedvinduet når den mangler (Tor 2.12.2026)
     @Published var gjoreInnlogget = GjorelisteInnlogging.innloggetSom != nil
     @Published var visInnlogging = false
+    /// E-post som er på vei ut av lista (arkivert/slettet): skjules med en gang med animasjon,
+    /// før serveren er ferdig, så raden krymper bort jevnt som i Spark og Mail (Tor 3.12.2026)
+    @Published var fjernes: Set<String> = []
+
+    /// Arkiver/slett/utsett med en jevn animasjon: raden krymper bort, de under glir opp,
+    /// og styreflaten gir et lite «klikk».
+    func fjern(_ alle: [MailItem], _ handling: @escaping (MailItem) async -> Void) {
+        let ider = Set(alle.map(\.id))
+        guard !ider.isEmpty else { return }
+        selection.subtract(ider)
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        withAnimation(.smooth(duration: 0.28)) { fjernes.formUnion(ider) }
+        Task { @MainActor in
+            // La animasjonen gå ferdig før lista under endres
+            try? await Task.sleep(for: .milliseconds(300))
+            for i in alle { await handling(i) }
+            try? await Task.sleep(for: .seconds(1))
+            fjernes.subtract(ider)
+        }
+    }
 
     func newCompose(_ context: ComposeContext) -> UUID {
         let id = UUID()

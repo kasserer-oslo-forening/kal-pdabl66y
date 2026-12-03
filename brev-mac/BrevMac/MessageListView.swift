@@ -22,7 +22,8 @@ struct MessageListView: View {
     private var isSearchActive: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var items: [MailItem] {
-        isSearchActive ? mail.searchResults : mail.visibleItems
+        let alle = isSearchActive ? mail.searchResults : mail.visibleItems
+        return state.fjernes.isEmpty ? alle : alle.filter { !state.fjernes.contains($0.id) }
     }
 
     private var isDrafts: Bool { mail.scope == .folder(.drafts) }
@@ -188,7 +189,7 @@ struct MessageListView: View {
             .background(alignment: sveip < 0 ? .trailing : .leading) {
                 if sveipId == item.id, sveip != 0 {
                     sveipBakgrunn(sveip < 0 ? settings.swipeLeftFirst : settings.swipeRightFirst,
-                                  klar: abs(sveip) >= sveipGrense)
+                                  klar: abs(sveip) >= sveipGrense, bredde: abs(sveip), venstre: sveip < 0)
                 }
             }
             .onHover { inne in
@@ -198,7 +199,7 @@ struct MessageListView: View {
     }
 
     @ViewBuilder
-    private func sveipBakgrunn(_ action: SwipeAction, klar: Bool) -> some View {
+    private func sveipBakgrunn(_ action: SwipeAction, klar: Bool, bredde: CGFloat, venstre: Bool) -> some View {
         let (navn, ikon, farge): (String, String, Color) = {
             switch action {
             case .archive: return ("Arkiver", "archivebox.fill", Theme.archive)
@@ -209,22 +210,34 @@ struct MessageListView: View {
             default: return ("", "", .clear)
             }
         }()
-        Label(navn, systemImage: ikon)
-            .labelStyle(.iconOnly)
-            .font(.title3)
-            .foregroundStyle(.white)
-            .padding(.horizontal, 18)
-            .frame(maxHeight: .infinity)
-            .background(farge.opacity(klar ? 1 : 0.55))
-            .scaleEffect(klar ? 1.08 : 1)
-            .animation(.snappy(duration: 0.15), value: klar)
+        // Som Spark: fargen fyller hele det avdekkede feltet og blir sterk når du har dratt langt nok,
+        // og ikon og tekst følger kanten av raden (Tor 3.12.2026)
+        ZStack(alignment: venstre ? .leading : .trailing) {
+            Rectangle().fill(farge.opacity(klar ? 1 : 0.45))
+            Label(navn, systemImage: ikon)
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(.white)
+                .opacity(bredde > 40 ? 1 : 0)
+                .scaleEffect(klar ? 1 : 0.9)
+                .padding(.horizontal, 16)
+                .fixedSize()
+        }
+        .frame(width: bredde)
+        .frame(maxHeight: .infinity)
+        .animation(.snappy(duration: 0.15), value: klar)
+        .accessibilityHidden(true)
+    }
+
+    /// Handlinger som tar e-posten ut av lista: raden sveipes helt ut før den krymper bort
+    private func tarUt(_ action: SwipeAction) -> Bool {
+        action == .archive || action == .trash
     }
 
     private func utfør(_ action: SwipeAction, _ item: MailItem) {
         let alle = expanded([item])
         switch action {
-        case .archive: Task { for i in alle { await mail.archive(i) } }
-        case .trash: Task { for i in alle { await mail.trash(i) } }
+        case .archive: state.fjern(alle) { await mail.archive($0) }
+        case .trash: state.fjern(alle) { await mail.trash($0) }
         case .toggleRead: Task { await mail.toggleSeen(item) }
         case .flag: Task { await mail.toggleFlag(item) }
         case .snooze: state.snoozing = item
@@ -256,16 +269,37 @@ struct MessageListView: View {
                 }
                 let ny = sveip + fingre
                 let action = ny < 0 ? settings.swipeLeftFirst : settings.swipeRightFirst
-                sveip = action == .none ? 0 : max(-220, min(220, ny))
+                let før = abs(sveip) >= sveipGrense
+                // Følger fingrene fritt, men med motstand langt ute (som gummistrikk)
+                let fri: CGFloat = 260
+                let a = abs(ny)
+                let dempet = a <= fri ? a : fri + (a - fri) * 0.35
+                sveip = action == .none ? 0 : (ny < 0 ? -dempet : dempet)
+                if før != (abs(sveip) >= sveipGrense) {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                }
                 return nil
             }
             if e.phase == .ended || e.phase == .cancelled {
                 if let id = sveipId {
                     let action = sveip < 0 ? settings.swipeLeftFirst : settings.swipeRightFirst
                     if e.phase == .ended, abs(sveip) >= sveipGrense, let item = mail.item(id) {
-                        withAnimation(.snappy) { sveip = sveip < 0 ? -600 : 600 }
-                        utfør(action, item)
-                        Task { try? await Task.sleep(for: .milliseconds(250)); sveipId = nil; sveip = 0 }
+                        if tarUt(action) {
+                            // Fargen fyller hele raden, så krymper raden bort (Spark/Mail)
+                            withAnimation(.easeOut(duration: 0.16)) { sveip = sveip < 0 ? -900 : 900 }
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(170))
+                                utfør(action, item)
+                                try? await Task.sleep(for: .milliseconds(350))
+                                sveipId = nil
+                                sveip = 0
+                            }
+                        } else {
+                            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                            utfør(action, item)
+                            withAnimation(.spring(duration: 0.3, bounce: 0.25)) { sveip = 0 }
+                            Task { try? await Task.sleep(for: .milliseconds(300)); sveipId = nil }
+                        }
                     } else {
                         withAnimation(.snappy) { sveip = 0 }
                         Task { try? await Task.sleep(for: .milliseconds(250)); sveipId = nil }
@@ -412,12 +446,10 @@ struct MessageListView: View {
             }
             Divider()
             Button("Arkiver") {
-                state.selection = []
-                Task { for i in alle { await mail.archive(i) } }
+                state.fjern(alle) { await mail.archive($0) }
             }
             Button("Slett", role: .destructive) {
-                state.selection = []
-                Task { for i in alle { await mail.trash(i) } }
+                state.fjern(alle) { await mail.trash($0) }
             }
         }
     }

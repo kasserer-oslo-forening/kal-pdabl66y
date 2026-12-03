@@ -353,3 +353,13 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - Modellen gjetter aldri klokkeslett lenger.
 - Står møtet alt i kalenderen (samme dag og under en halvtime fra hverandre, samme navn, eller Claude fant det), foreslås det ikke. Kommer det likevel opp, står «Står alt i kalenderen: «…»» med OK i stedet for «Legg til».
 - Alle e-poster sjekkes på nytt én gang (ScanCache versjon 3).
+
+## Poeng i Brev, sammen med Gjøreliste (iOS 0.59 / Mac 0.24, Tor 3.12.2026)
+Samme poeng og dagsmål («mer ut enn inn») som Gjøreliste. Databasen regner (`brev_poeng_status`, `brev_poeng`), Brev viser (`PoengStore`).
+- **E-post med gjøremål:** oransje «+30» på raden (poengene gjøremålet gir, `pts` fra `brev_oppgaver_for_epost/_traad`). Arkiverer du den (fra innboksen), er gjøremålet gjort: full poeng og én «ut» i dagsmålet. Svar huker av som før.
+- **Arkivert uten gjøremål:** 2 poeng (én wins-rad per dag, `brev-arkiv-<dag>`), teller ikke i dagsmålet. Regler gir ingenting.
+- **Svar uten gjøremål:** 10 poeng og én «ut» i dagsmålet (`brev-svar-<hash>`; Gjøreliste teller disse i `lukket`).
+- **Tom innboks** (alle kontoene, utsatt teller ikke): +25 første gang hver dag (`brev-tom-<dag>`) og egen rekke. Den tomme lista sier «Tom innboks! +25 poeng. N dager på rad.»
+- Poengene vises med en gang i angre-boblen («Arkivert · +30») og ved poengene, og lagres når angre-tiden er over. Angrer du, tas de bort.
+- **Hvor:** iPhone under tittelen («48 p i dag · 3/8»), Mac nederst i sidemenyen (ring, poeng, til dagsmålet, tom-innboks-rekke).
+- Ikke bygget ennå: kombo og gull ×3 i Brev (finnes i Gjøreliste).

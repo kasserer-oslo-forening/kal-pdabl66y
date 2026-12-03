@@ -261,8 +261,12 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
-            if !state.gjoreInnlogget {
-                MacInnloggingLinje { state.visInnlogging = true }
+            VStack(spacing: 6) {
+                // Dagens poeng, i samme system som Gjøreliste (Tor 3.12.2026)
+                if state.gjoreInnlogget { MacPoengKort() }
+                if !state.gjoreInnlogget {
+                    MacInnloggingLinje { state.visInnlogging = true }
+                }
             }
         }
         .toolbar {

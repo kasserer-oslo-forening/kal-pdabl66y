@@ -24,7 +24,10 @@ struct BrevMacApp: App {
         // Forslag fra e-post sjekkes mot kalenderen før de vises (Tor 3.12.2026)
         HendelseAI.kalender = { [weak kalender] in kalender?.utdrag() ?? [] }
         EventDetector.finnesIKalender = { [weak kalender] s in await kalender?.finnes(s) ?? false }
-        _tasks = StateObject(wrappedValue: TaskStore(settings: prefs))
+        let gjoremal = TaskStore(settings: prefs)
+        _tasks = StateObject(wrappedValue: gjoremal)
+        // Poeng i Brev, i samme system som Gjøreliste (Tor 3.12.2026)
+        PoengStore.shared.tasks = gjoremal
         _ = NotificationManager.shared
     }
 

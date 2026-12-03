@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct InboxView: View {
+    /// Dagens poeng, i samme system som Gjøreliste (Tor 3.12.2026)
+    @ObservedObject private var poeng = PoengStore.shared
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var settings: SettingsStore
@@ -432,6 +434,16 @@ struct InboxView: View {
             } else if !isSearchActive && listItems.isEmpty {
                 if mail.isLoading || (isFolderScope && mail.loadingFolder != nil) {
                     ProgressView("Henter e-post …")
+                } else if mail.scope == .all, let tom = poeng.tomFeiring {
+                    // Tom innboks: +25 første gang i dag, og rekken (Tor 3.12.2026)
+                    ContentUnavailableView {
+                        Label("Tom innboks!", systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(.green)
+                            .symbolEffect(.bounce, value: tom.poeng)
+                    } description: {
+                        Text((tom.poeng > 0 ? "+\(tom.poeng) poeng. " : "")
+                             + (tom.rekke > 1 ? "\(tom.rekke) dager på rad." : "Første dag i rekken."))
+                    }
                 } else {
                     ContentUnavailableView(emptyTitle, systemImage: "tray",
                                            description: Text("Dra ned for å oppdatere."))
@@ -804,6 +816,20 @@ struct InboxView: View {
                 if let id = mail.accountFilter, let acc = accounts.account(id) {
                     Text(acc.label).font(.caption).foregroundStyle(.secondary)
                 }
+                // Poengene i dag og dagsmålet, under tittelen (ingen egen linje)
+                if let s = poeng.status {
+                    HStack(spacing: 4) {
+                        Text("\(s.poeng) p i dag").foregroundStyle(.green).fontWeight(.semibold)
+                        Text("· \(s.lukket)/\(s.dagsmal)").foregroundStyle(.secondary)
+                        if let g = poeng.gevinst {
+                            Text("+\(g.poeng)").foregroundStyle(.green).fontWeight(.heavy)
+                                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        }
+                    }
+                    .font(.caption)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                }
             }
             .foregroundStyle(.primary)
             .fixedSize()
@@ -1064,9 +1090,8 @@ struct MessageRow: View {
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     if let task {
-                        Image(systemName: task.done == true ? "checkmark.circle.fill" : "checklist")
-                            .font(.caption)
-                            .foregroundStyle(task.done == true ? Theme.archive : Color.teal)
+                        // Poengene gjøremålet gir (Tor 3.12.2026)
+                        PoengMerke(task: task)
                     }
                     if hasSuggestion {
                         Image(systemName: "calendar.badge.plus").font(.caption).foregroundStyle(Theme.accent)

@@ -29,6 +29,10 @@ final class TaskStore: ObservableObject {
     init(settings: SettingsStore) {
         self.settings = settings
         autoChecked = Set(UserDefaults.standard.stringArray(forKey: Self.checkedKey) ?? [])
+        NotificationCenter.default.addObserver(forName: .brevGjoremalFullfortStille, object: nil, queue: .main) { [weak self] note in
+            guard let id = note.userInfo?["id"] as? String else { return }
+            MainActor.assumeIsolated { self?.markLocal(id, done: true) }
+        }
         NotificationCenter.default.addObserver(forName: .brevGjoremalFullfort, object: nil, queue: .main) { [weak self] note in
             guard let id = note.userInfo?["id"] as? String, let title = note.userInfo?["t"] as? String else { return }
             MainActor.assumeIsolated { self?.markLocal(id, done: true, title: title) }

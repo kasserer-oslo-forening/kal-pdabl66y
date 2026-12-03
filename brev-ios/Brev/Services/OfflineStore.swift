@@ -129,6 +129,12 @@ struct OutboxEntry: Codable, Identifiable, Sendable {
     var draftFolder: String?
     /// Gjøremål som hukes av når e-posten er levert (svar på en e-post med gjøremål)
     var completesTaskID: String?
+    /// Et svar på en e-post (ikke ny e-post eller videresending): gir poeng
+    var erSvar: Bool {
+        guard let h = headers, h.keys.contains(where: { $0.lowercased() == "in-reply-to" }) else { return false }
+        let s = subject.lowercased()
+        return !(s.hasPrefix("fwd:") || s.hasPrefix("vs:") || s.hasPrefix("fw:"))
+    }
     var created = Date()
     /// Angre-fasen: sendes ikke før dette tidspunktet (lagret, så den sendes også om appen drepes)
     var sendAfter: Date?

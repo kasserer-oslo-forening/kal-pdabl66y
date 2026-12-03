@@ -1271,7 +1271,13 @@ final class MailStore: ObservableObject {
                     NotificationCenter.default.post(name: .brevGjoremalFullfort, object: nil,
                                                     userInfo: ["id": done.id, "t": done.t])
                 }
+                await PoengStore.shared.oppdater(tving: true)
             }
+        } else if outbox[index].erSvar {
+            // Svar uten gjøremål: 10 poeng og én «ut» i dagsmålet (Tor 3.12.2026)
+            let e = outbox[index]
+            let til = e.recipients.first.map { $0.name ?? $0.address } ?? ""
+            Task { await PoengStore.shared.svar(messageID: e.messageID, tekst: "Svarte \(til): \(e.subject)") }
         }
         #if os(iOS)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -1425,8 +1431,20 @@ final class MailStore: ObservableObject {
         let stuck = ruleTaken.filter { id in items.contains { $0.id == id } && !pendingActions.contains { $0.itemID == id } }
         hiddenByRule.subtract(stuck)
         hiddenByRule.subtract(ruleTaken.filter { id in !items.contains { $0.id == id } })   // ute av lista: rydd
+        if failed.isEmpty { sjekkTomInnboks() }
+        Task { await PoengStore.shared.oppdater() }
         await loadPreviews()
         await scanForEvents()
+    }
+
+    /// Tom innboks (alle kontoene, utsatt e-post teller ikke) gir +25 første gang hver dag (Tor 3.12.2026)
+    func sjekkTomInnboks() {
+        guard !accounts.active.isEmpty, !isLoading else { return }
+        if items(in: .all).isEmpty {
+            Task { await PoengStore.shared.tomInnboks() }
+        } else {
+            PoengStore.shared.ikkeTom()
+        }
     }
 
     /// Henter innholdet til de øverste e-postene i bakgrunnen, for forhåndsvisning i lista.
@@ -1891,6 +1909,8 @@ final class MailStore: ObservableObject {
         let id = UUID()
         var text: String
         var entries: [Entry]
+        /// Poengene arkiveringen gir (vises i boblen)
+        var poeng = 0
         let created = Date()
         static func == (a: UndoBubble, b: UndoBubble) -> Bool { a.id == b.id && a.entries.count == b.entries.count }
     }
@@ -1930,6 +1950,10 @@ final class MailStore: ObservableObject {
         PendingAction.saveAll(pendingActions)
         if snoozed[item.id] != nil { unsnooze(item) }
 
+        // Arkivert fra innboksen: poengene vises med en gang, og lagres når angre-tiden er over (Tor 3.12.2026)
+        let girPoeng = kind == .archive && item.folder == "INBOX"
+        let poeng = girPoeng ? PoengStore.shared.forArkiv(item) : 0
+        if girPoeng { PoengStore.shared.vis(poeng, lukket: PoengStore.shared.gjoremal(for: item) == nil ? 0 : 1) }
         let text: String
         switch kind {
         case .archive: text = "Arkivert"
@@ -1940,16 +1964,25 @@ final class MailStore: ObservableObject {
         // Flere på rad (f.eks. en hel samtale) samles i én boble
         if var bubble = undoBubble, Date().timeIntervalSince(bubble.created) < 1 {
             bubble.entries.append(entry)
-            if bubble.entries.count > 1 { bubble.text = "\(text) (\(bubble.entries.count))" }
+            bubble.poeng += poeng
+            bubble.text = (bubble.entries.count > 1 ? "\(text) (\(bubble.entries.count))" : text)
+                + (bubble.poeng > 0 ? " · +\(bubble.poeng)" : "")
             undoBubble = bubble
         } else {
-            undoBubble = UndoBubble(text: text, entries: [entry])
+            var ny = UndoBubble(text: text + (poeng > 0 ? " · +\(poeng)" : ""), entries: [entry])
+            ny.poeng = poeng
+            undoBubble = ny
         }
         let bubbleID = undoBubble?.id
+        let actionID = action.id
         Task {
             try? await Task.sleep(for: .seconds(Self.undoSeconds + 0.1))
             if undoBubble?.id == bubbleID { undoBubble = nil }
+            // Ikke angret: gjøremålet hukes av eller poengene lagres
+            let angret = !pendingActions.contains { $0.id == actionID }
+            if girPoeng && !angret { Task { await PoengStore.shared.arkivert(item) } }
             await flushActions()
+            sjekkTomInnboks()
         }
     }
 
@@ -1958,6 +1991,11 @@ final class MailStore: ObservableObject {
         guard let bubble = undoBubble else { return }
         undoBubble = nil
         let ids = Set(bubble.entries.map(\.actionID))
+        // Poengene som ble vist, tas bort igjen
+        for e in bubble.entries where e.item.folder == "INBOX"
+            && pendingActions.contains(where: { $0.id == e.actionID && $0.kind == .archive }) {
+            PoengStore.shared.angreVist(e.item)
+        }
         pendingActions.removeAll { ids.contains($0.id) }
         PendingAction.saveAll(pendingActions)
         for entry in bubble.entries.reversed() {

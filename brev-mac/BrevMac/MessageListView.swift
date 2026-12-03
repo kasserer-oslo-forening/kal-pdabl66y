@@ -7,6 +7,8 @@ struct MessageListView: View {
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var state: MacState
+    @EnvironmentObject var tasks: TaskStore
+    @ObservedObject private var poeng = PoengStore.shared
     @Environment(\.openWindow) private var openWindow
     @State private var search = ""
     @State private var searchScope: SearchScope = .current
@@ -158,6 +160,16 @@ struct MessageListView: View {
                     ProgressView()
                 } else if isSearchActive {
                     if mail.isSearching { ProgressView() } else { ContentUnavailableView.search(text: search) }
+                } else if mail.scope == .all, let tom = poeng.tomFeiring {
+                    // Tom innboks: +25 første gang i dag, og rekken (Tor 3.12.2026)
+                    ContentUnavailableView {
+                        Label("Tom innboks!", systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(.green)
+                            .symbolEffect(.bounce, value: tom.poeng)
+                    } description: {
+                        Text((tom.poeng > 0 ? "+\(tom.poeng) poeng. " : "")
+                             + (tom.rekke > 1 ? "\(tom.rekke) dager på rad." : "Første dag i rekken."))
+                    }
                 } else {
                     ContentUnavailableView("Ingen e-post her", systemImage: "tray")
                 }
@@ -165,6 +177,10 @@ struct MessageListView: View {
         }
         .overlay(alignment: .bottom) { MacUndoSendBar() }
         .onChange(of: samtaleRekkefølge, initial: true) { _, ider in state.rekkefølge = ider }
+        // Gjøremålene til e-postene, så poengene vises på radene (Tor 3.12.2026)
+        .task(id: mail.items.count) {
+            await tasks.refresh(for: mail.items, threads: await mail.loadGmailThreads(for: mail.items))
+        }
         .onAppear { følgFingre() }
         .onDisappear {
             if let monitor { NSEvent.removeMonitor(monitor) }
@@ -186,6 +202,7 @@ struct MessageListView: View {
     private func row(_ item: MailItem, count: Int = 1) -> some View {
         MacMessageRow(item: item,
                       count: count,
+                      task: tasks.task(for: item),
                       account: accounts.account(item.accountID),
                       showAccount: mail.accountFilter == nil && accounts.active.count > 1,
                       showRecipient: showsRecipient,
@@ -415,6 +432,8 @@ struct MacMessageRow: View {
     let item: MailItem
     /// Antall e-poster i samtalen (1 = ikke en samtale)
     var count = 1
+    /// Gjøremålet e-posten er koblet til: poengene vises på raden (Tor 3.12.2026)
+    var task: GjorelisteAPI.LinkedTask? = nil
     let account: Account?
     var showAccount: Bool
     var showRecipient = false
@@ -442,6 +461,7 @@ struct MacMessageRow: View {
                         .fontWeight(item.isSeen ? .regular : .semibold)
                         .lineLimit(1)
                     Spacer(minLength: 4)
+                    if let task { PoengMerke(task: task) }
                     if item.isFlagged {
                         Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.flag)
                     }

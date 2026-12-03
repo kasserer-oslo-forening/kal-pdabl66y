@@ -27,6 +27,8 @@ enum GjorelisteAPI {
         var thr: String? = nil
         /// Gjentakende gjøremål hukes ikke av fra Brev
         var gjentar: Bool? = nil
+        /// Poengene gjøremålet gir når det er gjort (samme regel som i Gjøreliste)
+        var pts: Int? = nil
 
         var isOpen: Bool { done != true && dropped != true }
         /// «Svar …»-gjøremål: hukes av når du svarer (Tor 1.12.2026)
@@ -96,6 +98,30 @@ enum GjorelisteAPI {
     static func complete(taskID: String, done: Bool) async throws -> Completed? {
         let data = try await rpc("brev_fullfor_oppgave", ["p_id": taskID, "p_done": done])
         return try? JSONDecoder().decode(Completed.self, from: data)
+    }
+
+    /// Dagens poeng og dagsmål, regnet ut i databasen med de samme reglene som Gjøreliste
+    struct PoengStatus: Decodable, Equatable {
+        var poeng: Int
+        var lukket: Int
+        var inn: Int
+        var dagsmal: Int
+        var tom_i_dag: Bool
+        var tom_rekke: Int
+        var ny: Bool?
+    }
+
+    static func poengStatus() async throws -> PoengStatus {
+        try JSONDecoder().decode(PoengStatus.self, from: try await rpc("brev_poeng_status", [:]))
+    }
+
+    /// «svar», «svar-angre», «arkiv», «arkiv-angre» eller «tom»
+    @discardableResult
+    static func poeng(_ hendelse: String, id: String? = nil, tekst: String? = nil) async throws -> PoengStatus {
+        var p: [String: Any] = ["p_hendelse": hendelse]
+        if let id { p["p_id"] = id }
+        if let tekst { p["p_tekst"] = tekst }
+        return try JSONDecoder().decode(PoengStatus.self, from: try await rpc("brev_poeng", p))
     }
 
     static func suggestions(messageIDs: [String]) async throws -> [Suggestion] {

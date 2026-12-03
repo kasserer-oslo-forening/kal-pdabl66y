@@ -837,3 +837,37 @@ struct MacUkeKalender: View {
         .help(liste.map { ($0.allDay ? "Hele dagen" : Self.tid.string(from: $0.start)) + " " + $0.title }.joined(separator: "\n"))
     }
 }
+
+// MARK: - Poengene i sidemenyen (Tor 3.12.2026)
+
+/// Nederst i sidemenyen: ringen med dagsmålet «mer ut enn inn», poengene i dag og tom-innboks-rekken.
+struct MacPoengKort: View {
+    @ObservedObject private var poeng = PoengStore.shared
+
+    var body: some View {
+        HStack(spacing: 10) {
+            PoengRing(storrelse: 40)
+            VStack(alignment: .leading, spacing: 1) {
+                if let s = poeng.status {
+                    Text("\(s.poeng) poeng i dag").font(.callout.weight(.semibold)).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text(s.lukket >= s.dagsmal ? "Dagsmålet er nådd" : "\(s.dagsmal - s.lukket) til dagsmålet")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if s.tom_rekke > 0 {
+                        Label("Tom innboks \(s.tom_rekke) d", systemImage: "checkmark.seal.fill")
+                            .font(.caption).foregroundStyle(.green)
+                    }
+                } else {
+                    Text("Poeng").font(.callout.weight(.semibold))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+        .task { await poeng.oppdater(tving: true) }
+        .help("Gjort og strøket i dag mot dagsmålet (det som kom inn i dag pluss 5). Samme poeng som i Gjøreliste.")
+    }
+}

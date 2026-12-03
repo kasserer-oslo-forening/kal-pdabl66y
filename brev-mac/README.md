@@ -71,7 +71,7 @@ Kalender, gjøremål og vær kommer i neste steg.
 - E-post som vises fra en skjult innboks (fordi den ikke finnes i en annen innboks), får et oransje merke «Bare i <konto>» i lista. Samme som iPhone 0.57.
 - Klikk på et navn i Til/Kopi (eller høyreklikk avsenderen): kopier adressen, ny e-post, legg til i Kontakter. Adresseforslag fra Kontakter og fra alle du har hatt e-post med. Proofpoint-/Outlook-lenker i ren tekst ryddes.
 
-## Arkivering som i Spark (0.18, Tor 3.12.2026)
-- Sveip: fargen fyller hele det avdekkede feltet og blir sterk (med et lite klikk i styreflaten) når du har dratt langt nok. Ikon og tekst følger kanten av raden, og langt ute kjennes motstand.
-- Slipper du: fargen fyller raden, raden krymper bort og de under glir opp. Det samme skjer med E, Delete og høyreklikk → Arkiver/Slett.
-- Teknisk: `MacState.fjern(_:_:)` skjuler radene med animasjon før serveren er ferdig.
+## Sveip og arkivering (0.19, Tor 3.12.2026)
+- Sveip bruker Apples egne sveip-handlinger (`swipeActions`, samme som Mail på Mac): kort sveip viser knappene, langt sveip gjør den første handlingen med en gang. Knappene og fargene er de samme som på iPhone (Innstillinger → Sveip).
+- Arkiver/slett (sveip, E, Delete, høyreklikk) skjuler raden med systemets animasjon før serveren er ferdig (`MacState.fjern`), og neste e-post blir valgt når «Etter arkivering» er «Gå til neste e-post», som i Mail.
+- 0.18 hadde et eget sveip med grønn boks; det er fjernet.

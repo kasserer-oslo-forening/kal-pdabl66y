@@ -138,12 +138,24 @@ final class MacState: ObservableObject {
     /// E-post som er på vei ut av lista (arkivert/slettet): skjules med en gang med animasjon,
     /// før serveren er ferdig, så raden krymper bort jevnt som i Spark og Mail (Tor 3.12.2026)
     @Published var fjernes: Set<String> = []
+    /// Radene i lista slik de vises (settes av lista), for å velge neste e-post etter arkivering
+    var rekkefølge: [String] = []
+    /// Innstillingen «Etter arkivering»: gå til neste e-post (settes av lista)
+    var gåTilNeste = true
 
     /// Arkiver/slett/utsett med en jevn animasjon: raden krymper bort, de under glir opp,
     /// og styreflaten gir et lite «klikk».
     func fjern(_ alle: [MailItem], _ handling: @escaping (MailItem) async -> Void) {
         let ider = Set(alle.map(\.id))
         guard !ider.isEmpty else { return }
+        // Som Mail og innstillingen «Etter arkivering»: neste e-post blir valgt (Tor 3.12.2026)
+        if !selection.isDisjoint(with: ider) {
+            let gjenværende = rekkefølge.filter { !ider.contains($0) && !fjernes.contains($0) }
+            let sisteIndeks = rekkefølge.lastIndex(where: { ider.contains($0) }) ?? 0
+            let neste = rekkefølge[min(sisteIndeks + 1, rekkefølge.count)...].first { !ider.contains($0) && !fjernes.contains($0) }
+                ?? gjenværende.last
+            selection = gåTilNeste ? (neste.map { [$0] } ?? []) : selection.subtracting(ider)
+        }
         selection.subtract(ider)
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         withAnimation(.smooth(duration: 0.28)) { fjernes.formUnion(ider) }

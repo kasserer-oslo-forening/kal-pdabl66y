@@ -618,7 +618,9 @@ function aktiv(k,dag){const m=modus(k);if(m==="av")return false;if(m==="pa")retu
   const x=(dag||TODAY)+"-"+k;let h=5381n;for(let i=0;i<x.length;i++)h=(h*33n+BigInt(x.charCodeAt(i)))&0xFFFFFFFFFFFFFFFFn;return h%10n<7n}
 const lokalDag=s=>s?iso(new Date(s)):null;
 function innPaDag(d){return allTasks().filter(t=>!isChore(t)&&lokalDag(t.at)===d).length}
-function lukket(d){let n=0;allTasks().forEach(t=>{if(isChore(t))return;const s=st(t.id),log=s.log||[];n+=log.filter(x=>x===d).length;if((s.done||s.drop)&&lokalDag(s.doneAt)===d&&!log.includes(d))n++});return n}
+function lukket(d){let n=0;allTasks().forEach(t=>{if(isChore(t))return;const s=st(t.id),log=s.log||[];n+=log.filter(x=>x===d).length;if((s.done||s.drop)&&lokalDag(s.doneAt)===d&&!log.includes(d))n++});
+  // Svar på e-post i Brev teller som «ut» i dagsmålet (Tor 3.12.2026)
+  Object.keys(WINS).forEach(id=>{if(id.startsWith("brev-svar-")&&WINS[id].d===d)n++});return n}
 function dagsmal(){return Math.min(20,Math.max(8,innPaDag(TODAY)+5))}
 function malStatus(){if(aktiv("dagsmal")){const l=lukket(TODAY),m=dagsmal();return{verdi:l,mal:m,tekst:l>=m?"Dagsmålet er nådd":(m-l)+" oppgaver til dagsmålet",nadd:l>=m}}
   const p=dayStats(TODAY).p;return{verdi:p,mal:GOAL,tekst:(GOAL-p)+" til dagsmålet",nadd:p>=GOAL}}

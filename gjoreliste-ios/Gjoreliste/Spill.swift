@@ -113,6 +113,8 @@ extension Store {
             n += log.filter { $0 == dag }.count
             if (t.done == true || t.dropped == true), lokalDag(t.done_at) == dag, !log.contains(dag) { n += 1 }
         }
+        // Svar på e-post i Brev teller som «ut» i dagsmålet (Tor 3.12.2026)
+        n += wins.filter { $0.d == dag && $0.id.hasPrefix("brev-svar-") }.count
         return n
     }
     var dagsmal: Int { min(20, max(8, innPaDag(today) + 5)) }

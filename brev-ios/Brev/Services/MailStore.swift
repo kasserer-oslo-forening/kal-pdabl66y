@@ -1219,6 +1219,30 @@ final class MailStore: ObservableObject {
         #endif
     }
 
+    // MARK: Gmails spamfilter for skjult innboks (Tor 3.12.2026)
+
+    /// Message-ID-er Google har lagt i Søppelpost (spam). Huskes resten av økten.
+    private var kjentGmailSpam: Set<String> = []
+
+    /// Hvilke av disse e-postene ligger i Søppelpost hos en Gmail-konto som vises i Brev?
+    /// Sjekker bare Message-ID mot Gmails spam-mappe – aldri avsender, emne eller innhold.
+    private func gmailSpam(blant kandidater: [MailItem]) async -> Set<String> {
+        let mids = Array(Set(kandidater.compactMap { $0.info.messageId?.description }.filter { !$0.isEmpty }))
+        guard !mids.isEmpty else { return [] }
+        var spam = kjentGmailSpam.intersection(mids)
+        let ukjente = mids.filter { !spam.contains($0) }
+        guard !ukjente.isEmpty else { return spam }
+        let gmailKontoer = accounts.active.filter { Self.isGmail($0) && !$0.inboxHidden }
+        for konto in gmailKontoer {
+            let svc = service(for: konto)
+            guard let mappe = try? await svc.folderName(.junk),
+                  let funnet = try? await svc.messageIDs(present: ukjente, in: mappe) else { continue }
+            spam.formUnion(funnet)
+        }
+        kjentGmailSpam.formUnion(spam)
+        return spam
+    }
+
     // MARK: Samme e-post i flere kontoer (Tor 1.12.2026)
     // tor@sparhell.no videresender til Gmail, så samme e-post ligger i begge innboksene. Arkiverer eller
     // sletter du den i Brev, arkiveres kopien i de andre kontoene også, så innboksen hos sparhell ikke
@@ -1469,6 +1493,16 @@ final class MailStore: ObservableObject {
                 guard skjulte.contains(m.accountID) else { return true }
                 guard let mid = m.info.messageId?.description else { return true }
                 return !kjente.contains(mid)
+            }
+            // Det som bare ligger i den skjulte innboksen: har Google lagt nøyaktig samme e-post i
+            // Søppelpost i Gmail, er den spam i Brev også (Tor 3.12.2026). Den skjules da fra innboksen,
+            // og Gmail-kopien ligger i Søppelpost i Brev. Bare treff på samme Message-ID i Gmails
+            // spam-mappe teller; uten Message-ID, uten treff eller hvis sjekken feiler, vises den som før.
+            let spam = await gmailSpam(blant: fetched.filter { skjulte.contains($0.accountID) })
+            if !spam.isEmpty {
+                fetched.removeAll { m in
+                    skjulte.contains(m.accountID) && spam.contains(m.info.messageId?.description ?? "")
+                }
             }
         }
         // Behold det vi allerede har for kontoer som feilet, og gjenbruk forhåndsvisninger

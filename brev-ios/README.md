@@ -343,6 +343,7 @@ Søkefeltet står i topplinjen til høyre for «Innboks» (eget felt fra 0.13, s
 - «Vis innboksen» av betyr nå bare at **dubletter** skjules: e-post som ligger i en annen innboks også (f.eks. videresendt til Gmail). Alt som bare ligger i den kontoen, vises alltid og varsles.
 - Bakgrunn: fakturaer til tor@sparhell.no ble ikke vist fordi innboksen var skjult og videresendingen til Gmail ikke kom fram.
 - 0.57 / Mac 0.17: e-post som vises fra en skjult innboks, får et oransje merke «Bare i <konto>» i lista, så det synes at den ikke kom fram til den andre kontoen.
+- 0.67 / Mac 0.35: e-post som bare ligger i en skjult innboks, sjekkes mot Søppelpost i Gmail. Har Google lagt nøyaktig samme e-post (samme Message-ID) i spam, vises den ikke i innboksen – Gmail-kopien ligger i Søppelpost i Brev. Ingen treff, ingen Message-ID eller feil i sjekken: den vises som før med «Bare i …». Brev gjetter aldri selv om noe er spam.
 ## Lenker, mottakere og kontakter (0.57 / Mac 0.17, Tor 2.12.2026)
 - Ren tekst: Outlook-lenker (`tekst<https://…>`) og Proofpoint-lenker («urldefense») vises bare som teksten, og den peker til den ekte adressen. Gjelder også sitatet når du svarer.
 - Hold på et navn i Fra/Til/Kopi (Mac: klikk): Kopier adressen, Kopier navn og adresse, Ny e-post, Legg til i Kontakter.

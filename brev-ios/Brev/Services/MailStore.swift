@@ -212,6 +212,9 @@ final class MailStore: ObservableObject {
             return
         }
         searchResults = withPreviews(Self.capped(local))
+        // Forhåndsvisning for de lokale treffene som mangler den hentes med en gang, ikke først
+        // når serveren har svart (Tor 3.12.2026)
+        Task { await fillSearchPreviews(text) }
         // Ferskt nok: ikke spør serveren igjen
         if !force, let cached, Date().timeIntervalSince(cached.date) < 5 * 60 {
             isSearching = false
@@ -274,23 +277,33 @@ final class MailStore: ObservableObject {
         searchResults = withPreviews(Self.capped(merged))
         searchCache[key] = (Date(), searchResults)
         trimSearchCache()
-        // Forhåndsvisning for de øverste treffene: fra telefonen hvis e-posten er lagret, ellers
-        // hentes de øverste få samtidig (ikke én og én) og lagres, så neste søk er raskt
-        let missing = searchResults.prefix(12).filter { $0.preview == nil }
-        await withTaskGroup(of: (String, String?).self) { group in
+        await fillSearchPreviews(text)
+        if searchedText == text { searchCache[key] = (Date(), searchResults) }
+    }
+
+    /// Forhåndsvisning for de øverste treffene som mangler den: fra telefonen hvis e-posten er lagret,
+    /// ellers hentes noen få samtidig (ikke én og én). Lagres på telefonen, så neste søk har dem med en gang.
+    private var previewLoading = Set<String>()
+    private func fillSearchPreviews(_ text: String) async {
+        let missing = searchResults.prefix(12).filter { $0.preview == nil && !previewLoading.contains($0.id) }
+        guard !missing.isEmpty else { return }
+        previewLoading.formUnion(missing.map(\.id))
+        defer { previewLoading.subtract(missing.map(\.id)) }
+        await withTaskGroup(of: (MailItem, String?).self) { group in
             for item in missing.prefix(8) {
                 group.addTask { @MainActor in
-                    guard let message = try? await self.message(for: item) else { return (item.id, nil) }
-                    return (item.id, Self.preview(of: message))
+                    guard let message = try? await self.message(for: item) else { return (item, nil) }
+                    return (item, Self.preview(of: message))
                 }
             }
-            for await (id, preview) in group {
-                guard let preview, searchedText == text else { continue }
-                previewCache[id] = preview
-                if let i = searchResults.firstIndex(where: { $0.id == id }) { searchResults[i].preview = preview }
+            for await (item, preview) in group {
+                guard let preview else { continue }
+                previewCache[item.id] = preview
+                PreviewDisk.set(preview, for: item)
+                guard searchedText == text else { continue }
+                if let i = searchResults.firstIndex(where: { $0.id == item.id }) { searchResults[i].preview = preview }
             }
         }
-        if searchedText == text { searchCache[key] = (Date(), searchResults) }
     }
 
     /// Søkeresultat for de siste søkene (tekst + mappe + konto), så det er der med en gang du bytter tilbake
@@ -310,10 +323,12 @@ final class MailStore: ObservableObject {
         list.enumerated().map { n, item in
             guard item.preview == nil else { return item }
             var i = item
-            if let p = previewCache[item.id] {
+            if let p = previewCache[item.id] ?? PreviewDisk.get(item) {
                 i.preview = p
             } else if n < 40, let message = bodies[item.id] {   // de øverste; resten fylles inn under
-                i.preview = Self.preview(of: message)
+                let p = Self.preview(of: message)
+                i.preview = p
+                PreviewDisk.set(p, for: item)
             }
             return i
         }
@@ -579,13 +594,13 @@ final class MailStore: ObservableObject {
         }
         let previews = Dictionary((folderItems[folder] ?? []).compactMap { i in i.preview.map { (i.id, $0) } },
                                   uniquingKeysWith: { a, _ in a })
-        folderItems[folder] = fetched.map { var i = $0; i.preview = previews[i.id]; return i }
+        folderItems[folder] = fetched.map { var i = $0; i.preview = previews[i.id] ?? PreviewDisk.get(i); return i }
             .sorted { $0.date > $1.date }
         // Forhåndsvisning for de øverste
         for item in (folderItems[folder] ?? []).prefix(25) where item.preview == nil {
             guard let svc = service(item.accountID), let message = try? await svc.fetchMessage(item) else { continue }
             bodies[item.id] = message
-            update(item.id) { $0.preview = Self.preview(of: message) }
+            setPreview(item, message)
         }
     }
 
@@ -1466,7 +1481,7 @@ final class MailStore: ObservableObject {
         // før regelen er kjørt (Tor 1.12.2026)
         let ruleTaken = ruleRemovals(fetched)
         hiddenByRule.formUnion(ruleTaken)
-        items = (fetched.map { var i = $0; i.preview = previews[i.id]; return i } + kept.filter { $0.folder == "INBOX" })
+        items = (fetched.map { var i = $0; i.preview = previews[i.id] ?? PreviewDisk.get(i); return i } + kept.filter { $0.folder == "INBOX" })
             .filter { !queued.contains($0.id) && !kopier.contains($0.info.messageId?.description ?? "") }
             .sorted { $0.date > $1.date }
         // Har noen svart på det du ba om påminnelse for? Da tas påminnelsen bort (Tor 2.12.2026)
@@ -1500,10 +1515,11 @@ final class MailStore: ObservableObject {
 
     /// Henter innholdet til de øverste e-postene i bakgrunnen, for forhåndsvisning i lista.
     private func loadPreviews() async {
+        PreviewDisk.remember(items)
         let targets = items.prefix(40).filter { $0.preview == nil }
         for item in targets {
             guard let message = try? await message(for: item) else { continue }
-            update(item.id) { $0.preview = Self.preview(of: message) }
+            setPreview(item, message)
         }
         await downloadForOffline()
     }
@@ -1521,7 +1537,7 @@ final class MailStore: ObservableObject {
                   let message = try? await svc.fetchMessage(item) else { continue }
             BodyDisk.save(message, id: item.id)
             await Self.storeImages(message, id: item.id)
-            if item.preview == nil { update(item.id) { $0.preview = Self.preview(of: message) } }
+            if item.preview == nil { setPreview(item, message) }
         }
         // Lagrede e-poster fra før 0.36 mangler bildene: hent dem for de nyeste
         for item in items.prefix(40) where BodyDisk.has(item.id) && !BodyDisk.hasInlinedHTML(item.id) {
@@ -2203,6 +2219,13 @@ final class MailStore: ObservableObject {
                 return
             }
         }
+    }
+
+    /// Setter forhåndsvisningen på e-posten og lagrer den på telefonen
+    private func setPreview(_ item: MailItem, _ message: Message) {
+        let p = Self.preview(of: message)
+        update(item.id) { $0.preview = p }
+        PreviewDisk.set(p, for: item)
     }
 
     static func preview(of message: Message) -> String {

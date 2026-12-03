@@ -305,3 +305,68 @@ final class AlmanakkSynk: ObservableObject {
         static func tilgang() async -> String? { await lagret.tilgang() }
     }
 }
+
+/// Skjema for synk (Innstillinger → Synk med Mac/iPhone)
+struct AlmanakkSynkView: View {
+    @ObservedObject var synk = AlmanakkSynk.shared
+    @State private var epost = ""
+    @State private var passord = ""
+    @State private var logger = false
+
+    var body: some View {
+        Form {
+            if let som = synk.innloggetSom {
+                Section {
+                    LabeledContent("Logget inn som", value: som)
+                    if let sist = synk.sistSynket {
+                        LabeledContent("Sist synket", value: sist.formatted(.relative(presentation: .named)))
+                    }
+                    Button {
+                        Task { await synk.synk() }
+                    } label: {
+                        HStack {
+                            Text("Synk nå")
+                            if synk.jobber { Spacer(); ProgressView().controlSize(.small) }
+                        }
+                    }
+                    .disabled(synk.jobber)
+                    Button("Logg ut", role: .destructive) { synk.loggUt() }
+                } footer: {
+                    Text("Kalendersett, standardkalender, skjulte kalendere, vær, varsler og «Skjul bursdager» er like på iPhone og Mac. Hendelsene synkes alltid gjennom Google.")
+                }
+            } else {
+                Section {
+                    TextField("E-post", text: $epost)
+                        .textContentType(.username)
+                        #if os(iOS)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .autocorrectionDisabled()
+                    SecureField("Passord", text: $passord)
+                        .textContentType(.password)
+                    Button {
+                        Task {
+                            logger = true
+                            do { try await synk.loggInn(epost: epost, passord: passord); passord = "" }
+                            catch { synk.feil = ErrorText.describe(error) }
+                            logger = false
+                        }
+                    } label: {
+                        HStack {
+                            Text("Logg inn")
+                            if logger { Spacer(); ProgressView().controlSize(.small) }
+                        }
+                    }
+                    .disabled(logger || epost.isEmpty || passord.isEmpty)
+                } footer: {
+                    Text("Samme e-post og passord som i Gjøreliste. Gjøres én gang på iPhone og én gang på Mac.")
+                }
+            }
+            if let feil = synk.feil {
+                Section { Text(feil).foregroundStyle(.red) }
+            }
+        }
+        .navigationTitle("Synk")
+    }
+}

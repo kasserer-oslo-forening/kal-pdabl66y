@@ -259,6 +259,7 @@ struct MessageListView: View {
         let n = mail.searchResults.count
         let place = searchScope == .all ? "alle mapper" : (isFolderScopeForSearch ? title.lowercased() : "\(title.lowercased()) og arkiv")
         if mail.isSearching { return "Søker i \(place) … \(n) treff så langt" }
+        if n >= MailStore.searchLimit { return "Over \(n) treff i \(place) – de nyeste vises" }
         return n == 1 ? "1 treff i \(place)" : "\(n) treff i \(place)"
     }
 

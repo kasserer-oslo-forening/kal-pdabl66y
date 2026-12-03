@@ -420,7 +420,7 @@ struct InboxView: View {
                 if path.isEmpty { mail.clearSearch() }
                 return
             }
-            try? await Task.sleep(for: .milliseconds(120))
+            try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
             await mail.search(searchText, scope: searchScope)
             // Et søk som får stå i fred en liten stund, huskes under «Nylige søk»
@@ -552,6 +552,7 @@ struct InboxView: View {
     private var shortSearchStatus: String {
         let n = mail.searchResults.count
         if mail.isSearching && n == 0 { return "Søker …" }
+        if n >= MailStore.searchLimit { return "\(n)+ treff" }
         return n == 1 ? "1 treff" : "\(n) treff"
     }
 
@@ -559,6 +560,7 @@ struct InboxView: View {
         let n = mail.searchResults.count
         let place = searchScope == .all ? "alle mapper" : (isFolderScopeForSearch ? title.lowercased() : "\(title.lowercased()) og arkiv")
         if mail.isSearching { return n == 0 ? "Søker i \(place) …" : "\(n) treff så langt i \(place) …" }
+        if n >= MailStore.searchLimit { return "Over \(n) treff i \(place) – de nyeste vises" }
         return n == 1 ? "1 treff i \(place)" : "\(n) treff i \(place)"
     }
 

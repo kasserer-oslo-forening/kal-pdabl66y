@@ -195,12 +195,23 @@ final class MailStore: ObservableObject {
         // 1. Med en gang: hurtigbufferet for dette søket, det som er lastet, og søkeindeksen (siste år).
         //    Bytter du mellom «Innboks» og «Alle mapper», står lista fra sist der med en gang (Tor 2.12.2026).
         if searchIndex == nil { await loadSearchIndex() }
-        let localPool: [MailItem] = (scope == .current
+        let loaded: [MailItem] = scope == .current
             ? items(in: self.scope)
-            : items + folderItems.values.flatMap { $0 }) + indexPool(scope)
-        let local = localPool.filter { query.matches($0) }
+            : items + folderItems.values.flatMap { $0 }
+        let indexFilter = indexPoolFilter(scope)
         let cached = searchCache[key]
-        searchResults = withPreviews(Self.merge(local, cached?.results ?? []))
+        // Selve gjennomgangen (opptil et år med e-post) skjer utenfor hovedtråden, så tastaturet
+        // aldri henger mens du skriver (Tor 3.12.2026: hang etter ett tegn)
+        let local = await Task.detached(priority: .userInitiated) {
+            let pool = loaded + Self.indexPool(indexFilter)
+            return Self.merge(pool.filter { query.matches($0) }, cached?.results ?? [])
+        }.value
+        guard searchedText == text else { return }   // du har skrevet videre
+        if Task.isCancelled {
+            searchKey = ""   // samme søk igjen skal kjøres helt
+            return
+        }
+        searchResults = withPreviews(Self.capped(local))
         // Ferskt nok: ikke spør serveren igjen
         if !force, let cached, Date().timeIntervalSince(cached.date) < 5 * 60 {
             isSearching = false
@@ -247,7 +258,7 @@ final class MailStore: ObservableObject {
                 remote += found
                 // Vis treffene fra hver konto så snart de kommer, uten å ta bort noe som står der
                 guard searchedText == text else { continue }
-                searchResults = withPreviews(Self.merge(searchResults, found))
+                searchResults = withPreviews(Self.capped(Self.merge(searchResults, found)))
             }
         }
         guard searchedText == text else { return }   // nytt søk har startet
@@ -258,7 +269,9 @@ final class MailStore: ObservableObject {
         case .flagged where scope == .current: filtered = remote.filter(\.isFlagged)
         default: filtered = remote
         }
-        searchResults = withPreviews(Self.merge(local, filtered))
+        let merged = await Task.detached(priority: .userInitiated) { Self.merge(local, filtered) }.value
+        guard searchedText == text else { return }
+        searchResults = withPreviews(Self.capped(merged))
         searchCache[key] = (Date(), searchResults)
         trimSearchCache()
         // Forhåndsvisning for de øverste treffene: fra telefonen hvis e-posten er lagret, ellers
@@ -294,12 +307,12 @@ final class MailStore: ObservableObject {
 
     /// Fyller inn forhåndsvisning fra minnet eller fra e-post som er lagret på telefonen
     private func withPreviews(_ list: [MailItem]) -> [MailItem] {
-        list.map { item in
+        list.enumerated().map { n, item in
             guard item.preview == nil else { return item }
             var i = item
             if let p = previewCache[item.id] {
                 i.preview = p
-            } else if let message = bodies[item.id] {
+            } else if n < 40, let message = bodies[item.id] {   // de øverste; resten fylles inn under
                 i.preview = Self.preview(of: message)
             }
             return i
@@ -316,30 +329,52 @@ final class MailStore: ObservableObject {
         searchIndex = await SearchIndexDisk.load() ?? SearchIndexFile(built: .distantPast, entries: [])
     }
 
+    /// Hva som skal hentes fra indeksen for søket (regnes ut på hovedtråden, brukes utenfor)
+    struct IndexPoolFilter: Sendable {
+        var entries: [SearchIndexEntry]
+        var active: Set<UUID>
+        var roles: Set<String>?
+        var account: UUID?
+        var unreadOnly = false
+        var flaggedOnly = false
+    }
+
     /// Indekstreffene som hører til søket: mappen du står i, eller alt
-    private func indexPool(_ searchScope: SearchScope) -> [MailItem] {
-        guard let entries = searchIndex?.entries, !entries.isEmpty else { return [] }
-        let active = Set(accounts.active.map(\.id))
-        var roles: Set<String>? = nil
-        var account: UUID? = accountFilter
+    private func indexPoolFilter(_ searchScope: SearchScope) -> IndexPoolFilter? {
+        guard let entries = searchIndex?.entries, !entries.isEmpty else { return nil }
+        var filter = IndexPoolFilter(entries: entries, active: Set(accounts.active.map(\.id)),
+                                     roles: nil, account: accountFilter)
         if searchScope == .current {
             switch self.scope {
-            case .folder(let f): roles = [f.rawValue]
-            case .filter, .snoozed: return []
-            case .account(let id): roles = ["inbox", "archive"]; account = id
-            default: roles = ["inbox", "archive"]
+            case .folder(let f): filter.roles = [f.rawValue]
+            case .filter, .snoozed: return nil
+            case .account(let id): filter.roles = ["inbox", "archive"]; filter.account = id
+            default: filter.roles = ["inbox", "archive"]
             }
+            if case .unread = self.scope { filter.unreadOnly = true }
+            if case .flagged = self.scope { filter.flaggedOnly = true }
         }
-        var pool = entries.filter { e in
-            active.contains(e.item.accountID)
-                && (account == nil || e.item.accountID == account)
-                && (roles == nil || roles!.contains(e.role))
+        return filter
+    }
+
+    private nonisolated static func indexPool(_ filter: IndexPoolFilter?) -> [MailItem] {
+        guard let f = filter else { return [] }
+        var pool = f.entries.filter { e in
+            f.active.contains(e.item.accountID)
+                && (f.account == nil || e.item.accountID == f.account)
+                && (f.roles == nil || f.roles!.contains(e.role))
         }.map(\.item)
-        if searchScope == .current {
-            if case .unread = self.scope { pool = pool.filter { !$0.isSeen } }
-            if case .flagged = self.scope { pool = pool.filter(\.isFlagged) }
-        }
+        if f.unreadOnly { pool = pool.filter { !$0.isSeen } }
+        if f.flaggedOnly { pool = pool.filter(\.isFlagged) }
         return pool
+    }
+
+    /// Høyst så mange treff vises (de nyeste). Ett eller to tegn kan treffe nesten all e-post,
+    /// og tusenvis av rader får lista og tastaturet til å henge.
+    nonisolated static let searchLimit = 250
+
+    private nonisolated static func capped(_ list: [MailItem]) -> [MailItem] {
+        list.count > searchLimit ? Array(list.prefix(searchLimit)) : list
     }
 
     /// Søkeindeksen: overskriftene for det siste året. Hele året hentes én gang i døgnet; ellers bare
@@ -386,15 +421,20 @@ final class MailStore: ObservableObject {
             }
             for await (found, ok) in group { entries += found; done.formUnion(ok) }
         }
-        // Behold det gamle for mapper som ikke ble hentet nå, og (ved påfyll) alt eldre enn perioden
+        // Behold det gamle for mapper som ikke ble hentet nå, og (ved påfyll) alt eldre enn perioden.
+        // Utenfor hovedtråden: indeksen kan ha titusenvis av poster, og dette skjer når du begynner å søke.
         let old = searchIndex?.entries ?? []
-        let kept = old.filter { e in
-            let key = "\(e.item.accountID.uuidString)|\(e.item.folder)"
-            return !done.contains(key) || (!full && e.item.date < since)
-        }
-        let cutoff = Calendar.current.date(byAdding: .day, value: -SearchIndexDisk.days, to: Date()) ?? Date()
-        var seen = Set<String>()
-        let merged = (entries + kept).filter { $0.item.date >= cutoff && seen.insert($0.item.id).inserted }
+        let fetched = entries
+        let doneKeys = done
+        let merged = await Task.detached(priority: .utility) { () -> [SearchIndexEntry] in
+            let kept = old.filter { e in
+                let key = "\(e.item.accountID.uuidString)|\(e.item.folder)"
+                return !doneKeys.contains(key) || (!full && e.item.date < since)
+            }
+            let cutoff = Calendar.current.date(byAdding: .day, value: -SearchIndexDisk.days, to: Date()) ?? Date()
+            var seen = Set<String>()
+            return (fetched + kept).filter { $0.item.date >= cutoff && seen.insert($0.item.id).inserted }
+        }.value
         let allOK = done.count > 0
         let file = SearchIndexFile(built: allOK ? Date() : built, entries: merged,
                                    fullBuilt: full && allOK ? Date() : fullBuilt)
@@ -443,7 +483,7 @@ final class MailStore: ObservableObject {
     }
 
     /// Slår sammen og fjerner doble (samme e-post i innboks og «Alle e-poster», eller videresendt kopi)
-    private static func merge(_ a: [MailItem], _ b: [MailItem]) -> [MailItem] {
+    private nonisolated static func merge(_ a: [MailItem], _ b: [MailItem]) -> [MailItem] {
         var seenIDs = Set<String>()
         var seenMessageIDs = Set<String>()
         var out: [MailItem] = []
@@ -463,6 +503,17 @@ final class MailStore: ObservableObject {
     func contactSuggestions(for text: String, limit: Int = 5) -> [(name: String, address: String)] {
         let needle = text.split(separator: " ").last.map(String.init)?.lowercased() ?? ""
         guard needle.count >= 2, !needle.contains(":") else { return [] }
+        // Regnes ut én gang per bokstav, ikke hver gang lista tegnes på nytt
+        let cacheKey = "\(needle)|\(limit)|\(items.count)|\(folderItems.values.reduce(0) { $0 + $1.count })"
+        if let hit = contactSuggestionCache, hit.key == cacheKey { return hit.value }
+        let value = computeContactSuggestions(needle: needle, limit: limit)
+        contactSuggestionCache = (cacheKey, value)
+        return value
+    }
+
+    private var contactSuggestionCache: (key: String, value: [(name: String, address: String)])?
+
+    private func computeContactSuggestions(needle: String, limit: Int) -> [(name: String, address: String)] {
         var found: [String: String] = [:]
         for item in items + folderItems.values.flatMap({ $0 }) {
             let people = [(item.senderName, item.senderAddress)]

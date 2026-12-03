@@ -892,7 +892,7 @@ struct DetailView: View {
                     .lineLimit(1...8)
                 // Det du gjør oftest, øverst (design-review 1.12.2026)
                 HStack(spacing: 10) {
-                    Button { Task { await store.complete(t); dismiss() } } label: {
+                    Button { dismiss(); Task { await store.complete(t) } } label: {
                         Label("Gjort", systemImage: "checkmark.circle.fill").frame(maxWidth: .infinity, minHeight: 36)
                     }
                     .buttonStyle(.borderedProminent)
@@ -1004,7 +1004,7 @@ struct DetailView: View {
             }
             Section {
                 Button("Ikke aktuelt – stryk", role: .destructive) {
-                    Task { await store.drop(t); dismiss() }
+                    dismiss(); Task { await store.drop(t) }
                 }
             }
         }
@@ -1023,10 +1023,9 @@ struct DetailView: View {
 
     private func snooze(_ to: String) {
         guard let t = store.tasks.first(where: { $0.id == taskId }) else { return }
-        Task {
-            await store.snooze(t, to: to)
-            dismiss()
-        }
+        // Arket lukkes med en gang; lagringen skjer i bakgrunnen
+        dismiss()
+        Task { await store.snooze(t, to: to) }
     }
 }
 

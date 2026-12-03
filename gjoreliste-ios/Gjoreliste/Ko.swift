@@ -40,7 +40,7 @@ extension Store {
         return wrap(a) == wrap(b)
     }
 
-    /// Legger en endring i køen (slår sammen med en ventende oppdatering av samme rad) og prøver å sende med en gang.
+    /// Legger en endring i køen (slår sammen med en ventende oppdatering av samme rad) og sender den i bakgrunnen.
     func iKo(_ op: VentendeOp) async {
         if op.art == .oppdater,
            let i = ko.lastIndex(where: { $0.art != .slett && $0.tabell == op.tabell && $0.radId == op.radId }),
@@ -56,7 +56,18 @@ extension Store {
             ko.append(op)
         }
         saveCache()
-        await sendKo()
+        // Sendes i bakgrunnen, så appen aldri venter på nettet (Tor 3.12.2026: avkryssing skal lukke med en gang)
+        if koTask == nil {
+            koTask = Task { [weak self] in
+                await self?.sendKo()
+                self?.koTask = nil
+            }
+        }
+    }
+
+    /// Venter til en sending som allerede pågår i bakgrunnen er ferdig (før vi henter nytt fra databasen).
+    func ventPaKo() async {
+        await koTask?.value
     }
 
     /// Sender køen i rekkefølge. Stopper ved første nettfeil; andre feil hoppes over så køen ikke låser seg.

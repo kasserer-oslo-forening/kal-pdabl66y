@@ -248,6 +248,8 @@ final class Store: ObservableObject {
     let goal = 100
     var today: String { Day.today }
     private var syncTask: Task<Void, Never>?
+    /// Sendingen av køen som går i bakgrunnen (se Ko.swift)
+    var koTask: Task<Void, Never>?
     private let praise = ["Én mindre.", "Unnagjort.", "Bra jobba.", "Det var den.", "Godt. Neste?", "Ferdig med den.", "Sånn ja."]
 
     // MARK: Lasting
@@ -260,6 +262,7 @@ final class Store: ObservableObject {
         account = API.shared.email
         let since = Day.add(today, -7)
         // Endringer gjort uten nett sendes før vi henter nytt
+        await ventPaKo()
         await sendKo()
         if !loggedIn { return }
         do {

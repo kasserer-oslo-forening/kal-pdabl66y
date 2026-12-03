@@ -29,8 +29,16 @@ struct MacNettleser: View {
                     Button { side.webView?.reload() } label: { Label("Last inn på nytt", systemImage: "arrow.clockwise") }
                         .keyboardShortcut("r", modifiers: .command)
                     ShareLink(item: side.url ?? start) { Label("Del", systemImage: "square.and.arrow.up") }
-                    Button { openURL(side.url ?? start) } label: { Label("Åpne i Safari", systemImage: "safari") }
-                        .help("Åpne siden i nettleseren din")
+                    // Passord-appen fyller ikke ut i nettlesere inne i andre apper. Har siden et passordfelt,
+                    // blir knappen tydelig, så du kan logge inn i Safari med Passord (Tor 3.12.2026).
+                    if side.harPassordfelt {
+                        Button { openURL(side.url ?? start) } label: { Label("Logg inn i Safari", systemImage: "key.fill") }
+                            .buttonStyle(.borderedProminent)
+                            .help("Passord fyller ikke ut her. Åpne siden i Safari for å logge inn med Passord.")
+                    } else {
+                        Button { openURL(side.url ?? start) } label: { Label("Åpne i Safari", systemImage: "safari") }
+                            .help("Åpne siden i nettleseren din")
+                    }
                 }
             }
             .frame(minWidth: 700, minHeight: 500)
@@ -38,8 +46,9 @@ struct MacNettleser: View {
 }
 
 @MainActor
-final class NettleserSide: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+final class NettleserSide: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     @Published var tittel = ""
+    @Published var harPassordfelt = false
     @Published var url: URL?
     @Published var kanTilbake = false
     @Published var kanFrem = false
@@ -57,6 +66,13 @@ final class NettleserSide: NSObject, ObservableObject, WKNavigationDelegate, WKU
             w.observe(\.isLoading) { [weak self] w, _ in Task { @MainActor in self?.laster = w.isLoading } },
         ]
     }
+
+    /// Siden melder fra når den har (eller ikke lenger har) et passordfelt
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        harPassordfelt = (message.body as? Bool) ?? false
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { harPassordfelt = false }
 
     /// Lenker som vil åpne nytt vindu (target=_blank), åpnes i samme vindu
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
@@ -103,6 +119,15 @@ private struct NettleserVisning: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()   // innloggingen huskes mellom gangene
+        // Ser etter passordfelt (også de som dukker opp senere), så «Logg inn i Safari» kan vises
+        let js = """
+        (function(){ let sist = null;
+          function sjekk(){ const har = !!document.querySelector('input[type=password]');
+            if (har !== sist) { sist = har; window.webkit.messageHandlers.passord.postMessage(har); } }
+          sjekk(); new MutationObserver(sjekk).observe(document.documentElement, {childList:true, subtree:true}); })();
+        """
+        config.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        config.userContentController.add(SvakMeldingsmottaker(side), name: "passord")
         let w = WKWebView(frame: .zero, configuration: config)
         w.navigationDelegate = side
         w.uiDelegate = side
@@ -114,4 +139,14 @@ private struct NettleserVisning: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: WKWebView, context: Context) {}
+}
+
+/// WKUserContentController holder mottakeren sterkt; denne hindrer at nettleservinduet aldri frigjøres
+@MainActor
+private final class SvakMeldingsmottaker: NSObject, WKScriptMessageHandler {
+    weak var mål: (any WKScriptMessageHandler)?
+    init(_ mål: any WKScriptMessageHandler) { self.mål = mål }
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        mål?.userContentController(c, didReceive: message)
+    }
 }

@@ -374,3 +374,7 @@ Samme poeng og dagsmål («mer ut enn inn») som Gjøreliste. Databasen regner (
 Design: claude.ai/artifact/GPzef1AfaoBWHcCaeWd6Gq (raden «Ryddigere e-post»).
 - Kalenderforslaget er én boble: tittel, når og hvor, «Samme dag: …» (det andre i kalenderen den dagen), Legg til / Nei takk og «Vis uka». Uka er lukket som standard og åpnes inni boblen.
 - Gjøremålet står ikke lenger øverst i e-posten. iPhone: knapp i søylen (oransje «Gjøremål +20», eller «Forslag til gjøremål»), som åpner et ark med frist, poeng og «Huk av og arkiver». Mac: oransje knapp i verktøylinja med et lite vindu med det samme. Uten gjøremål: knappen lager et nytt, som før.
+
+## Mac 0.27 (Tor 3.12.2026)
+- Enkelttastene (A, E, Delete …) virker bare i hovedvinduet, ikke i nettleser-, skrive- eller kalendervinduet. Før åpnet A «Ny e-post» når du skrev i et felt på en nettside.
+- Passord-appen fyller ikke ut i nettleseren inne i Brev (Apple gir ikke andre apper det på Mac). Har siden et passordfelt, blir knappen «Logg inn i Safari» tydelig i verktøylinja. Logger du inn i Brev-nettleseren for hånd én gang, huskes innloggingen.

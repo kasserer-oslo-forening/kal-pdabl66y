@@ -5,6 +5,12 @@ import AppKit
 /// Tastene kan endres og slås av i Innstillinger → Hurtigtaster.
 @MainActor
 final class Hurtigtaster: ObservableObject {
+    /// Enkelttastene hører til e-postlista. I nettleser-, skrive- og kalendervinduet skal tastene skrive vanlig.
+    static func erHovedvindu(_ vindu: NSWindow) -> Bool {
+        let id = vindu.identifier?.rawValue ?? ""
+        return !["nettleser", "compose", "kalender"].contains { id.hasPrefix($0) }
+    }
+
     static let shared = Hurtigtaster()
 
     enum Handling: String, CaseIterable, Identifiable, Codable {
@@ -88,6 +94,8 @@ final class Hurtigtaster: ObservableObject {
                   event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return event }
             if let r = NSApp.keyWindow?.firstResponder as? NSTextView, r.isEditable { return event }
             if NSApp.keyWindow?.firstResponder is NSTextField { return event }
+            // Bare i hovedvinduet: aldri i nettleservinduet, skrivevinduer eller andre vinduer (Tor 3.12.2026)
+            guard let vindu = NSApp.keyWindow, Self.erHovedvindu(vindu) else { return event }
             // Delete/Backspace sletter også, som i Mail og Spark
             if event.keyCode == 51 || event.keyCode == 117 { utfør(.slett); return nil }
             guard let tegn = event.characters, let h = self.handling(for: tegn) else { return event }

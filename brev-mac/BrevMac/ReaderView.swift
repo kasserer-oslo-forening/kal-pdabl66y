@@ -489,22 +489,30 @@ struct ReaderView: View {
     }
 
     private func compose(_ make: @escaping (Message?) -> ComposeContext) {
-        let context = make(message)
-        openWindow(id: "compose", value: state.newCompose(context))
+        åpneSvar(make(message), for: item)
+    }
+
+    /// I hovedvinduet står svaret under e-posten (som i Gmail); i et eget e-postvindu åpnes et skrivevindu
+    private func åpneSvar(_ context: ComposeContext, for del: MailItem) {
+        if iEgetVindu || context.replyItem == nil && context.subject.isEmpty && context.body.isEmpty {
+            openWindow(id: "compose", value: state.newCompose(context))
+        } else {
+            withAnimation(.snappy) { state.svarInline(context, itemID: del.id, openWindow: openWindow) }
+        }
     }
 
     /// Svar på en annen e-post i samme tråd (henter innholdet først, så sitatet blir riktig)
     private func svarPå(_ del: MailItem, alle: Bool) {
         Task {
             let m = del.id == item.id ? message : try? await mail.message(for: del)
-            openWindow(id: "compose", value: state.newCompose(.reply(del, m, all: alle)))
+            åpneSvar(.reply(del, m, all: alle), for: del)
         }
     }
 
     private func videresend(_ del: MailItem) {
         Task {
             let m = del.id == item.id ? message : try? await mail.message(for: del)
-            openWindow(id: "compose", value: state.newCompose(.forward(del, m)))
+            åpneSvar(.forward(del, m), for: del)
         }
     }
 
@@ -632,6 +640,7 @@ struct BetingetVerktøylinje<Innhold: ToolbarContent>: ViewModifier {
 struct MacSamtaleView: View {
     let item: MailItem
     @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var state: MacState
     @State private var åpne: Set<String> = []
 
     /// Samtalen med svarene dine fra Sendt, eldste først
@@ -685,9 +694,28 @@ struct MacSamtaleView: View {
                         .padding(.horizontal, 20)
                         .padding(.vertical, 12)
                     }
+                    // Svaret skrives her, under samtalen, som i Gmail (Tor 3.12.2026)
+                    if let svar = state.inlineSvar, deler.contains(where: { $0.id == svar.itemID }),
+                       let ctx = state.composeContexts[svar.id] {
+                        MacComposeView(windowID: svar.id, initial: ctx, inline: true)
+                            .id(svar.id)
+                            .frame(minHeight: 420)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 16)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
+                    Color.clear.frame(height: 1).id("bunn")
                 }
             }
             .background(.background)
+            .onChange(of: state.inlineSvar) { _, ny in
+                guard ny != nil else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    withAnimation(.snappy) { rull.scrollTo("bunn", anchor: .bottom) }
+                }
+            }
             .onAppear {
                 guard deler.count > 1, let nyeste else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { rull.scrollTo(nyeste, anchor: .top) }

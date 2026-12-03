@@ -5,6 +5,11 @@ import UniformTypeIdentifiers
 /// Skrivevindu (eget vindu per e-post, som i Apple Mail)
 struct MacComposeView: View {
     let windowID: UUID
+    /// Svaret står under e-posten i hovedvinduet, ikke i eget vindu (Tor 3.12.2026)
+    var inline = false
+    @Environment(\.openWindow) private var openWindow
+    /// Sendt, lukket eller flyttet til eget vindu
+    @State private var ferdig = false
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var state: MacState
@@ -30,8 +35,9 @@ struct MacComposeView: View {
 
     private enum Field { case to, cc, bcc, subject, body }
 
-    init(windowID: UUID, initial: ComposeContext) {
+    init(windowID: UUID, initial: ComposeContext, inline: Bool = false) {
         self.windowID = windowID
+        self.inline = inline
         _context = State(initialValue: initial)
         _showCc = State(initialValue: !initial.cc.isEmpty || !initial.bcc.isEmpty)
         _showBcc = State(initialValue: !initial.bcc.isEmpty)
@@ -53,6 +59,10 @@ struct MacComposeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if inline {
+                inlineLinje
+                Divider()
+            }
             field("Til:") {
                 TextField("", text: $context.to).focused($focus, equals: .to)
                     .onSubmit {
@@ -98,6 +108,7 @@ struct MacComposeView: View {
             if context.richText { MacFormatBar() }
             MacBodyEditor(text: $context.body, rich: context.richText, startFokus: !context.to.isEmpty) { context.richHTML = $0 }
                 .focused($focus, equals: .body)
+                .frame(minHeight: inline ? 220 : nil)
             if let hode = context.sitatHode, let sitat = context.sitat {
                 Divider()
                 SitatBlokk(hode: hode, tekst: sitat) {
@@ -106,6 +117,10 @@ struct MacComposeView: View {
             }
         }
         .background(.background)
+        // Byttes e-posten mens du skriver, tas svaret vare på og står der når du kommer tilbake
+        .onDisappear {
+            if inline && !ferdig { state.composeContexts[windowID] = context }
+        }
         // Dra filer inn i vinduet for å legge dem ved (Tor 2.12.2026)
         .onDrop(of: [.fileURL], isTargeted: $slipperFil) { providers in
             for p in providers {
@@ -129,73 +144,7 @@ struct MacComposeView: View {
             if case .success(let urls) = result { leggVed(urls) }
         }
         .navigationTitle(context.subject.isEmpty ? "Ny e-post" : context.subject)
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button { close() } label: { Label("Lukk", systemImage: "xmark") }
-                    .keyboardShortcut("w")
-                    .help("Lukk (⌘W)")
-            }
-            // Send senere: serveren sender til valgt tid, også når Macen er av (som på iPhone)
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Section("Send senere") {
-                        ForEach(SendLater.choices(), id: \.date) { valg in
-                            Button { send(at: valg.date) } label: { Label(valg.title, systemImage: valg.icon) }
-                        }
-                        Button("Velg tidspunkt …") { velgTidspunkt = true }
-                    }
-                    // Påminn meg hvis ingen svarer (Tor 2.12.2026). Velges før du sender.
-                    Section("Påminn meg hvis ingen svarer") {
-                        ForEach(OppfolgingStore.choices(), id: \.date) { valg in
-                            Toggle(valg.title, isOn: Binding(
-                                get: { context.followUp.map { Calendar.current.isDate($0, inSameDayAs: valg.date) } ?? false },
-                                set: { context.followUp = $0 ? valg.date : nil }))
-                        }
-                    }
-                    if context.replyItem != nil {
-                        Section {
-                            Button("Send og arkiver") {
-                                context.archiveAfterSend = true
-                                send()
-                            }
-                            .keyboardShortcut(.return, modifiers: [.command, .option])
-                        }
-                    }
-                } label: {
-                    Label("Send senere", systemImage: context.followUp != nil ? "bell.badge" : "clock")
-                }
-                .disabled(!canSend)
-                .help("Send senere")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Toggle(isOn: Binding(get: { context.richText }, set: {
-                    context.richText = $0
-                    if !$0 { context.richHTML = nil }
-                })) {
-                    Label("Formatering", systemImage: "textformat")
-                }
-                .help("Formatering: fet, kursiv og understreket (⌘B, ⌘I, ⌘U). Av = ren tekst.")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { velgerFiler = true } label: { Label("Legg ved", systemImage: "paperclip") }
-                    .keyboardShortcut("a", modifiers: [.command, .shift])
-                    .help("Legg ved filer (⇧⌘A) – eller dra dem inn i vinduet")
-            }
-            ToolbarSpacer(.fixed)
-            ToolbarItem(placement: .primaryAction) {
-                // Send helt til høyre, tydelig og i appens farge (Tor 2.12.2026)
-                Button { send() } label: {
-                    Label("Send", systemImage: "paperplane.fill")
-                        .labelStyle(.titleAndIcon)
-                        .padding(.horizontal, 6)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(Theme.accent)
-                .keyboardShortcut(.return, modifiers: [.command, .shift])
-                .disabled(!canSend)
-                .help("Send (⇧⌘↩)")
-            }
-        }
+        .modifier(BetingetVerktøylinje(vis: !inline) { verktøy })
         .sheet(isPresented: $velgTidspunkt) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Send senere").font(.headline)
@@ -372,15 +321,131 @@ struct MacComposeView: View {
         finish()
     }
 
+    @ToolbarContentBuilder
+    private var verktøy: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button { close() } label: { Label("Lukk", systemImage: "xmark") }
+                .keyboardShortcut("w")
+                .help("Lukk (⌘W)")
+        }
+        // Send senere: serveren sender til valgt tid, også når Macen er av (som på iPhone)
+        ToolbarItem(placement: .primaryAction) { sendSenereMeny }
+        ToolbarItem(placement: .primaryAction) { formatValg }
+        ToolbarItem(placement: .primaryAction) { vedleggKnapp }
+        ToolbarSpacer(.fixed)
+        ToolbarItem(placement: .primaryAction) { sendKnapp }
+    }
+
+    /// Svar inne i e-posten, under samtalen, som i Gmail (Tor 3.12.2026): knappene står i en linje øverst i svaret
+    private var inlineLinje: some View {
+        HStack(spacing: 10) {
+            Button { close() } label: { Label("Lukk", systemImage: "xmark") }
+                .labelStyle(.iconOnly)
+                .help("Lukk svaret")
+            Text(context.subject.isEmpty ? "Svar" : context.subject)
+                .font(.headline)
+                .lineLimit(1)
+            Spacer()
+            Button { popUt() } label: { Label("Åpne i eget vindu", systemImage: "arrow.up.forward.square") }
+                .labelStyle(.iconOnly)
+                .help("Åpne svaret i eget vindu")
+            sendSenereMeny.labelStyle(.iconOnly).fixedSize()
+            formatValg.labelStyle(.iconOnly)
+            vedleggKnapp.labelStyle(.iconOnly)
+            sendKnapp
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    private var sendSenereMeny: some View {
+        Menu {
+            Section("Send senere") {
+                ForEach(SendLater.choices(), id: \.date) { valg in
+                    Button { send(at: valg.date) } label: { Label(valg.title, systemImage: valg.icon) }
+                }
+                Button("Velg tidspunkt …") { velgTidspunkt = true }
+            }
+            // Påminn meg hvis ingen svarer (Tor 2.12.2026). Velges før du sender.
+            Section("Påminn meg hvis ingen svarer") {
+                ForEach(OppfolgingStore.choices(), id: \.date) { valg in
+                    Toggle(valg.title, isOn: Binding(
+                        get: { context.followUp.map { Calendar.current.isDate($0, inSameDayAs: valg.date) } ?? false },
+                        set: { context.followUp = $0 ? valg.date : nil }))
+                }
+            }
+            if context.replyItem != nil {
+                Section {
+                    Button("Send og arkiver") {
+                        context.archiveAfterSend = true
+                        send()
+                    }
+                    .keyboardShortcut(.return, modifiers: [.command, .option])
+                }
+            }
+        } label: {
+            Label("Send senere", systemImage: context.followUp != nil ? "bell.badge" : "clock")
+        }
+        .disabled(!canSend)
+        .help("Send senere")
+    }
+
+    private var formatValg: some View {
+        Toggle(isOn: Binding(get: { context.richText }, set: {
+            context.richText = $0
+            if !$0 { context.richHTML = nil }
+        })) {
+            Label("Formatering", systemImage: "textformat")
+        }
+        .toggleStyle(.button)
+        .help("Formatering: fet, kursiv og understreket (⌘B, ⌘I, ⌘U). Av = ren tekst.")
+    }
+
+    private var vedleggKnapp: some View {
+        Button { velgerFiler = true } label: { Label("Legg ved", systemImage: "paperclip") }
+            .keyboardShortcut("a", modifiers: [.command, .shift])
+            .help("Legg ved filer (⇧⌘A) – eller dra dem inn i vinduet")
+    }
+
+    private var sendKnapp: some View {
+        // Send helt til høyre, tydelig og i appens farge (Tor 2.12.2026)
+        Button { send() } label: {
+            Label("Send", systemImage: "paperplane.fill")
+                .labelStyle(.titleAndIcon)
+                .padding(.horizontal, 6)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Theme.accent)
+        .keyboardShortcut(.return, modifiers: [.command, .shift])
+        .disabled(!canSend)
+        .help("Send (⇧⌘↩)")
+    }
+
     private func close() {
         if hasContent { confirmClose = true } else { finish() }
     }
 
+    /// Flytter svaret fra hovedvinduet til eget skrivevindu, med det du har skrevet
+    private func popUt() {
+        ferdig = true
+        state.composeContexts[windowID] = context
+        if state.inlineSvar?.id == windowID { state.inlineSvar = nil }
+        openWindow(id: "compose", value: windowID)
+    }
+
     private func finish() {
+        ferdig = true
         // Sendt, slettet eller lagret: kladden på Macen trengs ikke lenger (lagret kladd ligger i køen til den er på serveren)
         if !keepLocal { LocalDrafts.remove(context.draftKey) }
         // Lukk vinduet først. Før ble innholdet fjernet først, og da sto et tomt vindu igjen (Tor 2.12.2026).
-        dismissWindow(id: "compose", value: windowID)
+        if inline {
+            if state.inlineSvar?.id == windowID {
+                withAnimation(.snappy) { state.inlineSvar = nil }
+            }
+        } else {
+            dismissWindow(id: "compose", value: windowID)
+        }
         let id = windowID
         let state = state
         Task { @MainActor in

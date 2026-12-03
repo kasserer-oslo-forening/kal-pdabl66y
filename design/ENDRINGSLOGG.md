@@ -180,3 +180,4 @@ Nyeste øverst.
 - «Endre program og saker …» (Mer-menyen, høyreklikk på en sak, verktøylinja i de nye designene, knapp under tittelen i artefakten): flytt tider, legg til/ta bort punkter, velg hvilke saker et punkt gjelder, stryk saker eller ta dem inn igjen, og legg til nye saker.
 - Mac: klikk på sakstittelen folder ut saken (før bare den lille pila).
 - Mac og artefakten på stor skjerm: to kolonner i stedet for tre. Møter / Ta stilling / Spør / Søk er en knapperad midt i verktøylinja (som Dag/Uke/Måned i Kalender), og Design-knappen står i verktøylinja. Hurtigtastene ⌘1–3 virker som før.
+| 3.12.2026 | Brev Mac | 0.29: svar skrives inne i hovedvinduet under samtalen (som Gmail) i stedet for i eget vindu; ↗ flytter det til eget vindu. | `git revert` på commiten |

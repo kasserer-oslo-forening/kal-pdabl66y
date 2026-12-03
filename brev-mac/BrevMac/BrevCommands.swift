@@ -78,7 +78,7 @@ struct BrevCommands: Commands {
         guard let item = single else { return }
         Task {
             let message = try? await mail.message(for: item)
-            openWindow(id: "compose", value: state.newCompose(.reply(item, message, all: all)))
+            state.svarInline(.reply(item, message, all: all), itemID: item.id, openWindow: openWindow)
         }
     }
 
@@ -86,7 +86,7 @@ struct BrevCommands: Commands {
         guard let item = single else { return }
         Task {
             let message = try? await mail.message(for: item)
-            openWindow(id: "compose", value: state.newCompose(.forward(item, message)))
+            state.svarInline(.forward(item, message), itemID: item.id, openWindow: openWindow)
         }
     }
 }

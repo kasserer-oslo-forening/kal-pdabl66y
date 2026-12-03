@@ -196,6 +196,23 @@ final class MacState: ObservableObject {
         composeContexts[id] = context
         return id
     }
+
+    /// Svar eller videresending under e-posten i hovedvinduet, som i Gmail (Tor 3.12.2026)
+    struct InlineSvar: Equatable { let id: UUID; let itemID: String }
+    @Published var inlineSvar: InlineSvar?
+
+    /// Starter et svar under e-posten. Er det alt et påbegynt svar et annet sted, flyttes det til eget vindu så ingenting går tapt.
+    func svarInline(_ context: ComposeContext, itemID: String, openWindow: OpenWindowAction) {
+        if let gammel = inlineSvar, let c = composeContexts[gammel.id] {
+            let tekst = c.body.replacingOccurrences(of: c.insertedSignature ?? "", with: "")
+            if !tekst.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !c.attachments.isEmpty {
+                openWindow(id: "compose", value: gammel.id)
+            } else {
+                composeContexts[gammel.id] = nil
+            }
+        }
+        inlineSvar = InlineSvar(id: newCompose(context), itemID: itemID)
+    }
 }
 
 /// Det som kan velges i sidemenyen

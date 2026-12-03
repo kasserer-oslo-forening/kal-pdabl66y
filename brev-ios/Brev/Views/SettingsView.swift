@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @AppStorage(Nettleser.nokkel) private var lenkerIBrev = true
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var settings: SettingsStore
@@ -90,6 +91,7 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Merk som lest når jeg åpner", isOn: $settings.markReadOnOpen)
+                    Toggle("Åpne lenker i Brev", isOn: $lenkerIBrev)
                     Picker("Etter arkiver/slett", selection: $settings.afterAction) {
                         ForEach(AfterAction.allCases) { Text($0.title).tag($0) }
                     }

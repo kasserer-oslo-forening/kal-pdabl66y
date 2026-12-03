@@ -19,6 +19,7 @@ struct MacSettingsView: View {
 // MARK: Generelt
 
 private struct GeneralPane: View {
+    @AppStorage(Nettleser.nokkel) private var lenkerIBrev = true
     @EnvironmentObject var settings: SettingsStore
     @ObservedObject private var notifications = NotificationManager.shared
 
@@ -30,6 +31,7 @@ private struct GeneralPane: View {
                 Text("Mørk").tag("dark")
             }
             Toggle("Merk som lest når jeg velger en e-post", isOn: $settings.markReadOnOpen)
+            Toggle("Åpne lenker i Brev (eget vindu, innloggingen huskes)", isOn: $lenkerIBrev)
             Picker("Angre sending", selection: $settings.undoSendSeconds) {
                 Text("Av").tag(0)
                 Text("5 sekunder").tag(5)

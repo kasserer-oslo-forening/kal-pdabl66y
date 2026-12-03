@@ -363,3 +363,8 @@ Samme poeng og dagsmål («mer ut enn inn») som Gjøreliste. Databasen regner (
 - Poengene vises med en gang i angre-boblen («Arkivert · +30») og ved poengene, og lagres når angre-tiden er over. Angrer du, tas de bort.
 - **Hvor:** iPhone under tittelen («48 p i dag · 3/8»), Mac nederst i sidemenyen (ring, poeng, til dagsmålet, tom-innboks-rekke).
 - Ikke bygget ennå: kombo og gull ×3 i Brev (finnes i Gjøreliste).
+
+## Lenker åpnes i Brev (iOS 0.60 / Mac 0.24, Tor 3.12.2026)
+- Nettsider fra e-post åpnes i Brev, så du kan f.eks. godkjenne en EHF-faktura i Fiken uten å forlate appen. iPhone: Apples Safari-ark (SFSafariViewController). Mac: eget vindu «Nettside» (WKWebView) med tilbake/frem, last inn på nytt, del og «Åpne i Safari»; nedlastinger går til Nedlastinger. Innloggingen huskes i Brev.
+- Av/på: Innstillinger → «Åpne lenker i Brev» (`Nettleser.nokkel`, standard på). mailto: og tel: går til systemet.
+- Mac: «Send til Fiken»-knappen på fakturaradene i lista, som på iPhone.

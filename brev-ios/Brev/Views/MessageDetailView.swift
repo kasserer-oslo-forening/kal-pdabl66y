@@ -640,6 +640,11 @@ private struct MessageCard: View {
                 } else {
                     let parts = Self.splitQuote(message.textBody ?? "")
                     Text(RenTekst.lenket(hideHistory && !showHistory ? parts.main : (message.textBody ?? "")))
+                        .environment(\.openURL, OpenURLAction { url in
+                            guard Nettleser.skalApnesIBrev(url) else { return .systemAction }
+                            NettleserIOS.apne(url)
+                            return .handled
+                        })
                         .font(.body)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1230,7 +1235,7 @@ struct HTMLView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if action.navigationType == .linkActivated, let url = action.request.url {
-                if parent.onLink?(url) != true { UIApplication.shared.open(url) }
+                if parent.onLink?(url) != true { NettleserIOS.apne(url) }
                 decisionHandler(.cancel)
             } else {
                 decisionHandler(.allow)

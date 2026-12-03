@@ -89,3 +89,4 @@ Kalender, gjøremål og vær kommer i neste steg.
 
 ## Poeng (0.24, Tor 3.12.2026)
 - Se brev-ios/README.md («Poeng i Brev»). På Mac: poengkortet nederst i sidemenyen, «+30» på radene, tom innboks feires i lista. Gjøremålene hentes nå også for lista på Mac.
+- 0.24: lenker åpnes i Brevs eget nettleservindu (`MacNettleser`), og «Send til Fiken» står på fakturaradene i lista.

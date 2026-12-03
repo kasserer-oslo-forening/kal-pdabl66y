@@ -199,10 +199,19 @@ struct MessageListView: View {
         }
     }
 
+    /// «Send til Fiken» på fakturaer, som på iPhone (Tor 3.12.2026)
+    private func fikenTilstand(_ item: MailItem) -> MacMessageRow.FikenTilstand {
+        _ = mail.fikenSent
+        if let sendt = Fiken.sentDate(item) { return .sendt(sendt) }
+        return Fiken.looksLikeInvoice(item) ? .kan : .ingen
+    }
+
     private func row(_ item: MailItem, count: Int = 1) -> some View {
         MacMessageRow(item: item,
                       count: count,
                       task: tasks.task(for: item),
+                      fiken: fikenTilstand(item),
+                      onFiken: { Task { await mail.sendToFiken(item) } },
                       account: accounts.account(item.accountID),
                       showAccount: mail.accountFilter == nil && accounts.active.count > 1,
                       showRecipient: showsRecipient,
@@ -434,6 +443,9 @@ struct MacMessageRow: View {
     var count = 1
     /// Gjøremålet e-posten er koblet til: poengene vises på raden (Tor 3.12.2026)
     var task: GjorelisteAPI.LinkedTask? = nil
+    enum FikenTilstand: Equatable { case ingen, kan, sendt(Date) }
+    var fiken: FikenTilstand = .ingen
+    var onFiken: () -> Void = {}
     let account: Account?
     var showAccount: Bool
     var showRecipient = false
@@ -493,6 +505,24 @@ struct MacMessageRow: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                switch fiken {
+                case .kan:
+                    Button(action: onFiken) {
+                        Label("Send til Fiken", systemImage: "arrow.right")
+                            .font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .tint(.green)
+                    .padding(.top, 3)
+                case .sendt(let d):
+                    Label("Sendt til Fiken \(DateText.list(d))", systemImage: "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.green)
+                case .ingen:
+                    EmptyView()
+                }
             }
         }
         .padding(.vertical, 5)

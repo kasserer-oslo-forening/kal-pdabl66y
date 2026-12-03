@@ -362,14 +362,26 @@ struct ReaderView: View {
                     return true
                 }
                 // Avmeldingslenker håndteres i bakgrunnen, som på iPhone
-                guard Unsubscriber.isUnsubscribe(url, info: item.info) else { return false }
-                Task { await Unsubscriber.shared.unsubscribe(item, info: item.info, clicked: url) }
-                return true
+                if Unsubscriber.isUnsubscribe(url, info: item.info) {
+                    Task { await Unsubscriber.shared.unsubscribe(item, info: item.info, clicked: url) }
+                    return true
+                }
+                // Nettsider åpnes i Brev, så du kan gjøre ting uten å forlate appen (Tor 3.12.2026)
+                if Nettleser.skalApnesIBrev(url) {
+                    openWindow(id: "nettleser", value: url)
+                    return true
+                }
+                return false
             }
         } else if let message {
             let tekst = VStack(spacing: 0) {
                 Text(RenTekst.lenket(message.textBody ?? ""))
                     .textSelection(.enabled)
+                    .environment(\.openURL, OpenURLAction { url in
+                        guard Nettleser.skalApnesIBrev(url) else { return .systemAction }
+                        openWindow(id: "nettleser", value: url)
+                        return .handled
+                    })
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(20)
                 vedleggNederst

@@ -173,3 +173,4 @@ Nyeste øverst.
 - Menyknappen «Design» nederst i sidemenyen bytter mellom Klassisk liste, A · Tidslinje, B · Kalenderdag og C · Nå-fokus (`MoteDesign.swift`, lagres i `mote.design`). Skissene: lerretet «Møter – nytt design» (claude.ai/artifact/3gTaTn7EHVroq4xttWwAvM).
 - Bryter bevisst med noen regler (Tor sa ja 3.12.2026 for å prøve dem): egne kortflater, organisasjonsfarger, store saksnummer og titler (skaleres med Dynamic Type), stor rød opptaksknapp. Klassisk er uendret. Når Tor har valgt, bygges valget på iPhone og i artefakten, og reglene oppdateres.
 | 3.12.2026 | Gjøreliste (iPhone) | Ny widget «Dagsmålet» (låseskjerm og hjemskjerm) og kombo-nedtelling i Dynamic Island. | Fjern DagsmalWidget og KomboLiveActivity fra widget-samlingen |
+| 3.12.2026 | Brev | iOS 0.60 / Mac 0.24: lenker åpnes i Brev (Safari-arket på iPhone, eget vindu på Mac), «Send til Fiken» på fakturaradene på Mac. | `git revert` på commiten |

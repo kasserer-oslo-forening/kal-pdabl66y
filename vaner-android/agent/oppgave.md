@@ -42,7 +42,7 @@ Du kjører i en GitHub Actions-maskin med repoet sjekket ut på `main`. Ingen se
 9. Stoppes noe av sikkerhetsreglene, krever det godkjenning du ikke kan gi selv, eller får du det ikke til:
    gjør det du kan, og skriv til Elisabeth (med `svar`) at Tor må se på en del først. Legg også en oppgave til Tor:
    `vaner.sh godkjenning '{"kort":"<kort-id>","tittel":"<kort>","hva":"<nøyaktig hva som må godkjennes eller rettes, og hvorfor>"}'`.
-   Tor ser den i gjørelista og godkjenner i Claude-chatten «Sekretær og utvikler».
+   Tor ser den i gjørelista og godkjenner i en vanlig Claude-chat (prosjektet «Sekretær og utvikler» er arkivert).
 10. Legg én kort linje per behandlet ønske i prosjektnotatet: `vaner.sh ctx '{"linje":"<dd.mm.åååå>: …"}'`.
 
 Send aldri e-post eller meldinger utenfor Vaner-chatten.

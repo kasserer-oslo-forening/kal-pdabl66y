@@ -14,8 +14,9 @@ on:
     branches: [main]
     paths:
       - "jobb-ios/**"
+      # Bare de delene av felles/ appen bruker (se felles/README.md)
       - "felles/Package.swift"
-      - "felles/Sources/**"
+      - "felles/Sources/Felles/Krasjrapport.swift"
       - ".github/workflows/jobb-ios.yml"
       - "!**/*.md"
   workflow_dispatch:

@@ -48,5 +48,10 @@ De andre appene har bare `import Felles` i `<App>App.swift`, der `Krasjrapport.s
 - Bare plattformnøytral kode og logikk. Skjermer (SwiftUI-visninger) blir i appene, der appene skal være unike.
 - iOS-spesifikk kode bak `#if os(iOS)`, Mac-spesifikk bak `#if os(macOS)`.
 - Pakkens `platforms` må være det laveste minstekravet blant appene (Referat bygges for iOS 17). Nyere API-er bak `if #available`.
-- Samle endringer i `felles/` i få push: hver endring bygger alle ca. 15 app-utgavene.
+- Samle endringer i `felles/` i få push.
+- **Hvem bygger når (Tor 3.12.2026):** Almanakk og Brev har `"felles/**"` i workflowens `paths`. De andre har bare
+  `felles/Package.swift` og filene de faktisk bruker: Jobb bare `Krasjrapport.swift`; Gjøreliste, Møter, Hjem,
+  Budsjett og Referat `Krasjrapport.swift` og `Supabase.swift`. **Tar en app i bruk en ny fil fra `felles/`, legg
+  filen inn i appens workflow i samme commit.** Endringer i andre filer bygges da bare i Almanakk og Brev – de fanger
+  kompileringsfeil i pakken.
 - Ingen hemmeligheter (repoet er offentlig). Den offentlige publishable-nøkkelen er greit.

@@ -14,8 +14,10 @@ on:
     branches: [main]
     paths:
       - "motelogg-ios/**"
+      # Bare de delene av felles/ appen bruker (se felles/README.md)
       - "felles/Package.swift"
-      - "felles/Sources/**"
+      - "felles/Sources/Felles/Krasjrapport.swift"
+      - "felles/Sources/Felles/Supabase.swift"
       - ".github/workflows/referat-ios.yml"
       - "!**/*.md"
   workflow_dispatch:

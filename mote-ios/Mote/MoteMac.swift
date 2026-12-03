@@ -209,50 +209,33 @@ struct SaksMeny: View {
                 }
             }
 
-            if let m = mote {
-                ForEach(m.programDager()) { dag in
-                    Section(dag.tittel) {
-                        ForEach(dag.punkter) { l in
-                            let linket = (l.punkt.saker ?? []).compactMap { nr in saker.first { $0.nr == nr } }
-                            if let s = linket.first {
-                                ProgramRad(linje: l, saker: linket).tag(MacDetalj.sak(s.id))
-                            } else {
-                                ProgramRad(linje: l, saker: [])
-                            }
+            // Sakslista med tidene fra programmet flettet inn (Tor 3.12.2026)
+            let fl = mote?.flettet(med: saker) ?? (dager: [], resten: saker)
+            ForEach(fl.dager) { dag in
+                Section(dag.tittel) {
+                    ForEach(dag.linjer) { l in
+                        switch l.art {
+                        case .sak:
+                            if let sak = l.sak { menySak(sak, klokke: l.klokke, naa: l.naa) }
+                        case .fortsetter:
+                            if let sak = l.sak { FortsetterRad(linje: l, sak: sak).tag(MacDetalj.sak(sak.id)) }
+                        case .pause:
+                            ProgramPauseRad(linje: l)
                         }
                     }
                 }
             }
-
-            Section {
-                ForEach(saker) { sak in
-                    SakRad(sak: sak)
-                        .tag(MacDetalj.sak(sak.id))
-                        .contextMenu {
-                            ForEach(Standpunkt.allCases) { s in
-                                Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
-                            }
-                            Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
-                                store.oppdaterSak(sak, ["lest": !sak.lest])
-                            }
-                            Divider()
-                            Button("Ta opp denne saken", systemImage: "waveform") {
-                                detalj = .opptak(moteId: moteId, opptakId: nil, sakId: sak.id)
-                            }
-                        }
-                    ForEach(o.opptak(forSak: sak)) { op in
-                        OpptakRad(opptak: op)
-                            .padding(.leading, 34)
-                            .tag(MacDetalj.opptak(moteId: moteId, opptakId: op.id, sakId: sak.id))
+            if fl.dager.isEmpty || !fl.resten.isEmpty {
+                Section {
+                    ForEach(fl.resten) { sak in menySak(sak, klokke: nil, naa: false) }
+                    if saker.isEmpty && store.lasterMote.contains(moteId) {
+                        HStack { ProgressView(); Text("Henter sakslista …").foregroundStyle(.secondary) }
+                    } else if saker.isEmpty {
+                        Text("Ingen saksliste ennå.").foregroundStyle(.secondary)
                     }
+                } header: {
+                    Text(fl.dager.isEmpty ? "Saksliste" : "Saker uten tid i programmet")
                 }
-                if saker.isEmpty && store.lasterMote.contains(moteId) {
-                    HStack { ProgressView(); Text("Henter sakslista …").foregroundStyle(.secondary) }
-                } else if saker.isEmpty {
-                    Text("Ingen saksliste ennå.").foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Saksliste")
             }
         }
         .navigationTitle(mote?.tittel ?? "Møte")
@@ -271,6 +254,29 @@ struct SaksMeny: View {
             ToolbarItem(placement: .primaryAction) { SakVisningMeny(moteId: moteId) }
         }
     }
+
+    @ViewBuilder private func menySak(_ sak: Sak, klokke: String?, naa: Bool) -> some View {
+            SakRad(sak: sak, klokke: klokke, naa: naa)
+                .tag(MacDetalj.sak(sak.id))
+                .contextMenu {
+                    ForEach(Standpunkt.allCases) { s in
+                        Button(s.navn, systemImage: s.symbol) { store.settStandpunkt(sak, s) }
+                    }
+                    Button(sak.lest ? "Merk som ulest" : "Merk som lest", systemImage: sak.lest ? "circle.fill" : "circle") {
+                        store.oppdaterSak(sak, ["lest": !sak.lest])
+                    }
+                    Divider()
+                    Button("Ta opp denne saken", systemImage: "waveform") {
+                        detalj = .opptak(moteId: moteId, opptakId: nil, sakId: sak.id)
+                    }
+                }
+            ForEach(o.opptak(forSak: sak)) { op in
+                OpptakRad(opptak: op)
+                    .padding(.leading, 34)
+                    .tag(MacDetalj.opptak(moteId: moteId, opptakId: op.id, sakId: sak.id))
+            }
+    }
+
 }
 
 /// Det som vises til høyre på Mac

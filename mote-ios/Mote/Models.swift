@@ -137,6 +137,52 @@ struct Programpunkt: Codable, Hashable {
     var erSak: Bool { (type ?? "sak") == "sak" }
 }
 
+/// Sakslista flettet med programmet: sakene i den rekkefølgen og på de tidene de behandles, med pauser og måltider imellom (Tor 3.12.2026)
+struct FlettLinje: Identifiable, Hashable {
+    enum Art: Hashable { case sak, fortsetter, pause }
+    let id: String
+    let art: Art
+    let sak: Sak?
+    let klokke: String?   // bare på første rad i et tidspunkt
+    let tekst: String
+    let symbol: String
+    let naa: Bool
+}
+struct FlettDag: Identifiable, Hashable {
+    let id: Int
+    let tittel: String
+    let linjer: [FlettLinje]
+}
+
+extension Mote {
+    /// Dagene med sakene på plass i tidsplanen, og sakene som ikke står i programmet
+    func flettet(med saker: [Sak], naa: Date = Date()) -> (dager: [FlettDag], resten: [Sak]) {
+        let dager = programDager(naa: naa)
+        guard !dager.isEmpty else { return ([], saker) }
+        var sett = Set<String>()
+        var ut: [FlettDag] = []
+        for d in dager {
+            var linjer: [FlettLinje] = []
+            for l in d.punkter {
+                let linket = (l.punkt.saker ?? []).compactMap { nr in saker.first { $0.nr == nr } }
+                if !l.punkt.erSak || linket.isEmpty {
+                    linjer.append(FlettLinje(id: l.id, art: .pause, sak: nil, klokke: l.klokke, tekst: l.punkt.tekst, symbol: l.punkt.symbol, naa: l.naa))
+                    continue
+                }
+                for (i, sak) in linket.enumerated() {
+                    let forste = !sett.contains(sak.id)
+                    sett.insert(sak.id)
+                    linjer.append(FlettLinje(id: l.id + sak.id, art: forste ? .sak : .fortsetter, sak: sak,
+                                             klokke: i == 0 ? l.klokke : nil, tekst: l.punkt.tekst, symbol: "arrow.turn.down.right", naa: l.naa && i == 0))
+                }
+            }
+            let start = d.punkter.first?.klokke ?? ""
+            ut.append(FlettDag(id: d.nr, tittel: d.tittel + (start.isEmpty ? "" : " · start \(start)"), linjer: linjer))
+        }
+        return (ut, saker.filter { !sett.contains($0.id) })
+    }
+}
+
 struct Programdag: Identifiable, Hashable {
     struct Linje: Identifiable, Hashable {
         let punkt: Programpunkt

@@ -86,6 +86,12 @@ button:disabled{opacity:.4;cursor:default}
 .dok small{color:var(--mut);font-size:15px}
 a{color:var(--ind)}
 .groupe{border-radius:10px;overflow:hidden}
+.pagar{display:grid;gap:4px;background:var(--kort);border-radius:12px;padding:14px 16px;margin:0 0 10px;cursor:pointer;box-shadow:inset 4px 0 0 var(--rec)}
+.pagar .top1{display:flex;gap:6px;align-items:center;font-size:15px;color:var(--mut)}
+.pagar .prikk{width:8px;height:8px;border-radius:50%;background:var(--rec)}
+.pagar b{font-size:22px;line-height:1.2}
+.pagar .naa{color:var(--ind);font-weight:600}
+.pagarTittel{font-size:13px;text-transform:uppercase;color:var(--rec);margin:0 4px 6px;font-weight:600}
 .knapp{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;color:var(--ind);cursor:pointer}
 .kunMac{display:none}body.mac .kunMac{display:inline-block}
 .stRad{display:grid;gap:4px;padding:11px 16px;background:var(--kort);border-top:.5px solid var(--line)}
@@ -96,18 +102,37 @@ a{color:var(--ind)}
 .menyRad{display:flex;gap:10px;padding:9px 12px;background:var(--kort);border-top:.5px solid var(--line);cursor:pointer;align-items:baseline}
 .menyRad:first-child{border-top:0}.menyRad.valgt{background:var(--ind);color:#fff}.menyRad.valgt small{color:#e8e8ff}
 .menyRad .nr{color:var(--mut);width:22px;flex:none;font-variant-numeric:tabular-nums}.menyRad small{display:block;color:var(--mut);font-size:13px}
-body.meny #fMoter,body.meny #hovedFane,body.meny #visningValg,body.meny #fStilling,body.meny #fSpor{display:none!important}
+body.meny #fMoter,body.meny #vListe>.top{display:none!important}
 .seg{display:flex;gap:2px;background:var(--soft);border-radius:9px;padding:2px;margin:0 0 14px}
 .seg button{flex:1;min-height:40px;border-radius:7px;color:var(--ink);font-size:15px;font-weight:500}
 .seg button[aria-checked=true]{background:var(--kort);box-shadow:0 1px 3px #0003;font-weight:600}
-/* Mac-visning: møtelista som sidemeny til venstre, møtet til høyre (som Mac-appen) */
-body.mac .wrap{max-width:none;padding:0;display:grid;grid-template-columns:340px minmax(0,1fr);align-items:start}
-body.mac #vListe{position:sticky;top:0;height:100vh;overflow:auto;padding:16px 14px 40px;background:light-dark(#ececf0,#161618);border-right:.5px solid var(--line)}
+/* Faner: fanelinje nederst på mobil, sidemeny på Mac */
+#faner{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;background:light-dark(#f9f9f9ee,#161618ee);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:.5px solid var(--line);padding:6px 0 max(8px,env(safe-area-inset-bottom))}
+#faner button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mut);min-height:48px;padding:0 10px}
+#faner svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#faner button[aria-current=page]{color:var(--ind)}
+body{padding-bottom:80px}
+.info{background:var(--kort);border-radius:10px;margin-top:14px}
+.info div{display:flex;justify-content:space-between;gap:12px;padding:11px 16px;border-top:.5px solid var(--line)}.info div:first-child{border-top:0}
+.info span:last-child{color:var(--mut);text-align:right}
+.opprad{display:flex;gap:10px;align-items:baseline;padding:11px 16px;background:var(--kort);border-top:.5px solid var(--line);cursor:pointer;color:var(--ind)}
+.opprad small{display:block;color:var(--mut);font-size:14px}
+/* Mac-visning: sidemeny med faner | møtelista | møtet (som Mac-appen) */
+body.mac{padding-bottom:0}
+body.mac .wrap{max-width:none;padding:0;display:grid;grid-template-columns:210px 360px minmax(0,1fr);align-items:start}
+body.mac #faner{position:sticky;top:0;height:100vh;flex-direction:column;justify-content:flex-start;gap:2px;padding:44px 10px;border-top:0;border-right:.5px solid var(--line);background:light-dark(#e8e8ed,#1c1c1e)}
+body.mac #faner button{flex-direction:row;gap:10px;font-size:15px;color:var(--ink);min-height:36px;border-radius:8px;padding:0 10px;justify-content:flex-start}
+body.mac #faner svg{width:18px;height:18px;color:var(--ind)}
+body.mac #faner button[aria-current=page]{background:light-dark(#d4d4dc,#3a3a3c)}
+body.mac #vStilling,body.mac #vSpor,body.mac #vSok{grid-column:2 / 4;padding:16px 32px 60px;max-width:980px}
+body.mac #vMote h1{font-size:26px}
+body.mac #vListe{position:sticky;top:0;height:100vh;overflow:auto;padding:16px 14px 40px;background:light-dark(#f2f2f7,#111);border-right:.5px solid var(--line)}
 body.mac #vListe h1{font-size:22px}
 body.mac #vListe .list li{padding:8px 12px}
 body.mac #vListe .list li.valgt{background:var(--ind);color:#fff}
 body.mac #vListe .list li.valgt small,body.mac #vListe .list li.valgt .dato small,body.mac #vListe .list li.valgt .rel{color:#e8e8ff}
-body.mac #vMote,body.mac #vTom{padding:16px 32px 60px;max-width:900px;width:100%}
+body.mac #vMote,body.mac #vTom,body.mac #vOpptak{padding:16px 32px 60px;max-width:900px;width:100%}
+.list .t small.sum2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
 body.mac #tilbake{display:none}
 @media(max-width:600px){.sak .inn{padding-left:16px}}
 .prog{display:flex;gap:12px;align-items:baseline;padding:11px 16px;background:var(--kort);border-top:.5px solid var(--line);cursor:pointer}
@@ -116,6 +141,7 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
 .prog .kl{width:46px;flex:none;font-variant-numeric:tabular-nums;color:var(--mut);font-size:15px}
 .prog .pt{flex:1}.prog .pt small{display:block;color:var(--mut);font-size:13px}
 .prog.naa .kl{color:var(--ind);font-weight:700}.prog.naa .pt{font-weight:600}
+.kl2{font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;margin-right:8px}.kl2.naa{color:var(--ind)}
 .naaM{flex:none;font-size:12px;font-weight:700;color:#fff;background:var(--ind);border-radius:999px;padding:1px 8px}
 .lapp{background:light-dark(#fff4e5,#3a2a12);border-radius:10px;padding:8px 12px;font-size:15px}
 .lapp b{display:block;font-size:13px;color:light-dark(#8a4b00,#ffb766)}
@@ -124,31 +150,21 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
 <body>
 <div class="wrap">
 
+<!-- FANER: sidemeny på Mac, fanelinje nederst på mobil (som TabView i appen) -->
+<nav id="faner" aria-label="Faner">
+  <button data-hf="moter" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Møter</span></button>
+  <button data-hf="stilling"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10"/></svg><span>Ta stilling</span></button>
+  <button data-hf="spor"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span>Spør</span></button>
+  <button data-hf="sok"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Søk</span></button>
+</nav>
+
 <!-- MØTELISTE -->
 <section id="vListe">
   <div class="top"><h1>Møter</h1><span class="st" id="syncSt">Kobler til …</span></div>
-  <div class="seg" role="radiogroup" aria-label="Visning" id="visningValg">
-    <button role="radio" data-vis="auto" aria-checked="true">Automatisk</button>
-    <button role="radio" data-vis="mobil" aria-checked="false">Mobil</button>
-    <button role="radio" data-vis="mac" aria-checked="false">Mac</button>
-  </div>
-  <div class="seg" role="tablist" aria-label="Fane" id="hovedFane">
-    <button role="tab" data-hf="moter" aria-checked="true">Møter</button>
-    <button role="tab" data-hf="stilling" aria-checked="false">Ta stilling</button>
-    <button role="tab" data-hf="spor" aria-checked="false">Spør</button>
-  </div>
   <div id="sakMeny" class="hide"></div>
-  <div id="fStilling" class="hide">
-    <label class="row st" style="margin:0 4px 8px"><input type="checkbox" id="bareUten" checked style="width:auto;min-height:0"> Bare saker uten standpunkt</label>
-    <div id="stillingListe" class="groupe"></div>
-  </div>
-  <div id="fSpor" class="hide">
-    <div id="sporListe" style="display:grid;gap:10px"></div>
-    <form class="row" id="sporForm" style="margin-top:12px" autocomplete="off"><input id="sporTekst" placeholder="Spør om møtene dine …" style="flex:1"><button class="primary" id="sporSend">Send</button></form>
-    <p class="st" style="margin:6px 4px">Claude søker i alle møtene, sakene, vedtakene og notatene dine.</p>
-  </div>
   <div id="fMoter">
-  <div class="row"><input id="sok" placeholder="Søk i møter og opptak" style="flex:1;min-width:200px">
+  <div id="pagarBoks"></div>
+  <div class="row" style="margin-bottom:4px"><input id="sok" placeholder="Søk i møter og opptak" style="flex:1;min-width:160px">
     <select id="kat" aria-label="Vis møter fra"><option value="">Alle møter</option><option value="NLF">NLF og Osloforeningen</option><option value="LO">LO</option><option value="SV">SV</option><option value="Annet">Annet</option></select></div>
   <h2>Nylig</h2>
   <ul class="list" id="lNylig"></ul>
@@ -164,16 +180,58 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
     <label class="st" for="nmTid">Tidspunkt</label><input id="nmTid" type="datetime-local" required style="background:var(--soft)">
     <div class="row"><button class="primary">Lag møtet</button><button type="button" id="nmAvbryt">Avbryt</button></div>
   </form>
+  <h2>Visning</h2>
+  <div class="seg" role="radiogroup" aria-label="Visning" id="visningValg">
+    <button role="radio" data-vis="auto" aria-checked="true">Automatisk</button>
+    <button role="radio" data-vis="mobil" aria-checked="false">Mobil</button>
+    <button role="radio" data-vis="mac" aria-checked="false">Mac</button>
+  </div>
   </div>
 </section>
 
-<!-- ETT MØTE -->
+<!-- TA STILLING / SPØR / SØK (egne faner, som i appen) -->
+<section id="vStilling" class="hide">
+  <h1>Ta stilling</h1>
+  <label class="row st" style="margin:12px 4px 8px"><input type="checkbox" id="bareUten" checked style="width:auto;min-height:0"> Bare saker uten standpunkt</label>
+  <div id="stillingListe" class="groupe"></div>
+</section>
+<section id="vSpor" class="hide">
+  <h1>Spør</h1>
+  <div id="sporListe" style="display:grid;gap:10px;margin-top:12px"></div>
+  <form class="row" id="sporForm" style="margin-top:12px" autocomplete="off"><input id="sporTekst" placeholder="Spør om møtene dine …" style="flex:1"><button class="primary" id="sporSend">Send</button></form>
+  <p class="st" style="margin:6px 4px">Claude søker i alle møtene, sakene, vedtakene og notatene dine.</p>
+</section>
+<section id="vSok" class="hide">
+  <h1>Søk</h1>
+  <input id="sokFelt" placeholder="Saker, vedtak, personer …" style="margin:12px 0" autocomplete="off">
+  <div id="sokTreff" class="groupe"></div>
+</section>
+
+<!-- ETT MØTE (samme rekkefølge som i appen) -->
 <section id="vTom" class="hide"><p class="tom" style="margin-top:80px;text-align:center;background:none">Velg et møte</p></section>
 <section id="vMote" class="hide">
   <div class="row" style="justify-content:space-between"><div class="row"><button id="tilbake">‹ Møter</button><span class="st" id="tilbakeSt"></span></div>
     <select id="moteVisning" class="kunMac" aria-label="Visning i dette møtet"><option value="utvid">Sakene folder seg ut i lista</option><option value="meny">Sakslista i menyen til venstre</option></select></div>
-  <h1 id="mTittel" style="margin-top:12px"></h1>
-  <div class="st" id="mMeta"></div>
+  <h1 id="mTittel" style="margin-top:8px"></h1>
+  <div class="st" id="mMeta" style="margin:2px 4px 0"></div>
+  <div class="info" id="mInfo"></div>
+  <div id="mSum"></div>
+  <div id="fSaker">
+    <div id="saker"></div>
+    <div id="mBunn">
+    <h2>Mine notater</h2>
+    <textarea id="moteNotat" class="lav" placeholder="Notater til møtet …"></textarea>
+    <div class="st" id="moteNotatSt"></div>
+    <h2>Dokumenter</h2>
+    <div id="doker"></div>
+    <div class="row" style="margin-top:8px"><label class="knapp" for="lastOpp">Legg til dokument</label><input type="file" id="lastOpp" class="hide" accept=".pdf,.docx,.txt,.md,.html,image/*"><span class="st" id="lastOppSt"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- OPPTAK (egen skjerm, som opptaksvisningen i appen) -->
+<section id="vOpptak" class="hide">
+  <div class="row"><button id="tilbakeMote">‹ Møtet</button><span class="st" id="oppTittel"></span></div>
   <div class="deck">
     <div class="row">
       <button id="rec" aria-label="Start opptak">Start</button>
@@ -183,24 +241,14 @@ h2+.prog{border-top:0;border-radius:10px 10px 0 0}
     <div class="chips" id="talere" aria-label="Hvem snakker"></div>
     <div class="row"><button class="chip" id="vaktBtn" aria-pressed="false">Claude følger med: av</button><span class="st" id="vaktSt"></span></div>
     <div id="lapper" style="display:grid;gap:6px"></div>
-    <form class="row" id="notatForm" autocomplete="off"><input id="notat" placeholder="Notat til det som sies nå" style="flex:1"><button>Legg til</button></form>
+    <form class="row" id="notatForm" autocomplete="off"><input id="notat" placeholder="Notat til det som sies nå" style="flex:1;background:var(--soft)"><button>Legg til</button></form>
   </div>
-  <div class="note hide" id="nodict"><b>Uten Claudes diktering:</b> trykk i tekstfeltet under Opptak og bruk mikrofonen på tastaturet, eller skriv selv.</div>
+  <div class="note hide" id="nodict"><b>Uten Claudes diktering:</b> trykk i tekstfeltet og bruk mikrofonen på tastaturet, eller skriv selv.</div>
   <div class="tabs" role="tablist">
-    <button role="tab" data-fane="saker" aria-selected="true">Saker</button>
-    <button role="tab" data-fane="opptak" aria-selected="false">Opptak</button>
-    <button role="tab" data-fane="oppsummering" aria-selected="false">Oppsummering</button>
+    <button role="tab" data-fane="opptak" aria-selected="true">Transkripsjon</button>
+    <button role="tab" data-fane="oppsummering" aria-selected="false">Referat</button>
   </div>
-  <div id="fSaker">
-    <div id="saker" class="groupe"></div>
-    <h2>Mine notater</h2>
-    <textarea id="moteNotat" class="lav" placeholder="Notater til møtet …"></textarea>
-    <div class="st" id="moteNotatSt"></div>
-    <h2>Dokumenter</h2>
-    <div id="doker"></div>
-    <div class="row" style="margin-top:8px"><label class="knapp" for="lastOpp">Legg til dokument</label><input type="file" id="lastOpp" class="hide" accept=".pdf,.docx,.txt,.md,.html,image/*"><span class="st" id="lastOppSt"></span></div>
-  </div>
-  <div id="fOpptak" class="hide">
+  <div id="fOpptak">
     <div class="row" id="oppValg" style="margin-bottom:8px"></div>
     <textarea id="text" placeholder="Teksten kommer her mens folk snakker. Du kan også skrive selv."></textarea>
     <div class="row" style="margin-top:8px"><button id="saveBtn">Lagre</button><button id="copyBtn">Kopier alt</button><span class="st" id="saved"></span></div>
@@ -322,15 +370,40 @@ function rad(m,opp){
   const tid=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   const r=d>=dagStart(new Date())?relativ(d):'';
   return `<li data-mote="${esc(m.id)}"${curMote&&curMote.id===m.id&&erMac()?' class="valgt"':''}><div class="dato${idag?' idag':''}"><small>${esc(datoFmt(d,{weekday:'short'}).replace('.',''))}</small><b>${esc(d.getDate())}</b><small>${esc(datoFmt(d,{month:'short'}).replace('.',''))}</small></div>
-  <div class="t"><b>${esc(m.tittel)}</b><small>${esc([organKort(m.organ),tid].filter(Boolean).join(' · '))}</small></div>${opp?'<span class="merke">● opptak</span>':''}${r?`<span class="rel">${esc(r)}</span>`:''}</li>`;
+  <div class="t"><b>${esc(m.tittel)}</b><small>${esc([organKort(m.organ),tid].filter(Boolean).join(' · '))}</small>${d<dagStart(new Date())&&m.sammendrag?`<small class="sum2">${esc(m.sammendrag)}</small>`:''}</div>${opp?'<span class="merke">● opptak</span>':''}${r?`<span class="rel">${esc(r)}</span>`:''}</li>`;
 }
+// Møtet som pågår nå (fra 30 min før start til slutt, også natta mellom to møtedager)
+function pagar(m,naa=new Date()){
+  if(m.status==='avholdt'||!m.start)return false;const s=new Date(m.start);
+  const plan=(m.tidsplan||[]).map(p=>new Date(p.tid)).filter(d=>!isNaN(d));
+  const slutt=m.slutt?new Date(m.slutt):plan.length?new Date(Math.max(...plan)):new Date(+s+3*3600e3);
+  return naa>=new Date(+s-30*60e3)&&naa<=slutt;
+}
+function naaOgNeste(m,naa=new Date()){
+  const kl=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  const sammeDag=(a,b)=>a.toDateString()===b.toDateString();
+  const dag=d=>{const i=new Date();const im=new Date(+i+864e5);return sammeDag(d,i)?'i dag':sammeDag(d,im)?'i morgen':datoFmt(d,{weekday:'long'})};
+  const p=(m.tidsplan||[]).map(x=>({...x,d:new Date(x.tid)})).filter(x=>!isNaN(x.d)).sort((a,b)=>a.d-b.d);
+  if(!p.length)return new Date(m.start)>naa?[null,'Starter kl. '+kl(new Date(m.start))]:['Pågår',null];
+  const fo=[...p].reverse().find(x=>x.d<=naa),ne=p.find(x=>x.d>naa);
+  if(!fo)return [null,ne?`Starter ${dag(ne.d)} kl. ${kl(ne.d)}: ${ne.tekst}`:null];
+  if(ne&&!sammeDag(ne.d,fo.d))return [!sammeDag(fo.d,naa)?'Pause til neste møtedag':fo.type==='slutt'?'Ferdig for i dag':'Nå: '+fo.tekst,`Fortsetter ${dag(ne.d)} kl. ${kl(ne.d)}: ${ne.tekst}`];
+  return ['Nå: '+fo.tekst,ne?`Neste ${kl(ne.d)}: ${ne.tekst}`:null];
+}
+function visPagar(){
+  const l=moter.filter(m=>pagar(m));
+  $('pagarBoks').innerHTML=l.length?'<div class="pagarTittel">Pågår nå</div>'+l.map(m=>{const [n,ne]=naaOgNeste(m);const opp=listening&&cur&&cur.mote_id===m.id;
+    return `<div class="pagar" data-mote="${esc(m.id)}"><span class="top1"><span class="prikk"></span>${esc(organKort(m.organ))}${opp?' · <b style="font-size:13px;color:var(--rec)">Opptak pågår</b>':''}</span><b>${esc(m.tittel)}</b>${n?`<span class="naa">${esc(n)}</span>`:''}${ne?`<span class="st">${esc(ne)}</span>`:''}</div>`}).join(''):'';
+}
+setInterval(()=>{if(!$('vListe').classList.contains('hide'))visPagar()},60000);
 function visListe(){
+  visPagar();
   const q=$('sok').value.trim().toLowerCase(),k=$('kat').value;
   const harOpp=new Set(meetings.filter(o=>o.mote_id).map(o=>o.mote_id));
   const treff=m=>(!k||kategori(m.organ)===k)&&(!q||(m.tittel+' '+(m.organ||'')).toLowerCase().includes(q)||meetings.some(o=>o.mote_id===m.id&&(o.text+' '+o.summary).toLowerCase().includes(q)));
   const idag=dagStart(new Date()),grense=new Date(idag-14*864e5);
-  const komm=moter.filter(m=>new Date(m.slutt||m.start)>=idag&&treff(m)).slice(0,40);
-  const forbi=moter.filter(m=>new Date(m.slutt||m.start)<idag&&treff(m)).reverse();
+  const komm=moter.filter(m=>new Date(m.slutt||m.start)>=idag&&treff(m)&&!pagar(m)).slice(0,40);
+  const forbi=moter.filter(m=>new Date(m.slutt||m.start)<idag&&treff(m)&&!pagar(m)).reverse();
   const nyl=forbi.filter(m=>new Date(m.start)>=grense),tidl=forbi.filter(m=>new Date(m.start)<grense);
   $('lNylig').innerHTML=nyl.map(m=>rad(m,harOpp.has(m.id))).join('')||'<li class="tom">Ingen de siste to ukene.</li>';
   $('lKommende').innerHTML=komm.map(m=>rad(m,harOpp.has(m.id))).join('')||'<li class="tom">Ingen møter.</li>';
@@ -343,12 +416,12 @@ document.addEventListener('click',e=>{
     if(listening&&curMote&&curMote.id!==li.dataset.mote){syncSt('Stopp opptaket før du bytter møte');return}
     if(curMote&&curMote.id!==li.dataset.mote)persist();
     aapneMote(moter.find(m=>m.id===li.dataset.mote));return}
-  const lo=e.target.closest('[data-opp]');if(lo&&!$('vListe').classList.contains('hide')){const o=meetings.find(x=>x.id===lo.dataset.opp);if(o){curMote=null;cur={...o};visMote()}}
+  const lo=e.target.closest('[data-opp]');if(lo&&!$('vListe').classList.contains('hide')){const o=meetings.find(x=>x.id===lo.dataset.opp);if(o){curMote=null;cur={...o};visOpptak()}}
 });
 $('sok').addEventListener('input',visListe);
 $('kat').addEventListener('change',()=>{try{localStorage.setItem('mote-kat',$('kat').value)}catch(e){}visListe()});
 $('syncBtn').addEventListener('click',synk);
-$('nyLos').addEventListener('click',()=>{curMote=null;cur=nyttOpptak(null);visMote()});
+$('nyLos').addEventListener('click',()=>{curMote=null;cur=nyttOpptak(null);visOpptak()});
 
 /* ---------- ett møte ---------- */
 const opptakFor=m=>meetings.filter(o=>o.mote_id===m.id).sort((a,b)=>(b.updated||0)-(a.updated||0));
@@ -357,15 +430,42 @@ function aapneMote(m){
   const finnes=opptakFor(m)[0];
   cur=finnes?{...finnes}:nyttOpptak(m);visMote();hentSaker(m);
 }
-function visMote(){
-  if(!erMac())$('vListe').classList.add('hide');$('vTom').classList.add('hide');$('vMote').classList.remove('hide');window.scrollTo(0,0);visListe();
-  $('mTittel').textContent=curMote?curMote.tittel:(cur.title||'Opptak uten møte');
-  $('mMeta').textContent=curMote?[curMote.organ,datoFmt(curMote.start,{dateStyle:'full',timeStyle:'short'}),curMote.sted].filter(Boolean).join(' · '):'';
-  t0=0;taler='';$('clock').textContent=sekTil(sisteSek(cur.text));$('state').textContent='Klar';
-  document.querySelector('[data-fane=saker]').classList.toggle('hide',!curMote);
-  $('moteNotat').value=curMote&&curMote.notater||'';$('moteNotatSt').textContent='';
-  velgFane(curMote?'saker':'opptak');fyllMote();if(curMote)visSaker();
+// Hvilken skjerm som vises i Møter-fanen: lista, ett møte, eller opptaket
+let skjerm='liste';
+function tegn(){
+  const mac=erMac(),fane=hovedFane;document.body.classList.toggle('mac',mac);
+  document.querySelectorAll('#faner button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.hf===fane));
+  for(const [id,f] of [['vStilling','stilling'],['vSpor','spor'],['vSok','sok']])$(id).classList.toggle('hide',fane!==f);
+  const iMoter=fane==='moter';
+  $('vListe').classList.toggle('hide',!iMoter||(!mac&&skjerm!=='liste'));
+  $('vMote').classList.toggle('hide',!iMoter||skjerm!=='mote');
+  $('vOpptak').classList.toggle('hide',!iMoter||skjerm!=='opptak');
+  $('vTom').classList.toggle('hide',!iMoter||!mac||skjerm!=='liste');
+  if(!(iMoter&&skjerm==='mote')){document.body.classList.remove('meny');$('sakMeny').classList.add('hide')}
 }
+function visMote(){
+  if(!curMote){visOpptak();return}
+  skjerm='mote';tegn();window.scrollTo(0,0);visListe();
+  $('mTittel').textContent=curMote.tittel;
+  $('mMeta').textContent=organKort(curMote.organ);
+  const uten=(sakerCache[curMote.id]||[]).filter(k=>skalVedtas(k)&&!k.standpunkt).length;
+  $('mInfo').innerHTML=`<div><span>Tid</span><span>${esc(datoFmt(curMote.start,{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}))}</span></div>`+
+    (curMote.sted?`<div><span>Sted</span><span>${esc(curMote.sted)}</span></div>`:'')+(uten?`<div><span>Ta stilling</span><span>${uten} saker uten standpunkt</span></div>`:'');
+  $('mSum').innerHTML=curMote.sammendrag?`<h2>Sammendrag</h2><div class="boks" style="background:var(--kort);padding:12px 16px">${esc(curMote.sammendrag)}</div>`:'';
+  $('moteNotat').value=curMote.notater||'';$('moteNotatSt').textContent='';
+  t0=0;taler='';fyllMote();visSaker();
+}
+// Opptaksskjermen (som opptaksvisningen i appen)
+function visOpptak(id,fane){
+  if(id&&!listening){const o=meetings.find(x=>x.id===id);if(o&&(!cur||o.id!==cur.id)){persist();cur={...o}}}
+  if(!cur)cur=nyttOpptak(curMote);
+  skjerm='opptak';tegn();window.scrollTo(0,0);
+  $('oppTittel').textContent=curMote?curMote.tittel:(cur.title||'Opptak uten møte');
+  $('tilbakeMote').textContent=curMote?'‹ Møtet':'‹ Møter';
+  if(!listening){t0=0;$('clock').textContent=sekTil(sisteSek(cur.text));$('state').textContent='Klar'}
+  velgFane(fane||'opptak');fyllMote();
+}
+$('tilbakeMote').addEventListener('click',async()=>{await persist();if(curMote){visMote()}else{if(listening){syncSt('Stopp opptaket først');return}cur=null;skjerm='liste';tegn();visListe()}});
 function fyllMote(){$('text').value=cur.text;$('sum').textContent=cur.summary||'Trykk «Lag referat» når møtet er ferdig.';visTalere();visOppValg();visVakt()}
 function visOppValg(){
   const liste=curMote?opptakFor(curMote):[];
@@ -379,11 +479,12 @@ $('oppValg').addEventListener('click',async e=>{
 });
 $('tilbake').addEventListener('click',async()=>{
   if(listening){$('tilbakeSt').textContent='Stopp opptaket først';return}
-  $('tilbakeSt').textContent='';await persist();curMote=null;cur=null;$('vMote').classList.add('hide');$('vListe').classList.remove('hide');visListe();
+  $('tilbakeSt').textContent='';await persist();curMote=null;cur=null;skjerm='liste';tegn();visListe();
 });
 function velgFane(f){
+  if(f!=='opptak'&&f!=='oppsummering')return;
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.fane===f)));
-  $('fOpptak').classList.toggle('hide',f!=='opptak');$('fSaker').classList.toggle('hide',f!=='saker');$('fOppsummering').classList.toggle('hide',f!=='oppsummering');
+  $('fOpptak').classList.toggle('hide',f!=='opptak');$('fOppsummering').classList.toggle('hide',f!=='oppsummering');
 }
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)velgFane(b.dataset.fane)});
 
@@ -435,6 +536,20 @@ function programDager(m){
   return dager;
 }
 const IKON={};
+function flettet(m,saker){
+  const kl=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  const sett=new Set(),dager=[];
+  for(const dg of programDager(m)){
+    const linjer=[];
+    for(const p of dg.punkter){
+      const linket=(p.saker||[]).map(nr=>saker.find(k=>k.nr===nr)).filter(Boolean);
+      if((p.type||'sak')!=='sak'||!linket.length){linjer.push({art:'pause',klokke:kl(p.d),tekst:p.tekst,naa:p.naa});continue}
+      linket.forEach((k,i)=>{linjer.push({art:sett.has(k.id)?'fortsetter':'sak',sak:k,klokke:i===0?kl(p.d):null,tekst:p.tekst,naa:p.naa&&i===0});sett.add(k.id)});
+    }
+    dager.push({tittel:`Dag ${dg.nr} · ${datoFmt(dg.d,{weekday:'long',day:'numeric',month:'long'})}`+(dg.punkter[0]?' · start '+kl(dg.punkter[0].d):''),linjer});
+  }
+  return {dager,resten:saker.filter(k=>!sett.has(k.id))};
+}
 function programHtml(s){
   return programDager(curMote).map(dg=>`<h2>Dag ${dg.nr} · ${esc(datoFmt(dg.d,{weekday:'long',day:'numeric',month:'long'}))}</h2>`+
     dg.punkter.map(p=>{const kl=String(p.d.getHours()).padStart(2,'0')+':'+String(p.d.getMinutes()).padStart(2,'0');
@@ -449,21 +564,24 @@ function visSaker(){
   const s=sakerCache[curMote.id],dok=dokCache[curMote.id]||[],opp=opptakFor(curMote);
   const felt=(navn,v,kl)=>v?`<div class="${kl||''}"><span class="lbl">${navn}</span><p>${esc(v)}</p></div>`:'';
   const f=forrigeMote();
-  let h=(curMote.sammendrag?`<details class="sak"${apne.has('om')?' open':''} data-key="om"><summary><span class="ik">i</span><span class="hode"><b>Om møtet</b></span></summary><div class="inn"><p>${esc(curMote.sammendrag)}</p></div></details>`:'')+
-    (f&&f.sammendrag?`<details class="sak"${apne.has('forrige')?' open':''} data-key="forrige"><summary><span class="ik">↩</span><span class="hode"><b>Forrige møte i ${esc(organKort(f.organ))}</b><span class="ut">${esc(f.tittel)} · ${esc(datoFmt(f.start,{dateStyle:'medium'}))}</span></span></summary><div class="inn"><p>${esc(f.sammendrag)}</p><div><button class="lenke" data-gaa="${esc(f.id)}">Åpne møtet</button></div></div></details>`:'');
+  // Samme rekkefølge som i appen: forrige møte, opptak og referat, program, saksliste
+  let topp=(f&&f.sammendrag?`<h2>Forrige møte</h2><div class="groupe"><details class="sak"${apne.has('forrige')?' open':''} data-key="forrige"><summary><span class="ik">↩</span><span class="hode"><b>Forrige møte i ${esc(organKort(f.organ))}</b><span class="ut">${esc(f.tittel)} · ${esc(datoFmt(f.start,{dateStyle:'medium'}))}</span></span></summary><div class="inn"><p>${esc(f.sammendrag)}</p><div><button class="lenke" data-gaa="${esc(f.id)}">Åpne møtet</button></div></div></details></div>`:'');
   const helt=opp.filter(o=>!(s||[]).some(k=>gjelder(o,k)));
-  if(helt.length)h+=helt.map(o=>`<details class="sak"${apne.has('o'+o.id)?' open':''} data-key="o${esc(o.id)}"><summary><span class="ik" style="color:var(--rec)">●</span><span class="hode"><b>${o.summary?'Opptak og referat':'Opptak'} · ${esc(sekTil(o.dur||sisteSek(o.text)))}</b><span class="ut">Hele møtet</span></span></summary><div class="inn">${o.summary?`<p>${esc(o.summary)}</p>`:''}<div class="row"><button class="lenke" data-vis="${esc(o.id)}">Åpne opptaket</button></div></div></details>`).join('');
+  topp+='<h2>Opptak og referat</h2><div class="groupe">'+(helt.length?helt.map(o=>`<div class="opprad" data-vis="${esc(o.id)}"><span>●</span><span>${o.summary?'Opptak og referat':'Opptak'} · ${esc(sekTil(o.dur||sisteSek(o.text)))}${o.summary?`<small>${esc(sakDel(o.summary,{nr:null}).slice(0,160))}</small>`:''}</span></div>`).join(''):
+    `<div class="opprad" data-taoppmote="1"><span>●</span><span>${listening&&cur&&cur.mote_id===curMote.id?'Opptak pågår':'Ta opp møtet'}</span></div>`)+'</div>';
+  const prog='';
+  const harProgram=s&&s.length&&programDager(curMote).length;
+  let h=topp+(harProgram?'':'<h2>Saksliste</h2>');
   if(!s){h+='<p class="tom">Henter sakslista …</p>'}
   else if(!s.length){h+='<p class="tom">Ingen saksliste ennå. Del sakspapirene til appen, så leser Claude dem inn.</p>'}
-  else{const pr=programHtml(s);if(pr)h+=pr+'<h2>Saksliste</h2>';}
-  if(s&&s.length)h+=s.map(k=>{
+  const sakHtml=(k,klokke,naa)=>{
     const mine=opp.filter(o=>gjelder(o,k)),vd=dok.filter(d=>d.sak_id===k.id);
     const linje=k.utfall?`<span class="ut${vedtatt(k)?' ok':''}">${esc(k.utfall)}</span>`:k.vedtak?`<span class="ut ok">Vedtak: ${esc(k.vedtak)}</span>`:k.sammendrag?`<span class="ut">${esc(k.sammendrag)}</span>`:'';
     const sp=`<div><span class="lbl">Mitt standpunkt</span><select data-sp="${esc(k.id)}"><option value="">Ikke valgt</option>${STANDPUNKT.map(x=>`<option value="${x[0]}"${k.standpunkt===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select></div>`;
     const oppHtml=mine.map(o=>{const del=sakDel(o.summary,k);return `<div class="boks"><span class="lbl" style="color:var(--rec)">● Opptak og referat · ${esc(sekTil(o.dur||sisteSek(o.text)))}</span>${del?`<p>${esc(del)}</p>`:'<p class="st">Ikke laget referat ennå.</p>'}<div class="row"><button class="lenke" data-ref="${esc(o.id)}">Hele referatet</button><button class="lenke" data-vis="${esc(o.id)}">Opptaket og teksten</button></div></div>`}).join('');
     const tekst=k.tekst&&k.tekst.trim()?`<details><summary class="lbl" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Saksframstilling</summary><p>${esc(k.tekst)}</p></details>`:'';
     const dokHtml=vd.length?`<div><span class="lbl">Dokumenter til saken</span>${vd.map(dokRad).join('')}</div>`:'';
-    return `<details class="sak${herSak===k.id?' her':''}"${apne.has(k.id)?' open':''} data-key="${esc(k.id)}"><summary>${ikon(k)}<span class="hode"><span class="nr">${esc(k.nr||'')}</span><b${k.status==='trukket'?' style="text-decoration:line-through"':''}>${esc(k.tittel)}</b>${linje}${mine.length?`<span class="opp">● Opptak${mine.some(o=>o.summary)?' og referat':''}</span>`:''}</span></summary><div class="inn">
+    return `<details class="sak${herSak===k.id?' her':''}"${apne.has(k.id)?' open':''} data-key="${esc(k.id)}"><summary>${ikon(k)}<span class="hode">${klokke?`<span class="kl2${naa?' naa':''}">${esc(klokke)}</span>`:''}<span class="nr">${esc(k.nr||'')}</span>${naa?'<span class="naaM" style="margin-right:6px">Nå</span>':''}<b${k.status==='trukket'?' style="text-decoration:line-through"':''}>${esc(k.tittel)}</b>${linje}${mine.length?`<span class="opp">● Opptak${mine.some(o=>o.summary)?' og referat':''}</span>`:''}</span></summary><div class="inn">
       ${felt('Kort fortalt',k.sammendrag)}${felt('Forslag til vedtak',k.forslag)}${felt('Vedtak',k.vedtak,'vedtak')}${felt('Fra referatet',k.utfall)}
       ${skalVedtas(k)||k.standpunkt?sp:''}
       ${oppHtml}
@@ -472,14 +590,25 @@ function visSaker(){
       <div class="row"><input data-spq="${esc(k.id)}" placeholder="Spør om saken …" style="flex:1;background:var(--soft)"><button data-spsend="${esc(k.id)}">Spør</button></div><div data-spsvar="${esc(k.id)}"></div>
       <div class="row"><label class="knapp" for="fil-${esc(k.id)}">Legg til vedlegg</label><input type="file" id="fil-${esc(k.id)}" class="hide" data-fil="${esc(k.id)}"><span class="st" data-filst="${esc(k.id)}"></span></div>
       <div class="row"><button data-her="${esc(k.id)}">Vi er her</button><button data-taopp="${esc(k.id)}">Ta opp denne saken</button><span class="st" data-st="${esc(k.id)}"></span></div>
-    </div></details>`}).join('');
+    </div></details>`};
+  // Sakslista med tidene fra programmet flettet inn: én liste per dag, med pauser og måltider imellom (Tor 3.12.2026)
+  if(s&&s.length){
+    const fl=flettet(curMote,s);
+    for(const dg of fl.dager){
+      h+=`<h2>${esc(dg.tittel)}</h2><div class="groupe">`+dg.linjer.map(l=>l.art==='sak'?sakHtml(l.sak,l.klokke,l.naa):
+        l.art==='fortsetter'?`<div class="prog${l.naa?' naa':''}" data-apne="${esc(l.sak.id)}"><span class="kl">${esc(l.klokke||'')}</span><span class="pt">Sak ${esc(l.sak.nr||'')} fortsetter<small>${esc(l.tekst)}</small></span>${l.naa?'<span class="naaM">Nå</span>':''}</div>`:
+        `<div class="prog ikke${l.naa?' naa':''}"><span class="kl">${esc(l.klokke||'')}</span><span class="pt">${esc(l.tekst)}</span>${l.naa?'<span class="naaM">Nå</span>':''}</div>`).join('')+'</div>';
+    }
+    if(!fl.dager.length||fl.resten.length)h+=(fl.dager.length?'<h2>Saker uten tid i programmet</h2>':'')+'<div class="groupe">'+fl.resten.map(k=>sakHtml(k)).join('')+'</div>';
+  }
   if(erMeny()){
     // Bare det som er valgt i menyen vises til høyre
     const tmp=document.createElement('div');tmp.innerHTML=h;
     const valgt=menyValgt?tmp.querySelector(`[data-key="${CSS.escape(menyValgt)}"]`):null;
-    h=valgt?(valgt.setAttribute('open',''),valgt.outerHTML):[...tmp.querySelectorAll('[data-key="om"],[data-key="forrige"],[data-key^="o"]')].filter(x=>x.dataset.key==='om'||x.dataset.key==='forrige'||x.dataset.key.startsWith('o')&&x.dataset.key!=='om').map(x=>x.outerHTML).join('')+(programHtml(s)||'');
+    h=valgt?'<div class="groupe">'+(valgt.setAttribute('open',''),valgt.outerHTML)+'</div>':topp+prog;
   }
   $('saker').innerHTML=h;
+  const skjul=erMeny()&&!!menyValgt;for(const id of ['mInfo','mSum','mBunn'])$(id).classList.toggle('hide',skjul);
   const fri=dok.filter(d=>!d.sak_id);
   $('doker').innerHTML=fri.length?fri.map(dokRad).join(''):'<p class="tom">Ingen dokumenter. Originalene legges inn fra appen.</p>';
 }
@@ -494,12 +623,13 @@ $('saker').addEventListener('click',e=>{
   const sp=e.target.closest('[data-spsend]');if(sp){const id=sp.dataset.spsend,inp=document.querySelector(`[data-spq="${CSS.escape(id)}"]`);spor(inp.value,id,document.querySelector(`[data-spsvar="${CSS.escape(id)}"]`));inp.value='';return}
   const ap=e.target.closest('[data-apne]');if(ap){apne.add(ap.dataset.apne);visSaker();const el=document.querySelector(`[data-key="${CSS.escape(ap.dataset.apne)}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
   const g=e.target.closest('[data-gaa]');if(g){if(listening)return;persist();aapneMote(moter.find(m=>m.id===g.dataset.gaa));return}
-  const v=e.target.closest('[data-vis]');if(v){if(!listening)velgOpptak(v.dataset.vis);velgFane('opptak');return}
-  const rf=e.target.closest('[data-ref]');if(rf){if(!listening)velgOpptak(rf.dataset.ref);velgFane('oppsummering');return}
+  const v=e.target.closest('[data-vis]');if(v){visOpptak(v.dataset.vis,'opptak');return}
+  const rf=e.target.closest('[data-ref]');if(rf){visOpptak(rf.dataset.ref,'oppsummering');return}
+  if(e.target.closest('[data-taoppmote]')){visOpptak(null,'opptak');return}
   const b=e.target.closest('[data-her]');
   if(b){const k=finnSak(b.dataset.her);if(!k)return;herSak=k.id;leggLinje('SAK '+(k.nr?k.nr+': ':'')+k.tittel);visSaker();settSt(k.id,'Lagt i opptaket');return}
   const t=e.target.closest('[data-taopp]');
-  if(t){const k=finnSak(t.dataset.taopp);if(!k)return;herSak=k.id;leggLinje('SAK '+(k.nr?k.nr+': ':'')+k.tittel);if(!listening)$('rec').click();visSaker();window.scrollTo({top:0,behavior:'smooth'})}
+  if(t){const k=finnSak(t.dataset.taopp);if(!k)return;herSak=k.id;visOpptak(null,'opptak');leggLinje('SAK '+(k.nr?k.nr+': ':'')+k.tittel);if(!listening)$('rec').click()}
 });
 function velgOpptak(id){const o=meetings.find(x=>x.id===id);if(o&&o.id!==cur.id){persist();cur={...o}}fyllMote()}
 const finnSak=id=>(sakerCache[curMote.id]||[]).find(x=>x.id===id);
@@ -612,11 +742,18 @@ $('sumBtn').addEventListener('click',async()=>{
 /* ---------- faner: Møter, Ta stilling, Spør (som i appen) ---------- */
 let hovedFane='moter';
 function velgHovedFane(f){
-  hovedFane=f;document.querySelectorAll('#hovedFane button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.hf===f)));
-  $('fMoter').classList.toggle('hide',f!=='moter');$('fStilling').classList.toggle('hide',f!=='stilling');$('fSpor').classList.toggle('hide',f!=='spor');
-  if(f==='stilling')hentStilling();if(f==='spor')hentSamtaler();
+  hovedFane=f;tegn();window.scrollTo(0,0);
+  if(f==='stilling')hentStilling();if(f==='spor')hentSamtaler();if(f==='sok')$('sokFelt').focus();
 }
-$('hovedFane').addEventListener('click',e=>{const b=e.target.closest('[data-hf]');if(b)velgHovedFane(b.dataset.hf)});
+$('faner').addEventListener('click',e=>{const b=e.target.closest('[data-hf]');if(b)velgHovedFane(b.dataset.hf)});
+// Søk (mote_sok, som Søk-fanen i appen)
+let sokTimer=null,sokTreff=[];
+$('sokFelt').addEventListener('input',()=>{clearTimeout(sokTimer);sokTimer=setTimeout(async()=>{const q=$('sokFelt').value.trim();
+  if(q.length<2||!mcp){$('sokTreff').innerHTML='';return}
+  try{sokTreff=(await hentJson(`select json_agg(x) from mote_sok(${tekstSql(q)},40) x`))||[];
+    $('sokTreff').innerHTML=sokTreff.map(t=>`<div class="stRad"><div class="t" data-gaasak="${esc(t.sak_id)}" data-gaamote="${esc(t.mote_id)}"><b>${esc(t.tittel)}</b><small>${esc(t.mote_tittel)} · ${esc(datoFmt(t.start,{day:'numeric',month:'short',year:'numeric'}))}${t.nr?' · sak '+esc(t.nr):''}</small>${t.vedtak?`<small>Vedtak: ${esc(t.vedtak)}</small>`:t.utdrag?`<small>${esc(t.utdrag)}</small>`:''}</div></div>`).join('')||'<p class="tom">Ingen treff.</p>'}
+  catch(err){$('sokTreff').innerHTML='<p class="tom">Søket feilet.</p>'}},300)});
+$('sokTreff').addEventListener('click',e=>{const t=e.target.closest('[data-gaasak]');if(!t)return;const m=moter.find(x=>x.id===t.dataset.gaamote);if(!m)return;hovedFane='moter';aapneMote(m);apne.add(t.dataset.gaasak);menyValgt=t.dataset.gaasak;visSaker()});
 
 // Ta stilling: saker med vedtak på kommende møter
 let stilling=[];
@@ -635,7 +772,7 @@ function visStilling(){
 $('bareUten').addEventListener('change',visStilling);
 $('stillingListe').addEventListener('change',async e=>{const s=e.target.closest('[data-stsp]');if(!s)return;const k=stilling.find(x=>x.id===s.dataset.stsp);if(!k)return;k.standpunkt=s.value||null;
   try{await sql(`update mote_saker set mitt_standpunkt=${tekstSql(k.standpunkt)} where id='${k.id}'`);for(const c of Object.values(sakerCache))for(const x of c||[])if(x.id===k.id)x.standpunkt=k.standpunkt;syncSt('Standpunkt lagret')}catch(err){syncSt('Kunne ikke lagre standpunktet')}});
-$('stillingListe').addEventListener('click',e=>{const t=e.target.closest('[data-gaasak]');if(!t)return;const m=moter.find(x=>x.id===t.dataset.gaamote);if(!m)return;aapneMote(m);apne.add(t.dataset.gaasak);menyValgt=t.dataset.gaasak;visSaker()});
+$('stillingListe').addEventListener('click',e=>{const t=e.target.closest('[data-gaasak]');if(!t)return;const m=moter.find(x=>x.id===t.dataset.gaamote);if(!m)return;hovedFane='moter';aapneMote(m);apne.add(t.dataset.gaasak);menyValgt=t.dataset.gaasak;visSaker()});
 
 // Edge-funksjon via Supabase-koblingen: send, og hent svaret når det er klart
 async function edge(sti,body,maksSek=120){
@@ -698,20 +835,23 @@ function visMeny(s){
   const linje=k=>k.utfall||k.vedtak||k.sammendrag||'';
   $('sakMeny').innerHTML=`<button id="alleMoter">‹ Alle møter</button><h2>${esc(curMote.tittel)}</h2><div class="groupe">
     <div class="menyRad${!menyValgt?' valgt':''}" data-meny=""><span class="nr">i</span><span>Om møtet</span></div>
-    ${(s||[]).map(k=>`<div class="menyRad${menyValgt===k.id?' valgt':''}" data-meny="${esc(k.id)}"><span class="nr">${esc(k.nr||'')}</span><span>${esc(k.tittel)}<small>${esc(linje(k).slice(0,90))}</small></span></div>`).join('')}</div>`;
+    </div>`+(()=>{const fl=flettet(curMote,s||[]);const r=k=>`<div class="menyRad${menyValgt===k.id?' valgt':''}" data-meny="${esc(k.id)}"><span class="nr">${esc(k.nr||'')}</span><span>${esc(k.tittel)}<small>${esc(linje(k).slice(0,90))}</small></span></div>`;
+      return fl.dager.map(dg=>`<h2>${esc(dg.tittel)}</h2><div class="groupe">`+dg.linjer.map(l=>l.art==='pause'?`<div class="menyRad" style="cursor:default;color:var(--mut)"><span class="nr">${esc(l.klokke||'')}</span><span>${esc(l.tekst)}</span></div>`:
+        `<div class="menyRad${menyValgt===l.sak.id?' valgt':''}" data-meny="${esc(l.sak.id)}"><span class="nr" style="width:44px">${esc(l.klokke||'')}</span><span>${l.art==='fortsetter'?'Sak '+esc(l.sak.nr||'')+' fortsetter':esc((l.sak.nr?l.sak.nr+' ':'')+l.sak.tittel)}<small>${esc(l.art==='fortsetter'?l.tekst:linje(l.sak).slice(0,90))}</small></span></div>`).join('')+'</div>').join('')+
+        (fl.resten.length?(fl.dager.length?'<h2>Saker uten tid i programmet</h2>':'<h2>Saksliste</h2>')+'<div class="groupe">'+fl.resten.map(r).join('')+'</div>':'')})();
 }
 document.addEventListener('click',e=>{
   const m=e.target.closest('[data-meny]');if(m){menyValgt=m.dataset.meny||null;if(menyValgt)apne.add(menyValgt);visSaker();return}
   if(e.target.id==='alleMoter')lukkMoteMac();
 });
-function lukkMoteMac(){if(listening){syncSt('Stopp opptaket først');return}persist();curMote=null;cur=null;menyValgt=null;document.body.classList.remove('meny');$('sakMeny').classList.add('hide');$('vMote').classList.add('hide');brukVisning()}
+function lukkMoteMac(){if(listening){syncSt('Stopp opptaket først');return}persist();curMote=null;cur=null;menyValgt=null;skjerm='liste';brukVisning()}
 
 // Hurtigtaster på Mac (som Mac-appen): ⌘N nytt møte, ⌘R oppdater, ⌘1–3 faner, ⌘[ tilbake
 document.addEventListener('keydown',e=>{
   if(!(e.metaKey||e.ctrlKey)||e.altKey)return;const k=e.key.toLowerCase();
   if(k==='n'){e.preventDefault();velgHovedFane('moter');$('nyttMoteForm').classList.remove('hide');$('nmTittel').focus()}
   else if(k==='r'){e.preventDefault();synk();if(curMote)hentSaker(curMote)}
-  else if(k==='1'||k==='2'||k==='3'){e.preventDefault();if(erMeny())lukkMoteMac();velgHovedFane({1:'moter',2:'stilling',3:'spor'}[k])}
+  else if(k==='1'||k==='2'||k==='3'||k==='4'){e.preventDefault();velgHovedFane({1:'moter',2:'stilling',3:'spor',4:'sok'}[k])}
   else if(k==='['){e.preventDefault();if(erMeny()||erMac())lukkMoteMac();else $('tilbake').click()}
 });
 
@@ -719,12 +859,8 @@ document.addEventListener('keydown',e=>{
 let visning='auto';try{visning=localStorage.getItem('mote-visning')||'auto'}catch(e){}
 function erMac(){return visning==='mac'||(visning==='auto'&&window.innerWidth>=900)}
 function brukVisning(){
-  document.body.classList.toggle('mac',erMac());
   document.querySelectorAll('#visningValg button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.vis===visning)));
-  const iMote=!$('vMote').classList.contains('hide');
-  if(erMac()){$('vListe').classList.remove('hide');$('vTom').classList.toggle('hide',iMote)}
-  else{$('vTom').classList.add('hide');$('vListe').classList.toggle('hide',iMote)}
-  visListe();if(curMote&&iMote)visSaker();else{document.body.classList.remove('meny');$('sakMeny').classList.add('hide')}
+  tegn();visListe();if(curMote&&skjerm==='mote')visSaker();
 }
 $('visningValg').addEventListener('click',e=>{const b=e.target.closest('[data-vis]');if(!b)return;visning=b.dataset.vis;try{localStorage.setItem('mote-visning',visning)}catch(err){}brukVisning()});
 window.addEventListener('resize',()=>{if(visning==='auto')brukVisning()});

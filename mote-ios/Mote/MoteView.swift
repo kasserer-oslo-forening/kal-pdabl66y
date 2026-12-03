@@ -87,19 +87,19 @@ struct MoteView: View {
                 }
             }
 
-            // Programmet med tider, pauser og måltider – så lenge møtet pågår eller er kommende (Tor 2.12.2026)
-            if let m = mote {
-                ForEach(m.programDager()) { dag in
-                    Section {
-                        ForEach(dag.punkter) { l in programRad(l) }
-                    } header: {
-                        Text(dag.tittel)
-                    }
+            // Sakslista med tidene fra programmet flettet inn: én liste per dag, med pauser og måltider imellom (Tor 3.12.2026)
+            let fl = mote?.flettet(med: saker) ?? (dager: [], resten: saker)
+            ForEach(fl.dager) { dag in
+                Section {
+                    ForEach(dag.linjer) { l in flettRad(l) }
+                } header: {
+                    Text(dag.tittel)
                 }
             }
 
+            if fl.dager.isEmpty || !fl.resten.isEmpty {
             Section {
-                ForEach(saker) { sak in
+                ForEach(fl.resten) { sak in
                     sakMedOpptak(sak)
                 }
                 if saker.isEmpty && store.lasterMote.contains(moteId) {
@@ -109,7 +109,8 @@ struct MoteView: View {
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                Text("Saksliste")
+                Text(fl.dager.isEmpty ? "Saksliste" : "Saker uten tid i programmet")
+            }
             }
 
             }
@@ -262,13 +263,13 @@ struct MoteView: View {
     @State private var lagreOppgave: Task<Void, Never>?
 
     /// Saken, og rett under den opptaket og referatet fra saken
-    @ViewBuilder private func sakMedOpptak(_ sak: Sak) -> some View {
+    @ViewBuilder private func sakMedOpptak(_ sak: Sak, klokke: String? = nil, naa: Bool = false) -> some View {
         #if os(macOS)
         // Mac, visningen «folder seg ut i lista»: alt om saken rett under tittelen (Tor 2.12.2026)
         DisclosureGroup {
             SakUtvidet(sak: sak, aapneOpptak: { macOpptak = $0 }, aapneSak: { macSak = sak.id })
         } label: {
-            SakRad(sak: sak)
+            SakRad(sak: sak, klokke: klokke, naa: naa)
         }
         .contextMenu {
             ForEach(Standpunkt.allCases) { s in
@@ -279,7 +280,7 @@ struct MoteView: View {
             }
         }
         #else
-        sakMedOpptakIOS(sak)
+        sakMedOpptakIOS(sak, klokke: klokke, naa: naa)
         #endif
     }
 
@@ -293,23 +294,27 @@ struct MoteView: View {
         #endif
     }
 
-    /// Ett punkt i programmet: klokkeslett til venstre, som i Kalender. Saker åpnes, pauser og måltider er bare tekst.
-    @ViewBuilder private func programRad(_ l: Programdag.Linje) -> some View {
-        let linket = (l.punkt.saker ?? []).compactMap { nr in saker.first { $0.nr == nr } }
-        let innhold = ProgramRad(linje: l, saker: linket)
-        if let s = linket.first {
-            #if os(macOS)
-            Button { macSak = s.id } label: { innhold.contentShape(Rectangle()) }.buttonStyle(.plain)
-            #else
-            NavigationLink(value: s.id) { innhold }
-            #endif
-        } else {
-            innhold
+    /// Én rad i den flettede sakslista: saken med klokkeslett, «fortsetter»-rad, eller pause/måltid
+    @ViewBuilder private func flettRad(_ l: FlettLinje) -> some View {
+        switch l.art {
+        case .sak:
+            if let sak = l.sak { sakMedOpptak(sak, klokke: l.klokke, naa: l.naa) }
+        case .fortsetter:
+            if let sak = l.sak {
+                let rad = FortsetterRad(linje: l, sak: sak)
+                #if os(macOS)
+                Button { macSak = sak.id } label: { rad.contentShape(Rectangle()) }.buttonStyle(.plain)
+                #else
+                NavigationLink(value: sak.id) { rad }
+                #endif
+            }
+        case .pause:
+            ProgramPauseRad(linje: l)
         }
     }
 
-    @ViewBuilder private func sakMedOpptakIOS(_ sak: Sak) -> some View {
-        NavigationLink(value: sak.id) { SakRad(sak: sak) }
+    @ViewBuilder private func sakMedOpptakIOS(_ sak: Sak, klokke: String? = nil, naa: Bool = false) -> some View {
+        NavigationLink(value: sak.id) { SakRad(sak: sak, klokke: klokke, naa: naa) }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 if sak.skalVedtas {
                     Button("For", systemImage: "hand.thumbsup.fill") { store.settStandpunkt(sak, .for_) }.tint(.green)
@@ -359,6 +364,9 @@ struct MoteLenke: Hashable { let id: String }
 struct SakRad: View {
     @Environment(Store.self) private var store
     let sak: Sak
+    /// Klokkeslettet fra programmet, når sakslista er flettet med tidsplanen
+    var klokke: String? = nil
+    var naa = false
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             if sak.vedtatt {
@@ -395,8 +403,16 @@ struct SakRad: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
+                    if let klokke {
+                        Text(klokke).font(.caption.monospacedDigit().bold())
+                            .foregroundStyle(naa ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    }
                     if let nr = sak.nr { Text(nr).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
                     StatusMerke(status: sak.lest ? "aktiv" : sak.status)
+                    if naa {
+                        Text("Nå").font(.caption2.bold()).foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 1).background(.tint, in: .capsule)
+                    }
                 }
                 Text(sak.tittel).font(.body.weight(sak.lest ? .regular : .semibold))
                     .strikethrough(sak.status == "trukket")
@@ -447,31 +463,42 @@ struct OpptakRad: View {
 
 struct SakLenke: Identifiable, Hashable { let id: String }
 
-/// Ett punkt i møteprogrammet
-struct ProgramRad: View {
-    let linje: Programdag.Linje
-    let saker: [Sak]
+/// Pause, måltid eller slutt for dagen i den flettede sakslista
+struct ProgramPauseRad: View {
+    let linje: FlettLinje
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(linje.klokke)
-                .font(.subheadline.monospacedDigit().weight(linje.naa ? .bold : .regular))
+        HStack(spacing: 10) {
+            Text(linje.klokke ?? "").font(.caption.monospacedDigit().bold())
                 .foregroundStyle(linje.naa ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: 46, alignment: .leading)
-            if linje.punkt.erSak {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(linje.punkt.tekst).font(.body.weight(linje.naa ? .semibold : .regular))
-                    if !saker.isEmpty {
-                        Text(saker.map { "Sak " + ($0.nr ?? "") }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            } else {
-                Label(linje.punkt.tekst, systemImage: linje.punkt.symbol).foregroundStyle(.secondary)
+                .frame(width: 40, alignment: .leading)
+            Label(linje.tekst, systemImage: linje.symbol).font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            if linje.naa {
+                Text("Nå").font(.caption2.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1).background(.tint, in: .capsule)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// En sak som fortsetter senere i programmet: kort rad med tid og hva som tas opp da
+struct FortsetterRad: View {
+    let linje: FlettLinje
+    let sak: Sak
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(linje.klokke ?? "").font(.caption.monospacedDigit().bold())
+                .foregroundStyle(linje.naa ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .frame(width: 40, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Sak \(sak.nr ?? "") fortsetter").font(.subheadline.weight(linje.naa ? .semibold : .regular))
+                Text(linje.tekst).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if linje.naa {
-                Text("Nå").font(.caption.bold()).foregroundStyle(.white)
-                    .padding(.horizontal, 7).padding(.vertical, 2).background(.tint, in: .capsule)
+                Text("Nå").font(.caption2.bold()).foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1).background(.tint, in: .capsule)
             }
         }
         .accessibilityElement(children: .combine)

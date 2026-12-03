@@ -52,8 +52,8 @@ fun VanerSkjerm(
     Box(modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item { Overskrift("Vaner") }
-            if (d.vaner.isEmpty()) item { Box(Modifier.padding(horizontal = 16.dp)) { TomtForslag(onNy) } }
-            if (d.vaner.isNotEmpty()) {
+            // Rutiner står alltid øverst, også før hun har laget vaner (03.12.2026: de var skjult når listen var tom).
+            run {
                 item(key = "rutiner-tittel") {
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Rutiner", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
@@ -100,6 +100,7 @@ fun VanerSkjerm(
                     )
                 }
             }
+            if (d.vaner.isEmpty()) item(key = "tomt-forslag") { Box(Modifier.padding(horizontal = 16.dp)) { TomtForslag(onNy) } }
             items(d.vaner, key = { it.id }) { v ->
                 Surface(
                     onClick = { onApne(v.id) }, shape = RoundedCornerShape(16.dp),

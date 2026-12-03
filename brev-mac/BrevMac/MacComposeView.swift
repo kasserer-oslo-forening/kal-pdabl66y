@@ -333,6 +333,9 @@ struct MacComposeView: View {
         ToolbarItem(placement: .primaryAction) { formatValg }
         ToolbarItem(placement: .primaryAction) { vedleggKnapp }
         ToolbarSpacer(.fixed)
+        if context.replyItem != nil {
+            ToolbarItem(placement: .primaryAction) { sendOgArkiverKnapp }
+        }
         ToolbarItem(placement: .primaryAction) { sendKnapp }
     }
 
@@ -352,6 +355,7 @@ struct MacComposeView: View {
             sendSenereMeny.labelStyle(.iconOnly).fixedSize()
             formatValg.labelStyle(.iconOnly)
             vedleggKnapp.labelStyle(.iconOnly)
+            if context.replyItem != nil { sendOgArkiverKnapp }
             sendKnapp
         }
         .buttonStyle(.borderless)
@@ -381,7 +385,6 @@ struct MacComposeView: View {
                         context.archiveAfterSend = true
                         send()
                     }
-                    .keyboardShortcut(.return, modifiers: [.command, .option])
                 }
             }
         } label: {
@@ -406,6 +409,23 @@ struct MacComposeView: View {
         Button { velgerFiler = true } label: { Label("Legg ved", systemImage: "paperclip") }
             .keyboardShortcut("a", modifiers: [.command, .shift])
             .help("Legg ved filer (⇧⌘A) – eller dra dem inn i vinduet")
+    }
+
+    /// Send og arkiver som egen, stor knapp ved siden av Send når du svarer (Tor 3.12.2026)
+    private var sendOgArkiverKnapp: some View {
+        Button {
+            context.archiveAfterSend = true
+            send()
+        } label: {
+            Label("Send og arkiver", systemImage: "archivebox.fill")
+                .labelStyle(.titleAndIcon)
+                .padding(.horizontal, 6)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Theme.archive)
+        .keyboardShortcut(.return, modifiers: [.command, .option])
+        .disabled(!canSend)
+        .help("Send og arkiver e-posten du svarer på (⌥⌘↩)")
     }
 
     private var sendKnapp: some View {

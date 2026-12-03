@@ -380,3 +380,4 @@ Design: claude.ai/artifact/GPzef1AfaoBWHcCaeWd6Gq (raden «Ryddigere e-post»).
 - Passord-appen fyller ikke ut i nettleseren inne i Brev (Apple gir ikke andre apper det på Mac). Har siden et passordfelt, blir knappen «Logg inn i Safari» tydelig i verktøylinja. Logger du inn i Brev-nettleseren for hånd én gang, huskes innloggingen.
 - Mac 0.28: Tab i Til/Kopi/Bcc velger det øverste kontaktforslaget (uten forslag går Tab til neste felt).
 - Mac 0.29: Svar, Svar alle og Videresend skrives under samtalen i hovedvinduet, som i Gmail. Knappen ↗ flytter svaret til eget vindu. Bytter du e-post, står svaret der når du kommer tilbake; starter du et nytt svar et annet sted, flyttes det påbegynte til eget vindu. I e-poster åpnet i eget vindu åpnes fortsatt et skrivevindu.
+- Mac 0.30: Stor «Send og arkiver»-knapp (grønn) ved siden av Send når du svarer, både under e-posten og i skrivevinduet (⌥⌘↩).

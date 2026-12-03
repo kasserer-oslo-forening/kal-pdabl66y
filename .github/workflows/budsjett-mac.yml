@@ -17,7 +17,8 @@ on:
       - "budsjett-ios/Budsjett/Store.swift"
       - "budsjett-ios/Budsjett/Ko.swift"
       - "budsjett-ios/Budsjett/Mellomlager.swift"
-      - "felles/**"
+      - "felles/Package.swift"
+      - "felles/Sources/**"
       - ".github/workflows/budsjett-mac.yml"
       - "!**/*.md"
   workflow_dispatch:

@@ -14,7 +14,8 @@ on:
     branches: [main]
     paths:
       - "gjoreliste-ios/**"
-      - "felles/**"
+      - "felles/Package.swift"
+      - "felles/Sources/**"
       - ".github/workflows/gjoreliste-ios.yml"
       - "!**/*.md"
   workflow_dispatch:

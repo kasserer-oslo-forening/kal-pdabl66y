@@ -14,7 +14,8 @@ on:
     branches: [main]
     paths:
       - "motelogg-ios/**"
-      - "felles/**"
+      - "felles/Package.swift"
+      - "felles/Sources/**"
       - ".github/workflows/referat-ios.yml"
       - "!**/*.md"
   workflow_dispatch:

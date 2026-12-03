@@ -16,7 +16,8 @@ on:
       - "hjem-ios/Hjem/Models.swift"
       - "hjem-ios/Hjem/Store.swift"
       - "hjem-ios/Hjem/Vaer.swift"
-      - "felles/**"
+      - "felles/Package.swift"
+      - "felles/Sources/**"
       - ".github/workflows/hjem-mac.yml"
       - "!**/*.md"
   workflow_dispatch:

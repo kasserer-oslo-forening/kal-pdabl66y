@@ -14,7 +14,8 @@ on:
     branches: [main]
     paths:
       - "mote-ios/**"
-      - "felles/**"
+      - "felles/Package.swift"
+      - "felles/Sources/**"
       - ".github/workflows/mote-ios.yml"
       - "!**/*.md"
   workflow_dispatch:

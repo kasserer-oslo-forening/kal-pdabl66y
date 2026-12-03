@@ -190,6 +190,7 @@ struct MessageListView: View {
                       showAccount: mail.accountFilter == nil && accounts.active.count > 1,
                       showRecipient: showsRecipient,
                       snoozedUntil: mail.snoozeDate(for: item))
+            .modifier(UtgangsAnimasjon(handling: state.utgang[item.id]))
             .modifier(sveip(item))
             .id("\(item.id)#\(lukk[item.id] ?? 0)")
             .onHover { inne in
@@ -290,8 +291,8 @@ struct MessageListView: View {
         let id = v.id, action = v.action
         guard let item = mail.item(id) else { return }
         switch action {
-        case .archive: state.fjern(expanded([item])) { await mail.archive($0) }
-        case .trash: state.fjern(expanded([item])) { await mail.trash($0) }
+        case .archive: state.fjern(expanded([item]), glid: false) { await mail.archive($0) }
+        case .trash: state.fjern(expanded([item]), glid: false) { await mail.trash($0) }
         case .toggleRead:
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
             Task { await mail.toggleSeen(item) }
@@ -331,10 +332,10 @@ struct MessageListView: View {
         case .none:
             EmptyView()
         case .archive:
-            Button(role: .destructive) { state.fjern(expanded([item])) { await mail.archive($0) } } label: { Label("Arkiver", systemImage: "archivebox.fill") }
+            Button(role: .destructive) { state.fjern(expanded([item]), glid: false) { await mail.archive($0) } } label: { Label("Arkiver", systemImage: "archivebox.fill") }
                 .tint(Theme.archive)
         case .trash:
-            Button(role: .destructive) { state.fjern(expanded([item])) { await mail.trash($0) } } label: { Label("Slett", systemImage: "trash.fill") }
+            Button(role: .destructive) { state.fjern(expanded([item]), glid: false) { await mail.trash($0) } } label: { Label("Slett", systemImage: "trash.fill") }
                 .tint(.red)
         case .toggleRead:
             Button { Task { await mail.toggleSeen(item) } } label: {
@@ -394,7 +395,7 @@ struct MessageListView: View {
                 state.fjern(alle) { await mail.archive($0) }
             }
             Button("Slett", role: .destructive) {
-                state.fjern(alle) { await mail.trash($0) }
+                state.fjern(alle, som: .trash) { await mail.trash($0) }
             }
         }
     }
@@ -534,5 +535,34 @@ struct MacSveip<Knapp: View>: ViewModifier {
                     if !direkte { knapp(høyre2) }
                 }
         }
+    }
+}
+
+
+/// Arkivering/sletting med tastatur eller meny (Tor 3.12.2026): raden farges grønn (arkiv) eller rød (slett)
+/// med ikonet til høyre, mens innholdet glir ut til venstre og blekner – så krymper raden bort.
+struct UtgangsAnimasjon: ViewModifier {
+    let handling: SwipeAction?
+
+    func body(content: Content) -> some View {
+        let aktiv = handling != nil
+        let farge: Color = handling == .trash ? .red : Theme.archive
+        content
+            .offset(x: aktiv ? -90 : 0)
+            .opacity(aktiv ? 0 : 1)
+            .background {
+                if aktiv {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(farge)
+                        .overlay(alignment: .trailing) {
+                            Image(systemName: handling == .trash ? "trash.fill" : "archivebox.fill")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.trailing, 18)
+                        }
+                        .padding(.horizontal, -6)
+                        .transition(.opacity)
+                }
+            }
     }
 }

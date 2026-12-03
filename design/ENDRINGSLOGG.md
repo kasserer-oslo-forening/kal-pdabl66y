@@ -164,3 +164,4 @@ Nyeste øverst.
 ## 2026-12-03 – Møter: utsatte saker følger med til neste møte (iOS 0.8.4, Mac 0.3.4, artefakten)
 - En sak som utsettes eller sendes videre, ligger både i det gamle og det nye møtet, koblet sammen (`mote_saker.fra_sak`). Saken viser «Sakens gang» (møtene den har vært oppe i, med hva som skjedde) og «Dokumenter fra <møte>» fra de andre møtene. I sakslista står «Utsatt fra et tidligere møte».
 | 3.12.2026 | Brev | Mac 0.23: samtalen vises etter hverandre (eldste øverst, nyeste åpen) i stedet for samtaleboksen; hele uka i kalenderen under invitasjoner og møteforslag med «Uka før og etter». | `git revert` på commiten |
+| 3.12.2026 | Brev | Mac 0.23: arkivering/sletting med tastatur og meny får en kort utgangsanimasjon (grønn/rød rad med ikon, innholdet glir ut) før raden krymper bort. | `git revert` på commiten |

@@ -26,8 +26,8 @@ struct MainView: View {
             state.snoozing = én
         case .arkiver, .slett, .lestUlest, .fest:
             guard !valgte.isEmpty else { return }
-            if h == .arkiver { state.fjern(valgte) { await mail.archive($0) }; return }
-            if h == .slett { state.fjern(valgte) { await mail.trash($0) }; return }
+            if h == .arkiver { state.fjern(valgte, som: .archive) { await mail.archive($0) }; return }
+            if h == .slett { state.fjern(valgte, som: .trash) { await mail.trash($0) }; return }
             Task {
                 for item in valgte {
                     switch h {

@@ -142,6 +142,8 @@ final class MacState: ObservableObject {
     /// E-post som er på vei ut av lista (arkivert/slettet): skjules med en gang med animasjon,
     /// før serveren er ferdig, så raden krymper bort jevnt som i Spark og Mail (Tor 3.12.2026)
     @Published var fjernes: Set<String> = []
+    /// Rader som glir ut akkurat nå (tastatur og meny), med hva som skjer med dem
+    @Published var utgang: [String: SwipeAction] = [:]
     /// Radene i lista slik de vises (settes av lista), for å velge neste e-post etter arkivering
     var rekkefølge: [String] = []
     /// Innstillingen «Etter arkivering»: gå til neste e-post (settes av lista)
@@ -149,7 +151,9 @@ final class MacState: ObservableObject {
 
     /// Arkiver/slett/utsett med en jevn animasjon: raden krymper bort, de under glir opp,
     /// og styreflaten gir et lite «klikk».
-    func fjern(_ alle: [MailItem], _ handling: @escaping (MailItem) async -> Void) {
+    /// `glid`: raden glir ut med farge og ikon først (E, Delete, meny). Ved sveip gjør systemet det selv.
+    func fjern(_ alle: [MailItem], som: SwipeAction = .archive, glid: Bool = true,
+               _ handling: @escaping (MailItem) async -> Void) {
         let ider = Set(alle.map(\.id))
         guard !ider.isEmpty else { return }
         // Som Mail og innstillingen «Etter arkivering»: neste e-post blir valgt (Tor 3.12.2026)
@@ -162,8 +166,15 @@ final class MacState: ObservableObject {
         }
         selection.subtract(ider)
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        withAnimation(.smooth(duration: 0.28)) { fjernes.formUnion(ider) }
         Task { @MainActor in
+            if glid {
+                // 1: raden blir farget (grønn = arkiv, rød = slett) med ikon, og innholdet glir ut til venstre
+                withAnimation(.easeIn(duration: 0.22)) { for id in ider { utgang[id] = som } }
+                try? await Task.sleep(for: .milliseconds(240))
+            }
+            // 2: raden krymper bort og de under glir opp
+            withAnimation(.smooth(duration: 0.28)) { fjernes.formUnion(ider) }
+            for id in ider { utgang[id] = nil }
             // La animasjonen gå ferdig før lista under endres
             try? await Task.sleep(for: .milliseconds(300))
             for i in alle { await handling(i) }

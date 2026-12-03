@@ -144,6 +144,8 @@ object Konto {
 data class Melding(
     val id: String, val rolle: String, val tekst: String, val harBilde: Boolean,
     val status: String, val lest: Boolean, val opprettet: Instant,
+    /** «oppdater»: vis knappen «Hent oppdateringen» under meldingen (03.12.2026). */
+    val knapp: String? = null,
 ) { val fraClaude get() = rolle == "claude" }
 
 /** Lagrer vanene i kontoen i skyen, og sender ønsker. Telefonen har en kopi, så appen virker uten nett. */
@@ -264,7 +266,7 @@ object Sky {
 
     suspend fun hentMeldinger(ctx: Context) {
         val t = Konto.token(ctx) ?: return
-        val s = http("GET", "/rest/v1/vaner_meldinger?select=id,rolle,tekst,status,lest,opprettet,har_bilde&order=opprettet.desc&limit=200", token = t)
+        val s = http("GET", "/rest/v1/vaner_meldinger?select=id,rolle,tekst,status,lest,opprettet,har_bilde,knapp&order=opprettet.desc&limit=200", token = t)
         if (!s.ok) return
         val a = runCatching { JSONArray(s.tekst) }.getOrElse { return }
         meldinger.value = (0 until a.length()).map { i ->
@@ -273,6 +275,7 @@ object Sky {
                 o.getString("id"), o.optString("rolle"), o.optString("tekst"), o.optBoolean("har_bilde"),
                 o.optString("status"), o.optBoolean("lest"),
                 runCatching { java.time.OffsetDateTime.parse(o.optString("opprettet")).toInstant() }.getOrDefault(Instant.now()),
+                o.optString("knapp").takeIf { it.isNotBlank() && it != "null" },
             )
         }.reversed()
     }

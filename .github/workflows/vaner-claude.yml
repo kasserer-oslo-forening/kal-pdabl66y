@@ -175,8 +175,14 @@ jobs:
               '{handling:"godkjenning", kort:"bygg-feilet", tittel:"Vaner-bygget feilet etter Elisabeths ønske", hva:("Se loggen: " + $u)}')
             curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" -d "$HVA" || true
           else
+            # Ny versjon bygget: vaner-agent sender bare «ny oppdatering – hent den» (Tor 03.12.2026).
+            # Hva som er nytt får hun først når den er installert (patchnotes-boblen i appen).
+            NY=""
+            if [ "${{ steps.sjekk.outputs.tom }}" != "1" ]; then
+              NY=$(grep -oE 'versionName = "[^"]+"' vaner-android/app/build.gradle.kts | cut -d'"' -f2)
+            fi
             curl -sS -X POST "$AGENT_URL" -H "content-type: application/json" -H "x-vaner-nokkel: $VANER_AGENT_NOKKEL" \
-              -d "$(jq -c '. + {handling:"svar"}' ut/svar.json)"
+              -d "$(jq -c --arg v "$NY" '. + {handling:"svar"} + (if $v == "" then {} else {ny_versjon:$v} end)' ut/svar.json)"
           fi
 
       - name: Varsle Tor hvis jobben feilet

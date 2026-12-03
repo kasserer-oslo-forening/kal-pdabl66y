@@ -23,6 +23,7 @@ Jobb har også en Android-app i `jobb-android/` (workflow `jobb-android.yml`, AP
 
 Vaner (habittracker for Elisabeth) er bare Android: `vaner-android/`, pakkenavn `no.sparhell.vaner`, workflow `vaner-android.yml` (AAB som GitHub-release `vaner-android`, lastes opp i Google Play Console → Intern testing).
 **Vaner: hver ny `versionName` skal ha en oppføring øverst i `vaner-android/app/src/main/assets/patchnotes.json`** (Tor 01.12.2026). Elisabeth ser den i appen etter oppdateringen. Skriv bare om det hun faktisk kan se eller merke nå, i du-form, 1–3 korte punkter.
+**Vaner: fortell aldri Elisabeth om nye funksjoner før de er installert hos henne** (Tor 03.12.2026). Til da får hun bare «Det har kommet en ny oppdatering av Vaner» med knappen «Hent oppdateringen» (`vaner_meldinger.knapp = 'oppdater'`). Hva som er nytt ser hun i patchnotes-boblen etter installasjonen. Edge-funksjonene `vaner-claude` og `vaner-agent` passer på dette ut fra `vaner_oppsett.siste_versjon`; pusher du en ny Vaner-versjon for hånd, oppdater `siste_versjon` når bygget er i Play.
 
 **Elisabeths data er hellige (Tor 30.11.2026):** Vis aldri Tor (eller andre) noe av Elisabeths data i Vaner: vaner, avkryssinger, chatmeldinger, skjermbilder eller e-post. Les ikke `vaner_data` eller tekst/bilde i `vaner_meldinger` for å vise det til Tor. Vil Tor se hvordan appen ser ut, bruk skjermbildene med oppdiktede data fra workflowen `vaner-skjermbilder.yml` (release `vaner-skjermbilder`, testen `vaner-android/app/src/test/.../Skjermbilder.kt`).
 

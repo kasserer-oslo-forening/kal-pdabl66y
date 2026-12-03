@@ -6,8 +6,12 @@
 // engangsnøkkel som varer i 3 timer. Med den kan den bare gjøre det som står under: lese og svare i Vaner-chatten,
 // lese/rette vaner_data for Vaner-kontoer, legge til en linje i ctx p-vaner, legge en godkjenningsoppgave
 // i gjørelista og oppdatere beskrivelsen av appen. Ingen andre tabeller.
+//
+// 03.12.2026 (Tor): Når byggejobben har laget en ny versjon (ny_versjon i «svar»), får Elisabeth bare beskjed om
+// at det finnes en ny oppdatering og en knapp for å hente den – aldri hva som er nytt før det er installert.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
+import { oppdateringTekst } from "./felles.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const REPO_ID = "1439429489"; // torsparhell/kal-pdabl66y (fast selv om repoet eller kontoen bytter navn)
@@ -97,9 +101,19 @@ Deno.serve(async (req) => {
       }
       case "svar": {
         if (!(await vanerBruker(inn.user_id))) return svar(400, { feil: "Ikke en Vaner-konto" });
-        const tekst = String(inn.tekst ?? "").trim();
+        let tekst = String(inn.tekst ?? "").trim();
+        let knapp: string | null = null;
+        // Ny versjon bygget (Tor 03.12.2026): bare «ny oppdatering – hent den», aldri hva som er nytt.
+        // Det får hun i patchnotes-boblen når versjonen er installert.
+        const ny = String(inn.ny_versjon ?? "").trim();
+        if (/^\d+(\.\d+)*$/.test(ny)) {
+          await admin.from("vaner_oppsett").upsert({ nokkel: "siste_versjon", verdi: ny, oppdatert: new Date().toISOString() });
+          const { data: sist } = await admin.from("vaner_meldinger").select("versjon").eq("user_id", inn.user_id)
+            .eq("rolle", "bruker").not("versjon", "is", null).order("opprettet", { ascending: false }).limit(1).maybeSingle();
+          ({ tekst, knapp } = oppdateringTekst(sist?.versjon ?? null));
+        }
         if (!tekst || tekst.length > 4000) return svar(400, { feil: "Tekst mangler eller er for lang" });
-        const { error: e1 } = await admin.from("vaner_meldinger").insert({ user_id: inn.user_id, rolle: "claude", tekst, status: "behandlet" });
+        const { error: e1 } = await admin.from("vaner_meldinger").insert({ user_id: inn.user_id, rolle: "claude", tekst, knapp, status: "behandlet" });
         if (e1) throw e1;
         const ids = Array.isArray(inn.ids) ? inn.ids : [];
         if (ids.length) {

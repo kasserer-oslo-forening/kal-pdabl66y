@@ -21,6 +21,8 @@ object Oppdatering {
 
     /** Versjonskoden Play har klar, eller null. */
     val nyVersjon = MutableStateFlow<Int?>(null)
+    /** Sann når Play har en nyere versjon klar, også om hun har lukket boblen (for «Hent oppdateringen» i chatten). */
+    val oppdateringKlar = MutableStateFlow(false)
     /** Notatene som skal vises i «ny versjon installert»-boblen. Tom = ingen boble. */
     val nytt = MutableStateFlow<List<Notat>>(emptyList())
 
@@ -72,6 +74,7 @@ object Oppdatering {
         runCatching {
             AppUpdateManagerFactory.create(ctx).appUpdateInfo.addOnSuccessListener { info ->
                 val klar = info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
+                oppdateringKlar.value = klar
                 nyVersjon.value = if (klar && info.availableVersionCode() != prefs(ctx).getInt("avvist", -1)) info.availableVersionCode() else null
             }
         }

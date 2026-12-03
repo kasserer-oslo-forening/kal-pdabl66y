@@ -285,6 +285,12 @@ private fun MeldingRad(m: Melding) {
         Column(Modifier.fillMaxWidth(0.92f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Filled.AutoAwesome, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Text(m.tekst, style = MaterialTheme.typography.bodyLarge)
+            // «Hent oppdateringen» (Tor 03.12.2026): vises bare så lenge Play har en nyere versjon klar.
+            val klar by Oppdatering.oppdateringKlar.collectAsStateWithLifecycle()
+            if (m.knapp == "oppdater" && klar) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                FilledTonalButton(onClick = { Oppdatering.apnePlay(ctx) }) { Text("Hent oppdateringen") }
+            }
             Text(tidTekst, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else {

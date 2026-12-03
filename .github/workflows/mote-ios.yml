@@ -231,12 +231,17 @@ jobs:
           echo "### Byggnummer ${{ github.run_number }} er sendt til TestFlight" >> "$GITHUB_STEP_SUMMARY"
           echo "Det tar vanligvis 5–20 minutter før det dukker opp i TestFlight-appen på iPhonen." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Feilsammendrag (kort utdrag for Claude)
+        if: failure()
+        run: python3 .github/scripts/feilsammendrag.py "$RUNNER_TEMP/build.log" "$RUNNER_TEMP/archive.log" "$RUNNER_TEMP/export.log"
+
       - name: Lagre logger ved feil
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: byggelogger
           path: |
+            ${{ runner.temp }}/build.log
             ${{ runner.temp }}/archive.log
             ${{ runner.temp }}/export.log
           if-no-files-found: ignore

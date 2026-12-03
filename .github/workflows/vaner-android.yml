@@ -60,8 +60,13 @@ jobs:
       - name: Bygg
         working-directory: vaner-android
         run: |
-          gradle --no-daemon bundleRelease
+          set -o pipefail
+          gradle --no-daemon bundleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
           cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Vaner.aab"
+
+      - name: Feilsammendrag (kort utdrag for Claude)
+        if: failure()
+        run: python3 .github/scripts/feilsammendrag.py "$RUNNER_TEMP/build.log"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -280,17 +280,21 @@ enum MacForslagEpost {
 }
 
 /// Nytt møteforslag: tittel, varighet, deltakere og tider (med forslag til ledige tider)
+/// Nytt møteforslag i tre steg, som i Doodle (Tor 3.12.2026):
+/// 1 Hva – tittel, sted og varighet. 2 Når – klikk tider inn i en ukekalender der du ser det du allerede har.
+/// 3 Hvem – deltakere, kalender og frist.
 struct MacNyttForslag: View {
     @EnvironmentObject var calendar: CalendarStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @ObservedObject var ui = MacUI.shared
     @State private var ny = NyttMoteforslag()
-    @State private var nyTid = CalendarMath.cal.date(bySettingHour: 10, minute: 0, second: 0, of: CalendarMath.add(.day, 1, to: Date())) ?? Date()
+    @State private var steg = 0
+    @State private var uke = CalendarMath.monday(of: CalendarMath.add(.day, 1, to: Date()))
     @State private var nyGjest = ""
     @State private var fraKl = 8
-    @State private var tilKl = 16
-    @State private var bareHverdager = true
+    @State private var tilKl = 17
+    @State private var helg = false
     @State private var harFrist = false
     @State private var frist = CalendarMath.add(.day, 3, to: Date())
     @State private var lagrer = false
@@ -298,152 +302,595 @@ struct MacNyttForslag: View {
     @State private var laget: Moteforslag?
     @FocusState private var tittelFokus: Bool
 
+    /// Farger for stegene og tidene – litt liv i arket
+    static let stegFarger: [Color] = [.indigo, .pink, .orange]
+    static let tidFarger: [Color] = [.indigo, .pink, .orange, .teal, .purple, .green, .blue]
+
     var body: some View {
         if let laget {
             ferdig(laget)
         } else {
-            skjema
+            VStack(spacing: 0) {
+                stegLinje
+                    .padding(.horizontal, 28)
+                    .padding(.top, 22)
+                    .padding(.bottom, 14)
+                Divider()
+                Group {
+                    switch steg {
+                    case 0: hva
+                    case 1: når
+                    default: hvem
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                        removal: .move(edge: .leading).combined(with: .opacity)))
+                Divider()
+                bunn
+            }
+            .frame(width: 820, height: 680)
+            .onAppear {
+                tittelFokus = true
+                if ny.kalenderKey.isEmpty { ny.kalenderKey = calendar.defaultCalendar?.id ?? "" }
+            }
+            .task(id: uke) { await calendar.ensureLoaded(around: uke) }
         }
     }
 
-    private var skjema: some View {
-        Form {
-            Section {
-                TextField("Tittel", text: $ny.tittel).font(.title3).focused($tittelFokus)
-                TextField("Sted eller videolenke", text: $ny.sted)
-                Picker("Varighet", selection: $ny.varighetMin) {
-                    ForEach([15, 30, 45, 60, 90, 120, 180, 240], id: \.self) { m in
-                        Text(m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) t" : "\(m / 60) t \(m % 60) min").tag(m)
-                    }
-                }
-                .onChange(of: ny.varighetMin) { _, m in
-                    ny.tider = ny.tider.map { DateInterval(start: $0.start, duration: TimeInterval(m * 60)) }
-                }
-                TextField("Beskrivelse (vises på svarsiden)", text: $ny.beskrivelse, axis: .vertical).lineLimit(2...5)
-            }
+    // MARK: Steglinja øverst
 
-            Section {
-                ForEach(ny.tider, id: \.self) { t in
-                    HStack {
-                        Text(dagTekst(t.start)).frame(width: 130, alignment: .leading)
-                        Text(klTekst(t.start, t.end)).monospacedDigit()
-                        Spacer()
-                        Button { ny.tider.removeAll { $0 == t } } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.borderless)
+    private var stegLinje: some View {
+        let navn = [("Hva", "text.bubble.fill"), ("Når", "calendar.badge.clock"), ("Hvem", "person.2.fill")]
+        return HStack(spacing: 10) {
+            ForEach(0..<3, id: \.self) { i in
+                let farge = Self.stegFarger[i]
+                let aktiv = i == steg
+                let ferdig = i < steg
+                Button {
+                    if i <= steg || kanGåVidere(til: i) { withAnimation(.snappy) { steg = i } }
+                } label: {
+                    HStack(spacing: 8) {
+                        ZStack {
+                            Circle().fill(aktiv || ferdig ? farge : farge.opacity(0.15))
+                            Image(systemName: ferdig ? "checkmark" : navn[i].1)
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(aktiv || ferdig ? Color.white : farge)
+                        }
+                        .frame(width: 30, height: 30)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Steg \(i + 1)").font(.caption2).foregroundStyle(.secondary)
+                            Text(navn[i].0).font(.headline).foregroundStyle(aktiv ? farge : .primary)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 10)
+                    .background(aktiv ? farge.opacity(0.12) : Color.clear, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                if i < 2 {
+                    Capsule().fill(i < steg ? farge : Color.secondary.opacity(0.2)).frame(height: 3)
+                }
+            }
+        }
+    }
+
+    // MARK: Steg 1 – Hva
+
+    private var hva: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                TextField("Hva skal dere møtes om?", text: $ny.tittel)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 30, weight: .bold))
+                    .focused($tittelFokus)
+                    .onSubmit { if kanGåVidere(til: 1) { withAnimation(.snappy) { steg = 1 } } }
+
+                VStack(spacing: 0) {
+                    ikonRad("mappin.and.ellipse", .orange) {
+                        TextField("Sted eller videolenke", text: $ny.sted).textFieldStyle(.plain)
+                    }
+                    Divider().padding(.leading, 48)
+                    ikonRad("text.alignleft", .teal) {
+                        TextField("Beskrivelse – vises på svarsiden", text: $ny.beskrivelse, axis: .vertical)
+                            .textFieldStyle(.plain)
+                            .lineLimit(2...5)
                     }
                 }
-                HStack {
-                    DatePicker("Tid", selection: $nyTid, displayedComponents: [.date, .hourAndMinute])
-                        .labelsHidden()
-                        .environment(\.locale, nb)
-                    Button("Legg til") {
-                        let t = DateInterval(start: nyTid, duration: TimeInterval(ny.varighetMin * 60))
-                        if !ny.tider.contains(t) { ny.tider.append(t); ny.tider.sort { $0.start < $1.start } }
-                        nyTid = nyTid.addingTimeInterval(86400)
+                .padding(.vertical, 4)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Hvor lenge?", systemImage: "timer").font(.headline).foregroundStyle(.pink)
+                    HStack(spacing: 8) {
+                        ForEach([15, 30, 45, 60, 90, 120, 180], id: \.self) { m in
+                            let valgt = ny.varighetMin == m
+                            Button {
+                                withAnimation(.snappy) { ny.varighetMin = m }
+                                ny.tider = ny.tider.map { DateInterval(start: $0.start, duration: TimeInterval(m * 60)) }
+                            } label: {
+                                Text(Self.varighet(m))
+                                    .font(.callout.weight(.semibold))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .foregroundStyle(valgt ? Color.white : Color.primary)
+                                    .background(valgt ? Color.pink : Color.pink.opacity(0.1), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
+                }
+
+                tips("Neste steg: klikk inn tidene du kan i en ukekalender. Mottakerne svarer «ja», «kanskje» eller «nei» på hver tid – fra Google, Outlook eller hva som helst, uten å logge inn.",
+                     "lightbulb.fill", .yellow)
+            }
+            .padding(28)
+        }
+    }
+
+    // MARK: Steg 2 – Når
+
+    private var dager: [Date] {
+        (0..<(helg ? 7 : 5)).map { CalendarMath.add(.day, $0, to: uke) }
+    }
+
+    private var når: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Button { withAnimation(.snappy) { uke = CalendarMath.add(.day, -7, to: uke) } } label: {
+                        Image(systemName: "chevron.left").font(.headline).frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.bordered).buttonBorderShape(.circle)
+                    .accessibilityLabel("Forrige uke")
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Uke \(CalendarMath.weekNumber(uke))").font(.headline)
+                        Text(ukeTekst).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button { withAnimation(.snappy) { uke = CalendarMath.add(.day, 7, to: uke) } } label: {
+                        Image(systemName: "chevron.right").font(.headline).frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.bordered).buttonBorderShape(.circle)
+                    .accessibilityLabel("Neste uke")
                     Spacer()
-                }
-                HStack {
+                    Toggle("Helg", isOn: $helg).toggleStyle(.switch).controlSize(.small)
                     Button {
-                        let forslag = MoteforslagStore.ledigeTider(varighetMin: ny.varighetMin, fraKl: fraKl, tilKl: tilKl,
-                                                                    hverdager: bareHverdager, antall: 6, calendar: calendar)
-                        for f in forslag where !ny.tider.contains(f) { ny.tider.append(f) }
-                        ny.tider.sort { $0.start < $1.start }
-                    } label: { Label("Foreslå ledige tider", systemImage: "sparkles") }
-                    Stepper("kl. \(fraKl)–\(tilKl)", value: $fraKl, in: 6...(tilKl - 1)).fixedSize()
-                    Stepper("", value: $tilKl, in: (fraKl + 1)...23).labelsHidden()
-                    Toggle("Bare hverdager", isOn: $bareHverdager)
+                        let fra = max(Date(), CalendarMath.add(.day, -1, to: uke))
+                        let forslag = MoteforslagStore.ledigeTider(varighetMin: ny.varighetMin, fra: fra, dager: 7,
+                                                                    fraKl: fraKl, tilKl: tilKl, hverdager: !helg, antall: 6, calendar: calendar)
+                        withAnimation(.snappy) {
+                            for f in forslag where !ny.tider.contains(f) { ny.tider.append(f) }
+                            ny.tider.sort { $0.start < $1.start }
+                        }
+                    } label: {
+                        Label("Finn ledige tider", systemImage: "sparkles")
+                            .font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.purple)
                 }
-            } header: {
-                Text("Tider (\(ny.tider.count))")
-            } footer: {
-                Text("Ledige tider finnes ut fra kalenderne i settet som vises. Heldagshendelser teller ikke som opptatt.")
-                    .font(.caption).foregroundStyle(.secondary)
+                ukeRutenett
+                HStack(spacing: 14) {
+                    Label("Klikk i et ledig felt for å legge til en tid, klikk på en tid for å fjerne den", systemImage: "hand.tap.fill")
+                    Spacer()
+                    Stepper("Fra kl. \(fraKl)", value: $fraKl, in: 6...(tilKl - 2)).fixedSize()
+                    Stepper("til \(tilKl)", value: $tilKl, in: (fraKl + 2)...23).fixedSize()
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
+            .padding(18)
 
-            Section("Hvem skal svare?") {
-                ForEach(ny.inviterte) { a in
-                    HStack {
-                        Text(a.displayName)
-                        if a.name != nil { Text(a.email).font(.caption).foregroundStyle(.secondary) }
-                        Spacer()
-                        Button { ny.inviterte.removeAll { $0.id == a.id } } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.borderless)
+            Divider()
+            valgteTider
+                .frame(width: 210)
+        }
+    }
+
+    private var ukeTekst: String {
+        let slutt = CalendarMath.add(.day, helg ? 6 : 4, to: uke)
+        return dagTekst(uke) + " – " + dagTekst(slutt)
+    }
+
+    private var ukeRutenett: some View {
+        let timer = tilKl - fraKl
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Color.clear.frame(width: 38)
+                ForEach(dager, id: \.self) { d in
+                    let iDag = CalendarMath.cal.isDateInToday(d)
+                    VStack(spacing: 0) {
+                        Text(d.formatted(.dateTime.weekday(.abbreviated).locale(nb)).capitalizedFirst)
+                            .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("\(CalendarMath.day(d))")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(iDag ? Color.white : .primary)
+                            .frame(width: 30, height: 30)
+                            .background { if iDag { Circle().fill(Color.red) } }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.bottom, 6)
+            GeometryReader { geo in
+                let timeHøyde = geo.size.height / CGFloat(max(timer, 1))
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(fraKl..<tilKl, id: \.self) { h in
+                            Text(String(format: "%02d", h))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.tertiary)
+                                .frame(width: 38, height: timeHøyde, alignment: .topTrailing)
+                                .padding(.trailing, 6)
+                                .offset(y: -6)
+                        }
+                    }
+                    .frame(width: 38)
+                    ForEach(Array(dager.enumerated()), id: \.element) { i, d in
+                        dagKolonne(d, indeks: i, timeHøyde: timeHøyde)
                     }
                 }
-                TextField("E-postadresse (valgfritt – alle med lenken kan svare)", text: $nyGjest)
-                    .onSubmit { leggTilGjest(forslag.first?.address ?? nyGjest, navn: forslag.first?.name) }
-                ForEach(forslag, id: \.self) { p in
-                    Button { leggTilGjest(p.address, navn: p.name) } label: {
-                        Text((p.name.isEmpty ? p.address : p.name + " · " + p.address))
+            }
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func y(_ t: Date, _ dag: Date, _ timeHøyde: CGFloat) -> CGFloat {
+        let start = CalendarMath.cal.date(bySettingHour: fraKl, minute: 0, second: 0, of: dag) ?? dag
+        return CGFloat(t.timeIntervalSince(start) / 3600) * timeHøyde
+    }
+
+    private func dagKolonne(_ dag: Date, indeks: Int, timeHøyde: CGFloat) -> some View {
+        let total = CGFloat(tilKl - fraKl) * timeHøyde
+        let opptatt = calendar.events(on: dag).filter { !$0.allDay }
+        let mine = ny.tider.filter { CalendarMath.cal.isDate($0.start, inSameDayAs: dag) }
+        let farge = Self.tidFarger[indeks % Self.tidFarger.count]
+        let fortid = dag < CalendarMath.cal.startOfDay(for: Date())
+        return ZStack(alignment: .topLeading) {
+            // Timelinjer
+            VStack(spacing: 0) {
+                ForEach(fraKl..<tilKl, id: \.self) { _ in
+                    Rectangle().fill(Color.clear).frame(height: timeHøyde)
+                        .overlay(alignment: .top) { Rectangle().fill(Color.secondary.opacity(0.15)).frame(height: 0.5) }
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(coordinateSpace: .local) { p in
+                guard !fortid else { return }
+                // Avrund til nærmeste halvtime
+                let halvtimer = Int((p.y / timeHøyde * 2).rounded(.down))
+                guard let start = CalendarMath.cal.date(bySettingHour: fraKl, minute: 0, second: 0, of: dag)?
+                        .addingTimeInterval(TimeInterval(halvtimer) * 1800) else { return }
+                let t = DateInterval(start: start, duration: TimeInterval(ny.varighetMin * 60))
+                withAnimation(.snappy) {
+                    if !ny.tider.contains(where: { $0.start == t.start }) { ny.tider.append(t); ny.tider.sort { $0.start < $1.start } }
+                }
+            }
+            // Det du allerede har i kalenderen
+            ForEach(opptatt) { e in
+                let topp = max(0, y(e.start, dag, timeHøyde))
+                let bunn = min(total, y(e.end, dag, timeHøyde))
+                if bunn > topp {
+                    let c = calendar.calendar(e.calendarKey)?.color ?? .gray
+                    HStack(spacing: 4) {
+                        Rectangle().fill(c).frame(width: 3)
+                        Text(e.title).font(.caption2).lineLimit(1).foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: bunn - topp, alignment: .top)
+                    .background(c.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .padding(.horizontal, 2)
+                    .offset(y: topp)
+                    .allowsHitTesting(false)
+                }
+            }
+            // Tidene du foreslår
+            ForEach(mine, id: \.self) { t in
+                let topp = max(0, y(t.start, dag, timeHøyde))
+                let bunn = min(total, y(t.end, dag, timeHøyde))
+                if bunn > topp {
+                    Button {
+                        withAnimation(.snappy) { ny.tider.removeAll { $0 == t } }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(klTekst(t.start, t.end)).font(.caption.weight(.bold)).monospacedDigit()
+                            if bunn - topp > 34 { Text("Klikk for å fjerne").font(.caption2).opacity(0.8) }
+                        }
+                        .foregroundStyle(.white)
+                        .padding(5)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .background(farge, in: RoundedRectangle(cornerRadius: 6))
                     }
                     .buttonStyle(.plain)
+                    .frame(height: bunn - topp)
+                    .padding(.horizontal, 3)
+                    .offset(y: topp)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .help("Fjern " + klTekst(t.start, t.end))
                 }
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(fortid ? Color.secondary.opacity(0.06) : Color.clear)
+        .overlay(alignment: .leading) { Rectangle().fill(Color.secondary.opacity(0.15)).frame(width: 0.5) }
+        .clipped()
+    }
 
-            Section {
-                Picker("Kalender", selection: $ny.kalenderKey) {
-                    ForEach(calendar.writableCalendars) { c in Text(c.name).tag(c.id) }
-                }
-                Toggle("Hold av tidene i kalenderen", isOn: $ny.holdAv)
-                Toggle("Svarfrist", isOn: $harFrist)
-                if harFrist {
-                    DatePicker("Frist", selection: $frist, displayedComponents: [.date, .hourAndMinute])
-                        .environment(\.locale, nb)
-                }
-            } footer: {
-                Text("«Hold av» legger «Holdt av: …» i kalenderen på hver tid, så du ikke booker dem bort. De fjernes når du velger tid.")
-                    .font(.caption).foregroundStyle(.secondary)
+    private var valgteTider: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Forslag").font(.headline)
+                Spacer()
+                Text("\(ny.tider.count)")
+                    .font(.callout.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(minWidth: 26, minHeight: 26)
+                    .background(ny.tider.isEmpty ? Color.secondary : Color.pink, in: Circle())
+                    .contentTransition(.numericText())
             }
+            if ny.tider.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "calendar.badge.plus")
+                        .font(.system(size: 36))
+                        .foregroundStyle(.pink.gradient)
+                    Text("Klikk i kalenderen, eller la Almanakk finne ledige tider for deg.")
+                        .font(.callout)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(ny.tider, id: \.self) { t in
+                            let i = (CalendarMath.cal.component(.weekday, from: t.start) + 5) % 7
+                            let farge = Self.tidFarger[i % Self.tidFarger.count]
+                            HStack(spacing: 8) {
+                                RoundedRectangle(cornerRadius: 2).fill(farge).frame(width: 4, height: 30)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(dagTekst(t.start)).font(.callout.weight(.semibold))
+                                    Text(klTekst(t.start, t.end)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button { withAnimation(.snappy) { ny.tider.removeAll { $0 == t } } } label: {
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Fjern")
+                            }
+                            .padding(8)
+                            .background(farge.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                            .onTapGesture { withAnimation(.snappy) { uke = CalendarMath.monday(of: t.start) } }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(16)
+    }
 
-            if let feil { Text(feil).foregroundStyle(.red) }
-        }
-        .formStyle(.grouped)
-        .frame(width: 600, height: 680)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                if lagrer { ProgressView().controlSize(.small) } else {
-                    Button("Lag forslag") { Task { await lag() } }
-                        .disabled(ny.tittel.trimmingCharacters(in: .whitespaces).isEmpty || ny.tider.isEmpty || ny.kalenderKey.isEmpty)
+    // MARK: Steg 3 – Hvem
+
+    private var hvem: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Hvem skal svare?", systemImage: "person.2.fill").font(.title3.bold()).foregroundStyle(.orange)
+                    Text("Legg til e-postadresser, eller hopp over – alle med lenken kan svare.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    if !ny.inviterte.isEmpty {
+                        FlytLayout(spacing: 8) {
+                            ForEach(ny.inviterte) { a in
+                                HStack(spacing: 6) {
+                                    Avatar(name: a.displayName, key: a.email, size: 24)
+                                    Text(a.displayName).font(.callout.weight(.medium))
+                                    Button { withAnimation(.snappy) { ny.inviterte.removeAll { $0.id == a.id } } } label: {
+                                        Image(systemName: "xmark").font(.caption2.weight(.bold))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityLabel("Fjern \(a.displayName)")
+                                }
+                                .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
+                                .background(Theme.avatarColor(for: a.email).opacity(0.15), in: Capsule())
+                            }
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Image(systemName: "at").foregroundStyle(.orange)
+                        TextField("Navn eller e-post", text: $nyGjest)
+                            .textFieldStyle(.plain)
+                            .onSubmit { leggTilGjest(forslag.first?.address ?? nyGjest, navn: forslag.first?.name) }
+                    }
+                    .padding(10)
+                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+                    ForEach(forslag, id: \.self) { p in
+                        Button { leggTilGjest(p.address, navn: p.name) } label: {
+                            HStack(spacing: 8) {
+                                Avatar(name: p.name.isEmpty ? p.address : p.name, key: p.address, size: 24)
+                                Text(p.name.isEmpty ? p.address : p.name).font(.callout)
+                                if !p.name.isEmpty { Text(p.address).font(.caption).foregroundStyle(.secondary) }
+                                Spacer()
+                                Image(systemName: "plus.circle.fill").foregroundStyle(.orange)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 10)
+                    }
                 }
+
+                VStack(spacing: 0) {
+                    ikonRad("calendar", .blue) {
+                        Picker("Kalender", selection: $ny.kalenderKey) {
+                            ForEach(calendar.writableCalendars) { c in Text(c.name).tag(c.id) }
+                        }
+                    }
+                    Divider().padding(.leading, 48)
+                    ikonRad("lock.fill", .purple) {
+                        Toggle(isOn: $ny.holdAv) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Hold av tidene")
+                                Text("«Holdt av: …» i kalenderen til du har valgt tid").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .toggleStyle(.switch)
+                    }
+                    Divider().padding(.leading, 48)
+                    ikonRad("hourglass", .red) {
+                        HStack {
+                            Toggle("Svarfrist", isOn: $harFrist.animation(.snappy)).toggleStyle(.switch)
+                            if harFrist {
+                                DatePicker("", selection: $frist, displayedComponents: [.date, .hourAndMinute])
+                                    .labelsHidden()
+                                    .environment(\.locale, nb)
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+
+                oppsummering
+
+                if let feil { Label(feil, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+            }
+            .padding(28)
+        }
+    }
+
+    private var oppsummering: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "paperplane.fill")
+                .font(.title2)
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(Color.indigo.gradient, in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ny.tittel.isEmpty ? "Uten tittel" : ny.tittel).font(.headline)
+                Text("\(ny.tider.count) \(ny.tider.count == 1 ? "tid" : "tider") · \(Self.varighet(ny.varighetMin))"
+                     + (ny.inviterte.isEmpty ? " · alle med lenken" : " · \(ny.inviterte.count) inviterte"))
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(14)
+        .background(Color.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    // MARK: Bunnen
+
+    private var bunn: some View {
+        HStack {
+            Button("Avbryt") { dismiss() }
+                .keyboardShortcut(.cancelAction)
+            Spacer()
+            if steg > 0 {
+                Button { withAnimation(.snappy) { steg -= 1 } } label: { Label("Tilbake", systemImage: "chevron.left") }
+            }
+            if steg < 2 {
+                Button { withAnimation(.snappy) { steg += 1 } } label: {
+                    Label(steg == 0 ? "Velg tider" : "Hvem skal svare", systemImage: "chevron.right")
+                        .labelStyle(TittelFørstStil())
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Self.stegFarger[steg + 1])
+                .keyboardShortcut(.defaultAction)
+                .disabled(!kanGåVidere(til: steg + 1))
+            } else if lagrer {
+                ProgressView().controlSize(.small).padding(.horizontal, 20)
+            } else {
+                Button { Task { await lag() } } label: { Label("Lag forslag", systemImage: "paperplane.fill") }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.indigo)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!kanGåVidere(til: 3))
             }
         }
-        .onAppear {
-            tittelFokus = true
-            if ny.kalenderKey.isEmpty { ny.kalenderKey = calendar.defaultCalendar?.id ?? "" }
+        .controlSize(.large)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+    }
+
+    private func kanGåVidere(til mål: Int) -> Bool {
+        let harTittel = !ny.tittel.trimmingCharacters(in: .whitespaces).isEmpty
+        switch mål {
+        case 0: return true
+        case 1: return harTittel
+        case 2: return harTittel && !ny.tider.isEmpty
+        default: return harTittel && !ny.tider.isEmpty && !ny.kalenderKey.isEmpty
         }
+    }
+
+    // MARK: Små byggeklosser
+
+    private func ikonRad<C: View>(_ symbol: String, _ farge: Color, @ViewBuilder _ innhold: () -> C) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(farge.gradient, in: RoundedRectangle(cornerRadius: 7))
+            innhold()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+    }
+
+    private func tips(_ tekst: String, _ symbol: String, _ farge: Color) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(farge).font(.title3)
+            Text(tekst).font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .background(farge.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    static func varighet(_ m: Int) -> String {
+        m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) t" : "\(m / 60),5 t"
     }
 
     private func ferdig(_ f: Moteforslag) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("Møteforslaget er klart", systemImage: "checkmark.circle.fill")
-                .font(.title2.bold()).foregroundStyle(.green)
-            Text("Send lenken til dem som skal svare. Du ser svarene under Møteforslag i sidemenyen.")
+        VStack(spacing: 18) {
+            ZStack {
+                Circle().fill(Color.green.gradient).frame(width: 84, height: 84)
+                Image(systemName: "checkmark").font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
+            }
+            .symbolEffect(.bounce, value: f.id)
+            Text("Forslaget er klart!").font(.largeTitle.bold())
+            Text("Send lenken til dem som skal svare. Du følger svarene under Møteforslag i sidemenyen.")
+                .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             HStack {
+                Image(systemName: "link").foregroundStyle(.indigo)
                 Text(f.lenke.absoluteString).font(.callout.monospaced()).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Button("Kopier") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(f.lenke.absoluteString, forType: .string)
                 }
+                .buttonStyle(.borderedProminent).tint(.indigo)
             }
-            .padding(10)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-            HStack {
-                Button("Lag e-post …") { openURL(MacForslagEpost.mailto(f)) }
+            .padding(12)
+            .background(Color.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            HStack(spacing: 10) {
+                Button { openURL(MacForslagEpost.mailto(f)) } label: { Label("Lag e-post", systemImage: "envelope.fill") }
+                    .tint(.orange)
                 ShareLink(item: f.lenke) { Label("Del", systemImage: "square.and.arrow.up") }
                 Spacer()
                 Button("Ferdig") {
                     ui.valgtForslag = f.id
                     dismiss()
                 }
+                .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
             }
+            .controlSize(.large)
         }
-        .padding(24)
-        .frame(width: 520)
+        .padding(32)
+        .frame(width: 560)
     }
 
     private var forslag: [CalendarStore.Person] {
@@ -471,6 +918,40 @@ struct MacNyttForslag: View {
             laget = try await MoteforslagStore.shared.opprett(n, calendar: calendar)
         } catch {
             feil = ErrorText.describe(error)
+        }
+    }
+}
+
+
+/// «Neste ›» – tittelen før symbolet
+private struct TittelFørstStil: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) { configuration.title; configuration.icon }
+    }
+}
+
+/// Legger brikker i rader som brytes, som deltakerne i Mail
+private struct FlytLayout: Layout {
+    var spacing: CGFloat = 8
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let bredde = proposal.width ?? 600
+        var x: CGFloat = 0, y: CGFloat = 0, rad: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x + s.width > bredde, x > 0 { x = 0; y += rad + spacing; rad = 0 }
+            x += s.width + spacing
+            rad = max(rad, s.height)
+        }
+        return CGSize(width: bredde, height: y + rad)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rad: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x + s.width > bounds.maxX, x > bounds.minX { x = bounds.minX; y += rad + spacing; rad = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+            x += s.width + spacing
+            rad = max(rad, s.height)
         }
     }
 }

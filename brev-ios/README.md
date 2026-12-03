@@ -383,3 +383,4 @@ Design: claude.ai/artifact/GPzef1AfaoBWHcCaeWd6Gq (raden «Ryddigere e-post»).
 - Mac 0.30: Stor «Send og arkiver»-knapp (grønn) ved siden av Send når du svarer, både under e-posten og i skrivevinduet (⌥⌘↩).
 - iOS 0.63 / Mac 0.31: Trykk på et e-postvarsel henter bare den ene e-posten, så den åpnes med en gang i stedet for å vente på at alle innboksene er hentet (tok ~30 s).
 - Mac 0.32: Holder du musa over en lenke i e-posten, står adressen nederst til venstre (som i Safari). Klikk på «Avmelding» i e-posten spør først «Meld deg av …?» og viser etterpå om det gikk (eller tilbyr å åpne siden).
+- iOS 0.64: Trykk på «Avmelding» i e-posten spør først og viser etterpå om det gikk, som på Mac.

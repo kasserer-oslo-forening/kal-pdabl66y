@@ -29,6 +29,10 @@ struct MessageDetailView: View {
     @State private var showingCalendar = false
     /// Gjøremål-arket fra knappen i søylen (Tor 3.12.2026)
     @State private var visGjoremal = false
+    /// Avmeldingslenke trykket i e-posten, og resultatet etterpå (Tor 3.12.2026)
+    @State private var avmeldLenke: URL?
+    @State private var visAvmeldResultat = false
+    @ObservedObject private var avmelder = Unsubscriber.shared
 
     /// Den nyeste e-posten i samtalen (svar går til den)
     private var latest: MailItem? { thread.last ?? item }
@@ -100,6 +104,35 @@ struct MessageDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .quickLookPreview($previewURL)
+        .confirmationDialog("Meld deg av e-poster fra \(item?.senderName ?? "avsenderen")?",
+                            isPresented: Binding(get: { avmeldLenke != nil }, set: { if !$0 { avmeldLenke = nil } }),
+                            titleVisibility: .visible) {
+            Button("Meld av", role: .destructive) {
+                let url = avmeldLenke
+                avmeldLenke = nil
+                guard let item else { return }
+                let header = messages[item.id]?.header ?? item.info
+                Task {
+                    await avmelder.unsubscribe(item, info: header, clicked: url)
+                    visAvmeldResultat = true
+                }
+            }
+            Button("Åpne avmeldingssiden") {
+                if let url = avmeldLenke { NettleserIOS.apne(url) }
+                avmeldLenke = nil
+            }
+            Button("Avbryt", role: .cancel) { avmeldLenke = nil }
+        } message: {
+            Text("Brev melder deg av i bakgrunnen, uten å åpne nettsiden.")
+        }
+        .alert(avmeldTittel, isPresented: $visAvmeldResultat) {
+            if let item, case .needsPage(let side) = avmelder.status[item.id] {
+                Button("Åpne siden") { NettleserIOS.apne(side) }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(avmeldTekst)
+        }
         .sheet(isPresented: $visGjoremal) {
             if let item {
                 GjoremalArk(item: item, composing: $composingTask) {
@@ -255,6 +288,24 @@ struct MessageDetailView: View {
     }
 
     // MARK: Verktøylinje
+
+    private var avmeldTittel: String {
+        switch item.flatMap({ avmelder.status[$0.id] }) {
+        case .done: "Meldt av"
+        case .needsPage: "Siden må bekreftes"
+        case .failed: "Kunne ikke melde av"
+        default: "Melder av …"
+        }
+    }
+
+    private var avmeldTekst: String {
+        switch item.flatMap({ avmelder.status[$0.id] }) {
+        case .done(let t): t
+        case .needsPage: "Avsenderen vil at du bekrefter på nettsiden deres."
+        case .failed(let t): t
+        default: ""
+        }
+    }
 
     /// Det som ellers står i kalenderen den dagen, på én linje
     private func sammeDag(_ s: EventSuggestion) -> String? {
@@ -663,7 +714,8 @@ private struct MessageCard: View {
                              onLink: { url in
                                  // Avmeldingslenker gjøres i bakgrunnen i stedet for i Safari (Tor 1.12.2026)
                                  guard Unsubscriber.isUnsubscribe(url, info: message.header) else { return false }
-                                 Task { await Unsubscriber.shared.unsubscribe(item, info: message.header, clicked: url) }
+                                 // Spør først og vis hvordan det gikk, ellers skjer det usynlig (Tor 3.12.2026)
+                                 avmeldLenke = url
                                  return true
                              },
                              height: $webHeight)

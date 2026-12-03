@@ -24,6 +24,14 @@ Flyttet hit fra CLAUDE.md 3.12.2026 (Tor), så chatter som ikke bygger slipper �
    - Påminnelser sjekker alltid **siste** bygg for appen. Er det ikke ferdig, sett én ny. Aldri flere påminnelser for samme app samtidig: slett den gamle (`delete_trigger`) når du setter en ny etter et nytt push.
    - Si fra til Tor bare når en versjon er i TestFlight eller noe trenger ham, kort, med versjonsnummer.
 
+## Flere chatter i samme repo samtidig (Tor 3.12.2026)
+Etter gjennomgang av byggene 3.12.2026: flytting til delt kode brakk Almanakk og Brev iOS mens andre chatter pushet. Samme regler står i chat-instruksen (config `chat`).
+1. **Endrer du delt kode** (`felles/` eller filer flere apper bruker): følg med på byggene til *alle* appene endringen berører, ikke bare din egen, og rett selv det som brekker.
+2. **Feiler et bygg på grunn av en fil du ikke har endret** (sjekk `git log` for de siste commitene): ikke rett det selv. Det er jobben til chatten som endret fila, så ikke to chatter retter det samme samtidig. Si fra til Tor hvis det ikke er rettet innen ca. 20 minutter.
+3. **Store flyttinger til delt kode** gjøres helst når ingen andre chatter jobber med de samme appene. Sjekk `git log` først: har andre chatter pushet til appene de siste ca. 15 minuttene, si fra til Tor før du starter.
+4. **Høyst to chatter på samme app om gangen**, så byggene rekker å bli ferdige (hvert push avbryter forrige bygg av appen). Ser du at flere jobber med appen, samle endringene i færre push.
+5. **Versjonsnummeret** økes først etter `git pull --rebase`, rett før push, ut fra det som ligger på `main` da – aldri før.
+
 ## MacBooken som byggemaskin (fra 2.12.2026)
 - Self-hosted runnere **`torsmbp`** og **`torsmbp-2`** (etiketter `self-hosted`, `macOS`, `ARM64`) på Tors M5 MacBook Pro (16 GB), installert som tjenester (starter når Tor logger inn). To bygg kan kjøre samtidig (Tor 2.12.2026); maskinvalget teller alle runnere som heter `torsmbp*`.
 - `velg-maskin` spør GitHub-API-et med hemmeligheten `RUNNER_TOKEN` (fine-grained token, «Administration: read» på repoet) om runnerne er `online`/`busy`, og leser køen og tidligere byggetider. Mangler tokenet eller feiler sjekken, brukes GitHub – bygget stopper aldri av den grunn.

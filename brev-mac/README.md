@@ -80,3 +80,8 @@ Kalender, gjøremål og vær kommer i neste steg.
 ## Mindre overskrift, vedlegg nederst (0.21, Tor 3.12.2026)
 - Mottakerne er samlet til én linje som standard («Til deg og 14 andre ⌄», blå når andre også fikk e-posten). Klikk for å se alle; hvert navn har da menyen med kopier/ny e-post/Kontakter.
 - Vedleggene ligger nederst: rett under HTML-e-posten, og etter teksten (før svarknappene) i ren tekst. Quick Look med mellomrom virker som før.
+
+## Samtalen etter hverandre og hele uka i kalenderen (0.23, Tor 3.12.2026)
+- Leseren viser hele samtalen etter hverandre i én rulling (`MacSamtaleView`), eldste øverst og den nyeste åpen nederst, som i Spark og på iPhone. Uleste er også åpne. Klikk på en lukket e-post for å åpne den, på avataren for å lukke den. Svarene dine fra Sendt og det som sendes nå står i samtalen. Boksen «N e-poster i samtalen» og kortet «Du svarte …» er borte.
+- HTML-e-posten får full høyde (`MacHTMLView(fullHøyde:)` måler siden), og rullingen går til samtalen (`SamtaleWebView`).
+- Invitasjoner og møteforslag viser hele uka møtet er i (`MacUkeKalender`) med kalenderen din, og «Uka før og etter», som Almanakk og iPhone. Det nye møtet er oransje og stiplet; står det alt i kalenderen, får den hendelsen en grønn hake.

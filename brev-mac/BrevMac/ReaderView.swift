@@ -10,7 +10,7 @@ struct ReaderContainer: View {
     var body: some View {
         let selected = state.selection.compactMap { mail.item($0) }
         if selected.count == 1, let item = selected.first {
-            ReaderView(item: item)
+            MacSamtaleView(item: item)
                 .id(item.id)
         } else if selected.count > 1 {
             ContentUnavailableView("\(selected.count) e-poster valgt", systemImage: "tray.full",
@@ -25,6 +25,14 @@ struct ReaderView: View {
     let item: MailItem
     /// Åpnet i eget vindu (dobbeltklikk): arkiver/slett lukker vinduet
     var iEgetVindu = false
+    /// Del av samtalevisningen (Tor 3.12.2026): ingen egen rulling, emne eller verktøylinje,
+    /// HTML-en får full høyde og ruller med resten av samtalen
+    var iSamtale = false
+    /// I samtalen: verktøylinja hører til den valgte e-posten
+    var verktøylinje = true
+    /// I samtalen: lukket kort (avsender, dato og første linje); klikk åpner
+    var åpen = true
+    var onVeksle: (() -> Void)? = nil
     @Environment(\.dismiss) private var lukkVindu
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
@@ -63,13 +71,61 @@ struct ReaderView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            content
+        Group {
+            if iSamtale && !åpen {
+                lukketKort
+            } else {
+                VStack(spacing: 0) {
+                    header
+                    if !iSamtale { Divider() }
+                    content
+                }
+            }
         }
-        .background(.background)
-        .toolbar {
+        .background(iSamtale ? AnyShapeStyle(Color.clear) : AnyShapeStyle(BackgroundStyle()))
+        .modifier(BetingetVerktøylinje(vis: verktøylinje) { verktøy })
+        .sheet(isPresented: $lagerGjøremål) { MacTaskSheet(item: item, message: message) }
+        .task {
+            // Sendt hentes (på nytt hvis gammel), så svarene dine står i samtalen
+            if !iSamtale || verktøylinje { Task { await mail.preloadSentIfNeeded() } }
+            do {
+                let loaded = try await mail.message(for: item)
+                message = loaded
+                await mail.scanIfNeeded(item, loaded)
+            } catch {
+                loadError = MailStore.describe(error)
+            }
+        }
+    }
+
+    /// Lukket e-post i samtalen: avsender, dato og første linje, som i Spark og på iPhone
+    private var lukketKort: some View {
+        Button { onVeksle?() } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Avatar(name: item.senderName, key: item.senderAddress.isEmpty ? item.senderName : item.senderAddress, size: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(Self.erMin(item) ? "Du" : item.senderName)
+                            .fontWeight(item.isSeen ? .medium : .bold)
+                        if Self.erMin(item) {
+                            Image(systemName: "paperplane.fill").font(.caption).foregroundStyle(.green)
+                        }
+                        Spacer()
+                        Text(DateText.list(item.date)).font(.callout).foregroundStyle(.secondary)
+                    }
+                    Text(item.preview ?? "").font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Vis e-posten")
+    }
+
+    @ToolbarContentBuilder
+    private var verktøy: some ToolbarContent {
             ToolbarItemGroup {
                 Button { compose { .reply(item, $0, all: false) } } label: {
                     Label("Svar", systemImage: "arrowshape.turn.up.left")
@@ -139,27 +195,17 @@ struct ReaderView: View {
                 .help("Utsett")
             }
         }
-        .sheet(isPresented: $lagerGjøremål) { MacTaskSheet(item: item, message: message) }
-        .task {
-            // Sendt hentes (på nytt hvis gammel), så svarene dine står i samtalen
-            Task { await mail.preloadSentIfNeeded() }
-            do {
-                let loaded = try await mail.message(for: item)
-                message = loaded
-                await mail.scanIfNeeded(item, loaded)
-            } catch {
-                loadError = MailStore.describe(error)
-            }
-        }
-    }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(item.subject)
-                .font(.title2.weight(.semibold))
-                .textSelection(.enabled)
+            if !iSamtale {
+                Text(item.subject)
+                    .font(.title2.weight(.semibold))
+                    .textSelection(.enabled)
+            }
             // Øverst og godt synlig: har du (eller noen andre) svart etter denne? (Tor 2.12.2026)
-            if let nyere = nyereISamtalen {
+            // I samtalevisningen står svarene under hverandre, så der trengs den ikke.
+            if !iSamtale, let nyere = nyereISamtalen {
                 Button { state.selection = [nyere.id] } label: {
                     HStack(spacing: 10) {
                         Image(systemName: Self.erMin(nyere) ? "arrowshape.turn.up.left.circle.fill" : "envelope.badge.fill")
@@ -182,6 +228,7 @@ struct ReaderView: View {
             }
             HStack(alignment: .top, spacing: 10) {
                 Avatar(name: item.senderName, key: item.senderAddress.isEmpty ? item.senderName : item.senderAddress, size: 38)
+                    .onTapGesture { onVeksle?() }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         MacSenderName(item: item)
@@ -223,67 +270,6 @@ struct ReaderView: View {
                             .foregroundStyle(acc.color)
                     }
                 }
-            }
-            // Resten av samtalen (lista viser den som én rad), nyeste først. Klikk for å lese.
-            let ider = Set(samtale.compactMap { $0.info.messageId?.description })
-            let utgående = mail.outgoing(inThreadWith: ider, except: ider)
-            if samtale.count > 1 || !utgående.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(samtale.count + utgående.count) e-poster i samtalen").font(.caption).foregroundStyle(.secondary)
-                    // Svaret ditt vises i samtalen med en gang, som i Spark (Tor 2.12.2026)
-                    ForEach(utgående) { e in
-                        HStack {
-                            Image(systemName: e.delivered == true ? "paperplane.fill" : "clock").foregroundStyle(Theme.accent)
-                            Text("Du").fontWeight(.semibold)
-                            Text(e.textBody.replacingOccurrences(of: "\n", with: " ")).foregroundStyle(.secondary).lineLimit(1)
-                            Spacer()
-                            Text(e.delivered == true ? "Sendt" : (e.scheduled == true ? "Planlagt" : "Sendes …"))
-                                .foregroundStyle(.secondary)
-                        }
-                        .font(.callout)
-                    }
-                    ForEach(samtale) { del in
-                        HStack {
-                            Button {
-                                state.selection = [del.id]
-                            } label: {
-                                HStack {
-                                    Image(systemName: Self.erMin(del) ? "paperplane.fill" : del.id == item.id ? "envelope.open.fill" : "envelope")
-                                        .foregroundStyle(Self.erMin(del) ? Color.green : del.id == item.id ? Theme.accent : .secondary)
-                                    Text(Self.erMin(del) ? "Du" : del.senderName).fontWeight(del.id == item.id || Self.erMin(del) ? .semibold : .regular)
-                                    Text(del.preview ?? "").foregroundStyle(.secondary).lineLimit(1)
-                                    Spacer()
-                                    if svevendeDel != del.id {
-                                        Text(DateText.list(del.date)).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(del.id == item.id)
-                            // Svar/videresend akkurat denne e-posten i tråden uten å åpne den (Tor 2.12.2026, som i Spark)
-                            if svevendeDel == del.id {
-                                Button { svarPå(del, alle: false) } label: {
-                                    Image(systemName: "arrowshape.turn.up.left")
-                                }
-                                .help("Svar på denne")
-                                .accessibilityLabel("Svar på denne")
-                                Button { videresend(del) } label: {
-                                    Image(systemName: "arrowshape.turn.up.right")
-                                }
-                                .help("Videresend denne")
-                                .accessibilityLabel("Videresend denne")
-                            }
-                        }
-                        .buttonStyle(.borderless)
-                        .font(.callout)
-                        .onHover { inne in
-                            if inne { svevendeDel = del.id } else if svevendeDel == del.id { svevendeDel = nil }
-                        }
-                    }
-                }
-                .padding(10)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
             }
             MacUnsubscribeRow(item: item)
             if let invitation {
@@ -366,7 +352,7 @@ struct ReaderView: View {
     @ViewBuilder
     private var innhold: some View {
         if let message, let html = Self.visning(item.id, message) {
-            MacHTMLView(html: html, bunn: svarKnapperHTML) { url in
+            MacHTMLView(html: html, bunn: svarKnapperHTML, fullHøyde: iSamtale) { url in
                 if url.scheme == "brev-handling" {
                     switch url.absoluteString.replacingOccurrences(of: "brev-handling:", with: "") {
                     case "svar": compose { .reply(item, $0, all: false) }
@@ -381,16 +367,15 @@ struct ReaderView: View {
                 return true
             }
         } else if let message {
-            ScrollView {
-                VStack(spacing: 0) {
-                    Text(RenTekst.lenket(message.textBody ?? ""))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(20)
-                    vedleggNederst
-                    svarKnapper
-                }
+            let tekst = VStack(spacing: 0) {
+                Text(RenTekst.lenket(message.textBody ?? ""))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                vedleggNederst
+                svarKnapper
             }
+            if iSamtale { tekst } else { ScrollView { tekst } }
         } else if let loadError {
             ContentUnavailableView("Kunne ikke hente e-posten", systemImage: "exclamationmark.triangle",
                                    description: Text(loadError))
@@ -508,16 +493,26 @@ struct MacHTMLView: NSViewRepresentable {
     let html: String
     /// HTML som legges til helt nederst (svar-knappene)
     var bunn: String = ""
+    /// I samtalevisningen: hele e-posten vises uten egen rulling, og rullingen går til samtalen
+    var fullHøyde = false
+    @State private var høyde: CGFloat = 200
     /// Klikk på lenke: true = håndtert her (f.eks. avmelding), false = åpnes i nettleseren
     var onLink: (URL) -> Bool = { _ in false }
     @Environment(\.colorScheme) private var scheme
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: WKWebView, context: Context) -> CGSize? {
+        guard fullHøyde else { return nil }
+        return CGSize(width: proposal.width ?? 600, height: høyde)
+    }
+
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
-        let view = WKWebView(frame: .zero, configuration: config)
+        let view = SamtaleWebView(frame: .zero, configuration: config)
+        view.sendRullingVidere = fullHøyde
+        context.coordinator.høyde = { h in if abs(h - høyde) > 1 { høyde = h } }
         view.navigationDelegate = context.coordinator
         view.setValue(false, forKey: "drawsBackground")
         return view
@@ -555,6 +550,19 @@ struct MacHTMLView: NSViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate {
         var loaded: String?
         var onLink: (URL) -> Bool = { _ in false }
+        var høyde: ((CGFloat) -> Void)?
+
+        /// Måler hele siden (skript fra appen kjører selv om e-postens egne skript er slått av)
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard (webView as? SamtaleWebView)?.sendRullingVidere == true else { return }
+            for forsinkelse in [0.0, 0.4, 1.5] {   // bilder kan laste etterpå
+                DispatchQueue.main.asyncAfter(deadline: .now() + forsinkelse) { [weak self, weak webView] in
+                    webView?.evaluateJavaScript("Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)") { svar, _ in
+                        if let h = svar as? Double { self?.høyde?(CGFloat(h)) }
+                    }
+                }
+            }
+        }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
@@ -563,6 +571,93 @@ struct MacHTMLView: NSViewRepresentable {
                 decisionHandler(.cancel)
             } else {
                 decisionHandler(.allow)
+            }
+        }
+    }
+}
+
+
+/// WKWebView som sender rullingen videre til samtalen rundt (i stedet for å svelge den)
+final class SamtaleWebView: WKWebView {
+    var sendRullingVidere = false
+    override func scrollWheel(with event: NSEvent) {
+        if sendRullingVidere { nextResponder?.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
+    }
+}
+
+/// Verktøylinja bare på den valgte e-posten i samtalen
+struct BetingetVerktøylinje<Innhold: ToolbarContent>: ViewModifier {
+    let vis: Bool
+    @ToolbarContentBuilder let innhold: () -> Innhold
+    func body(content: Content) -> some View {
+        if vis { content.toolbar { innhold() } } else { content }
+    }
+}
+
+/// Hele samtalen etter hverandre, eldste øverst og den nyeste åpen nederst, som i Spark og på iPhone
+/// (Tor 3.12.2026). Klikk på en lukket e-post for å åpne den, på avataren for å lukke den.
+struct MacSamtaleView: View {
+    let item: MailItem
+    @EnvironmentObject var mail: MailStore
+    @State private var åpne: Set<String> = []
+
+    /// Samtalen med svarene dine fra Sendt, eldste først
+    private var samtale: [MailItem] {
+        let alle = MailStore.collapseThreads(mail.visibleItems).members
+        var liste = alle.values.first(where: { $0.contains { $0.id == item.id } }) ?? [item]
+        var sett = Set(liste.map { $0.info.messageId?.description ?? $0.id })
+        for t in mail.thread(for: item) where sett.insert(t.info.messageId?.description ?? t.id).inserted {
+            liste.append(t)
+        }
+        return liste.sorted { $0.date < $1.date }
+    }
+
+    var body: some View {
+        let deler = samtale
+        let nyeste = deler.last?.id
+        let ider = Set(deler.compactMap { $0.info.messageId?.description })
+        let utgående = mail.outgoing(inThreadWith: ider, except: ider)
+        ScrollViewReader { rull in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(item.subject)
+                        .font(.title2.weight(.semibold))
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 20)
+                        .padding(.bottom, 8)
+                    ForEach(deler) { del in
+                        let åpen = del.id == nyeste || !del.isSeen || åpne.contains(del.id)
+                        ReaderView(item: del, iSamtale: true, verktøylinje: del.id == item.id,
+                                   åpen: åpen,
+                                   onVeksle: {
+                                       withAnimation(.snappy) {
+                                           if åpne.contains(del.id) { åpne.remove(del.id) } else { åpne.insert(del.id) }
+                                       }
+                                   })
+                            .id(del.id)
+                        Divider().padding(.horizontal, 20)
+                    }
+                    // Svaret ditt står i samtalen med en gang, før det er hentet fra Sendt (Tor 2.12.2026)
+                    ForEach(utgående) { e in
+                        HStack(spacing: 10) {
+                            Image(systemName: e.delivered == true ? "paperplane.fill" : "clock").foregroundStyle(.green)
+                            Text("Du").fontWeight(.semibold)
+                            Text(e.textBody.replacingOccurrences(of: "\n", with: " ")).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer()
+                            Text(e.delivered == true ? "Sendt" : (e.scheduled == true ? "Planlagt" : "Sendes …"))
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.callout)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                    }
+                }
+            }
+            .background(.background)
+            .onAppear {
+                guard deler.count > 1, let nyeste else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { rull.scrollTo(nyeste, anchor: .top) }
             }
         }
     }

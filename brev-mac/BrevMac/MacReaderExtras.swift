@@ -78,7 +78,7 @@ struct MacInvitationCard: View {
             }
             if let result { Text(result).font(.callout).foregroundStyle(.secondary) }
             if !invitation.isCancelled {
-                MacCalendarDay(date: invitation.start, highlight: invitation.title, highlightStart: invitation.start)
+                MacUkeKalender(tittel: invitation.title, start: invitation.start, slutt: invitation.end, heleDagen: invitation.allDay)
             }
         }
         .padding(12)
@@ -197,7 +197,7 @@ struct MacSuggestionCard: View {
                 }
             }
             if let result { Text(result).font(.callout).foregroundStyle(.secondary) }
-            MacCalendarDay(date: suggestion.start, highlight: suggestion.title, highlightStart: suggestion.start)
+            MacUkeKalender(tittel: suggestion.title, start: suggestion.start, slutt: suggestion.end, heleDagen: suggestion.allDay)
         }
         .padding(12)
         .background(Theme.accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
@@ -712,5 +712,128 @@ struct FlytLayout: Layout {
             maks = max(maks, x - avstand)
         }
         return (punkter, CGSize(width: maks, height: y + linjehoyde))
+    }
+}
+
+// MARK: - Uka møtet er i (som Almanakk og iPhone, Tor 3.12.2026)
+
+/// Hele uka møtet eller forslaget er i, med kalenderen din, og «Uka før og etter».
+/// Det nye møtet er oransje med stiplet kant; står det alt i kalenderen, får den hendelsen en grønn hake.
+struct MacUkeKalender: View {
+    let tittel: String
+    let start: Date
+    let slutt: Date
+    let heleDagen: Bool
+    @EnvironmentObject var calendar: CalendarStore
+    @State private var utvidet = false
+
+    private static let tid: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "HH:mm"; return f
+    }()
+    private static let månedÅr: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "LLLL yyyy"; return f
+    }()
+    private static let ukedag: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "EEE"; return f
+    }()
+    private static let oransje = Color.orange
+
+    private var cal: Calendar { CalendarMath.cal }
+
+    /// Hendelsen i kalenderen som er det samme møtet
+    private var finnes: CalEvent? {
+        calendar.samme(som: EventSuggestion(title: tittel, start: start, end: slutt, allDay: heleDagen, location: ""))
+    }
+
+    var body: some View {
+        let mandag = CalendarMath.monday(of: start)
+        let uker = utvidet ? [-1, 0, 1] : [0]
+        let alt = finnes
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Self.månedÅr.string(from: start).capitalizedFirst).font(.headline)
+                if let alt {
+                    Label("Står alt i kalenderen: «\(alt.title)»", systemImage: "checkmark.circle.fill")
+                        .font(.callout.weight(.semibold)).foregroundStyle(.green)
+                }
+                Spacer()
+                Button {
+                    withAnimation(.snappy) { utvidet.toggle() }
+                } label: {
+                    Label(utvidet ? "Bare denne uka" : "Uka før og etter", systemImage: utvidet ? "chevron.up" : "chevron.down")
+                }
+                .buttonStyle(.borderless)
+            }
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(Self.ukedag.string(from: CalendarMath.add(.day, i, to: mandag)).capitalizedFirst)
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            VStack(spacing: 0) {
+                ForEach(uker, id: \.self) { u in
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { i in
+                            dag(CalendarMath.add(.day, i, to: CalendarMath.add(.weekOfYear, u, to: mandag)), finnes: alt)
+                        }
+                    }
+                    .frame(height: 118)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.secondary.opacity(0.2), lineWidth: 0.5))
+        }
+        .task(id: CalendarMath.startOfMonth(start)) { await calendar.ensureLoaded(around: start) }
+    }
+
+    private func dag(_ d: Date, finnes alt: CalEvent?) -> some View {
+        let iDag = cal.isDateInToday(d)
+        let møtedag = cal.isDate(d, inSameDayAs: start)
+        let liste = calendar.events(on: d).filter { calendar.isOwn($0.calendarKey) }.sorted { $0.start < $1.start }
+        let vis = (møtedag && alt == nil) ? 3 : 4
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Spacer()
+                Text("\(cal.component(.day, from: d))")
+                    .font(.callout.weight(iDag || møtedag ? .bold : .regular))
+                    .foregroundStyle(iDag ? .white : (møtedag ? Self.oransje : .primary))
+                    .frame(width: 22, height: 22)
+                    .background(iDag ? Theme.accent : .clear, in: Circle())
+            }
+            if møtedag && alt == nil {
+                // Det nye møtet: oransje med stiplet kant, som i Almanakk og på iPhone
+                Text(heleDagen ? tittel : "\(Self.tid.string(from: start)) \(tittel)")
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Self.oransje.opacity(0.25), in: RoundedRectangle(cornerRadius: 3))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Self.oransje, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+            }
+            ForEach(liste.prefix(vis)) { e in
+                HStack(spacing: 4) {
+                    if e.id == alt?.id {
+                        Image(systemName: "checkmark.circle.fill").font(.caption2).foregroundStyle(.green)
+                    } else {
+                        RoundedRectangle(cornerRadius: 1.5).fill(calendar.calendar(e.calendarKey)?.color ?? .gray).frame(width: 3)
+                    }
+                    Text(e.allDay ? e.title : "\(Self.tid.string(from: e.start)) \(e.title)")
+                        .font(.caption)
+                        .fontWeight(e.id == alt?.id ? .semibold : .regular)
+                        .lineLimit(1)
+                }
+                .frame(height: 14)
+            }
+            if liste.count > vis {
+                Text("+\(liste.count - vis) til").font(.caption2).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(møtedag ? Self.oransje.opacity(0.06) : Color.clear)
+        .overlay(Rectangle().stroke(Color.secondary.opacity(0.15), lineWidth: 0.5))
+        .help(liste.map { ($0.allDay ? "Hele dagen" : Self.tid.string(from: $0.start)) + " " + $0.title }.joined(separator: "\n"))
     }
 }

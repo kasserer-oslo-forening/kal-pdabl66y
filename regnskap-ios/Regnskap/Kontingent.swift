@@ -237,7 +237,7 @@ struct KontingentView: View {
             }
 
             if !framdrift.isEmpty { Section { HStack { ProgressView(); Text(framdrift) } } }
-            if let feil { Section { Text(feil).foregroundStyle(.red) } }
+            if let feil { Section { feilTekst(feil).foregroundStyle(.red) } }
         }
         .navigationTitle("Kontingent")
         .navigationBarTitleDisplayMode(.inline)

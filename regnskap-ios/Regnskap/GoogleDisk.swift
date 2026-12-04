@@ -47,7 +47,17 @@ final class GoogleDisk: ObservableObject {
         let (data, resp) = try await URLSession.shared.data(for: req)
         let kode = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(kode) else {
-            throw Feil(errorDescription: "Google Disk svarte \(kode): \(String(data: data, encoding: .utf8)?.prefix(200) ?? "")")
+            let tekst = String(data: data, encoding: .utf8) ?? ""
+            let tjeneste = url.host?.contains("calendar") == true || url.path.contains("calendar") ? "Google Calendar" : "Google Disk"
+            // Tjenesten er ikke slått på i Google Cloud-prosjektet til innloggingen: gi Tor lenken som slår den på
+            if kode == 403, tekst.contains("SERVICE_DISABLED") || tekst.contains("has not been used") {
+                let api = tjeneste == "Google Disk" ? "drive.googleapis.com" : "calendar-json.googleapis.com"
+                let prosjekt = tekst.range(of: #"project (\d+)"#, options: .regularExpression)
+                    .map { String(tekst[$0].dropFirst(8)) } ?? ""
+                let lenke = "https://console.cloud.google.com/apis/library/\(api)?project=\(prosjekt)"
+                throw Feil(errorDescription: "\(tjeneste) er ikke slått på for appen ennå. [Slå på \(tjeneste)-tilgang](\(lenke)) (trykk «Aktiver»), vent et par minutter og prøv igjen.")
+            }
+            throw Feil(errorDescription: "\(tjeneste) svarte \(kode): \(tekst.prefix(200))")
         }
         return data
     }
@@ -150,4 +160,9 @@ enum Nokkelring {
         guard SecItemCopyMatching(sok as CFDictionary, &ut) == errSecSuccess, let d = ut as? Data else { return nil }
         return String(data: d, encoding: .utf8)
     }
+}
+
+/// Feiltekst som kan ha en lenke (markdown), f.eks. til å slå på Google-tjenesten
+func feilTekst(_ s: String) -> Text {
+    Text((try? AttributedString(markdown: s)) ?? AttributedString(s))
 }

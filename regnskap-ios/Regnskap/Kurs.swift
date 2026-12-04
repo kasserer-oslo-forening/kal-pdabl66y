@@ -587,7 +587,7 @@ struct KursView: View {
                 }
             }
 
-            if let feil { Section { Text(feil).foregroundStyle(.red) } }
+            if let feil { Section { feilTekst(feil).foregroundStyle(.red) } }
         }
         .navigationTitle(kurs.tittel)
         .navigationBarTitleDisplayMode(.inline)
@@ -768,7 +768,7 @@ struct KursFakturaView: View {
                 }
             }
 
-            if let feil { Section { Text(feil).foregroundStyle(.red) } }
+            if let feil { Section { feilTekst(feil).foregroundStyle(.red) } }
         }
         .navigationTitle(laget.map { "Faktura \($0.fakturanr)" } ?? "Ny faktura")
         .navigationBarTitleDisplayMode(.inline)

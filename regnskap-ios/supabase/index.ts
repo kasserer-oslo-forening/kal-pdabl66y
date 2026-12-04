@@ -10,6 +10,7 @@
 //   ny_kontakt      – ny leverandør eller kunde
 //   kjop_linjer     – linje-id-ene i et kjøp (til viderefakturering)
 //   last_opp        – fil fra appen (base64) til Fiken-innboksen
+//   finn_faktura    – nyeste faktura til en kunde med et gitt beløp (fakturanummer og API-id)
 // Ingenting skjer uten at Tor har trykket på knappen i appen (og bekreftet der det ikke kan angres).
 // Nøkkelen ligger i Vault (fiken_api_token) og hentes med fiken.token(). Ingen hemmeligheter i koden.
 import postgres from "npm:postgres@3.4.5";
@@ -269,6 +270,17 @@ async function lastOppFil(b: any) {
   return { ok: true };
 }
 
+/** Finner fakturaen appen nettopp laget via Fiken-nettsiden (nyeste til kunden med samme beløp) */
+async function finnFaktura(b: any) {
+  const kunde = Number(b.kunde_id), belop = ore(Number(b.belop));
+  const r = await fiken(`invoices?customerId=${kunde}&pageSize=100&issueDateGe=${new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)}`);
+  const liste = (await r.json()) as any[];
+  const treff = liste.filter((f) => Math.abs(Number(f.gross ?? 0) - belop) <= 1).sort((a, c) => Number(c.invoiceNumber) - Number(a.invoiceNumber))[0];
+  if (!treff) throw new Feil("Fant ikke fakturaen i Fiken", 404);
+  await sql`select fiken.kjor()`;
+  return { ok: true, fakturanr: treff.invoiceNumber, faktura_id: treff.invoiceId };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   try {
@@ -291,6 +303,7 @@ Deno.serve(async (req) => {
       case "ny_kontakt": return json(await nyKontakt(b));
       case "kjop_linjer": return json(await kjopLinjer(b));
       case "last_opp": return json(await lastOppFil(b));
+      case "finn_faktura": return json(await finnFaktura(b));
       case "oppdater": { await sql`select fiken.kjor()`; return json({ ok: true }); }
       default: throw new Feil("Ukjent handling", 404);
     }

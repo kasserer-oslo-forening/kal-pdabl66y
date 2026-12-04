@@ -26,3 +26,20 @@ Status og historikk: ctx `p-regnskap` i Supabase.
 - Appen leser månedsarkene («Kontingentutbetaling <måned>») på den delte disken «Kontingentutbetaling». Logg inn med Google (kasserer-kontoen) på kontingentsiden; appen ber bare om lesetilgang til Disk, og innloggingen ligger i nøkkelringen på telefonen.
 - Kontrollen sjekker grunnbeløp × medlemmer × faktor, fordelingsnøkkelen (<50 → 2, <90 → 1,25, <125 → 1, ellers 0,75), summene i arket, at banklinjene har samme beløp som arket, og at Fikens navn på linjen stemmer med klubben i bankteksten.
 - «Registrer» laster arket som PDF opp i Fiken-innboksen (én kopi per klubb, Edge-handlingen `last_opp`), og fører hver klubb som kontantkjøp på kontoen klubben pleier å bli ført på (7450–7457), betalt fra banklinjen.
+
+## Kurs og viderefakturering (0.5)
+- Kursene hentes fra Nettside Kalender. Det krever Google-innlogging med kasserer-kontoen og lesetilgang til kalenderen; har du logget inn i 0.4, må du logge inn på nytt én gang.
+- Kostnadene er kjøp på konto 6864 (RPC `regnskap_kurs`). De knyttes til nærmeste kurs: fra 10 dager før til 45 dager etter, og til samme kurstype hvis teksten sier det.
+- «Klar til faktura» er Fikens liste over kjøp lagt til viderefakturering (`faktura/viderefakturering/oversiktOverViderefakturering`).
+- Kontrollen ser etter:
+  - lønnskurs med snacks, lunsj, middag og hotell;
+  - listekurs med snacks, lunsj og middag per kursdag, og hotell;
+  - kostnader som ikke er lagt til viderefakturering;
+  - kursposter som går til noen andre enn lokomotivforeninger og -forbundet.
+- «Lag faktura» bruker samme vei som Fiken:
+  1. Nytt fakturautkast.
+  2. «Legg til viderefakturerbart» på konto 3291.
+  3. Fakturatekst og linjetekster.
+  4. Opprett.
+  Edge-handlingen `finn_faktura` finner nummeret.
+- «Send test til meg» er Fikens forhåndsvisning. «Send» bruker API-et (`send_faktura`, EHF eller e-post).

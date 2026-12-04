@@ -173,7 +173,7 @@ struct KontingentView: View {
                         Label("Logg inn med Google (kasserer-kontoen)", systemImage: "person.crop.circle.badge.checkmark")
                     }
                 } footer: {
-                    Text("Trengs for å lese kontingentarkene på den delte disken «Kontingentutbetaling». Appen får bare lesetilgang.")
+                    Text("Trengs for å lese kontingentarkene på den delte disken «Kontingentutbetaling» og kursene i Nettside Kalender. Appen får bare lesetilgang.")
                 }
             }
 

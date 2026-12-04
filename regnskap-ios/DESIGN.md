@@ -35,3 +35,9 @@
 - Overføringer til klubbene («Til: Klubb …») tas ut av de vanlige seksjonene og samles per utbetalingsdag i seksjonen «Kontingent til klubbene» øverst i Superføring.
 - Siden for én utbetaling viser arket (velges automatisk ut fra datoen, kan byttes), klubbene med ✓/⚠, en «Kontroll»-seksjon med avvik og banklinjer som ikke står i arket. «Registrer» står i verktøylinja og spør først.
 - Google-innloggingen vises som første rad på siden når den mangler (aldri bare i innstillinger).
+
+## Kurs (0.5)
+- Inngang: øverste rad i Salg, «Kurs og viderefakturering» (ingen ny fane).
+- Lista har to seksjoner: «Trenger deg» (noe er klart til faktura, eller en kostnad er ikke lagt til viderefakturering) og «Ferdige og andre kurs». I tillegg er det en rad for «Annen viderefakturering».
+- Kurssiden har disse seksjonene: «Klar til faktura · kunde», «Kostnader», «Kontroll» og «E-post om kurset». Sveip eller hold inne for å rette det kontrollen finner.
+- Fakturasiden har kunde, sum og fakturatekst, deretter linjer med avkrysning og redigerbar tekst. «Lag faktura» står i verktøylinja og ber om bekreftelse. Etterpå kommer «Send test til meg» og «Send til kunden», og sendingen ber også om bekreftelse.

@@ -3,8 +3,8 @@ import Security
 import SwiftUI
 import Felles
 
-/// Google Disk for kasserer-kontoen: leser kontingentarkene på den delte disken «Kontingentutbetaling».
-/// Innloggingen (felles GoogleAuth, bare lesetilgang til Disk) lagres i nøkkelringen på telefonen.
+/// Google for kasserer-kontoen: leser kontingentarkene på den delte disken «Kontingentutbetaling»
+/// og kursene i «Nettside Kalender». Innloggingen (felles GoogleAuth, bare lesetilgang) lagres i nøkkelringen.
 @MainActor
 final class GoogleDisk: ObservableObject {
     static let delt = GoogleDisk()
@@ -19,8 +19,8 @@ final class GoogleDisk: ObservableObject {
 
     static func start() {
         GoogleAuth.oppsett = GoogleOppsett(
-            scopes: "https://www.googleapis.com/auth/drive.readonly openid email",
-            utgattTekst: "Google-innloggingen har gått ut. Logg inn med kasserer-kontoen på nytt i Superføring → Kontingent.",
+            scopes: "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/calendar.readonly openid email",
+            utgattTekst: "Google-innloggingen har gått ut. Logg inn med kasserer-kontoen på nytt (Kontingent eller Kurs).",
             refreshToken: { Nokkelring.les($0.uuidString) })
     }
 
@@ -37,7 +37,7 @@ final class GoogleDisk: ObservableObject {
         catch {
             epost = nil
             UserDefaults.standard.removeObject(forKey: "googleEpost")
-            throw Feil(errorDescription: "Logg inn med Google (kasserer-kontoen) for å lese kontingentarkene.")
+            throw Feil(errorDescription: "Logg inn med Google (kasserer-kontoen) for å lese Disk og kalenderen.")
         }
     }
 
@@ -84,6 +84,43 @@ final class GoogleDisk: ObservableObject {
     func csv(_ id: String) async throws -> String {
         let url = URL(string: "https://www.googleapis.com/drive/v3/files/\(id)/export?mimeType=text/csv&supportsAllDrives=true")!
         return String(data: try await hent(url), encoding: .utf8) ?? ""
+    }
+
+    /// Nettside Kalender (foreningens offentlige kalender), der kursene legges ut
+    static let nettsideKalender = "oslo.lokmann.no_7u8rqea1ptlk0dptauqukqss1g" + "\u{40}group.calendar.google.com"
+
+    struct Hendelse: Identifiable, Hashable {
+        let id: String
+        let tittel: String
+        let start: Date
+        /// Siste dag (inklusiv)
+        let slutt: Date
+        let beskrivelse: String
+    }
+
+    /// Hendelser i Nettside Kalender med «kurs» i tittelen
+    func kurs(fra: Date, til: Date) async throws -> [Hendelse] {
+        let iso = ISO8601DateFormatter()
+        var c = URLComponents(string: "https://www.googleapis.com/calendar/v3/calendars/\(Self.nettsideKalender.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "")/events")!
+        c.queryItems = [
+            URLQueryItem(name: "timeMin", value: iso.string(from: fra)),
+            URLQueryItem(name: "timeMax", value: iso.string(from: til)),
+            URLQueryItem(name: "singleEvents", value: "true"),
+            URLQueryItem(name: "orderBy", value: "startTime"),
+            URLQueryItem(name: "maxResults", value: "250"),
+        ]
+        let j = J(try JSONSerialization.jsonObject(with: try await hent(c.url!)))
+        let tid = ISO8601DateFormatter()
+        return j["items"].a.compactMap { e in
+            guard let id = e["id"].s, let tittel = e["summary"].s, tittel.lowercased().contains("kurs"),
+                  e["status"].s != "cancelled" else { return nil }
+            let start = e["start"]["date"].s.flatMap { dag($0) } ?? e["start"]["dateTime"].s.flatMap { tid.date(from: $0) }
+            var slutt = e["end"]["dateTime"].s.flatMap { tid.date(from: $0) }
+            if let d = e["end"]["date"].s.flatMap({ dag($0) }) { slutt = Calendar.current.date(byAdding: .day, value: -1, to: d) }
+            guard let start else { return nil }
+            return Hendelse(id: id, tittel: tittel.trimmingCharacters(in: .whitespaces), start: start,
+                            slutt: max(start, slutt ?? start), beskrivelse: e["description"].s ?? "")
+        }
     }
 
     func pdf(_ id: String) async throws -> Data {

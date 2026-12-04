@@ -34,6 +34,15 @@ struct SalgView: View {
         NavigationStack {
             List {
                 if sok.isEmpty {
+                    Section {
+                        NavigationLink {
+                            KursOversikt()
+                        } label: {
+                            Label("Kurs og viderefakturering", systemImage: "graduationcap")
+                        }
+                    } footer: {
+                        Text("Kursene i Nettside Kalender, kostnadene som har kommet inn og det som er klart til å faktureres.")
+                    }
                     if !store.data.utestaende.isEmpty {
                         Section("Ikke betalt") {
                             ForEach(store.data.utestaende) { u in

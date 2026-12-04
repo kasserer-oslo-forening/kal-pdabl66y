@@ -94,6 +94,9 @@ Trenger en app en innlogging for å virke fullt ut (for eksempel gjøreliste-kon
 ## Bygg og TestFlight
 Alle regler om bygg, TestFlight, Xcode-versjon, maskinvalg, MacBooken som byggemaskin, signering og hvordan du følger med på bygg uten å vente, står i **`BYGG.md`**. Les den før du pusher noe som bygger, eller når et bygg feiler. Kort: push og avslutt, sett en `send_later`-påminnelse som sjekker bygget, og les bare feilannotasjonene.
 
+## Feiljakt (Tor 4.12.2026)
+Typene av feil Tor har møtt (hakking, treg lukking, ting som mangler eller vises feil, knapper som forsvinner) og mønstrene som gir dem står i **`FEILJAKT.md`**. Kjør `python3 .github/scripts/feil-sjekk.py --nye <app>` før du pusher, og rett nye treff eller forklar dem. En planlagt oppgave går gjennom alle appene hver søndag.
+
 ## Supabase
 - Alle appene bruker prosjektet `gjoreliste` (`oqdjxiokzjepznvhbvkn`, eu-north-1).
 - Budsjett-appen bruker det private skjemaet `budsjett` (ikke PostgREST) via Edge-funksjonen `budsjett`. Se `budsjett-ios/README.md`.

@@ -1355,7 +1355,12 @@ struct FikenCard: View {
     let item: MailItem
     let files: [MessagePart]
     @EnvironmentObject var mail: MailStore
+    @EnvironmentObject var settings: SettingsStore
     @State private var sending = false
+    /// Svar rett i kortet, der du trykket (Tor 4.12.2026: ingen respons på «Send til Fiken»)
+    @State private var feil: String?
+    @State private var spørAdresse = false
+    @State private var adresse = ""
 
     private static let time: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "d. MMM 'kl.' HH:mm"; return f
@@ -1390,11 +1395,7 @@ struct FikenCard: View {
                 }
                 HStack(spacing: 8) {
                     Button {
-                        sending = true
-                        Task {
-                            await mail.sendToFiken(item)
-                            sending = false
-                        }
+                        send()
                     } label: {
                         Label(sending ? "Sender …" : "Send til Fiken", systemImage: "arrow.right")
                             .frame(maxWidth: .infinity, minHeight: 30)
@@ -1407,13 +1408,59 @@ struct FikenCard: View {
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
                 }
+                if sending {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Henter vedleggene og sender …").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                if let feil {
+                    Label(feil, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .alert("Fiken-adressen", isPresented: $spørAdresse) {
+                TextField("navn@fiken.no", text: $adresse)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Lagre og send") {
+                    settings.fikenAddress = adresse.trimmingCharacters(in: .whitespaces)
+                    if settings.fikenOn { send() }
+                }
+                Button("Avbryt", role: .cancel) {}
+            } message: {
+                Text("Adressen i NLF Oslo sin Fiken som fakturaer skal videresendes til. Den lagres i Innstillinger → Fiken.")
+            }
+            .sensoryFeedback(.error, trigger: feil)
             .padding(12)
             .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.green.opacity(0.4), lineWidth: 0.5)
             }
             .sensoryFeedback(.success, trigger: Fiken.sentDate(item) != nil)
+        }
+    }
+
+    /// Sender, og viser hvordan det gikk her i kortet i stedet for i innboksen bak
+    private func send() {
+        feil = nil
+        guard settings.fikenOn else {
+            adresse = settings.fikenAddress
+            spørAdresse = true
+            return
+        }
+        sending = true
+        Task {
+            await mail.sendToFiken(item)
+            sending = false
+            if Fiken.sentDate(item) == nil {
+                feil = mail.actionError ?? "Fakturaen ble ikke sendt."
+                mail.actionError = nil
+            }
+            mail.fikenAddressPrompt = nil
         }
     }
 }

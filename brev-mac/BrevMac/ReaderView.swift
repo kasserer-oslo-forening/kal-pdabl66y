@@ -61,6 +61,8 @@ struct ReaderView: View {
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var state: MacState
     @Environment(\.openWindow) private var openWindow
+    /// «Send til Fiken» holder på
+    @State private var senderFiken = false
     @State private var message: Message?
     @State private var loadError: String?
     /// Alle mottakerne vist (standard: samlet til én linje)
@@ -202,11 +204,17 @@ struct ReaderView: View {
             ToolbarSpacer(.fixed)
             ToolbarItemGroup {
                 if Fiken.looksLikeInvoice(item) {
-                    Button { Task { await mail.sendToFiken(item) } } label: {
-                        Label(Fiken.sentDate(item) == nil ? "Send til Fiken" : "Sendt til Fiken",
-                              systemImage: Fiken.sentDate(item) == nil ? "doc.text.magnifyingglass" : "checkmark.circle")
+                    // Viser at den sender, og at den er sendt (Tor 4.12.2026: ingen respons på knappen)
+                    Button {
+                        senderFiken = true
+                        Task { await mail.sendToFiken(item); senderFiken = false }
+                    } label: {
+                        let _ = mail.fikenSent
+                        Label(senderFiken ? "Sender til Fiken …" : Fiken.sentDate(item) == nil ? "Send til Fiken" : "Sendt til Fiken",
+                              systemImage: senderFiken ? "hourglass" : Fiken.sentDate(item) == nil ? "doc.text.magnifyingglass" : "checkmark.circle")
                     }
-                    .help("Send fakturaen til Fiken")
+                    .disabled(senderFiken)
+                    .help(senderFiken ? "Henter vedleggene og sender …" : "Send fakturaen til Fiken")
                 }
                 Button { remove { for i in samtale { await mail.archive(i) } } } label: {
                     Label("Arkiver", systemImage: "archivebox")

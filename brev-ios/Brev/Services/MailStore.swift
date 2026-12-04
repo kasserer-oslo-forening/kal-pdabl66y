@@ -1958,7 +1958,10 @@ final class MailStore: ObservableObject {
             fikenAddressPrompt = item
             return
         }
-        guard let account = accounts.account(item.accountID) else { return }
+        guard let account = accounts.account(item.accountID) else {
+            actionError = "Fant ikke kontoen e-posten ligger i."
+            return
+        }
         let sending = accounts.sendingAccount(for: account.id) ?? account
         do {
             let message = try await message(for: item)
@@ -1980,9 +1983,15 @@ final class MailStore: ObservableObject {
             entry.sendAfter = nil
             outbox.append(entry)
             OutboxEntry.saveAll(outbox)
+            await send(entry.id)
+            // Merkes som sendt bare når serveren har tatt imot den (Tor 4.12.2026: ingen respons på knappen)
+            if let left = outbox.first(where: { $0.id == entry.id }), left.delivered != true {
+                actionError = "Fakturaen ligger i utboksen og er ikke sendt ennå"
+                    + (left.lastError.map { ": \($0)" } ?? ". Den sendes når nettet er tilbake.")
+                return
+            }
             Fiken.markSent(item)
             fikenSent.insert(Fiken.key(item))
-            await flushOutbox()
         } catch {
             actionError = "Fikk ikke hentet fakturaen: " + Self.describe(error)
         }

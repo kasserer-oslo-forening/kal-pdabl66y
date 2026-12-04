@@ -36,6 +36,7 @@ struct ComposeView: View {
     @State private var askedTask = false
     /// «Send senere» → «Velg tidspunkt …»
     @State private var pickingSendTime = false
+    @State private var visSendSenere = false
     @State private var chosenSendTime = SendLater.defaultCustom()
     /// Advarselen om manglende vedlegg (med tidspunktet hvis det var Send senere)
     @State private var missingAttachmentFor: PendingSendChoice?
@@ -597,43 +598,68 @@ struct ComposeView: View {
     }
 
     // Utskilt fra body, så kompilatoren klarer typesjekken (2.12.2026)
+    // Ark i stedet for meny (Tor 4.12.2026): menyen ble klemt mellom toppen og tastaturet og viste bare én linje
     private var sendLaterMenu: some View {
-        Menu {
-            Section("Send senere") {
-                ForEach(SendLater.choices(), id: \.date) { choice in
-                    Button { send(at: choice.date) } label: {
-                        Label(choice.title, systemImage: choice.icon)
-                    }
-                }
-                Button { pickingSendTime = true } label: {
-                    Label("Velg tidspunkt …", systemImage: "calendar.badge.clock")
-                }
-            }
-            // Påminnelse hvis ingen svarer (Tor 2.12.2026). Velges før du sender.
-            Section("Påminn meg hvis ingen svarer") {
-                ForEach(OppfolgingStore.choices(), id: \.date) { valg in
-                    Button {
-                        context.followUp = valg.date
-                    } label: {
-                        Label(valg.title, systemImage: Self.sameDay(context.followUp, valg.date) ? "checkmark" : "bell")
-                    }
-                }
-                if context.followUp != nil {
-                    Button { context.followUp = nil } label: { Label("Ingen påminnelse", systemImage: "bell.slash") }
-                }
-            }
-            if context.replyItem != nil {
-                Section {
-                    Button {
-                        context.archiveAfterSend = true
-                        send()
-                    } label: { Label("Send og arkiver", systemImage: "archivebox") }
-                }
-            }
-        } label: {
+        Button { visSendSenere = true } label: {
             Label("Send senere", systemImage: context.followUp != nil ? "bell.badge" : "clock")
         }
         .disabled(!canSend)
+        .sheet(isPresented: $visSendSenere) { sendSenereArk }
+    }
+
+    private var sendSenereArk: some View {
+        NavigationStack {
+            List {
+                Section("Send senere") {
+                    ForEach(SendLater.choices(), id: \.date) { choice in
+                        Button {
+                            visSendSenere = false
+                            send(at: choice.date)
+                        } label: {
+                            Label(choice.title, systemImage: choice.icon)
+                        }
+                    }
+                    Button {
+                        visSendSenere = false
+                        // Vent til arket er lukket før datovelgeren åpnes
+                        Task { try? await Task.sleep(for: .milliseconds(450)); pickingSendTime = true }
+                    } label: {
+                        Label("Velg tidspunkt …", systemImage: "calendar.badge.clock")
+                    }
+                }
+                // Påminnelse hvis ingen svarer (Tor 2.12.2026). Velges før du sender.
+                Section("Påminn meg hvis ingen svarer") {
+                    ForEach(OppfolgingStore.choices(), id: \.date) { valg in
+                        Button {
+                            context.followUp = valg.date
+                        } label: {
+                            Label(valg.title, systemImage: Self.sameDay(context.followUp, valg.date) ? "checkmark" : "bell")
+                        }
+                    }
+                    if context.followUp != nil {
+                        Button { context.followUp = nil } label: { Label("Ingen påminnelse", systemImage: "bell.slash") }
+                    }
+                }
+                if context.replyItem != nil {
+                    Section {
+                        Button {
+                            visSendSenere = false
+                            context.archiveAfterSend = true
+                            send()
+                        } label: { Label("Send og arkiver", systemImage: "archivebox") }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Send senere")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { visSendSenere = false } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .sensoryFeedback(.selection, trigger: context.followUp)
     }
 
     @ViewBuilder

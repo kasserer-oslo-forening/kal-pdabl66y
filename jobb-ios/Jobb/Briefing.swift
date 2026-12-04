@@ -128,9 +128,13 @@ extension WebStore {
     }
 
     nonisolated static func iso(_ s: String) -> Date? {
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+        isoBrøk.date(from: s) ?? isoHel.date(from: s)
     }
+    // Lages én gang (4.12.2026): ISO8601DateFormatter er dyr å lage, og iso() kalles for hvert tog ved hver oppdatering
+    nonisolated(unsafe) private static let isoBrøk: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+    nonisolated(unsafe) private static let isoHel = ISO8601DateFormatter()
 
     /// Les lokparkering (og GTPS) på nytt. `manual`: du trykket på knappen (for toget `id`, ellers neste tog).
     func refreshLok(manual: Bool = false, id: String? = nil, date: String? = nil) {
@@ -514,8 +518,7 @@ struct JobbWidgetData: Codable, Equatable {
 
     @MainActor
     static func publiser(_ list: [NextTrain]) {
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let p = { (s: String) -> Date? in f.date(from: s) ?? ISO8601DateFormatter().date(from: s) }
+        let p = { (s: String) -> Date? in iso(s) }
         let tog = list.compactMap { t -> JobbWidgetTog? in
             guard let a = p(t.start), let b = p(t.end) else { return nil }
             return JobbWidgetTog(id: t.id, start: a, slutt: b, oppmote: t.oppmoteDate, fra: t.fra, til: t.til, dv: t.dv)

@@ -285,7 +285,15 @@ struct OktView: View {
                 Text("Stemmer det? Godkjenn – da føres linja i Fiken og du får neste. Hopp over hvis du vil se på den senere.")
             }
             Section {
-                NavigationLink(value: l) { Label("Se hele forslaget med bilag", systemImage: "doc.text.magnifyingglass") }
+                // Bilaget vises bare når Fiken faktisk har sendt med et (Tor 5.12.2026: «Se hele forslaget»
+                // ga ikke mer info enn det som allerede sto her)
+                if let f = m.bilagFil(l) {
+                    NavigationLink {
+                        FikenBilagVisning(sti: f.sti, navn: f.navn)
+                    } label: {
+                        Label("Vis bilaget", systemImage: "doc.text.magnifyingglass")
+                    }
+                }
                 Button("Ignorer linjen", systemImage: "eye.slash") {
                     Task { try? await m.ignorer(l, true); hopp(teller: false) }
                 }
@@ -450,6 +458,23 @@ struct OktFerdig: View {
 }
 
 extension SuperforingModell {
+    /// Første fil (bilag) som finnes i Fikens forslag for linjen, uansett hvor i svaret den ligger
+    func bilagFil(_ l: Banklinje) -> (sti: String, navn: String)? {
+        func let_(_ v: Any?, _ dybde: Int) -> (String, String)? {
+            guard dybde < 8 else { return nil }
+            if let d = v as? [String: Any] {
+                if let f = d["fil"] as? [String: Any], let u = f["url"] as? String, !u.isEmpty {
+                    return (u, (f["name"] as? String) ?? "Bilag")
+                }
+                for (_, x) in d { if let r = let_(x, dybde + 1) { return r } }
+            } else if let a = v as? [Any] {
+                for x in a { if let r = let_(x, dybde + 1) { return r } }
+            }
+            return nil
+        }
+        return let_(detaljer[l.id]?["aktivtForslag"].v, 0).map { (sti: $0.0, navn: $0.1) }
+    }
+
     func okttype(_ l: Banklinje) -> Okttype? {
         switch status(l) {
         case .henter: nil

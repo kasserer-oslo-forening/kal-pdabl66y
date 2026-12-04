@@ -61,4 +61,5 @@ Bakgrunn: forsiden med alle 104 linjene var en passiv dump som ikke inviterte ti
 - Poengene lagres fortsatt i bakgrunnen (`wins`), så de teller i Gjøreliste – de vises bare ikke her.
 - **Ingen «…»-menyer i økta og på banklinja.** «Ignorer linjen» er en vanlig rad nederst i innholdet. Søylen i økta: Tilbake, Godkjenn (øverst), Hopp over (nederst).
 - **Fanelinja skjules mens en økt pågår** (fokus, som en treningsøkt), så søylen bare har knappene for linja. Tilbake/sveip fra kanten tar deg ut.
+- «Se hele forslaget med bilag» er borte fra økta (den viste ikke noe nytt). «Vis bilaget» vises bare når Fiken har sendt med en fil.
 - Fremdriften i økta står i undertittelen («Ferdige forslag · 3 ført»), ikke som en egen stripe-rad.

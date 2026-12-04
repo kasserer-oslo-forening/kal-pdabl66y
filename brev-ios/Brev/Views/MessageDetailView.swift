@@ -34,6 +34,17 @@ struct MessageDetailView: View {
     private var latest: MailItem? { thread.last ?? item }
     private var message: Message? { latest.flatMap { messages[$0.id] } }
 
+    /// Minimerte utkast som svarer på en e-post i denne samtalen
+    private var utkastISamtalen: [ComposeContext] {
+        let ids = Set(thread.map(\.id))
+        let mids = Set(thread.compactMap { $0.info.messageId?.description })
+        return mail.minimizedDrafts.filter { d in
+            if let r = d.replyItem, ids.contains(r.id) { return true }
+            if let r = d.inReplyTo { return mids.contains(r.description) }
+            return false
+        }
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -81,6 +92,12 @@ struct MessageDetailView: View {
                         ForEach(mail.outgoing(inThreadWith: ids, except: ids)) { entry in
                             OutgoingCard(entry: entry)
                                 .id(entry.id.uuidString)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                        // Minimert svar i samtalen: nederst som et utkast med «Fortsett» (Tor 4.12.2026)
+                        ForEach(utkastISamtalen) { utkast in
+                            UtkastKort(utkast: utkast) { compose = mail.restoreMinimized(utkast.id) }
+                                .id(utkast.id.uuidString)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
@@ -270,9 +287,11 @@ struct MessageDetailView: View {
             if let item { archiveButton(item) }
         }
         // Minimerte utkast: trykk for å åpne igjen med en gang (Tor 30.11.2026)
-        if !mail.minimizedDrafts.isEmpty {
+        // Utkast i denne samtalen står nederst i samtalen i stedet (UtkastKort)
+        let andreUtkast = mail.minimizedDrafts.filter { d in !utkastISamtalen.contains { $0.id == d.id } }
+        if !andreUtkast.isEmpty {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                ForEach(mail.minimizedDrafts) { draft in
+                ForEach(andreUtkast) { draft in
                     Button {
                         compose = mail.restoreMinimized(draft.id)
                     } label: {
@@ -1505,6 +1524,61 @@ struct OutgoingCard: View {
     }
 }
 
+
+/// Minimert svar nederst i samtalen (Tor 4.12.2026): ser ut som de andre e-postene, merket «Utkast»,
+/// med det du har skrevet og «Fortsett». Trykk hvor som helst på kortet for å skrive videre.
+struct UtkastKort: View {
+    let utkast: ComposeContext
+    var fortsett: () -> Void
+
+    private var tekst: String {
+        let egen = utkast.body.replacingOccurrences(of: utkast.insertedSignature ?? "", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return egen
+    }
+
+    var body: some View {
+        Button(action: fortsett) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Du").font(.headline)
+                    Spacer(minLength: 4)
+                    Label("Utkast", systemImage: "pencil").font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                }
+                let til = ComposeView.addresses(utkast.to + "," + utkast.cc).map { ContactDirectory.shared.navn(for: $0) ?? $0 }
+                if !til.isEmpty {
+                    Text("Til: " + til.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                }
+                Text(tekst.isEmpty ? "Ingen tekst ennå" : tekst)
+                    .font(.body)
+                    .foregroundStyle(tekst.isEmpty ? .secondary : .primary)
+                    .lineLimit(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack {
+                    Spacer()
+                    Text("Fortsett")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 36)
+                        .background(Theme.accent, in: Capsule())
+                }
+            }
+            .padding(14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Utkast til svar: \(tekst)")
+        .accessibilityHint("Fortsett å skrive")
+    }
+}
 
 /// «Meld deg av …?» når du trykker på en avmeldingslenke i e-posten, og hvordan det gikk etterpå (Tor 3.12.2026)
 private struct AvmeldDialog: ViewModifier {

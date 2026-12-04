@@ -64,14 +64,7 @@ struct MacComposeView: View {
                 Divider()
             }
             field("Til:") {
-                TextField("", text: $context.to).focused($focus, equals: .to)
-                    .onSubmit {
-                        // Retur velger det første forslaget
-                        if let første = forslag(for: context.to).first {
-                            context.to = ContactDirectory.complete(context.to, with: første)
-                        }
-                    }
-                    .tabVelgerForslag($context.to, forslag: { forslag(for: $0) })
+                adressefelt($context.to, .to)
                 if !showCc || !showBcc {
                     Button(showCc ? "Bcc" : "Kopi/Bcc") {
                         if showCc { showBcc = true; focus = .bcc } else { showCc = true; focus = .cc }
@@ -81,11 +74,11 @@ struct MacComposeView: View {
             }
             forslagsliste(for: .to, tekst: $context.to)
             if showCc {
-                field("Kopi:") { TextField("", text: $context.cc).focused($focus, equals: .cc).tabVelgerForslag($context.cc, forslag: { forslag(for: $0) }) }
+                field("Kopi:") { adressefelt($context.cc, .cc) }
                 forslagsliste(for: .cc, tekst: $context.cc)
             }
             if showBcc {
-                field("Bcc:") { TextField("", text: $context.bcc).focused($focus, equals: .bcc).tabVelgerForslag($context.bcc, forslag: { forslag(for: $0) }) }
+                field("Bcc:") { adressefelt($context.bcc, .bcc) }
                 forslagsliste(for: .bcc, tekst: $context.bcc)
             }
             field("Emne:") { TextField("", text: $context.subject).focused($focus, equals: .subject) }
@@ -251,6 +244,23 @@ struct MacComposeView: View {
             .padding(.leading, 70)
             .background(.background.secondary)
             Divider()
+        }
+    }
+
+    /// Adressene som bobler, som på iPhone (Tor 4.12.2026). Retur og Tab velger det første forslaget.
+    private func adressefelt(_ tekst: Binding<String>, _ felt: Field) -> some View {
+        MottakerFelt(tekst: tekst, aktiv: focus == felt, fokuser: { focus = felt }) { utkast in
+            TextField("", text: utkast)
+                .focused($focus, equals: felt)
+                .onSubmit {
+                    if let første = forslag(for: tekst.wrappedValue).first {
+                        tekst.wrappedValue = ContactDirectory.complete(tekst.wrappedValue, with: første)
+                    } else {
+                        tekst.wrappedValue = MottakerFelt<EmptyView>.normalisert(tekst.wrappedValue, ferdigstill: true)
+                    }
+                    focus = felt
+                }
+                .tabVelgerForslag(tekst, forslag: { forslag(for: $0) })
         }
     }
 

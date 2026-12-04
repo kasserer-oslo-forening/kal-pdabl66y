@@ -15,6 +15,8 @@ struct ComposeView: View {
     @State private var confirmCancel = false
     /// «Lagre kladd» er trykket: kladden på telefonen skal ikke slettes når vinduet lukkes
     @State private var keepLocal = false
+    /// Lukket med en knapp (sendt, avbrutt, lagret, minimert). Ellers er vinduet dratt ned: da minimeres det.
+    @State private var lukketMedKnapp = false
     @FocusState private var focus: Field?
     /// Teksten har fokus (UITextView, ikke FocusState)
     @State private var bodyFocused = false
@@ -70,11 +72,7 @@ struct ComposeView: View {
                     collapsedHeader
                 } else {
                     field("Til") {
-                        TextField("", text: $context.to)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .focused($focus, equals: .to)
+                        adressefelt($context.to, .to)
                         if !showCc {
                             // Kopi og blindkopi kommer fram, og du skriver rett i Kopi (Tor 1.12.2026)
                             Button("Kopi/Bcc") {
@@ -183,14 +181,14 @@ struct ComposeView: View {
                 }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Avbryt") {
-                        if hasContent { confirmCancel = true } else { dismiss() }
+                        if hasContent { confirmCancel = true } else { lukk() }
                     }
                     // Som i Apple Mail: slett eller lagre kladden
                     .confirmationDialog("", isPresented: $confirmCancel, titleVisibility: .hidden) {
                         Button(context.serverDraft == nil ? "Slett kladd" : "Slett kladden", role: .destructive) {
                             if let old = context.serverDraft { Task { await mail.deleteDraft(old) } }
                             LocalDrafts.remove(context.draftKey)
-                            dismiss()
+                            lukk()
                         }
                         Button("Lagre kladd") {
                             if let account, let email = buildEmail(account) {
@@ -200,7 +198,7 @@ struct ComposeView: View {
                                 keepLocal = true
                                 Task { await mail.saveDraft(email, from: account.id, replacing: old, localKey: key) }
                             }
-                            dismiss()
+                            lukk()
                         }
                         Button("Fortsett å skrive", role: .cancel) {}
                     }
@@ -254,6 +252,12 @@ struct ComposeView: View {
                 LocalDrafts.save(LocalDraft(context))
             }
             .onDisappear {
+                // Dratt ned fra toppen: minimeres, som med Minimer-knappen (Tor 4.12.2026)
+                if !lukketMedKnapp && hasContent {
+                    LocalDrafts.save(LocalDraft(context))
+                    mail.minimize(context)
+                    return
+                }
                 // Sendt, slettet eller lukket: kladden på telefonen trengs ikke lenger
                 if !keepLocal { LocalDrafts.remove(context.draftKey) }
             }
@@ -302,28 +306,31 @@ struct ComposeView: View {
                 }
                 .presentationDetents([.large])
             }
-            .interactiveDismissDisabled(!context.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 
     private var ccField: some View {
-        field("Kopi") {
-            TextField("", text: $context.cc)
+        field("Kopi") { adressefelt($context.cc, .cc) }
+    }
+
+    /// Adressene som bobler; trykk i linja setter markøren bakerst (Tor 4.12.2026)
+    private func adressefelt(_ tekst: Binding<String>, _ felt: Field) -> some View {
+        MottakerFelt(tekst: tekst, aktiv: focus == felt, fokuser: { focus = felt }) { utkast in
+            TextField("", text: utkast)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .focused($focus, equals: .cc)
+                .focused($focus, equals: felt)
+                .submitLabel(.next)
+                .onSubmit {
+                    tekst.wrappedValue = MottakerFelt<EmptyView>.normalisert(tekst.wrappedValue, ferdigstill: true)
+                    focus = felt
+                }
         }
     }
 
     private var bccField: some View {
-        field("Bcc") {
-            TextField("", text: $context.bcc)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused($focus, equals: .bcc)
-        }
+        field("Bcc") { adressefelt($context.bcc, .bcc) }
     }
 
     /// Emnet øverst: åpne toppen, eller fold den sammen og skriv videre i teksten
@@ -339,12 +346,18 @@ struct ComposeView: View {
         }
     }
 
+    /// Lukker vinduet med en knapp (ikke dratt ned)
+    private func lukk() {
+        lukketMedKnapp = true
+        dismiss()
+    }
+
     /// Legger utkastet til side (vises som knapp i søylen) så du kan lese andre e-poster
     private func minimize() {
         LocalDrafts.save(LocalDraft(context))
         keepLocal = true
         mail.minimize(context)
-        dismiss()
+        lukk()
     }
 
     /// Én linje i stedet for Til/Kopi/Fra/Emne mens du skriver; trykk for å se alt igjen
@@ -515,7 +528,7 @@ struct ComposeView: View {
         guard let account, let email = buildEmail(account) else { return }
         mail.queueSend(email, from: account.id, context: context, at: date)
         if date != nil { UINotificationFeedbackGenerator().notificationOccurred(.success) }
-        dismiss()
+        lukk()
     }
 
     private func rettAdresse(_ feil: String, til riktig: String) {

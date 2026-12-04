@@ -1,0 +1,260 @@
+# Bygger iPhone-appen Regnskap i skyen og sender den til TestFlight.
+# Kjører når noe i regnskap-ios/ endres på main, eller manuelt (Actions → «Regnskap iOS → TestFlight» → Run workflow).
+#
+# Trenger disse hemmelighetene (Settings → Secrets and variables → Actions):
+#   ASC_KEY_ID      Key ID for App Store Connect API-nøkkelen
+#   ASC_ISSUER_ID   Issuer ID (står øverst på siden med API-nøkler)
+#   ASC_KEY_P8      Hele innholdet i .p8-fila (fra -----BEGIN PRIVATE KEY----- til -----END PRIVATE KEY-----)
+#   APPLE_TEAM_ID   Team ID for det betalte Apple Developer-medlemskapet (10 tegn)
+
+name: Regnskap iOS → TestFlight
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "regnskap-ios/**"
+      - "!regnskap-ios/supabase/**"
+      # Bare de delene av felles/ appen bruker (se felles/README.md)
+      - "felles/Package.swift"
+      - "felles/Sources/Felles/Krasjrapport.swift"
+      - "felles/Sources/Felles/Supabase.swift"
+      - ".github/workflows/regnskap-ios.yml"
+      - "!**/*.md"
+  workflow_dispatch:
+
+concurrency:
+  group: regnskap-ios
+  cancel-in-progress: true
+
+jobs:
+  velg-maskin:
+    # Bygger der det blir ferdig først: MacBooken (torsmbp*) eller GitHub (xcode-27). Er Macen opptatt,
+    # venter jobben her så lenge det lønner seg. Feiler noe, brukes GitHub – bygget stopper aldri av den grunn.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      runs_on: ${{ steps.v.outputs.runs_on }}
+      mac: ${{ steps.v.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Velg Mac eller GitHub (estimat og kø, .github/scripts/velg-maskin.py)
+        id: v
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_TOKEN }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: regnskap-ios.yml
+          RUN_ID: ${{ github.run_id }}
+        run: python3 .github/scripts/velg-maskin.py
+
+  testflight:
+    needs: velg-maskin
+    runs-on: ${{ fromJSON(needs.velg-maskin.outputs.runs_on) }}
+    timeout-minutes: 45
+    env:
+      PROJECT: regnskap-ios/Regnskap.xcodeproj
+      SCHEME: Regnskap
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Designsjekk (design/IOS-DESIGNREGLER.md og regnskap-ios/DESIGN.md)
+        run: python3 .github/scripts/design-sjekk.py regnskap-ios
+
+      - name: Sett stier
+        run: |
+          echo "ARCHIVE=$RUNNER_TEMP/Regnskap.xcarchive" >> "$GITHUB_ENV"
+          echo "EXPORT_DIR=$RUNNER_TEMP/export" >> "$GITHUB_ENV"
+          echo "KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Sjekk at hemmelighetene finnes
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          mangler=""
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || mangler="$mangler $v"
+          done
+          if [ -n "$mangler" ]; then
+            echo "::error::Mangler hemmeligheter:$mangler. Legg dem inn under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Velg Xcode (27.1 eller nyere, aldri beta)
+        run: |
+          # Nyeste ikke-beta Xcode som er 27.1 eller høyere (GitHub: /Applications/Xcode_27.*.app, Macen: /Applications/Xcode.app).
+          XC=""; BEST=""
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app" ] || continue
+            case "$app" in *[Bb]eta*) continue;; esac
+            v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist" 2>/dev/null) || continue
+            [ "$(printf '%s\n27.1\n' "$v" | sort -V | head -1)" = "27.1" ] || continue
+            if [ -z "$BEST" ] || [ "$(printf '%s\n%s\n' "$v" "$BEST" | sort -V | tail -1)" = "$v" ]; then XC="$app"; BEST="$v"; fi
+          done
+          if [ -z "$XC" ]; then
+            echo "::error::Ingen Xcode 27.1 eller nyere (ikke beta) på byggemaskinen. Tilgjengelig:"; ls -d /Applications/Xcode*.app
+            [ "$RUNNER_ENVIRONMENT" = self-hosted ] && echo "::error::På MacBooken: oppdater Xcode i App Store."
+            exit 1
+          fi
+          export DEVELOPER_DIR="$XC/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+          XV=$(xcodebuild -version | head -1 | awk '{print $2}')
+          echo "XCODE_VERSION=$XV" >> "$GITHUB_ENV"
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || echo mangler)
+          echo "Valgt $XC – Xcode $XV, iOS SDK $SDK"
+          echo "Xcode $XV, iOS SDK $SDK ($XC)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$SDK" = mangler ] || [ "$(printf '%s\n27.1\n' "$SDK" | sort -V | head -1)" != "27.1" ]; then
+            echo "::error::iOS SDK ($SDK) mangler eller er under 27.1. På MacBooken: Xcode → Settings → Components → last ned iOS-plattformen."
+            exit 1
+          fi
+
+      - name: Mellomlagring (Swift-pakker og DerivedData, bare på GitHub)
+        if: needs.velg-maskin.outputs.mac != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/Developer/Xcode/DerivedData
+            !~/Library/Developer/Xcode/DerivedData/**/ArchiveIntermediates
+          key: regnskap-ios-xc${{ env.XCODE_VERSION }}-${{ hashFiles('regnskap-ios/**/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            regnskap-ios-xc${{ env.XCODE_VERSION }}-${{ hashFiles('regnskap-ios/**/Package.resolved') }}-
+
+      - name: Legg API-nøkkelen på plass
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+      - name: Rydd gamle utviklersertifikater (bare når det trengs)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet --user pyjwt cryptography || true
+          python3 .github/scripts/rydd-sertifikater.py
+
+      - name: Registrer bundle-ID-en hos Apple (bare første gang)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          nokkel = open(os.environ["KEY_PATH"]).read()
+          tok = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600,
+                            "aud": "appstoreconnect-v1"}, nokkel, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+          h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
+          url = "https://api.appstoreconnect.apple.com/v1/bundleIds"
+          r = json.load(urllib.request.urlopen(urllib.request.Request(url + "?filter[identifier]=no.sparhell.regnskap", headers=h)))
+          if any(d["attributes"]["identifier"] == "no.sparhell.regnskap" for d in r["data"]):
+              print("Bundle-ID-en finnes allerede")
+          else:
+              body = {"data": {"type": "bundleIds", "attributes": {"identifier": "no.sparhell.regnskap", "name": "Regnskap", "platform": "IOS"}}}
+              try:
+                  urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(body).encode(), headers=h, method="POST"))
+                  print("Registrerte no.sparhell.regnskap")
+              except urllib.error.HTTPError as e:
+                  print("::warning::Kunne ikke registrere:", e.code, e.read().decode()[:500])
+          PY
+
+      - name: Bygg arkiv (usignert – signeres med Apples skysertifikat ved opplasting)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          # Første gang lager Xcode profiler for app og widget samtidig og kan snuble i sin egen nedlasting.
+          # Andre forsøk finner profilene på plass, så vi prøver opptil to ganger.
+          for forsok in 1 2; do
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$ARCHIVE" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)" || true
+          [ -d "$ARCHIVE" ] && break
+          echo "Forsøk $forsok feilet, prøver igjen …"
+          done
+          test -d "$ARCHIVE" || { echo "::error::Arkivet ble ikke laget. Se loggen over (og archive.log i artefaktene)."; exit 1; }
+
+      # Usignert arkiv (2.12.2026): da trengs ikke utviklersertifikat på byggemaskinen (heller ikke på MacBooken).
+      # Ad hoc-signatur før skysigneringen ved opplasting, som i de andre appene. Appen har ingen rettigheter (entitlements).
+      - name: Ad hoc-signer arkivet før skysigneringen
+        run: |
+          APP=$(ls -d "$ARCHIVE"/Products/Applications/*.app | head -1)
+          for x in "$APP"/PlugIns/*.appex; do [ -d "$x" ] && codesign --force --sign - --generate-entitlement-der "$x"; done
+          codesign --force --sign - --generate-entitlement-der "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Identifier|Signature"
+
+      - name: Last opp til TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$EXPORT_DIR" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/export.log"
+          echo "### Byggnummer ${{ github.run_number }} er sendt til TestFlight" >> "$GITHUB_STEP_SUMMARY"
+          echo "Det tar vanligvis 5–20 minutter før det dukker opp i TestFlight-appen på iPhonen." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Feilsammendrag (kort utdrag for Claude)
+        if: failure()
+        run: python3 .github/scripts/feilsammendrag.py "$RUNNER_TEMP/build.log" "$RUNNER_TEMP/archive.log" "$RUNNER_TEMP/export.log"
+
+      - name: Lagre logger ved feil
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: byggelogger
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log
+          if-no-files-found: ignore
+
+      - name: Rydd arkiv og eksport (Macen beholder bare DerivedData)
+        if: always()
+        run: rm -rf "$ARCHIVE" "$EXPORT_DIR" "$RUNNER_TEMP"/*.xcarchive "$RUNNER_TEMP/export"
+
+      - name: Slett API-nøkkelen
+        if: always()
+        run: rm -f "$KEY_PATH"

@@ -1,0 +1,97 @@
+import Felles
+import SwiftUI
+
+@main
+struct RegnskapApp: App {
+    @StateObject var store = Store()
+    @Environment(\.scenePhase) var fase
+
+    init() { Krasjrapport.start(app: "regnskap") }
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if store.innlogget {
+                    Hovedvisning()
+                } else {
+                    LoggInnView()
+                }
+            }
+            .environmentObject(store)
+            .alert("Noe gikk galt", isPresented: Binding(get: { store.feil != nil }, set: { if !$0 { store.feil = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(store.feil ?? "") }
+            .alert(store.melding ?? "", isPresented: Binding(get: { store.melding != nil }, set: { if !$0 { store.melding = nil } })) {
+                Button("OK", role: .cancel) {}
+            }
+            .onChange(of: fase) { _, ny in
+                if ny == .active { Task { await store.last() } }
+            }
+        }
+    }
+}
+
+struct Hovedvisning: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        TabView {
+            Tab("Oversikt", systemImage: "chart.bar.doc.horizontal") { OversiktView() }
+            Tab("Innboks", systemImage: "tray") { InnboksView() }
+                .badge(store.innboksAntall)
+            Tab("Bank", systemImage: "building.columns") { BankView() }
+            Tab("Salg", systemImage: "doc.text") { SalgView() }
+        }
+        .overlay(alignment: .bottom) { AngreBoble().padding(.bottom, 56) }
+        .task { await store.last() }
+    }
+}
+
+struct LoggInnView: View {
+    @EnvironmentObject var store: Store
+    @State private var epost = UserDefaults.standard.string(forKey: "epost") ?? ""
+    @State private var passord = ""
+    @State private var jobber = false
+    @State private var feil: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("E-post", text: $epost)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("Passord", text: $passord)
+                        .textContentType(.password)
+                } footer: {
+                    Text("Bruk samme innlogging som i Gjøreliste. Uten den kan ikke appen hente foreningens Fiken.")
+                }
+                Section {
+                    Button {
+                        Task { await loggInn() }
+                    } label: {
+                        HStack { Text("Logg inn"); if jobber { Spacer(); ProgressView() } }
+                    }
+                    .disabled(epost.isEmpty || passord.isEmpty || jobber)
+                }
+                if let feil { Section { Text(feil).foregroundStyle(.red) } }
+            }
+            .navigationTitle("Regnskap")
+        }
+    }
+
+    private func loggInn() async {
+        jobber = true
+        defer { jobber = false }
+        do {
+            try await API.innlogging.loggInn(epost: epost, passord: passord)
+            UserDefaults.standard.set(epost.lowercased(), forKey: "epost")
+            store.innlogget = true
+            await store.last()
+        } catch {
+            feil = error.localizedDescription
+        }
+    }
+}

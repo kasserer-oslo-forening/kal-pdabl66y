@@ -15,6 +15,7 @@ Flere Claude-chatter jobber i dette repoet samtidig, gjerne én per app. Jobb ba
 | Budsjett | `budsjett-ios/` | – | `budsjett-ios.yml` | `no.sparhell.budsjett` |
 | Hjem (hjem-hub) | `hjem-ios/` | `hjem/` | `hjem-ios.yml` | `no.sparhell.hjem` |
 | Møter (sakspapirer) | `mote-ios/` | – | `mote-ios.yml` | `no.sparhell.mote` |
+| Regnskap (foreningens Fiken) | `regnskap-ios/` | – | `regnskap-ios.yml` | `no.sparhell.regnskap` |
 
 Hjem har også en Android-app i `hjem-android/` (workflow `hjem-android.yml`, APK som GitHub-release `hjem-android`).
 Hjem har også en Mac-app i `hjem-mac/` (workflow `hjem-mac.yml`, samme bundle-ID). Den deler `API`, `Models`, `Store` og `Vaer` i `hjem-ios/Hjem/` med iPhone-appen – hold dem plattformnøytrale (`#if os(iOS)` rundt UIKit og WidgetKit).

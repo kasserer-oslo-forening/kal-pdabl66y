@@ -1,0 +1,19 @@
+# Design – Regnskap
+
+> Les først `design/IOS-DESIGNREGLER.md` (felles for alle iOS-appene) og designreglene i `CLAUDE.md`. Denne fila har beslutninger bare for denne appen. Endre ikke noe som står her uten at Tor har bedt om det. Før endringer i `design/ENDRINGSLOGG.md`.
+
+**Farge:** blågrønn (petrol), egen farge blant appene. Ikonet er et kassebok-ark uten tekst.
+
+## Valgt av Tor (4.12.2026)
+- Navn **Regnskap**, bundle-ID `no.sparhell.regnskap`. Bare iPhone.
+- Appen skal virke så likt Fiken som mulig, men være bedre på mobil og på mønstergjenkjenning.
+- **Ingenting går inn i regnskapet uten at Tor trykker.** Bokfør, Lag faktura og Send krever bekreftelse (`confirmationDialog`) og ligger øverst (bekreft-plassen), ikke der tommelen hviler.
+- Tor skal kunne fullføre fra appen uten å åpne Fiken etterpå. Banklinjer og Superføring er et må (kommer i neste versjon, via Fikens egne nettside-kall).
+
+## Oppsett (0.1)
+- Fanelinja (systemets `TabView`): **Oversikt** (bank, å betale, kunder som ikke har betalt, gjøremål for økonomi), **Innboks** (Fiken-innboksen + vedlegg i kasserer-e-posten, med merke), **Bank** (Superføring – plassholder til neste steg), **Salg** (kunder, fakturaer, søk i fakturalinjer).
+- Innboks: hver rad viser hvilken leverandør appen tror det er (og vanlig konto). Trykk = Bokfør kjøp med forslaget ferdig utfylt. E-postvedlegg: sveip til høyre = send til Fiken-innboksen, til venstre = «Ferdig» (ikke et bilag) med angre-boble.
+- Bokfør kjøp: bilaget øverst (Hurtigvisning), så hvorfor appen kjente igjen leverandøren og varsel ved uvanlig beløp, så leverandør med «Pleier: …», bilagsfelt, linje og betaling.
+- Salg: «Ny faktura» nederst i søylen (uthevet). Kunde → «Pleier å fakturere» (vanlige linjer med siste pris) og fakturaene; sveip/langt trykk «Lik denne» lager ny faktura med samme linjer og referanser.
+- Gjøremål: trykk eller sveip for å krysse av, angre-boble nederst.
+- Innlogging: samme konto som Gjøreliste, spørres ved oppstart.

@@ -41,6 +41,14 @@ Tre lag. De to første er gratis; Claude-kvoten brukes bare der det trengs vurde
    Ellers leser den **bare det som er endret siden sist** – `git diff <siste gjennomgåtte commit>..HEAD` (lagret i `feiljakt_status` id `kode`) og Edge-funksjoner med ny versjon (id `edge`) –
    pluss nye rader i `feiljakt_funn` og hva Tor har klaget på. Kostnaden følger mengden ny kode, ikke størrelsen på hele kodebasen.
 
+### Feilregisteret (Tor 4.12.2026)
+Alle feil som blir funnet – av vakta, feiljakten, app-chattene eller Tor – får én rad i Supabase-tabellen `feiljakt_funn`
+(app, kategori, alvor, hva som var galt, hva som ble gjort + commit). Det er oversikten over alt som er funnet og tettet,
+og grunnlaget for bedre skript og filtre senere: går en kategori igjen, lag et nytt mønster i `feil-sjekk.py`.
+**App-chatter:** når du retter en feil Tor har meldt, legg den i registeret også (kilde `tor`).
+Gammel kode (før 4.12.2026) leses én mappe per kjøring etter køen i `feiljakt_status` id `gammel`.
+Hver kjøring avslutter med en rapport (én linje per feil) i chatten «Feiljakt i appene» og et push-varsel når noe er funnet.
+
 ### Hva gjennomgangen ser etter
 - Mønstrene i tabellen over (`feil-sjekk.py --siden <commit>`).
 - I selve diffen, også det skriptet ikke kan se: logikkfeil, feil i kø/synk uten nett, data som kan gå tapt, dobbeltsending, tidssone/dato, ting som ikke er bygget i alle utgavene (iPhone/Mac/nett), sikkerhet (nøkler i koden, tabeller uten RLS, Edge-funksjoner uten tilgangssjekk), og om en feil Tor har meldt finnes i andre apper også.

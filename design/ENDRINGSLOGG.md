@@ -190,3 +190,4 @@ Nyeste øverst.
 | 3.12.2026 | Gjøreliste (iPhone, Mac, nettside) | Viktighet 1–5 erstattet av prioritet: ↑ Hev / ↓ Demp med ett trykk (tre nivåer). «Vis hvorfor» klikkbar på hele teksten (Mac). | Gå tilbake til commiten før «Gjøreliste: prioritet» |
 
 - 4.12.2026 Brev iOS 0.71 / Mac 0.39: Fra/Til/Kopi i e-posthodet vises som navnebobler (adressen bak trykk/langt trykk) – Tor ba om det. Tittelen i Gjøremål-arket kan redigeres ved å trykke på den.
+- 4.12.2026 Brev iOS 0.73 / Mac 0.40: Sitert historikk fra Outlook på mobil (og Spark, Yahoo) skjules i samtaler, som Gmail-historikk allerede ble. Mac skjuler nå også historikk i samtaler med flere e-poster, med «Vis historikk» ved svarknappene (som iPhone). Høyden på e-posten måles riktig, så det store tomme feltet under teksten er borte – Tor ba om det.

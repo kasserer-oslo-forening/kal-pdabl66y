@@ -810,11 +810,7 @@ private struct MessageCard: View {
     }
 
     private func hasHistory(_ message: Message) -> Bool {
-        if let html = message.htmlBody {
-            let lower = html.lowercased()
-            return lower.contains("gmail_quote") || lower.contains("type=\"cite\"") || lower.contains("divrplyfwdmsg")
-                || lower.contains("<blockquote")
-        }
+        if let html = message.htmlBody { return Historikk.finnes(i: html) }
         return Self.splitQuote(message.textBody ?? "").hasQuote
     }
 
@@ -1166,11 +1162,16 @@ struct HTMLView: UIViewRepresentable {
       var last = 0, queued = false;
       function send() {
         queued = false;
-        var h = Math.ceil(document.documentElement.scrollHeight);
+        var b = document.body; if (!b) return;
+        var h = Math.ceil(b.getBoundingClientRect().bottom);
         if (Math.abs(h - last) > 1) { last = h; window.webkit.messageHandlers.brevHoyde.postMessage(h); }
       }
       function soon() { if (!queued) { queued = true; requestAnimationFrame(send); } }
-      if (window.ResizeObserver) { new ResizeObserver(soon).observe(document.documentElement); }
+      if (window.ResizeObserver) {
+        var ro = new ResizeObserver(soon);
+        ro.observe(document.documentElement);
+        if (document.body) ro.observe(document.body);
+      }
       document.addEventListener('load', soon, true);
       window.addEventListener('load', soon);
       soon();
@@ -1216,9 +1217,7 @@ struct HTMLView: UIViewRepresentable {
         let level = Self.invertLevel
         let p = String(format: "%.3f", level.p)
         let c = String(format: "%.3f", level.contrast)
-        let quotes = hideHistory
-            ? ".gmail_quote, .gmail_extra, blockquote[type=cite], #appendonsend, #divRplyFwdMsg, #divRplyFwdMsg ~ *, .moz-cite-prefix, blockquote { display: none !important; }"
-            : ""
+        let quotes = hideHistory ? Historikk.skjulCSS : ""
         return """
         <!doctype html><html class="\(dark ? "brev-dark" : "")"><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1279,7 +1278,7 @@ struct HTMLView: UIViewRepresentable {
           var w = window.innerWidth;
           var sw = Math.max(d.scrollWidth, b.scrollWidth);
           if (sw > w + 2) { b.style.zoom = (w / sw).toFixed(4); }
-          return Math.ceil(d.scrollHeight);
+          return \(Historikk.målJS);
         })();
         """
 

@@ -56,6 +56,9 @@ struct ReaderView: View {
     /// I samtalen: lukket kort (avsender, dato og første linje); klikk åpner
     var åpen = true
     var onVeksle: (() -> Void)? = nil
+    /// I en samtale med flere e-poster: den siterte historikken skjules, som på iPhone (Tor 4.12.2026)
+    var skjulHistorikk = false
+    @State private var visHistorikk = false
     @Environment(\.dismiss) private var lukkVindu
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
@@ -427,7 +430,11 @@ struct ReaderView: View {
 
     /// Samme knapper inne i HTML-e-posten (WKWebView ruller selv, så de må ligge i siden)
     private var svarKnapperHTML: String {
-        var k = [("svar", "↩︎ Svar")]
+        var k: [(String, String)] = []
+        if skjulHistorikk && !visHistorikk, let html = message?.htmlBody, Historikk.finnes(i: html) {
+            k.append(("historikk", "Vis historikk"))
+        }
+        k.append(("svar", "↩︎ Svar"))
         if !item.andreMottakere.isEmpty { k.append(("svaralle", "↩︎↩︎ Svar alle")) }
         k.append(("videresend", "↪︎ Videresend"))
         return "<div class=\"brev-svar\">" + k.map { "<a href=\"brev-handling:\($0.0)\">\($0.1)</a>" }.joined() + "</div>"
@@ -455,9 +462,11 @@ struct ReaderView: View {
     private var innhold: some View {
         if let message, let html = Self.visning(item.id, message) {
             MacHTMLView(html: html, bunn: svarKnapperHTML, fullHøyde: iSamtale,
+                        skjulHistorikk: skjulHistorikk && !visHistorikk,
                         onHover: { state.svevendeLenke = $0 }) { url in
                 if url.scheme == "brev-handling" {
                     switch url.absoluteString.replacingOccurrences(of: "brev-handling:", with: "") {
+                    case "historikk": visHistorikk = true
                     case "svar": compose { .reply(item, $0, all: false) }
                     case "svaralle": compose { .reply(item, $0, all: true) }
                     default: compose { .forward(item, $0) }
@@ -618,6 +627,8 @@ struct MacHTMLView: NSViewRepresentable {
     var bunn: String = ""
     /// I samtalevisningen: hele e-posten vises uten egen rulling, og rullingen går til samtalen
     var fullHøyde = false
+    /// Skjul den siterte historikken under svaret (se Historikk)
+    var skjulHistorikk = false
     @State private var høyde: CGFloat = 200
     /// Klikk på lenke: true = håndtert her (f.eks. avmelding), false = åpnes i nettleseren
     /// Lenken musa er over (nil når den går av), så den kan vises nederst i vinduet
@@ -655,13 +666,13 @@ struct MacHTMLView: NSViewRepresentable {
     func updateNSView(_ view: WKWebView, context: Context) {
         context.coordinator.onLink = onLink
         context.coordinator.onHover = onHover
-        let side = Self.wrap(html, bunn: bunn)
+        let side = Self.wrap(html, bunn: bunn, skjul: skjulHistorikk)
         guard context.coordinator.loaded != side else { return }
         context.coordinator.loaded = side
         view.loadHTMLString(side, baseURL: nil)
     }
 
-    private static func wrap(_ html: String, bunn: String) -> String {
+    private static func wrap(_ html: String, bunn: String, skjul: Bool) -> String {
         """
         <!doctype html><html><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -678,6 +689,7 @@ struct MacHTMLView: NSViewRepresentable {
           .brev-bilde img { display: block; width: 100%; border-radius: 8px; }
           table { max-width: 100% !important; }
           blockquote { border-left: 3px solid #ccd; margin-left: 0; padding-left: 10px; color: #556; }
+          \(skjul ? Historikk.skjulCSS : "")
         </style></head><body>\(html)\(bunn)</body></html>
         """
     }
@@ -693,7 +705,7 @@ struct MacHTMLView: NSViewRepresentable {
             guard (webView as? SamtaleWebView)?.sendRullingVidere == true else { return }
             for forsinkelse in [0.0, 0.4, 1.5] {   // bilder kan laste etterpå
                 DispatchQueue.main.asyncAfter(deadline: .now() + forsinkelse) { [weak self, weak webView] in
-                    webView?.evaluateJavaScript("Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)") { svar, _ in
+                    webView?.evaluateJavaScript(Historikk.målJS) { svar, _ in
                         if let h = svar as? Double { self?.høyde?(CGFloat(h)) }
                     }
                 }
@@ -771,7 +783,8 @@ struct MacSamtaleView: View {
                                        withAnimation(.snappy) {
                                            if åpne.contains(del.id) { åpne.remove(del.id) } else { åpne.insert(del.id) }
                                        }
-                                   })
+                                   },
+                                   skjulHistorikk: deler.count > 1)
                             .id(del.id)
                         Divider().padding(.horizontal, 20)
                     }

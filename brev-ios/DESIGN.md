@@ -54,3 +54,11 @@
 
 ## Vedtatt (Tor 4.12.2026) – Send alltid synlig
 - **Send skal alltid være synlig i skrivevinduet, uansett.** Med tastaturet oppe (og en Live Activity i søylen) var søylen så kort at alt havnet i «…», også Send. Når tastaturet er oppe, står derfor bare Send i søylen. Legg ved (binders), Send senere (klokke) og «…» (Formatering, Minimer) står da til høyre i linja «Til: …» over teksten. Uten tastatur er søylen som før.
+
+## Vedtatt (Tor 4.12.2026) – gjøremålet øverst
+- **Ett gjøremål øverst i innboksen**, som en lav rad øverst i lista (samme stil som «Ingen svar fra …»), ikke i topplinja – der står søkefeltet til høyre for «Innboks ⌄», og plassen i høyden er knapp. Raden ruller bort med lista. Vises ikke i mapper, utsatt eller mens du søker.
+- Trykk på teksten åpner gjøremålet i Gjøreliste (`gjoreliste://task/<id>`, nettsiden hvis appen mangler). Sirkelen til venstre huker av: hake og strek et øyeblikk, så angre-boblen «Gjort · +N p» og neste gjøremål. Sveip mot venstre = Gjort, mot høyre = Vis en annen (hoppes over resten av dagen). Langt trykk: Gjort, Åpne i Gjøreliste, Vis en annen, 👍/👎 «Hjelper dette valget deg i gang?», Skjul linja.
+- Undertekst: grunnen (Frist i dag / Kjapp start / Kjapp en / Mye for lite / Viktigst nå) · minutter · poeng.
+- Valget skjer gratis i Supabase (`brev_neste_gjoremal`, ingen KI). Tommel ned (netto −2) på en måte å velge på gjør at den hoppes over. Logg i `spill_logg`, eksperiment `brev_neste`.
+- Mac: samme rad øverst i lista, med avkrysningsboks, «…»-meny og «Gjort · Angre» i raden i noen sekunder.
+- Av/på: Innstillinger → Gjøremål (iPhone), Generelt (Mac).

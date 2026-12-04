@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage(Nettleser.nokkel) private var lenkerIBrev = true
+    @AppStorage(NesteGjoremalStore.visKey) private var visNesteGjoremal = true
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var settings: SettingsStore
@@ -180,11 +181,12 @@ struct SettingsView: View {
                     } label: {
                         LabeledContent("Gjøreliste-konto", value: GjorelisteInnlogging.innloggetSom ?? "Ikke logget inn")
                     }
+                    Toggle("Ett gjøremål øverst i innboksen", isOn: $visNesteGjoremal)
                     Toggle("Foreslå gjøremål fra e-post", isOn: $settings.suggestTasks)
                 } header: {
                     Text("Gjøremål")
                 } footer: {
-                    Text("Eksperimentelt. Brev leser nye e-poster på telefonen og foreslår et gjøremål når noen ber deg om noe. Forslaget lagres i gjørelista som et forslag du godkjenner, endrer eller avviser. Du kan alltid lage et gjøremål selv fra en e-post (hold inne, eller menyen i e-posten).")
+                    Text("Gjøremålet øverst velges ut fra fristene dine, tiden på døgnet og hvor mye du har gjort i dag – det viktigste, en kjapp start eller mest igjen for minst tid. Trykk for å åpne det i Gjøreliste, på sirkelen for å huke det av. Forslag fra e-post er eksperimentelt. Brev leser nye e-poster på telefonen og foreslår et gjøremål når noen ber deg om noe. Forslaget lagres i gjørelista som et forslag du godkjenner, endrer eller avviser. Du kan alltid lage et gjøremål selv fra en e-post (hold inne, eller menyen i e-posten).")
                 }
 
                 Section {

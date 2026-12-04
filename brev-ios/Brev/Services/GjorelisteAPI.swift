@@ -131,6 +131,36 @@ enum GjorelisteAPI {
         return try JSONDecoder().decode(PoengStatus.self, from: try await rpc("brev_poeng", p))
     }
 
+    /// Gjøremålet øverst i innboksen (Tor 4.12.2026): valgt i databasen ut fra frister, tid på døgnet,
+    /// hvor mye som er gjort i dag og tommelen hans – det viktigste, det kjappeste eller mest for minst.
+    struct NesteOppgave: Decodable, Equatable, Identifiable {
+        let id: String
+        let t: String
+        let m: Int?
+        let pts: Int?
+        /// frist, start, kveld, mest eller viktigst
+        let modus: String
+        /// Kort forklaring, f.eks. «Kjapp start»
+        let grunn: String
+        let igjen: Int?
+    }
+
+    /// nil når det ikke er noe å vise
+    static func nesteOppgave(hopp: [String]) async throws -> NesteOppgave? {
+        let data = try await rpc("brev_neste_gjoremal", ["p_hopp": hopp])
+        if String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) == "null" { return nil }
+        return try JSONDecoder().decode(NesteOppgave.self, from: data)
+    }
+
+    /// «vist», «gjort», «annen», «apnet» eller «tommel» (verdi +1/-1)
+    static func nesteLogg(_ hendelse: String, id: String?, modus: String?, verdi: Int? = nil) async {
+        var p: [String: Any] = ["p_hendelse": hendelse]
+        if let id { p["p_id"] = id }
+        if let modus { p["p_modus"] = modus }
+        if let verdi { p["p_verdi"] = verdi }
+        _ = try? await rpc("brev_neste_logg", p)
+    }
+
     static func suggestions(messageIDs: [String]) async throws -> [Suggestion] {
         guard !messageIDs.isEmpty else { return [] }
         return try JSONDecoder().decode([Suggestion].self,

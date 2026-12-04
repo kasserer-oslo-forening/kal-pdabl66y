@@ -20,6 +20,7 @@ struct MacSettingsView: View {
 
 private struct GeneralPane: View {
     @AppStorage(Nettleser.nokkel) private var lenkerIBrev = true
+    @AppStorage(NesteGjoremalStore.visKey) private var visNesteGjoremal = true
     @EnvironmentObject var settings: SettingsStore
     @ObservedObject private var notifications = NotificationManager.shared
 
@@ -32,6 +33,7 @@ private struct GeneralPane: View {
             }
             Toggle("Merk som lest når jeg velger en e-post", isOn: $settings.markReadOnOpen)
             Toggle("Åpne lenker i Brev (eget vindu, innloggingen huskes)", isOn: $lenkerIBrev)
+            Toggle("Vis ett gjøremål øverst i innboksen", isOn: $visNesteGjoremal)
             Picker("Angre sending", selection: $settings.undoSendSeconds) {
                 Text("Av").tag(0)
                 Text("5 sekunder").tag(5)

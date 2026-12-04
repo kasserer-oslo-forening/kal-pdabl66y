@@ -19,6 +19,8 @@ final class TaskStore: ObservableObject {
     private var threadOf: [String: String] = [:]
     /// «Sendt · gjøremålet er huket av · Angre»
     @Published var doneBubble: (id: String, title: String)?
+    /// Teksten i boblen: «Sendt · …» etter svar, «Gjort · +20 p» fra gjøremålslinja
+    @Published private(set) var doneTekst = "Sendt · gjøremålet er huket av"
     @Published var error: String?
 
     let settings: SettingsStore
@@ -63,7 +65,14 @@ final class TaskStore: ObservableObject {
         for (k, v) in linkedByThread where v.id == id { var n = v; n.t = title; linkedByThread[k] = n }
     }
 
-    private func showDoneBubble(id: String, title: String) {
+    /// Huket av fra gjøremålslinja øverst i innboksen (Tor 4.12.2026): boblen med Angre
+    func visGjort(id: String, title: String, tekst: String) {
+        markLocal(id, done: true)
+        showDoneBubble(id: id, title: title, tekst: tekst)
+    }
+
+    private func showDoneBubble(id: String, title: String, tekst: String = "Sendt · gjøremålet er huket av") {
+        doneTekst = tekst
         doneBubble = (id, title)
         Task {
             try? await Task.sleep(for: .seconds(5.5))
@@ -78,6 +87,7 @@ final class TaskStore: ObservableObject {
         do {
             try await GjorelisteAPI.complete(taskID: bubble.id, done: false)
             markLocal(bubble.id, done: false)
+            NotificationCenter.default.post(name: .brevGjoremalAngret, object: nil, userInfo: ["id": bubble.id])
         } catch {
             self.error = MailStore.describe(error)
         }

@@ -34,6 +34,7 @@ struct BrevApp: App {
         _tasks = StateObject(wrappedValue: gjoremal)
         // Poeng i Brev, i samme system som Gjøreliste (Tor 3.12.2026)
         PoengStore.shared.tasks = gjoremal
+        NesteGjoremalStore.shared.tasks = gjoremal
         _weather = StateObject(wrappedValue: WeatherStore(settings: prefs))
         // Gjør Brev til mottaker av varseltrykk, og gir varselhandlingene (arkiver/svar) tilgang til kontoene
         NotificationManager.shared.configure(accounts: store, mail: mailStore)

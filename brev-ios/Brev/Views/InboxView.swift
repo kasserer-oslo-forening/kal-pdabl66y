@@ -3,6 +3,9 @@ import SwiftUI
 struct InboxView: View {
     /// Dagens poeng, i samme system som Gjøreliste (Tor 3.12.2026)
     @ObservedObject private var poeng = PoengStore.shared
+    /// Ett gjøremål øverst i innboksen (Tor 4.12.2026)
+    @ObservedObject private var neste = NesteGjoremalStore.shared
+    @AppStorage(NesteGjoremalStore.visKey) private var visNesteGjoremal = true
     @EnvironmentObject var mail: MailStore
     @EnvironmentObject var accounts: AccountStore
     @EnvironmentObject var settings: SettingsStore
@@ -214,6 +217,7 @@ struct InboxView: View {
                 case .background:
                     iBakgrunnenFra = Date()
                 case .active:
+                    Task { await neste.oppdater() }
                     if let fra = iBakgrunnenFra, Date().timeIntervalSince(fra) >= Self.glemÅpenEtter,
                        notifications.openItemID == nil, Date().timeIntervalSince(varselÅpnet) > 5 {
                         path = []
@@ -286,6 +290,15 @@ struct InboxView: View {
             if searchFocused || isSearchActive {
                 searchField
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 2, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Theme.background)
+            }
+            // Ett gjøremål øverst, valgt for å få deg i gang (Tor 4.12.2026). Én lav linje i lista, ikke i topplinja,
+            // så søkefeltet til høyre for «Innboks» får beholde plassen.
+            if visNesteGjoremal, !isSearchActive, !searchFocused, !isFolderScope, mail.scope != .snoozed,
+               let oppgave = neste.oppgave {
+                NesteGjoremalRad(oppgave: oppgave)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 16))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Theme.background)
             }
@@ -769,6 +782,7 @@ struct InboxView: View {
     // MARK: Oppdatering og varsler
 
     private func refresh() async {
+        Task { await neste.oppdater(tving: true) }
         await mail.refresh()
         await tasks.refresh(for: mail.items, threads: await mail.loadGmailThreads(for: mail.items))
         await tasks.autoSuggest(items: mail.items, accounts: accounts) { mail.cachedText(for: $0) }
@@ -1280,6 +1294,87 @@ struct UndoRemovalBar: View {
 }
 
 /// «Sendt · gjøremålet er huket av · Angre» når et svar huket av et gjøremål (Tor 1.12.2026)
+/// Linja øverst i innboksen med ett gjøremål (Tor 4.12.2026): trykk = åpne i Gjøreliste, sirkelen = huk av.
+/// Sveip mot venstre = Gjort, mot høyre = vis en annen. Langt trykk: tommel opp/ned for om den hjelper.
+struct NesteGjoremalRad: View {
+    let oppgave: GjorelisteAPI.NesteOppgave
+    @ObservedObject private var neste = NesteGjoremalStore.shared
+    @AppStorage(NesteGjoremalStore.visKey) private var vis = true
+    @State private var hukket = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: huk) {
+                Image(systemName: hukket ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(hukket ? Color.green : Theme.accent)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Huk av «\(oppgave.t)»")
+            .sensoryFeedback(.success, trigger: hukket) { _, ny in ny }
+
+            Button {
+                neste.apne()
+            } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(oppgave.t)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .strikethrough(hukket)
+                        .lineLimit(1)
+                    Label(NesteGjoremalStore.undertekst(oppgave), systemImage: NesteGjoremalStore.symbol(oppgave))
+                        .labelStyle(.titleAndIcon)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Gjøremål: \(oppgave.t). \(NesteGjoremalStore.undertekst(oppgave))")
+            .accessibilityHint("Åpner gjøremålet i Gjøreliste")
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(action: huk) { Label("Gjort", systemImage: "checkmark") }
+                .tint(.green)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button { Task { await neste.annen() } } label: {
+                Label("Vis en annen", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .tint(.indigo)
+        }
+        .contextMenu {
+            Button(action: huk) { Label("Gjort", systemImage: "checkmark.circle") }
+            Button { neste.apne() } label: { Label("Åpne i Gjøreliste", systemImage: "checklist") }
+            Button { Task { await neste.annen() } } label: { Label("Vis en annen", systemImage: "arrow.triangle.2.circlepath") }
+            Section("Hjelper dette valget deg i gang?") {
+                Button { neste.gi(tommel: 1) } label: {
+                    Label("Ja", systemImage: neste.tommel == 1 ? "hand.thumbsup.fill" : "hand.thumbsup")
+                }
+                Button { neste.gi(tommel: -1) } label: {
+                    Label("Nei", systemImage: neste.tommel == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                }
+            }
+            Button { withAnimation { vis = false } } label: { Label("Skjul linja", systemImage: "eye.slash") }
+        }
+    }
+
+    private func huk() {
+        guard !hukket else { return }
+        withAnimation(.snappy) { hukket = true }
+        Task {
+            // Haken og streken får vises et øyeblikk før neste gjøremål tar plassen
+            try? await Task.sleep(for: .milliseconds(450))
+            await neste.gjort()
+            hukket = false
+        }
+    }
+}
+
 struct TaskDoneBar: View {
     @EnvironmentObject var tasks: TaskStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1289,7 +1384,7 @@ struct TaskDoneBar: View {
             if let bubble = tasks.doneBubble {
                 HStack(spacing: 14) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    Text("Sendt · gjøremålet er huket av")
+                    Text(tasks.doneTekst)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 12)
@@ -1308,7 +1403,7 @@ struct TaskDoneBar: View {
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .sensoryFeedback(.success, trigger: bubble.id)
                 .onAppear {
-                    UIAccessibility.post(notification: .announcement, argument: "Sendt. Gjøremålet \(bubble.title) er huket av. Angre er tilgjengelig.")
+                    UIAccessibility.post(notification: .announcement, argument: "Gjøremålet \(bubble.title) er huket av. Angre er tilgjengelig.")
                 }
             }
         }

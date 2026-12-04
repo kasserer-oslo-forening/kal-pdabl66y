@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import SwiftMail
 
 /// Lista i midten. Velg med klikk, ⇧/⌘-klikk for flere. Sveip med to fingre på styreflaten.
@@ -9,6 +10,9 @@ struct MessageListView: View {
     @EnvironmentObject var state: MacState
     @EnvironmentObject var tasks: TaskStore
     @ObservedObject private var poeng = PoengStore.shared
+    /// Ett gjøremål øverst i innboksen (Tor 4.12.2026), som på iPhone
+    @ObservedObject private var neste = NesteGjoremalStore.shared
+    @AppStorage(NesteGjoremalStore.visKey) private var visNesteGjoremal = true
     @Environment(\.openWindow) private var openWindow
     @State private var search = ""
     @State private var searchScope: SearchScope = .current
@@ -29,6 +33,10 @@ struct MessageListView: View {
     }
 
     private var isDrafts: Bool { mail.scope == .folder(.drafts) }
+    private var isFolderScope: Bool {
+        if case .folder = mail.scope { return true }
+        return false
+    }
 
     private func avsluttSøk() {
         guard !search.isEmpty else { return }
@@ -67,6 +75,14 @@ struct MessageListView: View {
                 HStack(spacing: 6) {
                     if mail.isSearching { ProgressView().controlSize(.small) }
                     Text(searchStatus).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            // Ett gjøremål øverst, valgt for å få deg i gang (Tor 4.12.2026)
+            if visNesteGjoremal, !isSearchActive, !isFolderScope, mail.scope != .snoozed {
+                if let bobla = tasks.doneBubble {
+                    MacGjortLinje(tittel: bobla.title)
+                } else if let oppgave = neste.oppgave {
+                    MacNesteGjoremalRad(oppgave: oppgave)
                 }
             }
             // Påminn meg hvis ingen svarer: det som har gått ut uten svar (Tor 2.12.2026)
@@ -110,6 +126,13 @@ struct MessageListView: View {
             }
         }
         .listStyle(.inset)
+        // Macen står åpen lenge: hent gjøremålet på nytt hvert femte minutt
+        .task {
+            while !Task.isCancelled {
+                await neste.oppdater(tving: true)
+                try? await Task.sleep(for: .seconds(300))
+            }
+        }
         .contextMenu(forSelectionType: String.self) { ids in
             menu(for: ids.compactMap { mail.item($0) })
         } primaryAction: { ids in
@@ -615,5 +638,96 @@ struct UtgangsAnimasjon: ViewModifier {
                         .transition(.opacity)
                 }
             }
+    }
+}
+
+
+/// Linja med ett gjøremål øverst i lista (Tor 4.12.2026): klikk på teksten = åpne i Gjøreliste,
+/// avkrysningsboksen = huk av. «…» har Vis en annen, tommel opp/ned og Skjul linja.
+struct MacNesteGjoremalRad: View {
+    let oppgave: GjorelisteAPI.NesteOppgave
+    @ObservedObject private var neste = NesteGjoremalStore.shared
+    @AppStorage(NesteGjoremalStore.visKey) private var vis = true
+    @State private var hukket = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: huk) {
+                Image(systemName: hukket ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(hukket ? Color.green : Color.accentColor)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.borderless)
+            .help("Huk av")
+            .accessibilityLabel("Huk av «\(oppgave.t)»")
+
+            Button { neste.apne() } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(oppgave.t).fontWeight(.medium).strikethrough(hukket).lineLimit(1)
+                    Label(NesteGjoremalStore.undertekst(oppgave), systemImage: NesteGjoremalStore.symbol(oppgave))
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Åpne i Gjøreliste")
+
+            Menu {
+                meny
+            } label: { Image(systemName: "ellipsis.circle") }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+        }
+        .padding(.vertical, 3)
+        .contextMenu { meny }
+    }
+
+    @ViewBuilder private var meny: some View {
+        Button("Gjort", action: huk)
+        Button("Åpne i Gjøreliste") { neste.apne() }
+        Button("Vis en annen") { Task { await neste.annen() } }
+        Divider()
+        Section("Hjelper dette valget deg i gang?") {
+            Button { neste.gi(tommel: 1) } label: {
+                Label("Ja", systemImage: neste.tommel == 1 ? "hand.thumbsup.fill" : "hand.thumbsup")
+            }
+            Button { neste.gi(tommel: -1) } label: {
+                Label("Nei", systemImage: neste.tommel == -1 ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+            }
+        }
+        Divider()
+        Button("Skjul linja") { vis = false }
+    }
+
+    private func huk() {
+        guard !hukket else { return }
+        withAnimation(.snappy) { hukket = true }
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            await neste.gjort()
+            hukket = false
+        }
+    }
+}
+
+/// «Gjort · +20 p · Angre» i noen sekunder etter avhukingen (Mac har ingen boble nederst)
+struct MacGjortLinje: View {
+    let tittel: String
+    @EnvironmentObject var tasks: TaskStore
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(tittel).fontWeight(.medium).strikethrough().foregroundStyle(.secondary).lineLimit(1)
+                Text(tasks.doneTekst).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Button("Angre") { Task { await tasks.undoDone() } }
+        }
+        .padding(.vertical, 3)
     }
 }

@@ -166,10 +166,8 @@ struct EventSearchView: View {
     // MARK: Tekst
 
     private func dayTitle(_ day: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "nb_NO")
         let sameYear = CalendarMath.cal.isDate(day, equalTo: Date(), toGranularity: .year)
-        f.dateFormat = sameYear ? "EEEE d. MMMM" : "EEEE d. MMMM yyyy"
+        let f = KalFmt.nb(sameYear ? "EEEE d. MMMM" : "EEEE d. MMMM yyyy")
         var title = f.string(from: day).capitalizedFirst
         if CalendarMath.cal.isDateInToday(day) { title = "I dag – " + title }
         else if CalendarMath.cal.isDateInTomorrow(day) { title = "I morgen – " + title }
@@ -177,21 +175,16 @@ struct EventSearchView: View {
     }
 
     private func timeText(_ e: CalEvent) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "nb_NO")
         if e.allDay {
             let last = CalendarMath.add(.day, -1, to: e.end)
             guard last > e.start, !CalendarMath.cal.isDate(last, inSameDayAs: e.start) else { return "Hele dagen" }
-            f.dateFormat = "d. MMM"
-            return "Hele dagen, til \(f.string(from: last))"
+            return "Hele dagen, til \(KalFmt.nb("d. MMM").string(from: last))"
         }
-        f.dateFormat = "HH:mm"
+        let f = KalFmt.nb("HH:mm")
         if CalendarMath.cal.isDate(e.start, inSameDayAs: e.end) {
             return "\(f.string(from: e.start))–\(f.string(from: e.end))"
         }
-        let d = DateFormatter()
-        d.locale = Locale(identifier: "nb_NO")
-        d.dateFormat = "d. MMM HH:mm"
+        let d = KalFmt.nb("d. MMM HH:mm")
         return "\(f.string(from: e.start)) – \(d.string(from: e.end))"
     }
 }

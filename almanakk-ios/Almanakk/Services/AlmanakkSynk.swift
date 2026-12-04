@@ -239,6 +239,7 @@ final class AlmanakkSynk: ObservableObject {
             throw SynkFeil.ikkeInnlogget
         }
         var r = URLRequest(url: URL(string: Self.supabaseURL + "/rest/v1/" + sti)!)
+        r.timeoutInterval = 20
         r.setValue(Self.nokkel, forHTTPHeaderField: "apikey")
         r.setValue("Bearer " + tilgang, forHTTPHeaderField: "Authorization")
         return r

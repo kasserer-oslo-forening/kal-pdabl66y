@@ -112,9 +112,7 @@ struct DagTidslinje: View {
 
     private func tidTekst(_ e: CalEvent) -> String {
         if e.allDay { return "Hele dagen" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "nb_NO")
-        f.dateFormat = "HH:mm"
+        let f = KalFmt.nb("HH:mm")
         return "\(f.string(from: e.start))–\(f.string(from: e.end))"
     }
 

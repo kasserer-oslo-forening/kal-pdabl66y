@@ -78,18 +78,34 @@ struct CalEvent: Identifiable, Hashable, Sendable {
 
     /// «fra 23:55 fre. 27. nov. 2026 / til 08:00 lør. 28. nov. 2026» eller «hele dagen …»
     var whenText: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "nb_NO")
         if allDay {
-            f.dateFormat = "EEEE d. MMMM yyyy"
+            let f = KalFmt.nb("EEEE d. MMMM yyyy")
             let last = CalendarMath.add(.day, -1, to: end)
             if CalendarMath.cal.isDate(last, inSameDayAs: start) || last < start {
                 return "Hele dagen, " + f.string(from: start)
             }
             return "Hele dagen\nfra " + f.string(from: start) + "\ntil " + f.string(from: last)
         }
-        f.dateFormat = "HH:mm EEE d. MMM yyyy"
+        let f = KalFmt.nb("HH:mm EEE d. MMM yyyy")
         return "fra " + f.string(from: start) + "\ntil " + f.string(from: end)
+    }
+}
+
+
+/// Gjenbrukte datoformater (Tor 4.12.2026: hakking). Å lage en DateFormatter er dyrt, og
+/// tekstene under regnes ut for hver hendelse hver gang en visning tegnes på nytt.
+enum KalFmt {
+    private static var cache: [String: DateFormatter] = [:]
+    private static let laas = NSLock()
+    /// Norsk formatter for `mønster` (lages én gang, deles etterpå)
+    static func nb(_ mønster: String) -> DateFormatter {
+        laas.lock(); defer { laas.unlock() }
+        if let f = cache[mønster] { return f }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "nb_NO")
+        f.dateFormat = mønster
+        cache[mønster] = f
+        return f
     }
 }
 
@@ -241,10 +257,7 @@ struct RecurrenceRule: Codable, Hashable, Sendable {
             text += " (" + byDay.compactMap { names[String($0.suffix(2))] }.joined(separator: ", ") + ")"
         }
         if let until {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "nb_NO")
-            f.dateFormat = "d. MMM yyyy"
-            text += " til " + f.string(from: until)
+            text += " til " + KalFmt.nb("d. MMM yyyy").string(from: until)
         } else if let count {
             text += ", \(count) ganger"
         }
@@ -270,12 +283,16 @@ struct RecurrenceRule: Codable, Hashable, Sendable {
     private static func parseUntil(_ s: String) -> Date? {
         if s.count <= 8 { return dateFormat.date(from: s) }
         if s.hasSuffix("Z") { return utcFormat.date(from: s) }
+        return lokalFormat.date(from: s)
+    }
+
+    private static let lokalFormat: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = .current
         f.dateFormat = "yyyyMMdd'T'HHmmss"
-        return f.date(from: s)
-    }
+        return f
+    }()
 }
 
 /// En hendelse Brev har funnet i en e-post.
@@ -289,10 +306,7 @@ struct EventSuggestion: Codable, Hashable, Sendable {
     var iKalenderen: String? = nil
 
     var whenText: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "nb_NO")
-        f.dateFormat = allDay ? "EEEE d. MMMM" : "EEEE d. MMMM 'kl.' HH:mm"
-        return f.string(from: start).capitalizedFirst
+        KalFmt.nb(allDay ? "EEEE d. MMMM" : "EEEE d. MMMM 'kl.' HH:mm").string(from: start).capitalizedFirst
     }
 
     func draft(from itemID: String, subject: String, sender: String) -> EventDraft {

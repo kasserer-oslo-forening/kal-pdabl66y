@@ -180,14 +180,9 @@ struct MainView: View {
     }
 
     private func slett(_ e: CalEvent, _ scope: EditScope) {
-        Task {
-            do {
-                try await calendar.delete(e, scope: scope, send: e.attendees.contains { !$0.isSelf })
-                ui.valgtHendelse = nil
-            } catch {
-                calendar.error = ErrorText.describe(error)
-            }
-        }
+        // Panelet lukkes med en gang, Google får slettingen i bakgrunnen (Tor 4.12.2026)
+        calendar.slettIBakgrunnen(e, scope: scope, send: e.attendees.contains { !$0.isSelf })
+        ui.valgtHendelse = nil
     }
 
     private func flytt(_ f: Flytting, send: Bool) {

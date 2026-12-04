@@ -297,6 +297,7 @@ final class MoteforslagStore: ObservableObject {
         guard let tilgang = await AlmanakkSynk.shared.tilgang() else { throw Feil.ikkeInnlogget }
         var r = URLRequest(url: URL(string: AlmanakkSynk.supabaseURL + "/rest/v1/" + sti)!)
         r.httpMethod = method
+        r.timeoutInterval = 20
         r.setValue(AlmanakkSynk.nokkel, forHTTPHeaderField: "apikey")
         r.setValue("Bearer " + tilgang, forHTTPHeaderField: "Authorization")
         if let body {

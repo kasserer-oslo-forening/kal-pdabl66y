@@ -173,6 +173,29 @@ final class CalendarStore: ObservableObject {
         }
     }
 
+    /// Sletter uten å vente (Tor 4.12.2026, samme som «Lagre» 2.12): hendelsen forsvinner og kortet kan lukkes
+    /// med en gang, og slettingen sendes til Google i bakgrunnen gjennom køen (tåler at nettet er borte).
+    /// Feiler Google, vises det som feilmelding og hendelsen hentes tilbake.
+    func slettIBakgrunnen(_ event: CalEvent, scope: EditScope, send: Bool) {
+        if event.id.hasPrefix("lokal-") {
+            ko.removeAll { $0.tempId == event.id }; lagreKo()
+            allEvents[event.id] = nil; rebuild(); return
+        }
+        ko.append(KoOp(slett: true, scope: KoOp.navn(scope), send: send, event: event)); lagreKo()
+        allEvents[event.id] = nil
+        // Serier: fjern også de andre forekomstene som blir borte, så kalenderen ser riktig ut med en gang
+        if let rid = event.recurringEventID, scope != .this {
+            for (id, e) in allEvents where e.recurringEventID == rid && (scope == .all || e.start >= event.start) {
+                allEvents[id] = nil
+            }
+        }
+        rebuild()
+        Task {
+            await sendKo()
+            if !ko.isEmpty { startNettvakt() }
+        }
+    }
+
     /// Sender køen i rekkefølge. Stopper ved nettfeil; andre feil hoppes over (vises som feilmelding).
     func sendKo() async {
         guard !sender, !ko.isEmpty else { return }

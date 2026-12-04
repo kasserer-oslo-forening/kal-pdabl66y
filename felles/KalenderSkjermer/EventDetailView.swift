@@ -297,16 +297,11 @@ struct EventDetailView: View {
         dismiss()
     }
 
+    /// Lukker med en gang og sletter i bakgrunnen (Tor 4.12.2026: kortet skal ikke henge mens Google svarer)
     private func delete(_ event: CalEvent, _ scope: EditScope) async {
-        deleting = true
-        defer { deleting = false }
-        do {
-            let notify = event.attendees.contains { !$0.isSelf }
-            try await calendar.delete(event, scope: scope, send: notify)
-            dismiss()
-        } catch {
-            self.error = KalenderApp.beskriv(error)
-        }
+        let notify = event.attendees.contains { !$0.isSelf }
+        calendar.slettIBakgrunnen(event, scope: scope, send: notify)
+        dismiss()
     }
 }
 

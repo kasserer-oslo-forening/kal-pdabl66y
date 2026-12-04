@@ -328,6 +328,8 @@ enum GoogleCalendarAPI {
         guard let url = components.url else { throw CalendarAPIError.server("ugyldig adresse") }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        // Dårlig mobilnett skal ikke la kalenderen stå og vente et helt minutt (standard er 60 s)
+        request.timeoutInterval = 20
         let token: String
         do {
             token = try await GoogleAuth.shared.accessToken(for: accountID)

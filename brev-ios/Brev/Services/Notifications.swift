@@ -16,6 +16,8 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
 
     /// E-posten som skal åpnes etter trykk på et varsel (MailItem.id)
     @Published var openItemID: String?
+    /// Message-ID for e-posten i varselet, så den finnes selv om UID-en ikke stemmer lenger
+    var openMessageID: String?
     @Published private(set) var authorized = false
 
     private let center = UNUserNotificationCenter.current()
@@ -357,7 +359,12 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
             await handleMailAction(response)
             return
         }
-        let id = response.notification.request.content.userInfo["itemID"] as? String
-        await MainActor.run { self.openItemID = id }
+        let info = response.notification.request.content.userInfo
+        let id = info["itemID"] as? String
+        let messageID = info["messageID"] as? String
+        await MainActor.run {
+            self.openMessageID = messageID
+            self.openItemID = id
+        }
     }
 }

@@ -50,7 +50,7 @@ struct InboxView: View {
                 } detail: {
                     NavigationStack {
                         if let item = path.last {
-                            MessageDetailView(itemID: item.id, compose: $compose, path: $path)
+                            MessageDetailView(itemID: item.id, start: item, compose: $compose, path: $path)
                                 .id(item.id)
                         } else {
                             ContentUnavailableView("Ingen e-post valgt", systemImage: "envelope",
@@ -63,7 +63,7 @@ struct InboxView: View {
                 NavigationStack(path: $path) {
                     innhold
                         .navigationDestination(for: MailItem.self) { item in
-                            MessageDetailView(itemID: item.id, compose: $compose, path: $path)
+                            MessageDetailView(itemID: item.id, start: item, compose: $compose, path: $path)
                         }
                 }
             }
@@ -754,23 +754,18 @@ struct InboxView: View {
                                                enabled: settings.badgeUnread)
     }
 
-    /// Trykk på et e-postvarsel: åpne den e-posten
+    /// Trykk på et e-postvarsel: gå rett til den e-posten (Tor 4.12.2026).
+    /// E-posten som sto åpen fra før, lukkes med en gang, så du aldri ser en gammel e-post først.
     private func openFromNotification() async {
         guard let id = notifications.openItemID else { return }
-        // Hent bare denne e-posten (raskt). Går ikke det, vent på vanlig oppdatering – også en som alt er i gang.
-        if await mail.hentEnkelt(itemID: id) == nil {
-            await mail.refresh()
-            var forsøk = 0
-            while mail.item(id) == nil, mail.isLoading, forsøk < 60 {
-                try? await Task.sleep(for: .milliseconds(500))
-                forsøk += 1
-            }
-        }
-        if let item = mail.item(id) {
-            showCalendar = false
+        let messageID = notifications.openMessageID
+        showCalendar = false
+        path = []
+        if let item = await mail.finnFraVarsel(itemID: id, messageID: messageID) {
             path = [item]
         }
         notifications.openItemID = nil
+        notifications.openMessageID = nil
     }
 
     // MARK: Kalendersett

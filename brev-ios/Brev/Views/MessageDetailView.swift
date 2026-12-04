@@ -7,6 +7,9 @@ import SwiftMail
 /// Eldre e-poster er foldet sammen (avsender, dato og to linjer), den nyeste er åpen.
 struct MessageDetailView: View {
     let itemID: String
+    /// E-posten slik den var da den ble åpnet: brukes hvis den er ute av lista et øyeblikk
+    /// (f.eks. mens innboksen oppdateres etter et varsel), så skjermen aldri står tom
+    var start: MailItem? = nil
     @Binding var compose: ComposeContext?
     @Binding var path: [MailItem]
     @EnvironmentObject var mail: MailStore
@@ -165,7 +168,7 @@ struct MessageDetailView: View {
     // MARK: Lasting
 
     private func load(_ proxy: ScrollViewProxy) async {
-        guard item == nil, let current = mail.item(itemID) else { return }
+        guard item == nil, let current = mail.item(itemID) ?? start else { return }
         item = current
         thread = mail.thread(for: current)
         let newest = thread.last ?? current

@@ -1604,6 +1604,31 @@ final class MailStore: ObservableObject {
         return hentet
     }
 
+    /// Trykk på et varsel: finn akkurat den e-posten, også når appen nettopp våknet og forbindelsene er nede
+    /// (Tor 4.12.2026: en tidligere e-post ble vist i stedet). Prøver noen ganger, så vanlig oppdatering,
+    /// og til slutt samme Message-ID. Gir aldri en annen e-post enn den i varselet.
+    func finnFraVarsel(itemID: String, messageID: String?) async -> MailItem? {
+        func lokal() -> MailItem? {
+            if let funnet = item(itemID) { return funnet }
+            guard let mid = messageID?.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")), !mid.isEmpty else { return nil }
+            return items.first { ($0.info.messageId?.description ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) == mid }
+        }
+        for forsøk in 0..<3 {
+            if let funnet = lokal() { return funnet }
+            if let hentet = await hentEnkelt(itemID: itemID) { return hentet }
+            if forsøk < 2 { try? await Task.sleep(for: .milliseconds(700)) }
+        }
+        // Vent på en oppdatering som alt er i gang, og ta så én ny
+        var venter = 0
+        while isLoading, lokal() == nil, venter < 60 {
+            try? await Task.sleep(for: .milliseconds(500))
+            venter += 1
+        }
+        if let funnet = lokal() { return funnet }
+        await refresh()
+        return lokal()
+    }
+
     /// Varsel om ny e-post: hent hele e-posten med bildene i bakgrunnen med en gang (Tor 1.12.2026)
     func prefetchFromPush(accountID: UUID, uid: UInt32) async {
         guard let account = accounts.account(accountID) else { return }

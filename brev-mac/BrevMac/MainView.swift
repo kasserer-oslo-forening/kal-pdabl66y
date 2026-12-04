@@ -89,11 +89,14 @@ struct MainView: View {
             guard let id else { return }
             state.sidebar = .inbox(nil)
             NSApp.activate()
+            let messageID = notifications.openMessageID
             notifications.openItemID = nil
-            // Ikke i lista ennå: hent bare denne e-posten, så den vises med en gang (Tor 3.12.2026)
+            notifications.openMessageID = nil
+            // Gå rett til e-posten i varselet, også når den ikke er i lista ennå (Tor 3.12 og 4.12.2026)
             Task {
-                await mail.hentEnkelt(itemID: id)
-                state.selection = [id]
+                if let item = await mail.finnFraVarsel(itemID: id, messageID: messageID) {
+                    state.selection = [item.id]
+                }
             }
         }
         .confirmationDialog("Utsett til", isPresented: Binding(

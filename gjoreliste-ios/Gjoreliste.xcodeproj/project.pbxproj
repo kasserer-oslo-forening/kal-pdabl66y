@@ -7,10 +7,28 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CC0000000000000000000007 /* Supabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000006 /* Supabase.swift */; };
+		CC0000000000000000000008 /* Supabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000006 /* Supabase.swift */; };
+		CC0000000000000000000030 /* GjorelisteKlokkeWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000002 /* GjorelisteKlokkeWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		CC0000000000000000000033 /* GjorelisteKlokke.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000001 /* GjorelisteKlokke.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BB0000000000000000000033 /* GjorelisteWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000020 /* GjorelisteWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		CC0000000000000000000031 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BB0000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC0000000000000000000020;
+			remoteInfo = GjorelisteKlokkeWidgets;
+		};
+		CC0000000000000000000035 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BB0000000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC0000000000000000000010;
+			remoteInfo = GjorelisteKlokke;
+		};
 		BB0000000000000000000035 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = BB0000000000000000000009 /* Project object */;
@@ -21,6 +39,28 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		CC0000000000000000000014 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CC0000000000000000000030 /* GjorelisteKlokkeWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000034 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				CC0000000000000000000033 /* GjorelisteKlokke.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BB0000000000000000000034 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -35,6 +75,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		CC0000000000000000000001 /* GjorelisteKlokke.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GjorelisteKlokke.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000002 /* GjorelisteKlokkeWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GjorelisteKlokkeWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000006 /* Supabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Supabase.swift; path = ../felles/Sources/Felles/Supabase.swift; sourceTree = SOURCE_ROOT; };
 		BB0000000000000000000001 /* Gjoreliste.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gjoreliste.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB0000000000000000000012 /* Gjoreliste-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Gjoreliste-Info.plist"; sourceTree = "<group>"; };
 		BB0000000000000000000020 /* GjorelisteWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GjorelisteWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -44,12 +87,29 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		CC0000000000000000000003 /* GjorelisteKlokke */ = {isa = PBXFileSystemSynchronizedRootGroup; path = GjorelisteKlokke; sourceTree = "<group>"; };
+		CC0000000000000000000004 /* GjorelisteKlokkeWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = GjorelisteKlokkeWidgets; sourceTree = "<group>"; };
+		CC0000000000000000000005 /* Klokke */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Klokke; sourceTree = "<group>"; };
 		BB0000000000000000000002 /* Gjoreliste */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Gjoreliste; sourceTree = "<group>"; };
 		BB0000000000000000000021 /* GjorelisteWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = GjorelisteWidgets; sourceTree = "<group>"; };
 		BB0000000000000000000022 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		CC0000000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BB0000000000000000000003 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -74,6 +134,10 @@
 				BB0000000000000000000002 /* Gjoreliste */,
 				BB0000000000000000000021 /* GjorelisteWidgets */,
 				BB0000000000000000000022 /* Shared */,
+				CC0000000000000000000003 /* GjorelisteKlokke */,
+				CC0000000000000000000004 /* GjorelisteKlokkeWidgets */,
+				CC0000000000000000000005 /* Klokke */,
+				CC0000000000000000000006 /* Supabase.swift */,
 				BB0000000000000000000012 /* Gjoreliste-Info.plist */,
 				BB0000000000000000000030 /* GjorelisteWidgets-Info.plist */,
 				BB0000000000000000000031 /* Gjoreliste.entitlements */,
@@ -87,6 +151,8 @@
 			children = (
 				BB0000000000000000000001 /* Gjoreliste.app */,
 				BB0000000000000000000020 /* GjorelisteWidgets.appex */,
+				CC0000000000000000000001 /* GjorelisteKlokke.app */,
+				CC0000000000000000000002 /* GjorelisteKlokkeWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -94,6 +160,56 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		CC0000000000000000000010 /* GjorelisteKlokke */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC0000000000000000000015 /* Build configuration list for PBXNativeTarget "GjorelisteKlokke" */;
+			buildPhases = (
+				CC0000000000000000000011 /* Sources */,
+				CC0000000000000000000012 /* Frameworks */,
+				CC0000000000000000000013 /* Resources */,
+				CC0000000000000000000014 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC0000000000000000000032 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				CC0000000000000000000003 /* GjorelisteKlokke */,
+				CC0000000000000000000005 /* Klokke */,
+				BB0000000000000000000022 /* Shared */,
+			);
+			name = GjorelisteKlokke;
+			packageProductDependencies = (
+			);
+			productName = GjorelisteKlokke;
+			productReference = CC0000000000000000000001 /* GjorelisteKlokke.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CC0000000000000000000020 /* GjorelisteKlokkeWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC0000000000000000000025 /* Build configuration list for PBXNativeTarget "GjorelisteKlokkeWidgets" */;
+			buildPhases = (
+				CC0000000000000000000021 /* Sources */,
+				CC0000000000000000000022 /* Frameworks */,
+				CC0000000000000000000023 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				CC0000000000000000000004 /* GjorelisteKlokkeWidgets */,
+				CC0000000000000000000005 /* Klokke */,
+				BB0000000000000000000022 /* Shared */,
+			);
+			name = GjorelisteKlokkeWidgets;
+			packageProductDependencies = (
+			);
+			productName = GjorelisteKlokkeWidgets;
+			productReference = CC0000000000000000000002 /* GjorelisteKlokkeWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		BB0000000000000000000006 /* Gjoreliste */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = BB0000000000000000000010 /* Build configuration list for PBXNativeTarget "Gjoreliste" */;
@@ -102,11 +218,13 @@
 				BB0000000000000000000003 /* Frameworks */,
 				BB0000000000000000000008 /* Resources */,
 				BB0000000000000000000034 /* Embed Foundation Extensions */,
+				CC0000000000000000000034 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				BB0000000000000000000036 /* PBXTargetDependency */,
+				CC0000000000000000000036 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				BB0000000000000000000002 /* Gjoreliste */,
@@ -159,6 +277,12 @@
 					BB0000000000000000000023 = {
 						CreatedOnToolsVersion = 16.0;
 					};
+					CC0000000000000000000010 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					CC0000000000000000000020 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 				};
 			};
 			buildConfigurationList = BB0000000000000000000011 /* Build configuration list for PBXProject "Gjoreliste" */;
@@ -178,11 +302,27 @@
 			targets = (
 				BB0000000000000000000006 /* Gjoreliste */,
 				BB0000000000000000000023 /* GjorelisteWidgets */,
+				CC0000000000000000000010 /* GjorelisteKlokke */,
+				CC0000000000000000000020 /* GjorelisteKlokkeWidgets */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		CC0000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BB0000000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -200,6 +340,22 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		CC0000000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC0000000000000000000007 /* Supabase.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC0000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC0000000000000000000008 /* Supabase.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BB0000000000000000000007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -217,6 +373,16 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		CC0000000000000000000032 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC0000000000000000000020 /* GjorelisteKlokkeWidgets */;
+			targetProxy = CC0000000000000000000031 /* PBXContainerItemProxy */;
+		};
+		CC0000000000000000000036 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC0000000000000000000010 /* GjorelisteKlokke */;
+			targetProxy = CC0000000000000000000035 /* PBXContainerItemProxy */;
+		};
 		BB0000000000000000000036 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = BB0000000000000000000023 /* GjorelisteWidgets */;
@@ -225,6 +391,120 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		CC0000000000000000000016 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Gjøreliste";
+				MARKETING_VERSION = 1.5.3;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GjorelisteKlokke.entitlements;
+				INFOPLIST_FILE = "GjorelisteKlokke-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste.watchkitapp;
+			};
+			name = Debug;
+		};
+		CC0000000000000000000017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Gjøreliste";
+				MARKETING_VERSION = 1.5.3;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GjorelisteKlokke.entitlements;
+				INFOPLIST_FILE = "GjorelisteKlokke-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste.watchkitapp;
+			};
+			name = Release;
+		};
+		CC0000000000000000000026 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Gjøreliste";
+				MARKETING_VERSION = 1.5.3;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GjorelisteKlokkeWidgets.entitlements;
+				INFOPLIST_FILE = "GjorelisteKlokkeWidgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste.watchkitapp.widgets;
+			};
+			name = Debug;
+		};
+		CC0000000000000000000027 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 58JTXHRBED;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Gjøreliste";
+				MARKETING_VERSION = 1.5.3;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GjorelisteKlokkeWidgets.entitlements;
+				INFOPLIST_FILE = "GjorelisteKlokkeWidgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste.watchkitapp.widgets;
+			};
+			name = Release;
+		};
 		BB0000000000000000000013 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -285,7 +565,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5.2;
+				MARKETING_VERSION = 1.5.3;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -315,7 +595,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5.2;
+				MARKETING_VERSION = 1.5.3;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -341,7 +621,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5.2;
+				MARKETING_VERSION = 1.5.3;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -368,7 +648,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5.2;
+				MARKETING_VERSION = 1.5.3;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.gjoreliste.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -381,6 +661,24 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		CC0000000000000000000015 /* Build configuration list for PBXNativeTarget "GjorelisteKlokke" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC0000000000000000000016 /* Debug */,
+				CC0000000000000000000017 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CC0000000000000000000025 /* Build configuration list for PBXNativeTarget "GjorelisteKlokkeWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC0000000000000000000026 /* Debug */,
+				CC0000000000000000000027 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		BB0000000000000000000010 /* Build configuration list for PBXNativeTarget "Gjoreliste" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

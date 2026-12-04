@@ -112,6 +112,15 @@ jobs:
             exit 1
           fi
 
+      - name: watchOS-plattformen (klokkeappen, 4.12.2026)
+        run: |
+          # Klokkeappen bygges inn i iPhone-appen og trenger watchOS SDK. Mangler den (Macen), lastes den ned.
+          if ! xcrun --sdk watchos --show-sdk-version >/dev/null 2>&1; then
+            echo "watchOS SDK mangler – laster ned plattformen …"
+            xcodebuild -downloadPlatform watchOS
+          fi
+          echo "watchOS SDK $(xcrun --sdk watchos --show-sdk-version)" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Mellomlagring (Swift-pakker og DerivedData, bare på GitHub)
         if: needs.velg-maskin.outputs.mac != 'true'
         uses: actions/cache@v4

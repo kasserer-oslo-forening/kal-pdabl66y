@@ -8,7 +8,7 @@ import UserNotifications
 struct GjorelisteApp: App {
     @StateObject private var store = Store.shared
 
-    init() { VarselKnapper.registrer(); Krasjrapport.start(app: "gjoreliste") }
+    init() { VarselKnapper.registrer(); Krasjrapport.start(app: "gjoreliste"); Klokke.shared.start() }
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {

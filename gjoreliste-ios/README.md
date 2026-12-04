@@ -46,6 +46,14 @@ Hold fingeren på låseskjermen eller hjemskjermen → **Tilpass** → **Legg ti
 
 Widgetene viser det appen sist hentet. Avkrysninger fra en widget sendes til databasen neste gang appen åpnes. Appen og widgetene deler data gjennom App Group-en `group.no.sparhell.gjoreliste`.
 
+## Apple Watch og Smart Stack (1.5.3, 4.12.2026)
+Klokkeappen **GjorelisteKlokke** (`no.sparhell.gjoreliste.watchkitapp`) bygges inn i iPhone-appen og installeres på klokka sammen med den. Den har widgetene **Neste oppgave** (rektangulær, linje, hjørne) og **Dagsmålet** (rund, rektangulær), og en enkel liste i appen.
+- iPhone-appen (og Mac-appen) legger widget-øyeblikksbildet i tabellen `klokke` (rad `gjoreliste`) hver gang lista endres.
+- Klokka får en egen tilfeldig nøkkel fra iPhonen via WatchConnectivity (`Gjoreliste/Klokke.swift`). Databasen lagrer bare sha256 (`klokke_nokler`), og RPC-en `klokke_hent(app, nokkel)` gir bare den ene raden.
+- Widgeten henter selv hver halvtime (`Klokke/KlokkeData.swift`) og setter relevans, så Smart Stack viser den når det er noe å gjøre i dag, og øverst når en oppgave med klokkeslett dukker opp.
+- Første gang: åpne Gjøreliste på iPhonen (og gjerne klokkeappen én gang) så nøkkelen kommer over.
+- Kode: `GjorelisteKlokke/`, `GjorelisteKlokkeWidgets/`, `Klokke/` (delt), og `felles/Sources/Felles/Supabase.swift` kompileres rett inn (pakken støtter ikke watchOS).
+
 ## Påminnelser
 
 Appen lager listen **«Gjøreliste»** i Påminnelser. Fra 1.5 (Tor 3.12.2026) er den ikke en kopi av gjørelista – Tor vil ikke ha to like apper eller flere varsler:

@@ -143,6 +143,29 @@ final class API {
     func insert(_ table: String, _ fields: [String: Any]) async throws {
         _ = try await rest("POST", table, body: try JSONSerialization.data(withJSONObject: fields), prefer: "return=minimal")
     }
+
+    /// Setter inn, eller oppdaterer raden med samme primærnøkkel.
+    func upsert(_ table: String, _ fields: [String: Any]) async throws {
+        _ = try await rest("POST", table, body: try JSONSerialization.data(withJSONObject: fields),
+                           prefer: "resolution=merge-duplicates,return=minimal")
+    }
+
+    // MARK: Klokka (Apple Watch Smart Stack, 4.12.2026)
+
+    private var klokkeJobb: Task<Void, Never>?
+
+    /// Legger widget-øyeblikksbildet i tabellen `klokke`, så klokke-widgeten kan hente det selv.
+    /// Venter litt, så mange endringer på rad blir ett kall.
+    func lastOppKlokke(_ snap: Data) {
+        guard isLoggedIn, let obj = try? JSONSerialization.jsonObject(with: snap) else { return }
+        klokkeJobb?.cancel()
+        klokkeJobb = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if Task.isCancelled { return }
+            try? await self?.upsert("klokke", ["app": "gjoreliste", "data": obj,
+                                               "oppdatert": ISO8601DateFormatter().string(from: Date())])
+        }
+    }
 }
 
 /// Lagrer innloggingen i nøkkelringen på telefonen.

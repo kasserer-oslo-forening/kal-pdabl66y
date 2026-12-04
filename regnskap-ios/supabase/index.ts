@@ -8,6 +8,7 @@
 //   lag_faktura     – lager en ferdig faktura (ikke sendt)
 //   send_faktura    – sender en faktura til kunden
 //   ny_kontakt      – ny leverandør eller kunde
+//   kjop_linjer     – linje-id-ene i et kjøp (til viderefakturering)
 // Ingenting skjer uten at Tor har trykket på knappen i appen (og bekreftet der det ikke kan angres).
 // Nøkkelen ligger i Vault (fiken_api_token) og hentes med fiken.token(). Ingen hemmeligheter i koden.
 import postgres from "npm:postgres@3.4.5";
@@ -250,6 +251,13 @@ async function nyKontakt(b: any) {
   return { ok: true, id };
 }
 
+/** Linje-id-ene i et bokført kjøp (trengs for viderefakturering via Fiken-nettsiden) */
+async function kjopLinjer(b: any) {
+  const r = await fiken(`purchases/${Number(b.kjop_id)}`);
+  const k = await r.json();
+  return { ok: true, linjer: (k.lines ?? []).map((l: any) => ({ id: l.lineId, belop: ((l.netPrice ?? 0) + (l.vat ?? 0)) / 100, tekst: l.description })) };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   try {
@@ -270,6 +278,7 @@ Deno.serve(async (req) => {
       case "lag_faktura": return json(await lagFaktura(b));
       case "send_faktura": return json(await sendFaktura(b));
       case "ny_kontakt": return json(await nyKontakt(b));
+      case "kjop_linjer": return json(await kjopLinjer(b));
       case "oppdater": { await sql`select fiken.kjor()`; return json({ ok: true }); }
       default: throw new Feil("Ukjent handling", 404);
     }

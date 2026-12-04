@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct RegnskapApp: App {
     @StateObject var store = Store()
+    @StateObject var web = FikenWeb.delt
     @Environment(\.scenePhase) var fase
 
     init() { Krasjrapport.start(app: "regnskap") }
@@ -18,6 +19,7 @@ struct RegnskapApp: App {
                 }
             }
             .environmentObject(store)
+            .environmentObject(web)
             .alert("Noe gikk galt", isPresented: Binding(get: { store.feil != nil }, set: { if !$0 { store.feil = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(store.feil ?? "") }
@@ -33,6 +35,8 @@ struct RegnskapApp: App {
 
 struct Hovedvisning: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var web: FikenWeb
+    @State private var fikenInnlogging = false
 
     var body: some View {
         TabView {
@@ -43,7 +47,13 @@ struct Hovedvisning: View {
             Tab("Salg", systemImage: "doc.text") { SalgView() }
         }
         .overlay(alignment: .bottom) { AngreBoble().padding(.bottom, 56) }
-        .task { await store.last() }
+        .task {
+            await store.last()
+            // Fiken-innloggingen trengs for banklinjer og Superføring: spør ved oppstart hvis den mangler
+            await web.sjekk()
+            if web.innlogget == false { fikenInnlogging = true }
+        }
+        .sheet(isPresented: $fikenInnlogging) { FikenInnlogging {} }
     }
 }
 

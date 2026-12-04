@@ -127,30 +127,3 @@ func tidspunkt(_ s: String?) -> Date? {
     f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
     return f.date(from: String(s.prefix(19)))
 }
-
-/// Banklinjer og Superføring. Fiken-API-et har ikke banklinjene, så de hentes gjennom Fikens egne
-/// nettside-kall med Tors innlogging. Det kobles på i neste steg (se README).
-struct BankView: View {
-    @EnvironmentObject var store: Store
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ContentUnavailableView {
-                        Label("Superføring kommer", systemImage: "building.columns")
-                    } description: {
-                        Text("Banklinjene hentes fra Fiken når du har logget inn på Fiken i appen. Det er neste steg – til da bokfører du fra Innboks, og kvitterer ut banklinjen i Fiken.")
-                    }
-                }
-                .listRowBackground(Color.clear)
-                Section("Avstemt i Fiken") {
-                    ForEach(store.data.bank) { b in
-                        LabeledContent(b.navn ?? b.kontokode, value: datoTekst(b.avstemt_dato))
-                    }
-                }
-            }
-            .navigationTitle("Bank")
-        }
-    }
-}

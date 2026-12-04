@@ -12,7 +12,12 @@ Foreningens Fiken («Lokomotivpersonalets Forening Oslo») på iPhone, startet 4
   - `ny_kontakt`, `dokument`, `vedlegg`, `oppdater`.
 - **Gjøremål:** `tasks` med `p = 'oko'`, avkrysning med `brev_fullfor_oppgave` (samme poeng som Brev/Gjøreliste).
 
-## Banklinjer og Superføring (neste steg)
-Fiken-API-et har ikke banklinjene og kan ikke kvittere dem ut. Tor valgte 4.12.2026 å bruke Fikens egne nettside-kall med hans innlogging i appen for banklinjer og Superføring (ikke utfylling av HTML). Ulempe: uoffisielt, kan slutte å virke når Fiken endrer nettsiden. Første steg: se hvilke kall fiken.no gjør når Tor gjør én superføring i den innebygde nettleseren.
+## Banklinjer og Superføring (0.2, fra 4.12.2026)
+Fiken-API-et har ikke banklinjene og kan ikke kvittere dem ut. Tor valgte 4.12.2026 å bruke Fikens egne nettside-kall (`fiken.no/data/…`) med hans vanlige Fiken-innlogging, lagret på telefonen (WKWebView, informasjonskapsel – aldri i Supabase eller koden). `FikenWeb.swift` gjør kallene. Kallene ble kartlagt mens Tor gjorde to superføringer; beskrivelsen ligger i ctx `dok-fiken-web` i Supabase (ikke her, repoet er offentlig).
+- **Bank-fanen:** banklinjer som ikke er ført, per bankkonto, med Fikens forslag (allerede registrert kjøp, bilag i innboksen, betaling av kjøp).
+- **Legg til** (koble til registrert kjøp) og **Registrer kjøp** fra bilag (kvittering/kontant, kostnadskonto, tekst), eller **Lagre som utkast**. Viderefakturering (f.eks. til forbundet) som avkrysning.
+- **Bilagssøk:** Fikens eget søk på beløp, dato og tekst, eget søkefelt, og vedlegg i kasserer-e-posten med samme beløp («Hent» sender dem til Fiken-innboksen).
+- Begrensninger 0.2: bare kjøp uten MVA (`KJØP_INGEN_MVABEHANDLING`), kvittering/kontant (ikke leverandørfaktura med forfall), betaling av registrerte kjøp føres i Fiken. Google-innlogging virker ikke inne i apper – logg inn med e-post og passord.
+- Ulempe: uoffisielt. Endrer Fiken nettsiden, kan Bank-fanen slutte å virke til den er rettet.
 
 Status og historikk: ctx `p-regnskap` i Supabase.

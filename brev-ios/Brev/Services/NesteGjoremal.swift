@@ -126,7 +126,9 @@ final class NesteGjoremalStore: ObservableObject {
             if !(await UIApplication.shared.open(url)) { _ = await UIApplication.shared.open(nett) }
         }
         #else
-        if !NSWorkspace.shared.open(url) { NSWorkspace.shared.open(nett) }
+        // Spør først om en app eier gjoreliste:// – ellers viser macOS «Det er ikke angitt noen app»
+        if NSWorkspace.shared.urlForApplication(toOpen: url) != nil { NSWorkspace.shared.open(url) }
+        else { NSWorkspace.shared.open(nett) }
         #endif
     }
 

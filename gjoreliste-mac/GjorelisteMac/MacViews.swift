@@ -68,6 +68,29 @@ struct MacMainView: View {
             BunnBobler { MacUndoBanner(item: $0) }
         }
         .task { await ticker() }
+        .onAppear { apneLenke() }
+        .onChange(of: store.openTaskId) { _, _ in apneLenke() }
+        .onChange(of: store.tasks.count) { _, _ in apneLenke() }
+    }
+
+    /// gjoreliste://task/<id> (f.eks. fra Brev): vis lista oppgaven ligger i og marker den.
+    /// Venter til oppgavene er lastet hvis lenken kom ved oppstart.
+    private func apneLenke() {
+        guard let id = store.openTaskId, let t = store.tasks.first(where: { $0.id == id }) else { return }
+        store.openTaskId = nil
+        let has: ([TaskRow]) -> Bool = { $0.contains { $0.id == id } }
+        let liste: MacListe
+        if t.done == true || t.dropped == true { liste = .gjort }
+        else if has(store.todoList().filter { !store.isChore($0) }) { liste = .gjoremal }
+        else if store.isChore(t) { liste = .husarbeid }
+        else if has(store.laterToday()) { liste = .senereIDag }
+        else if has(store.tomorrowList()) { liste = .imorgen }
+        else if has(store.laterList()) { liste = .senere }
+        else { liste = .prosjekt(t.p ?? "inn") }
+        ui.search = ""
+        ui.liste = liste
+        ui.selectedId = id
+        NSApp.activate()
     }
 
     // MARK: Sidepanelet

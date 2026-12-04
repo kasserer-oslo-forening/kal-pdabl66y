@@ -55,3 +55,10 @@ Bakgrunn: forsiden med alle 104 linjene var en passiv dump som ikke inviterte ti
 - **Én linje om gangen:** tittel «3 av 17». Klare linjer viser banklinja over kjøpet, med **Godkjenn** øverst (bekreft-plassen, ingen ekstra dialog – trykket er godkjenningen) og **Hopp over** nederst. Andre linjer bruker Banklinje-siden (Registrer med bekreftelse som før) og går videre av seg selv. «+N» spretter opp, haptikk ved hver førte linje.
 - **Ferdig-skjermen:** poeng i økta, linjer ført, hvor à jour regnskapet nå er, rekke, konfetti, og «Fortsett med» neste økt.
 - **Poeng** i samme system som Gjøreliste (tabellen `wins`, `src` `regnskap`/`regnskap-bonus`, RPC `regnskap_poeng`): teller i det store tallet i Gjøreliste. Bonus: dagsmål +25, økt med minst 5 førte +25, måned ført +50 (melding «Mai 2026 er ført!»).
+
+## Tonet ned og ryddet søylen (0.6.1, Tor 5.12.2026)
+- Tor: «mer fokus på regnskap og å fullføre linjer, ikke poeng på den måten». Regnskap viser ikke lenger poeng: toppen viser **linjer igjen** (stort tall), **ført i dag**, stripe mot dagsmålet (10 linjer) og «À jour til <måned> · N igjen i <måned>». Ingen rekke- eller rekordbrikker. Øktene viser antall og tid, ikke poeng. «+N» erstattet av «✓ Ført». Ferdig-skjermen viser linjer ført og hvor à jour regnskapet er; konfetti bare når en hel måned er ført i økta.
+- Poengene lagres fortsatt i bakgrunnen (`wins`), så de teller i Gjøreliste – de vises bare ikke her.
+- **Ingen «…»-menyer i økta og på banklinja.** «Ignorer linjen» er en vanlig rad nederst i innholdet. Søylen i økta: Tilbake, Godkjenn (øverst), Hopp over (nederst).
+- **Fanelinja skjules mens en økt pågår** (fokus, som en treningsøkt), så søylen bare har knappene for linja. Tilbake/sveip fra kanten tar deg ut.
+- Fremdriften i økta står i undertittelen («Ferdige forslag · 3 ført»), ikke som en egen stripe-rad.

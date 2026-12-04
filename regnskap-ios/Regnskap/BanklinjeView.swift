@@ -171,6 +171,17 @@ struct BanklinjeView: View {
                 }
             }
 
+            // Ignorer som vanlig rad nederst, ikke i en «…»-meny i søylen (Tor 5.12.2026)
+            Section {
+                Button(linje.ignorert ? "Vis igjen" : "Ignorer linjen", systemImage: linje.ignorert ? "eye" : "eye.slash") {
+                    Task {
+                        try? await m.ignorer(linje, !linje.ignorert)
+                        if let okt { okt.ferdig(nil) } else { lukk() }
+                    }
+                }
+                .foregroundStyle(.secondary)
+            }
+
             if let feil { Section { Text(feil).foregroundStyle(.red) } }
         }
         .navigationTitle(okt?.tittel ?? linje.tittel)
@@ -183,16 +194,6 @@ struct BanklinjeView: View {
                     }
                     .disabled(jobber || konto == nil || beskrivelse.isEmpty || (viderefakturer && kunde == nil))
                 }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button(linje.ignorert ? "Vis igjen" : "Ignorer linjen", systemImage: linje.ignorert ? "eye" : "eye.slash") {
-                        Task {
-                            try? await m.ignorer(linje, !linje.ignorert)
-                            if let okt { okt.ferdig(nil) } else { lukk() }
-                        }
-                    }
-                } label: { Label("Mer", systemImage: "ellipsis") }
             }
         }
         .confirmationDialog("Registrere kjøpet?", isPresented: $bekreftRegistrer, titleVisibility: .visible) {

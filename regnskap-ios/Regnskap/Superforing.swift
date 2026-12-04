@@ -270,7 +270,7 @@ struct SuperforingView: View {
                                         .background(Color.purple.gradient, in: RoundedRectangle(cornerRadius: 9))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Kontingent \(datoTekst(k.dato))").font(.headline)
-                                        Text("\(k.linjer.count) klubber · ett trykk · +\(k.linjer.count * Okttype.klare.poeng) p")
+                                        Text("\(k.linjer.count) klubber · ett trykk")
                                             .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                                         Text("Føres mot månedsarket på Google Disk").font(.footnote).foregroundStyle(.secondary)
                                     }
@@ -346,7 +346,7 @@ struct SuperforingView: View {
             .onChange(of: m.valgt) { gammel, _ in if gammel != nil { m.detaljer = [:]; Task { await m.last() } } }
             .onChange(of: web.innlogget) { _, ny in if ny == true, m.linjer.isEmpty { Task { await m.last(samleNye: true) } } }
             .sensoryFeedback(.success, trigger: m.maanedFerdig)
-            .alert(m.maanedFerdig.map { "\(maanedTekst($0).capitalized) er ført! +50 poeng" } ?? "",
+            .alert(m.maanedFerdig.map { "\(maanedTekst($0).capitalized) er ført!" } ?? "",
                    isPresented: Binding(get: { m.maanedFerdig != nil && sti.isEmpty }, set: { if !$0 { m.maanedFerdig = nil } })) {
                 Button("Videre", role: .cancel) {}
             } message: {

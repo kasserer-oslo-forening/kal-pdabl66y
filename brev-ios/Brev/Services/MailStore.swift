@@ -1613,6 +1613,10 @@ final class MailStore: ObservableObject {
             guard let mid = messageID?.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")), !mid.isEmpty else { return nil }
             return items.first { ($0.info.messageId?.description ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) == mid }
         }
+        // Hentet da varselet kom (Brev kan ha vært avsluttet siden): åpnes uten å vente på nettet
+        if lokal() == nil, let lagret = VarselDisk.hent(itemID) {
+            items.insert(lagret, at: items.firstIndex(where: { $0.date < lagret.date }) ?? items.endIndex)
+        }
         for forsøk in 0..<3 {
             if let funnet = lokal() { return funnet }
             if let hentet = await hentEnkelt(itemID: itemID) { return hentet }
@@ -1633,7 +1637,14 @@ final class MailStore: ObservableObject {
     func prefetchFromPush(accountID: UUID, uid: UInt32) async {
         guard let account = accounts.account(accountID) else { return }
         let svc = service(for: account)
-        guard let item = try? await svc.fetchInboxItem(uid: uid), !BodyDisk.hasInlinedHTML(item.id) else { return }
+        guard let item = try? await svc.fetchInboxItem(uid: uid) else { return }
+        // Klar til å åpnes med en gang du trykker på varselet: i lista nå, og på disk hvis iOS
+        // avslutter Brev før du trykker (Tor 4.12.2026)
+        VarselDisk.lagre(item)
+        if self.item(item.id) == nil {
+            items.insert(item, at: items.firstIndex(where: { $0.date < item.date }) ?? items.endIndex)
+        }
+        guard !BodyDisk.hasInlinedHTML(item.id) else { return }
         let message: Message
         if let stored = BodyDisk.load(item.id) {
             message = stored

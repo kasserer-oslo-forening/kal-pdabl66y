@@ -276,3 +276,47 @@ struct StoredAttachment: Codable, Sendable {
         return Attachment(filename: filename, mimeType: mimeType, data: data, contentID: contentID, isInline: isInline)
     }
 }
+
+
+/// E-post som kom med et varsel: overskriften lagres når varselet kommer, så trykk på varselet
+/// åpner e-posten med en gang, også etter at iOS har avsluttet Brev (Tor 4.12.2026).
+/// Bare de siste 30 beholdes.
+enum VarselDisk {
+    private static let folder: URL = {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent("brev-varsler", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }()
+
+    private static func url(_ id: String) -> URL {
+        folder.appendingPathComponent(SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined() + ".json")
+    }
+
+    private struct Lagret: Codable { let accountID: UUID; let info: MessageInfo }
+
+    static func lagre(_ item: MailItem) {
+        guard let data = try? JSONEncoder().encode(Lagret(accountID: item.accountID, info: item.info)) else { return }
+        try? data.write(to: url(item.id), options: .atomic)
+        rydd()
+    }
+
+    static func hent(_ id: String) -> MailItem? {
+        guard let data = try? Data(contentsOf: url(id)),
+              let lagret = try? JSONDecoder().decode(Lagret.self, from: data),
+              let item = MailItem(accountID: lagret.accountID, info: lagret.info), item.id == id else { return nil }
+        return item
+    }
+
+    private static func rydd() {
+        let fm = FileManager.default
+        guard let filer = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]),
+              filer.count > 30 else { return }
+        let sortert = filer.sorted {
+            let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            return a > b
+        }
+        for gammel in sortert.dropFirst(30) { try? fm.removeItem(at: gammel) }
+    }
+}

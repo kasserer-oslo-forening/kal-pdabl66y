@@ -35,11 +35,13 @@ final class FikenWeb: ObservableObject {
         for c in alle where c.domain.contains("fiken.no") { HTTPCookieStorage.shared.setCookie(c) }
     }
 
+    /// Sjekker innloggingen med et kall vi vet finnes (bankkontoene). «/data/bruker» fantes ikke,
+    /// så sjekken svarte alltid «ikke innlogget» selv etter vellykket innlogging (feil 5.12.2026).
     func sjekk() async {
         await synkInformasjonskapsler()
         do {
-            _ = try await kall("GET", "/data/bruker")
-            innlogget = true
+            let svar = try await get("bank/bkbf/kontoer")
+            innlogget = svar.finnes
         } catch {
             innlogget = false
         }
@@ -72,8 +74,12 @@ final class FikenWeb: ObservableObject {
             if let body { req.httpBody = try JSONSerialization.data(withJSONObject: body) }
         }
         let (data, resp) = try await URLSession.shared.data(for: req)
-        let kode = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if kode == 401 || kode == 403 {
+        let http = resp as? HTTPURLResponse
+        let kode = http?.statusCode ?? 0
+        // Uten innlogging sender Fiken oss videre til innloggingssiden (HTML), ikke en feilkode
+        let html = (http?.value(forHTTPHeaderField: "Content-Type") ?? "").contains("text/html")
+        let tilInnlogging = http?.url?.path.contains("logg-inn") == true
+        if kode == 401 || kode == 403 || tilInnlogging || (html && (200..<400).contains(kode)) {
             innlogget = false
             throw Feil(errorDescription: "Fiken-innloggingen har gått ut. Logg inn på Fiken igjen i Bank-fanen.")
         }
@@ -103,11 +109,26 @@ struct FikenInnlogging: View {
     var ferdig: () -> Void
     @Environment(\.dismiss) var lukk
     @EnvironmentObject var web: FikenWeb
+    @State private var lukket = false
+    @State private var sjekker = false
+
+    private func sjekkOgLukk() async {
+        guard !lukket, !sjekker else { return }
+        sjekker = true
+        defer { sjekker = false }
+        await web.sjekk()
+        if web.innlogget == true && !lukket {
+            lukket = true
+            ferdig()
+            lukk()
+        }
+    }
 
     var body: some View {
         NavigationStack {
-            FikenNettvisning { Task { await web.sjekk(); if web.innlogget == true { ferdig(); lukk() } } }
+            FikenNettvisning { Task { await sjekkOgLukk() } }
                 .ignoresSafeArea(edges: .bottom)
+                .onDisappear { if !lukket { Task { await web.sjekk() } } }
                 .navigationTitle("Logg inn på Fiken")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -126,17 +147,32 @@ private struct FikenNettvisning: UIViewRepresentable {
         let w = WKWebView(frame: .zero, configuration: k)
         w.navigationDelegate = context.coordinator
         w.allowsBackForwardNavigationGestures = true
+        // Fiken bytter side uten full sidelasting etter innlogging (didFinish kommer ikke alltid),
+        // så vi reagerer også når adressen eller informasjonskapslene endrer seg
+        context.coordinator.adresse = w.observe(\.url, options: [.new]) { [weak c = context.coordinator] w, _ in
+            DispatchQueue.main.async { c?.vurder(w.url) }
+        }
+        k.websiteDataStore.httpCookieStore.add(context.coordinator)
         w.load(URLRequest(url: URL(string: "https://fiken.no/logg-inn/")!, timeoutInterval: 20))
         return w
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
+    static func dismantleUIView(_ w: WKWebView, coordinator: Delegat) {
+        coordinator.adresse = nil
+        w.configuration.websiteDataStore.httpCookieStore.remove(coordinator)
+    }
     func makeCoordinator() -> Delegat { Delegat(innePaaForetak) }
 
-    final class Delegat: NSObject, WKNavigationDelegate {
+    final class Delegat: NSObject, WKNavigationDelegate, WKHTTPCookieStoreObserver {
         let inne: () -> Void
+        var adresse: NSKeyValueObservation?
         init(_ inne: @escaping () -> Void) { self.inne = inne }
-        func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
-            if w.url?.path.contains("/foretak/") == true { inne() }
+        func vurder(_ url: URL?) {
+            if let url, url.host?.contains("fiken.no") == true, !url.path.contains("logg-inn") { inne() }
+        }
+        func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) { vurder(w.url) }
+        func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
+            DispatchQueue.main.async { self.inne() }
         }
     }
 }

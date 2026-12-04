@@ -63,3 +63,11 @@ Bakgrunn: forsiden med alle 104 linjene var en passiv dump som ikke inviterte ti
 - **Fanelinja skjules mens en økt pågår** (fokus, som en treningsøkt), så søylen bare har knappene for linja. Tilbake/sveip fra kanten tar deg ut.
 - «Se hele forslaget med bilag» er borte fra økta (den viste ikke noe nytt). «Vis bilaget» vises bare når Fiken har sendt med en fil.
 - Fremdriften i økta står i undertittelen («Ferdige forslag · 3 ført»), ikke som en egen stripe-rad.
+
+## Designskissen (0.7, Tor 5.12.2026: «Ser ut som bra design kjør på»)
+Skissen: lerretet «Regnskap – designskisse» (claude.ai/artifact/3Rn7xGa4kHtyF8e1ifyDYp). Prinsipper: måneden er enheten, bilaget er beviset, én beslutning per skjerm, appen leter og Tor velger, rolig milepæl i stedet for poeng.
+- **Forsiden:** toppen viser neste måned å bli ferdig med («Mai 2026 · 17 av 40 ført», stripe) og året som tolv felt (grønt = ført, tint = nå, grått = ikke ført). «40» er antallet linjer måneden hadde da appen først så den (lagres på telefonen). Under: «I mai – letteste først» med farget prikk, forklaring og antall: Klare til godkjenning (grønn), Kontingent <dato> (lilla), Bilag funnet (blå), Mangler bilag (oransje). Bare linjer i den måneden. «Alle linjer» med en linje om innbetalinger og senere måneder. «Fortsett med <måned>» nederst i søylen.
+- **Klar linje i økta:** beløpet stort i midten, mottaker, dato og konto. «Bilaget» viser en miniatyr av kjøpets bilag (laget på telefonen, trykk åpner det). Bilaget hentes fra `fiken.kjop` med RPC `regnskap_kjop_for_linje` (samme beløp, betalingsdato, leverandør) og lastes ned med Fiken-innloggingen. Så «Føres mot», beskrivelse, «Konto» og grønne merker, og «Ført slik N ganger før». Godkjenn øverst i søylen, Hopp over nederst.
+- **Mangler bilag / Bilag funnet:** bilagene som kanskje passer vises som kort med miniatyr i en rad som ruller sideveis (valgt har tint-ramme). Trykk velger. Søk og e-post ligger under «Andre bilag» som før.
+- **Måned ført:** når den siste linja i en måned føres: rolig skjerm med hake, «Mai 2026 er ført», «à jour til og med mai» og «Neste: Juni 2026 · N linjer · M klare» med Fortsett. Konfetti bare her. (Kontroll mot banksaldo fra skissen er ikke bygget ennå.)
+- **Indre skjerm:** i en økt står linjene til venstre og linja til høyre, delt ved bretten. Trykk i lista hopper dit.

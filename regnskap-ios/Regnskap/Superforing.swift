@@ -102,6 +102,8 @@ final class SuperforingModell: ObservableObject {
     @Published var dagsmalNaadd = false
     /// Måneden som nettopp ble à jour («yyyy-MM»), for feiring
     @Published var maanedFerdig: String?
+    /// Kjøpet (med bilag) som klare linjer føres mot, fra fiken.kjop
+    @Published var kjop: [Int: KjopInfo] = [:]
     private var henter = Set<Int>()
 
     let web = FikenWeb.delt
@@ -201,8 +203,8 @@ final class SuperforingModell: ObservableObject {
     }
 }
 
-/// Superføring: forsiden er en arbeidsliste med økter (Tor 5.12.2026: «den inviterer over hodet ikke til å
-/// komme i gang»). Poengtoppen øverst, så øktene sortert etter hvor lite jobb de er, og «Start» der tommelen hviler.
+/// Superføring: forsiden har måneden i fokus (designskissen, Tor 5.12.2026). Øverst neste måned å bli ferdig med
+/// og året, så månedens linjer delt i økter (letteste først), og «Fortsett med <måned>» der tommelen hviler.
 /// Alle linjene ligger bak «Alle linjer».
 struct SuperforingView: View {
     @EnvironmentObject var web: FikenWeb
@@ -212,25 +214,24 @@ struct SuperforingView: View {
     @State private var sti = NavigationPath()
 
     private var alleAktive: [Banklinje] { m.linjer.filter { !$0.ignorert } }
-    /// Overføringer til klubbene (kontingent) samles per dag og føres mot månedsarket
-    private func erKontingent(_ l: Banklinje) -> Bool {
-        l.belop < 0 && !m.status(l).erKlar &&
-            (l.tekst.lowercased().contains("til: klubb") || l.tittel.lowercased().contains("klubb"))
-    }
+    private var ym: String? { m.eldsteMaaned }
+    private func iMnd(_ l: Banklinje) -> Bool { ym.map { l.dato.hasPrefix($0) } ?? false }
     private var kontingent: [KontingentValg] {
-        Dictionary(grouping: alleAktive.filter(erKontingent), by: \.dato)
+        Dictionary(grouping: alleAktive.filter { iMnd($0) && m.erKontingent($0) }, by: \.dato)
             .map { KontingentValg(dato: $0.key, linjer: $0.value) }
             .sorted { $0.dato < $1.dato }
     }
-    private var aktive: [Banklinje] { alleAktive.filter { !erKontingent($0) } }
     private func okt(_ t: Okttype) -> OktStart {
-        OktStart(type: t, ider: aktive.filter { m.okttype($0) == t }.sorted { $0.dato < $1.dato }.map(\.id))
+        guard let ym else { return OktStart(type: t, ider: []) }
+        return m.oktI(ym, t, utenom: m.erKontingent)
     }
-    private var henter: Int { aktive.filter { if case .henter = m.status($0) { return true }; return false }.count }
-    private var andre: Int {
-        aktive.count - Okttype.allCases.reduce(0) { $0 + okt($1).ider.count } - henter
+    private var henter: Int { alleAktive.filter { iMnd($0) }.filter { if case .henter = m.status($0) { return true }; return false }.count }
+    private var andreIMnd: Int {
+        alleAktive.filter(iMnd).count - Okttype.allCases.reduce(0) { $0 + okt($1).ider.count }
+            - kontingent.reduce(0) { $0 + $1.linjer.count } - henter
     }
-    /// Åpner den letteste økta med linjer igjen – det «Start» gjør
+    private var senere: Int { alleAktive.filter { !iMnd($0) }.count }
+    /// Åpner den letteste økta i måneden – det «Fortsett» gjør
     private var start: (() -> Void)? {
         if !okt(.klare).ider.isEmpty { let o = okt(.klare); return { sti.append(o) } }
         if let k = kontingent.first { return { sti.append(k) } }
@@ -251,50 +252,42 @@ struct SuperforingView: View {
                     }
                 } else {
                     if let f = m.feil { Section { Text(f).foregroundStyle(.red) } }
-                    Section { RegnskapTopp(igjen: alleAktive.count) }
 
-                    if alleAktive.isEmpty && !m.laster && m.feil == nil {
-                        ContentUnavailableView("Alt er ført", systemImage: "star.fill",
-                                               description: Text("Regnskapet er à jour. Godt jobba!"))
-                            .listRowBackground(Color.clear)
-                    }
+                    if let ym {
+                        Section { MaanedTopp(ym: ym) }
 
-                    Section {
-                        oktRad(.klare)
-                        ForEach(kontingent) { k in
-                            NavigationLink(value: k) {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "person.3.fill")
-                                        .font(.callout).foregroundStyle(.white)
-                                        .frame(width: 36, height: 36)
-                                        .background(Color.purple.gradient, in: RoundedRectangle(cornerRadius: 9))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Kontingent \(datoTekst(k.dato))").font(.headline)
-                                        Text("\(k.linjer.count) klubber · ett trykk")
-                                            .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                                        Text("Føres mot månedsarket på Google Disk").font(.footnote).foregroundStyle(.secondary)
-                                    }
+                        Section {
+                            oktRad(.klare)
+                            ForEach(kontingent) { k in
+                                NavigationLink(value: k) {
+                                    OktRadInnhold(farge: .purple, tittel: "Kontingent \(datoTekst(k.dato))",
+                                                  under: "\(k.linjer.count) klubber · føres mot månedsarket", antall: k.linjer.count)
                                 }
-                                .padding(.vertical, 2)
                             }
+                            oktRad(.bilag)
+                            oktRad(.trenger)
+                        } header: {
+                            Text("I \(maanedTekst(ym)) – letteste først")
+                        } footer: {
+                            if henter > 0 { Text("Henter Fikens forslag for \(henter) linjer …") }
                         }
-                        oktRad(.bilag)
-                        oktRad(.trenger)
-                    } header: {
-                        if !alleAktive.isEmpty { Text("Økter – eldste linjer først") }
-                    } footer: {
-                        if henter > 0 { Text("Henter Fikens forslag for \(henter) linjer …") }
+                    } else if !m.laster && m.feil == nil {
+                        ContentUnavailableView("Alt er ført", systemImage: "checkmark.circle",
+                                               description: Text("Regnskapet er à jour."))
+                            .listRowBackground(Color.clear)
                     }
 
                     if !m.linjer.isEmpty {
                         Section {
                             NavigationLink {
-                                AlleLinjerView(erKontingent: erKontingent)
+                                AlleLinjerView(erKontingent: m.erKontingent)
                             } label: {
                                 LabeledContent("Alle linjer", value: "\(alleAktive.count)")
                             }
                         } footer: {
-                            if andre > 0 { Text("\(andre) innbetalinger og andre linjer passer ikke i en økt – de ligger her.") }
+                            let deler = [andreIMnd > 0 ? "\(andreIMnd) innbetalinger og andre linjer i \(maanedTekst(ym))" : nil,
+                                         senere > 0 ? "\(senere) linjer i senere måneder" : nil].compactMap { $0 }
+                            if !deler.isEmpty { Text(deler.joined(separator: " · ") + ".") }
                         }
                     }
                 }
@@ -329,15 +322,29 @@ struct SuperforingView: View {
                             Label("Bankkonto", systemImage: "building.columns")
                         }
                     }
-                    if let start {
+                    if let start, let ym {
                         ToolbarItem(placement: .bottomBar) {
-                            Button("Start", systemImage: "play.fill") { start() }
+                            Button("Fortsett med \(maanedTekst(ym))", systemImage: "play.fill") { start() }
                                 .buttonStyle(.borderedProminent)
                         }
                     }
                 }
             }
             .sheet(isPresented: $visInnlogging) { FikenInnlogging { Task { await m.last(samleNye: true) } } }
+            .sheet(isPresented: Binding(get: { m.maanedFerdig != nil && sti.isEmpty }, set: { if !$0 { m.maanedFerdig = nil } })) {
+                if let f = m.maanedFerdig {
+                    NavigationStack {
+                        List {
+                            MaanedFortInnhold(ym: f, linjer: m.poeng.linjerIDag) { neste in
+                                m.maanedFerdig = nil
+                                sti.append(neste)
+                            }
+                        }
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { m.maanedFerdig = nil } } }
+                    }
+                    .presentationDetents([.medium, .large])
+                }
+            }
             .task {
                 if web.innlogget == nil { await web.sjekk(forny: true) }
                 if web.innlogget == true, m.linjer.isEmpty { await m.last(samleNye: true) }
@@ -345,13 +352,6 @@ struct SuperforingView: View {
             }
             .onChange(of: m.valgt) { gammel, _ in if gammel != nil { m.detaljer = [:]; Task { await m.last() } } }
             .onChange(of: web.innlogget) { _, ny in if ny == true, m.linjer.isEmpty { Task { await m.last(samleNye: true) } } }
-            .sensoryFeedback(.success, trigger: m.maanedFerdig)
-            .alert(m.maanedFerdig.map { "\(maanedTekst($0).capitalized) er ført!" } ?? "",
-                   isPresented: Binding(get: { m.maanedFerdig != nil && sti.isEmpty }, set: { if !$0 { m.maanedFerdig = nil } })) {
-                Button("Videre", role: .cancel) {}
-            } message: {
-                if let e = m.eldsteMaaned { Text("Neste: \(maanedTekst(e)) – \(m.igjenI(e)) linjer igjen.") }
-            }
         }
     }
 

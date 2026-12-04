@@ -10,16 +10,16 @@ enum Okttype: String, Hashable, CaseIterable {
 
     var tittel: String {
         switch self {
-        case .klare: "Ferdige forslag"
+        case .klare: "Klare til godkjenning"
         case .bilag: "Bilag funnet"
-        case .trenger: "Trenger deg"
+        case .trenger: "Mangler bilag"
         }
     }
     var hva: String {
         switch self {
-        case .klare: "Se over og godkjenn"
-        case .bilag: "Fiken har funnet bilaget – sjekk konto og registrer"
-        case .trenger: "Finn bilaget og registrer"
+        case .klare: "Samme beløp og dato som et kjøp"
+        case .bilag: "Sjekk konto og registrer"
+        case .trenger: "Søk, eller lagre som utkast"
         }
     }
     var symbol: String {
@@ -144,72 +144,30 @@ extension SuperforingModell {
 
 // MARK: Toppen på forsiden
 
-/// Toppen på forsiden (tonet ned 5.12.2026, Tor: «mer fokus på regnskap og å fullføre linjer, ikke poeng»):
-/// hvor mange linjer som er igjen, hvor à jour regnskapet er, og hvor mange som er ført i dag
-struct RegnskapTopp: View {
-    @EnvironmentObject var m: SuperforingModell
-    let igjen: Int
-
-    private var p: RegnskapPoeng { m.poeng }
-    private var maal: Int { min(RegnskapPoeng.dagsmal, p.linjerIDag + igjen) }
-    private var naadd: Bool { p.linjerIDag >= maal && maal > 0 }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(igjen)")
-                    .font(.largeTitle.bold())
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(igjen)))
-                Text(igjen == 1 ? "linje igjen" : "linjer igjen").foregroundStyle(.secondary)
-                Spacer()
-                Text("\(p.linjerIDag) ført i dag").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-            }
-            ProgressView(value: Double(min(p.linjerIDag, max(maal, 1))), total: Double(max(maal, 1)))
-                .tint(naadd ? .green : .accentColor)
-            if let e = m.eldsteMaaned {
-                Label {
-                    Text(m.forrigeFort(e).map { "À jour til \($0) · \(m.igjenI(e)) igjen i \(maanedTekst(e))" }
-                         ?? "\(m.igjenI(e)) igjen i \(maanedTekst(e))")
-                } icon: { Image(systemName: "calendar.badge.checkmark") }
-                .font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-        .padding(.vertical, 4)
-        .animation(.spring, value: p)
-    }
-}
-
-extension SuperforingModell {
-    /// Måneden før den eldste som ikke er ført, som tekst
-    func forrigeFort(_ eldste: String) -> String? { forrigeMaaned(eldste).map(maanedTekst) }
-}
-
-/// Raden for én økt på forsiden
+/// Raden for én økt på forsiden: farget prikk, tittel, forklaring og antall
 struct OktRad: View {
     let type: Okttype
     let antall: Int
-
-    private var tid: String {
-        let min = max(1, Int((Double(antall * type.sekunder) / 60).rounded()))
-        return min >= 60 ? "ca. \(min / 60) t \(min % 60) min" : "ca. \(min) min"
+    var body: some View {
+        OktRadInnhold(farge: type.farge, tittel: type.tittel, under: type.hva, antall: antall)
     }
+}
 
+struct OktRadInnhold: View {
+    let farge: Color
+    let tittel: String
+    let under: String
+    let antall: Int
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: type.symbol)
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(type.farge.gradient, in: RoundedRectangle(cornerRadius: 9))
+            Circle().fill(farge).frame(width: 10, height: 10).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(type.tittel).font(.headline)
-                Text("\(antall) linjer · \(tid)")
-                    .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                Text(type.hva).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                Text(tittel)
+                Text(under).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             }
+            Spacer()
+            Text("\(antall)").foregroundStyle(.secondary).monospacedDigit()
         }
-        .padding(.vertical, 2)
     }
 }
 
@@ -222,6 +180,7 @@ struct OktView: View {
     @EnvironmentObject var m: SuperforingModell
     @EnvironmentObject var store: Store
     @Environment(\.accessibilityReduceMotion) var redusert
+    @Environment(\.horizontalSizeClass) var bredde
 
     @State private var i = 0
     @State private var fort = 0
@@ -238,6 +197,43 @@ struct OktView: View {
     private var tittel: String { "\(min(i + 1, ider.count)) av \(ider.count)" }
 
     var body: some View {
+        // Indre skjerm: linjene i økta til venstre, linja til høyre (skillet ved bretten)
+        if bredde == .regular && i < ider.count {
+            HStack(spacing: 0) {
+                oktListe.frame(maxWidth: .infinity)
+                Divider()
+                side.frame(maxWidth: .infinity)
+            }
+        } else {
+            side
+        }
+    }
+
+    /// Linjene i økta, med den du står på uthevet. Trykk hopper dit.
+    private var oktListe: some View {
+        List {
+            Section(start.type.tittel) {
+                ForEach(Array(ider.enumerated()), id: \.element) { n, id in
+                    if let l = m.linjer.first(where: { $0.id == id }) {
+                        Button { withAnimation(.snappy) { i = n } } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(l.tittel).lineLimit(1)
+                                    Text(datoTekst(l.dato)).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(kr(l.belop)).monospacedDigit()
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .listRowBackground(n == i ? Color(.systemGray4) : nil)
+                    }
+                }
+            }
+        }
+    }
+
+    private var side: some View {
         Group {
             if let l = linje {
                 if case .klar = m.status(l) {
@@ -274,26 +270,62 @@ struct OktView: View {
         .onChange(of: m.linjer) { _, _ in hoppForbiBorte() }
     }
 
-    // Klare linjer: banklinjen over kjøpet, og Godkjenn øverst (bekreft-plassen)
+    // Klare linjer (designskissen): beløpet stort, bilaget synlig, hva den føres mot og på hvilken konto.
+    // Godkjenn øverst i søylen (bekreft-plassen), Hopp over nederst. Ingen «…»-meny.
     @ViewBuilder private func klarSide(_ l: Banklinje) -> some View {
+        let k = m.kobling(l)
+        let kj = m.kjop[l.id]
         List {
             Section {
-                KoblingVisning(l: l, k: m.kobling(l))
-            } header: {
-                Text("Banklinja og kjøpet den føres mot")
-            } footer: {
-                Text("Stemmer det? Godkjenn – da føres linja i Fiken og du får neste. Hopp over hvis du vil se på den senere.")
-            }
-            Section {
-                // Bilaget vises bare når Fiken faktisk har sendt med et (Tor 5.12.2026: «Se hele forslaget»
-                // ga ikke mer info enn det som allerede sto her)
-                if let f = m.bilagFil(l) {
-                    NavigationLink {
-                        FikenBilagVisning(sti: f.sti, navn: f.navn)
-                    } label: {
-                        Label("Vis bilaget", systemImage: "doc.text.magnifyingglass")
-                    }
+                VStack(spacing: 2) {
+                    Text(kr(l.belop)).font(.largeTitle.bold()).monospacedDigit()
+                        .minimumScaleFactor(0.6).lineLimit(1)
+                    Text(k?.navn ?? l.tittel).font(.headline).multilineTextAlignment(.center)
+                    Text([datoTekst(l.dato), m.valgt.map { "betalt fra \($0.navn.lowercased())" }].compactMap { $0 }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity)
+            }
+            .listRowBackground(Color.clear)
+
+            Section("Bilaget") {
+                if let url = kj?.url, !url.isEmpty {
+                    BilagMiniatyr(sti: url, navn: kj?.filnavn ?? "Bilag")
+                } else if let f = m.bilagFil(l) {
+                    BilagMiniatyr(sti: f.sti, navn: f.navn)
+                } else if kj == nil {
+                    HStack { ProgressView(); Text("Henter bilaget …").foregroundStyle(.secondary) }
+                } else {
+                    Label("Kjøpet har ikke bilag i Fiken", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+            }
+
+            Section {
+                LabeledContent("Føres mot") {
+                    Text([k?.hva, kj?.dato.map { datoTekst($0) } ?? k?.dato.map { datoTekst($0) }].compactMap { $0 }.joined(separator: " "))
+                }
+                if let tekst = kj?.beskrivelse ?? k?.tekst, !tekst.isEmpty {
+                    Text(tekst).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                }
+                if let konto = kj?.konto {
+                    LabeledContent("Konto", value: [konto, kj?.kontonavn].compactMap { $0 }.joined(separator: " "))
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let k {
+                        HStack(spacing: 12) {
+                            ForEach(k.sjekker.indices, id: \.self) { n in
+                                let s = k.sjekker[n]
+                                Label(s.tekst, systemImage: s.ok ? "checkmark" : "exclamationmark.triangle")
+                                    .foregroundStyle(s.ok ? .green : .orange)
+                            }
+                        }
+                    }
+                    if let g = kj?.ganger, g > 1 { Text("\(kj?.leverandor ?? "Leverandøren") er ført slik \(g) ganger før.") }
+                }
+            }
+
+            Section {
                 Button("Ignorer linjen", systemImage: "eye.slash") {
                     Task { try? await m.ignorer(l, true); hopp(teller: false) }
                 }
@@ -302,6 +334,7 @@ struct OktView: View {
             if let feil { Section { Text(feil).foregroundStyle(.red) } }
         }
         .id(l.id)
+        .task(id: l.id) { await m.hentKjop(l) }
         .navigationTitle(tittel)
         .navigationSubtitle(undertittel)
         .navigationBarTitleDisplayMode(.inline)
@@ -401,15 +434,34 @@ struct OktFerdig: View {
 
     /// Neste økt med linjer igjen
     private var neste: OktStart? {
+        guard let e = m.eldsteMaaned else { return nil }
         for t in Okttype.allCases where t != type || hoppet == 0 {
-            let ider = m.linjer.filter { !$0.ignorert && m.okttype($0) == t }.sorted { $0.dato < $1.dato }.map(\.id)
-            if !ider.isEmpty { return OktStart(type: t, ider: ider) }
+            let o = m.oktI(e, t, utenom: m.erKontingent)
+            if !o.ider.isEmpty { return o }
         }
         return nil
     }
 
     var body: some View {
         List {
+            if maanedFort, let s = startMaaned {
+                MaanedFortInnhold(ym: s, linjer: fort) { fortsett($0) }
+            } else {
+                vanlig
+            }
+        }
+        .navigationTitle(maanedFort ? "Måneden er ført" : "Økta er ferdig")
+        .navigationBarTitleDisplayMode(.inline)
+        // Konfetti bare når en hel måned er blitt ført i økta
+        .overlay { if !redusert && maanedFort { Konfetti().allowsHitTesting(false) } }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { fortsett(nil) } }
+        }
+        .sensoryFeedback(.success, trigger: vis)
+        .onAppear { vis = true; m.maanedFerdig = nil }
+    }
+
+    @ViewBuilder private var vanlig: some View {
             Section {
                 VStack(spacing: 8) {
                     Image(systemName: fort > 0 ? "checkmark.seal.fill" : "flag.checkered")
@@ -444,16 +496,6 @@ struct OktFerdig: View {
                     Text("Fortsett med")
                 }
             }
-        }
-        .navigationTitle("Økta er ferdig")
-        .navigationBarTitleDisplayMode(.inline)
-        // Konfetti bare når en hel måned er blitt ført i økta
-        .overlay { if !redusert && maanedFort { Konfetti().allowsHitTesting(false) } }
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { fortsett(nil) } }
-        }
-        .sensoryFeedback(.success, trigger: vis)
-        .onAppear { vis = true }
     }
 }
 

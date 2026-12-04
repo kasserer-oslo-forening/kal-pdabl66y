@@ -89,6 +89,20 @@ struct BanklinjeView: View {
             // Nytt kjøp med bilag (som «Registrer» i Fiken)
             if linje.belop < 0 && !status.erKlar && !status.erBetaling {
                 Section {
+                    // Appen leter, Tor velger: bilagene som kanskje passer som kort med miniatyr (designskissen 5.12.2026)
+                    if !kort.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(kort) { k in
+                                    Button { velgBilag(k.d) } label: {
+                                        BilagKort(d: k.d, hvorfor: k.hvorfor, valgt: k.d["id"].i == bilag?["id"].i)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+                    }
                     if let b = bilag {
                         NavigationLink {
                             FikenBilagVisning(sti: b["fil"]["url"].s ?? "", navn: b["fil"]["name"].s ?? "Bilag")
@@ -238,6 +252,20 @@ struct BanklinjeView: View {
             Text("Kjøp \(datoTekst(h?["dato"].s)) · \(kr(h?["totalBruttoNok"].d)) · gjenstår \(kr(h?["restbelopNok"].d))")
                 .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
         }
+    }
+
+    /// Kortene øverst: det valgte bilaget først, så treffene (samme beløp først)
+    private var kort: [BilagKortRad] {
+        var sett = Set<Int>()
+        var ut: [BilagKortRad] = []
+        if let b = bilag, let id = b["id"].i, sett.insert(id).inserted {
+            ut.append(BilagKortRad(id: id, d: b, hvorfor: status.harBilag ? "Fikens forslag" : "Valgt"))
+        }
+        for t in treff.sorted(by: { $0["belopTreff"].b && !$1["belopTreff"].b }) {
+            guard let id = t["dokument"]["id"].i, sett.insert(id).inserted else { continue }
+            ut.append(BilagKortRad(id: id, d: t["dokument"], hvorfor: t["belopTreff"].b ? "Samme beløp" : nil))
+        }
+        return Array(ut.prefix(8))
     }
 
     /// Bilagstreffene med dokument-id som ID, så listen ikke hopper
@@ -424,6 +452,12 @@ struct BanklinjeView: View {
             feil = error.localizedDescription
         }
     }
+}
+
+private struct BilagKortRad: Identifiable {
+    let id: Int
+    let d: J
+    let hvorfor: String?
 }
 
 private struct BilagRad: View {

@@ -14,6 +14,7 @@ Nyeste øverst.
 
 | Dato | App | Endring | Hvorfor | Commit | Status |
 |---|---|---|---|---|---|
+| 04.12.2026 | Brev iOS | Har Brev vært i bakgrunnen i 10 minutter eller mer, åpnes innboksen i stedet for e-posten som sto åpen. Søket, skrivevinduet og e-post åpnet fra et varsel beholdes. Mac uendret (vinduet er synlig hele tiden). | Tor: appen husket e-posten fra flere timer siden | (denne) | Ny |
 | 04.12.2026 | Brev iOS | «Send senere» (klokkeknappen) åpner et ark med vanlig liste (halv høyde, kan dras opp) i stedet for en meny. Samme valg: tidspunkter, Velg tidspunkt, påminnelse, Send og arkiver. | Tor: menyen var for liten – den ble klemt mellom toppen og tastaturet og viste én linje | (denne) | Ny |
 | 04.12.2026 | Brev iOS og Mac | «Send til Fiken»: iPhone viser «Henter vedleggene og sender …» og eventuell feil i fakturakortet, og spør om Fiken-adressen der; Mac-knappen viser «Sender til Fiken …». Merkes som sendt først når serveren har tatt imot. | Tor fikk ingen respons på knappen | (denne) | Ny |
 | 04.12.2026 | Brev iOS og Mac | Til/Kopi/Bcc viser adressene som blå bobler med navnet (røde hvis ugyldige); trykk i linja setter markøren bakerst; ⌫ i tomt felt markerer og fjerner siste boble; trykk på boble gir meny (kopier/fjern). iPhone: minimert svar vises nederst i samtalen som et kort merket «Utkast» med «Fortsett»; drar du skrivevinduet ned, minimeres det i stedet for å være låst. | Tor: markøren havnet midt i en adresse; minimert utkast var ikke synlig; dra ned skal minimere | (denne) | Ny |

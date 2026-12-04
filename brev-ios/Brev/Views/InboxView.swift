@@ -37,6 +37,12 @@ struct InboxView: View {
     @Environment(\.horizontalSizeClass) private var bredde
     /// Bredden på hele vinduet, så skillet i delt visning havner ved bretten
     @State private var vinduBredde: CGFloat = 0
+    @Environment(\.scenePhase) private var scenePhase
+    /// Når Brev sist gikk i bakgrunnen, og når en e-post sist ble åpnet fra et varsel
+    @State private var iBakgrunnenFra: Date?
+    @State private var varselÅpnet = Date.distantPast
+    /// Har Brev vært borte så lenge, åpnes innboksen i stedet for e-posten som sto åpen (Tor 4.12.2026)
+    private static let glemÅpenEtter: TimeInterval = 10 * 60
     /// Indre skjerm (Duo): lista til venstre og e-posten til høyre, som Mail på iPad (designchatten 1.12.2026).
     /// Kalenderen bruker hele bredden.
     private var deltVisning: Bool { bredde == .regular && !showCalendar }
@@ -201,6 +207,22 @@ struct InboxView: View {
                     .presentationDetents([.large, .medium])
             }
             .task(id: notifications.openItemID) { await openFromNotification() }
+            // Borte i 10 minutter eller mer: vis innboksen, ikke e-posten som sto åpen (Tor 4.12.2026).
+            // Søket og skrivevinduet beholdes; e-post åpnet fra et varsel beholdes.
+            .onChange(of: scenePhase) { _, fase in
+                switch fase {
+                case .background:
+                    iBakgrunnenFra = Date()
+                case .active:
+                    if let fra = iBakgrunnenFra, Date().timeIntervalSince(fra) >= Self.glemÅpenEtter,
+                       notifications.openItemID == nil, Date().timeIntervalSince(varselÅpnet) > 5 {
+                        path = []
+                    }
+                    iBakgrunnenFra = nil
+                default:
+                    break
+                }
+            }
             .sheet(item: $compose) { context in
                 ComposeView(context: context)
             }
@@ -763,6 +785,7 @@ struct InboxView: View {
         path = []
         if let item = await mail.finnFraVarsel(itemID: id, messageID: messageID) {
             path = [item]
+            varselÅpnet = Date()
         }
         notifications.openItemID = nil
         notifications.openMessageID = nil

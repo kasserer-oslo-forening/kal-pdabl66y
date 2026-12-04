@@ -194,6 +194,8 @@ final class Store: ObservableObject {
     @Published var undoItem: UndoItem?
     /// Spill og eksperimenter (Spill.swift)
     @Published var spillLogg: [SpillHendelse] = []
+    /// Dagens plan for dagsmålet, regnet ut i Supabase (config «dagsmal-plan», Tor 4.12.2026).
+    @Published var dagsmalPlan: DagsmalPlan? = DagsmalPlan.lagret()
     @Published var sporsmal: Sporsmal?
     var lukketTider: [Date] = []
     @Published var openTaskId: String?
@@ -310,8 +312,13 @@ final class Store: ObservableObject {
 
     private struct ConfigRow: Decodable { var id: String; var tekst: String? }
     func loadSettings() async {
-        guard let rows: [ConfigRow] = try? await API.shared.select("config", [URLQueryItem(name: "id", value: "eq.gjoreliste-innstillinger")]),
-              let txt = rows.first?.tekst, let data = txt.data(using: .utf8),
+        guard let rows: [ConfigRow] = try? await API.shared.select("config", [URLQueryItem(name: "id", value: "in.(gjoreliste-innstillinger,dagsmal-plan)")]) else { return }
+        if let pt = rows.first(where: { $0.id == "dagsmal-plan" })?.tekst, let pd = pt.data(using: .utf8),
+           let plan = try? JSONDecoder().decode(DagsmalPlan.self, from: pd) {
+            if plan != dagsmalPlan { dagsmalPlan = plan }
+            UserDefaults.standard.set(pd, forKey: "dagsmalPlan")
+        }
+        guard let txt = rows.first(where: { $0.id == "gjoreliste-innstillinger" })?.tekst, let data = txt.data(using: .utf8),
               let s = try? JSONDecoder().decode(ListSettings.self, from: data) else { return }
         if s != settings { settings = s }
         UserDefaults.standard.set(data, forKey: "listSettings")

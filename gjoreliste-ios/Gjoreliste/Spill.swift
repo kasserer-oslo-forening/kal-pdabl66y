@@ -34,7 +34,7 @@ enum Eksperiment: String, CaseIterable, Identifiable {
     }
     var forklaring: String {
         switch self {
-        case .dagsmal: return "Dagsmålet er det som kom inn i dag pluss 5 fra bunken (8–20 oppgaver). Gjort og strøket teller likt. Av: 100 poeng som før."
+        case .dagsmal: return "Dagsmålet er det som kom inn i dag pluss en porsjon fra bunken, planlagt så du rekker fristene og møtene og blir ajour uten å drukne. Gjort og strøket teller likt. Av: 100 poeng som før."
         case .ajour: return "Datoen du er ajour med alt hvis du når dagsmålet hver dag (eller tidligere, hvis du allerede går fortere). Hver oppgave du gjør eller stryker flytter den nærmere."
         case .gull: return "Av og til (ca. hver åttende) gir en oppgave tredobbelt poeng."
         case .kombo: return "Tre eller flere oppgaver med under 10 minutter mellom gir bonus: +5, +10, +15, +20."
@@ -43,6 +43,19 @@ enum Eksperiment: String, CaseIterable, Identifiable {
     }
     /// Gull og kombo er på noen dager og av andre i Auto, så vi kan sammenligne dagene.
     var tilfeldig: Bool { self == .gull || self == .kombo }
+}
+
+/// Planen Supabase regner ut hver natt: hvor mye bunken skal ned i dag, og grensene for målet.
+struct DagsmalPlan: Codable, Equatable {
+    var dag: String
+    var ned: Int
+    var min: Int?
+    var maks: Int?
+    var ajour: String?
+    static func lagret() -> DagsmalPlan? {
+        guard let d = UserDefaults.standard.data(forKey: "dagsmalPlan") else { return nil }
+        return try? JSONDecoder().decode(DagsmalPlan.self, from: d)
+    }
 }
 
 struct SpillHendelse: Codable, Identifiable, Hashable {
@@ -120,7 +133,12 @@ extension Store {
         n += wins.filter { $0.d == dag && $0.id.hasPrefix("brev-svar-") }.count
         return n
     }
-    var dagsmal: Int { min(20, max(8, innPaDag(today) + 5)) }
+    /// Dagens plan, hvis den gjelder i dag.
+    var planIdag: DagsmalPlan? { dagsmalPlan.flatMap { $0.dag == today ? $0 : nil } }
+    var dagsmal: Int {
+        guard let p = planIdag else { return min(20, max(8, innPaDag(today) + 5)) }
+        return min(p.maks ?? 20, max(p.min ?? 6, innPaDag(today) + p.ned))
+    }
 
     /// Fremdriften mot dagsmålet, slik toppen viser den.
     func malStatus() -> (verdi: Int, mal: Int, tekst: String, nadd: Bool) {
@@ -139,9 +157,9 @@ extension Store {
         let dager = (0..<7).map { Day.add(today, -$0) }
         let inn = dager.reduce(0) { $0 + innPaDag($1) }
         let ut = dager.reduce(0) { $0 + lukket(on: $1) }
-        // Datoen du er ajour hvis du når dagsmålet hver dag (5 flere ut enn inn), eller tidligere
+        // Datoen du er ajour hvis du når dagsmålet hver dag (planens porsjon flere ut enn inn), eller tidligere
         // hvis du allerede går fortere. Aldri «ta flere» – alltid en dato som rykker nærmere for hver oppgave (Tor 3.12.2026).
-        let netto = max(5, Double(ut - inn) / 7)
+        let netto = max(Double(planIdag?.ned ?? 5), Double(ut - inn) / 7)
         let apne = apneGjoremal
         if apne == 0 { return today }
         return Day.add(today, Int((Double(apne) / netto).rounded(.up)))

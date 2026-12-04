@@ -18,6 +18,7 @@ enum PushAPI {
         guard let url = URL(string: Secrets.supabaseURL + "/rest/v1/rpc/" + name) else { throw Feil.server("ugyldig adresse") }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        request.timeoutInterval = 20
         request.setValue(Secrets.supabaseAnonKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer " + tilgang, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

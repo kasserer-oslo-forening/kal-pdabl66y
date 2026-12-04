@@ -190,6 +190,8 @@ enum GjorelisteAPI {
         guard let url = URL(string: Secrets.supabaseURL + "/rest/v1/rpc/" + name) else { throw APIError.server("ugyldig adresse") }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        // Gjøremålslinja, poeng og avhuking skal ikke henge i et minutt på dårlig nett (standard er 60 s)
+        request.timeoutInterval = 20
         request.setValue(Secrets.supabaseAnonKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         var body = params

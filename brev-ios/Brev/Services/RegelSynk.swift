@@ -12,6 +12,7 @@ enum RegelSynk {
         guard let tilgang = await GjorelisteInnlogging.tilgang(),
               let url = URL(string: Secrets.supabaseURL + "/rest/v1/brev_push_oppsett?select=regler,filtre,oppdatert&limit=1") else { return nil }
         var r = URLRequest(url: url)
+        r.timeoutInterval = 20
         r.setValue(Secrets.supabaseAnonKey, forHTTPHeaderField: "apikey")
         r.setValue("Bearer " + tilgang, forHTTPHeaderField: "Authorization")
         guard let (data, response) = try? await URLSession.shared.data(for: r),

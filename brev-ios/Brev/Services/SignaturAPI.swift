@@ -9,6 +9,7 @@ enum SignaturAPI {
         guard let tilgang = await GjorelisteInnlogging.tilgang(),
               let url = URL(string: Secrets.supabaseURL + "/rest/v1/brev_signaturer?select=epost,signatur") else { return [:] }
         var r = URLRequest(url: url)
+        r.timeoutInterval = 20
         r.setValue(Secrets.supabaseAnonKey, forHTTPHeaderField: "apikey")
         r.setValue("Bearer " + tilgang, forHTTPHeaderField: "Authorization")
         guard let (data, response) = try? await URLSession.shared.data(for: r),

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftMail
 
 /// En møteinvitasjon lest fra et .ics-vedlegg (text/calendar), som Google, Outlook og Teams sender.
 struct Invitation: Equatable, Sendable {

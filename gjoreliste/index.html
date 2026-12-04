@@ -682,7 +682,7 @@ function toast(msg,undo){
 let SPILL=[];
 const START_SPILL="2026-12-03", EGNE=["ios","web","mac","paaminnelser","kjede"], RUNDE=20;
 const EKS=[
-  ["dagsmal","Dagsmål: mer ut enn inn","↘︎","Dagsmålet er det som kom inn i dag pluss 5 fra bunken (8–20 oppgaver). Gjort og strøket teller likt. Av: 100 poeng som før.",false],
+  ["dagsmal","Dagsmål: mer ut enn inn","↘︎","Dagsmålet er det som kom inn i dag pluss en porsjon fra bunken, planlagt så du rekker fristene og møtene og blir ajour uten å drukne. Gjort og strøket teller likt. Av: 100 poeng som før.",false],
   ["ajour","Ajour-dato","🎯","Datoen du er ajour med alt hvis du når dagsmålet hver dag (eller tidligere, hvis du allerede går fortere). Hver oppgave du gjør eller stryker flytter den nærmere.",false],
   ["gull","Gull ×3","✨","Av og til (ca. hver åttende) gir en oppgave tredobbelt poeng.",true],
   ["kombo","Kombo","⚡","Tre eller flere oppgaver med under 10 minutter mellom gir bonus: +5, +10, +15, +20.",true],
@@ -696,13 +696,15 @@ function innPaDag(d){return allTasks().filter(t=>!isChore(t)&&(ROWS.tasks[t.id]|
 const bareBonus=id=>/^(spill-|brev-arkiv-|brev-tom-)/.test(id);
 function lukket(d){let n=0;allTasks().forEach(t=>{if(isChore(t))return;const s=st(t.id),log=s.log||[];n+=log.filter(x=>x===d).length;if((s.done||s.drop)&&lokalDag(s.doneAt)===d&&!log.includes(d))n++});
   Object.entries(WINS).forEach(([id,w])=>{if(w.d===d&&id.startsWith("brev-svar-"))n++});return n}
-function dagsmal(){return Math.min(20,Math.max(8,innPaDag(TODAY)+5))}
+/* Dagsmålet planlegges i Supabase (config «dagsmal-plan», Tor 4.12.2026): porsjon fra bunken ut fra frister, møter og ajour-dato */
+function planIdag(){try{const p=JSON.parse((CONFIG["dagsmal-plan"]||{}).tekst||"null");return p&&p.dag===TODAY?p:null}catch(e){return null}}
+function dagsmal(){const p=planIdag();if(!p)return Math.min(20,Math.max(8,innPaDag(TODAY)+5));return Math.min(p.maks??20,Math.max(p.min??6,innPaDag(TODAY)+p.ned))}
 function malStatus(){if(aktiv("dagsmal")){const l=lukket(TODAY),m=dagsmal();return{verdi:l,mal:m,tekst:l>=m?"Dagsmålet er nådd":(m-l)+" oppgaver til dagsmålet",nadd:l>=m}}
   const p=dayStats(TODAY).p;return{verdi:p,mal:GOAL,tekst:(GOAL-p)+" til dagsmålet",nadd:p>=GOAL}}
 function apneGjoremal(){return allTasks().filter(t=>{if(isChore(t)||t.hist||t.e)return false;const s=st(t.id);return !s.done&&!s.drop}).length}
 function ajourDato(){let inn=0,ut=0;for(let i=0;i<7;i++){const d=add(TODAY,-i);inn+=innPaDag(d);ut+=lukket(d)}
-  /* Ajour hvis du når dagsmålet hver dag (5 flere ut enn inn), eller tidligere hvis du går fortere (Tor 3.12.2026) */
-  const netto=Math.max(5,(ut-inn)/7),a=apneGjoremal();if(a===0)return TODAY;return add(TODAY,Math.ceil(a/netto))}
+  /* Ajour hvis du når dagsmålet hver dag (planens porsjon flere ut enn inn), eller tidligere hvis du går fortere (Tor 3.12.2026) */
+  const netto=Math.max((planIdag()||{}).ned??5,(ut-inn)/7),a=apneGjoremal();if(a===0)return TODAY;return add(TODAY,Math.ceil(a/netto))}
 function ajourTekst(){if(apneGjoremal()===0)return "Ajour!";const d=ajourDato();if(!d)return "Ajour!";const x=parse(d);return "Ajour "+x.getDate()+". "+["jan","feb","mar","apr","mai","jun","jul","aug","sep","okt","nov","des"][x.getMonth()]}
 let lukketTider=[];
 function spillVedLukk(t,gjort){

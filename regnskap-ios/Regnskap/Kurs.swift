@@ -749,7 +749,8 @@ struct KursFakturaView: View {
                     TextField("Melding til mottakeren", text: $melding, axis: .vertical)
                     TextField("Din e-post", text: $testEpost).keyboardType(.emailAddress).textInputAutocapitalization(.never)
                     Button {
-                        Task { await gjor { try await m.sendTest(laget, til: testEpost, melding: melding, web: web); testSendt = true } }
+                        Task { await gjor { try await m.sendTest(laget, til: testEpost, melding: melding, web: web); testSendt = true
+                            UserDefaults.standard.set(testEpost, forKey: "testEpost") } }
                     } label: {
                         Label(testSendt ? "Test sendt – send igjen" : "Send test til meg", systemImage: "paperplane")
                     }
@@ -807,7 +808,7 @@ struct KursFakturaView: View {
         .sensoryFeedback(.success, trigger: sendt)
         .onAppear {
             if valgt.isEmpty { valgt = Set(linjer.map(\.id)) }
-            if testEpost.isEmpty { testEpost = m.minEpost ?? "" }
+            if testEpost.isEmpty { testEpost = UserDefaults.standard.string(forKey: "testEpost") ?? m.minEpost ?? "" }
             if fakturatekst.isEmpty, let kurs { fakturatekst = "\(kurs.tittel) \(kurs.datoTekst)" }
             if tekster.isEmpty, let kurs {
                 // Linjer uten kursord får «<Kategori> <kurstype>», f.eks. «Middag lønnskurs»

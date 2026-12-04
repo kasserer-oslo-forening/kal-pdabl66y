@@ -115,8 +115,30 @@ enum Day {
         return f
     }()
     static func iso(_ d: Date) -> String { f.string(from: d) }
-    static func parse(_ s: String) -> Date { f.date(from: String(s.prefix(10))) ?? Date() }
-    static var today: String { iso(Date()) }
+    // Hurtigminne (Tor 4.12.2026: lista hang ved rulling). Sorteringen spør om «i dag» og tolker de samme
+    // datoene titusener av ganger per opptegning; DateFormatter er treg, så svarene gjenbrukes.
+    private static let las = NSLock()
+    private static var tolket: [String: Date] = [:]
+    private static var idag: (dag: String, til: Date)?
+
+    static func parse(_ s: String) -> Date {
+        let k = String(s.prefix(10))
+        las.lock(); defer { las.unlock() }
+        if let d = tolket[k] { return d }
+        guard let d = f.date(from: k) else { return Date() }   // ugyldig: som før, ikke husket
+        if tolket.count > 5000 { tolket.removeAll() }
+        tolket[k] = d
+        return d
+    }
+    static var today: String {
+        let na = Date()
+        las.lock(); defer { las.unlock() }
+        if let t = idag, na < t.til { return t.dag }
+        let dag = f.string(from: na)
+        let midnatt = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: na)) ?? na
+        idag = (dag, midnatt)
+        return dag
+    }
     static func add(_ s: String, _ n: Int) -> String {
         iso(Calendar.current.date(byAdding: .day, value: n, to: parse(s)) ?? Date())
     }
@@ -256,12 +278,24 @@ final class Store: ObservableObject {
 
     // MARK: Lasting
 
+    /// Lastingen som pågår nå. Kommer et nytt kall mens den går (f.eks. dra-for-å-oppdatere rett etter at appen
+    /// ble aktiv), venter det på den i stedet for å gi opp, så hjulet viser når lista faktisk er oppdatert.
+    /// Den går i en egen Task, så SwiftUI ikke avbryter nettkallene når dra-hjulet forsvinner.
+    private static var lasting: Task<Void, Never>?
+
     func load() async {
-        if syncing { return }
+        if let pagar = Store.lasting { await pagar.value; return }
+        let jobb = Task { [weak self] in await self?.lastInnhold() }
+        Store.lasting = jobb
+        await jobb.value
+        Store.lasting = nil
+        // Ting lista ikke trenger for å vises, gjøres etterpå, uten at dra-hjulet venter (Tor 4.12.2026: refresh hang)
+        Task { [weak self] in await self?.etterLasting() }
+    }
+
+    private func lastInnhold() async {
         syncing = true
         defer { syncing = false }
-        await API.shared.syncEmail()
-        account = API.shared.email
         let since = Day.add(today, -7)
         // Endringer gjort uten nett sendes før vi henter nytt
         await ventPaKo()
@@ -275,8 +309,9 @@ final class Store: ObservableObject {
             async let p: [Project] = API.shared.select("projects")
             async let ch: [ChoreEntry] = API.shared.select("chore_log", [URLQueryItem(name: "order", value: "at.desc"),
                                                                         URLQueryItem(name: "limit", value: "500")])
+            async let innst: Void = loadSettings()
             let (tt, ww, wiwi, mm, pp, chch) = try await (t, w, wi, m, p, ch)
-            await loadSettings()
+            _ = await innst
             // Behold koblinger til påminnelser som ennå ikke har nådd databasen
             let localLinks = Dictionary(tasks.compactMap { t in t.reminder_id.map { (t.id, $0) } }, uniquingKeysWith: { a, _ in a })
             tasks = medKo(tt.map { r in
@@ -288,17 +323,7 @@ final class Store: ObservableObject {
             chores = medKoChores(chch)
             projects = Dictionary(pp.map { ($0.k, $0.n) }, uniquingKeysWith: { a, _ in a })
             error = nil
-            // Avkrysninger gjort i en widget mens appen var lukket
-            for id in Shared.takePending() {
-                if let t = tasks.first(where: { $0.id == id }), isOpen(t) {
-                    await complete(t, fromReminders: true)
-                }
-            }
-            if let sl: [SpillHendelse] = try? await API.shared.select("spill_logg", [URLQueryItem(name: "dag", value: "gte.\(Day.add(today, -30))")]) {
-                spillLogg = sl
-            }
             publishWidget()
-            if syncReminders { await RemindersSync.shared.run(store: self) }
         } catch APIError.notLoggedIn {
             loggedIn = false
         } catch is URLError {
@@ -306,6 +331,23 @@ final class Store: ObservableObject {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// Det som kan vente til lista er vist: kontonavnet, avkrysninger fra widgeten, spill-loggen og Påminnelser.
+    private func etterLasting() async {
+        guard loggedIn else { return }
+        await API.shared.syncEmail()
+        account = API.shared.email
+        // Avkrysninger gjort i en widget mens appen var lukket
+        for id in Shared.takePending() {
+            if let t = tasks.first(where: { $0.id == id }), isOpen(t) {
+                await complete(t, fromReminders: true)
+            }
+        }
+        if let sl: [SpillHendelse] = try? await API.shared.select("spill_logg", [URLQueryItem(name: "dag", value: "gte.\(Day.add(today, -30))")]) {
+            spillLogg = sl
+        }
+        if syncReminders { await RemindersSync.shared.run(store: self) }
     }
 
     @Published var account: String? = API.shared.email
@@ -496,14 +538,17 @@ final class Store: ObservableObject {
         return 4
     }
     func openList(ignoringTime: Bool = false) -> [TaskRow] {
-        tasks.filter(ignoringTime ? isOpenIgnoringTime : isOpen).sorted { a, b in
-            let x = bucket(a), y = bucket(b)
-            if x != y { return x < y }
-            let da = dueOf(a), db = dueOf(b)
-            if da != db { return da < db }
-            if (a.i ?? 0) != (b.i ?? 0) { return (a.i ?? 0) > (b.i ?? 0) }
-            return (a.m ?? 0) < (b.m ?? 0)
-        }
+        // Bøtte og forfallsdag regnes ut én gang per oppgave, ikke i hver sammenligning (4.12.2026)
+        tasks.filter(ignoringTime ? isOpenIgnoringTime : isOpen)
+            .map { (t: $0, b: bucket($0), d: dueOf($0)) }
+            .sorted { x, y in
+                if x.b != y.b { return x.b < y.b }
+                if x.d != y.d { return x.d < y.d }
+                let a = x.t, b = y.t
+                if (a.i ?? 0) != (b.i ?? 0) { return (a.i ?? 0) > (b.i ?? 0) }
+                return (a.m ?? 0) < (b.m ?? 0)
+            }
+            .map(\.t)
     }
     func urgentCount(_ list: [TaskRow]) -> Int { list.filter { bucket($0) == 0 }.count }
     func topCount(_ list: [TaskRow]) -> Int { min(list.count, max(5, min(urgentCount(list), 7))) }

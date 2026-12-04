@@ -108,6 +108,8 @@ final class API {
             if !query.isEmpty { comps.queryItems = query }
             var req = URLRequest(url: comps.url!)
             req.httpMethod = method
+            // Dårlig mobilnett skal ikke la dra-hjulet stå i et helt minutt (standard er 60 s)
+            req.timeoutInterval = 15
             req.setValue(Config.key, forHTTPHeaderField: "apikey")
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")

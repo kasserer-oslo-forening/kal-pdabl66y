@@ -113,11 +113,11 @@ extension Store {
 
     /// Sorterer etter score. Rett etter at du har endret viktighet holdes rekkefølgen litt, så lista ikke hopper under fingeren.
     func ranked(_ list: [TaskRow]) -> [TaskRow] {
-        let s = list.sorted { a, b in
-            let x = score(a), y = score(b)
-            if x != y { return x > y }
-            return (a.created_at ?? "") < (b.created_at ?? "")
-        }
+        // Scoren regnes ut én gang per oppgave, ikke i hver sammenligning – ellers hang lista (4.12.2026)
+        let s = list.map { (t: $0, s: score($0)) }.sorted { x, y in
+            if x.s != y.s { return x.s > y.s }
+            return (x.t.created_at ?? "") < (y.t.created_at ?? "")
+        }.map(\.t)
         guard let frozen = frozenOrder else { return s }
         let pos = Dictionary(frozen.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         return s.enumerated().sorted { (pos[$0.element.id] ?? 10_000 + $0.offset) < (pos[$1.element.id] ?? 10_000 + $1.offset) }.map(\.element)

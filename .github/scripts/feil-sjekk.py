@@ -13,7 +13,9 @@ Bruk:
   python3 .github/scripts/feil-sjekk.py brev-ios        # bare én mappe
   python3 .github/scripts/feil-sjekk.py --nye           # bare treff som ikke var der sist (mot design/feil-grunnlinje.json)
   python3 .github/scripts/feil-sjekk.py --lagre         # skriv dagens treff som ny grunnlinje
+  python3 .github/scripts/feil-sjekk.py --siden <commit> # bare filer endret siden den commiten (feiljakten bruker dette)
 """
+import subprocess
 import json, pathlib, re, sys
 
 ROT = pathlib.Path(__file__).resolve().parents[2]
@@ -130,10 +132,24 @@ def nokkel(t):
     return f"{t[0]}|{t[1]}|{t[3]}"
 
 
+def endrede_filer(sha):
+    ut = subprocess.run(["git", "-C", str(ROT), "diff", "--name-only", f"{sha}..HEAD"], capture_output=True, text=True)
+    if ut.returncode != 0:
+        sys.exit(f"Fant ikke commit {sha} (hent mer historikk: git fetch --depth=500 origin main)")
+    return {l.strip() for l in ut.stdout.splitlines() if l.strip()}
+
+
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    argv = sys.argv[1:]
+    siden = None
+    if "--siden" in argv:
+        i = argv.index("--siden"); siden = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
+    args = [a for a in argv if not a.startswith("--")]
     mapper = [ROT / a for a in args] if args else [p for p in ROT.iterdir() if p.is_dir() and not p.name.startswith(".")]
     treff = kjor(mapper)
+    if siden:
+        endret = endrede_filer(siden)
+        treff = [t for t in treff if t[1] in endret]
     if "--lagre" in sys.argv:
         GRUNNLINJE.write_text(json.dumps(sorted({nokkel(t) for t in treff}), ensure_ascii=False, indent=1) + "\n")
         print(f"Grunnlinje lagret: {len(treff)} treff → {GRUNNLINJE.relative_to(ROT)}")

@@ -30,14 +30,35 @@ python3 .github/scripts/feil-sjekk.py --lagre    # ny grunnlinje (etter oppryddi
 Sjekken stopper ingen bygg. Hvert treff er en **kandidat** som må vurderes – mange er ufarlige (f.eks. formatter i en funksjon som kjøres én gang).
 Grunnlinja 4.12.2026: 284 treff, de fleste gamle formatere og faste pauser.
 
-## Den faste feiljakten (planlagt oppgave «Feiljakt i appene», søndag kveld)
-1. Hent repoet, kjør `feil-sjekk.py --nye` og se på nye treff først, så de verste gamle.
-2. Les krasj og heng: `select app, plattform, versjon, opprettet from krasjrapporter where opprettet > now() - interval '7 days'`. Flere fra samme app/versjon = undersøk.
-3. Se på mislykkede bygg siste uke (Actions-API-et) og på hva Tor har klaget på i ctx `p-*-logg` siste uke – finnes samme feil i de andre appene eller utgavene (iPhone/Mac/nett)?
-4. Sjekk at ingen voksende tabell nærmer seg 1000 rader i et kall uten sider (`select count(*)` på tabellene i `VOKSER` i skriptet).
-5. **Rett bare ekte feil**, små og trygge, én app per commit, med `git pull --rebase` rett før push (BYGG.md). Aldri design, menyer, navigasjon eller oppsett (CLAUDE.md). Rør ikke Vaner (egne regler, Elisabeths app) – foreslå i stedet.
-6. Det som trenger Tors valg eller er stort: én liten oppgave i gjørelista (prosjekt `oppsett`, id `feil-…`), høyst 3 i uka.
-7. Én datert linje i ctx `p-feiljakt`. Push-varsel bare når noe er rettet eller trenger Tor.
+## Slik er feiljakten bygget opp (Tor 4.12.2026: «ikke sjekk gammel kode om og om igjen»)
+Tre lag. De to første er gratis; Claude-kvoten brukes bare der det trengs vurdering, og bare på det som er nytt.
+
+1. **Når koden skrives (gratis – chatten har alt oppe):** app-chatten kjører `feil-sjekk.py --nye <app>` og går gjennom sin egen diff mot sjekklista under før push. Billigste sted å fange en feil.
+2. **Vakta i databasen (gratis, hver natt 05:33):** `feiljakt_vakt()` (pg_cron `feiljakt-vakt`) finner det ingen ser i koden og skriver det i tabellen `feiljakt_funn`:
+   tabeller som nærmer seg 1000-radersgrensen, databasen som vokser mot 500 MB (gratisplanen blir skrivebeskyttet da – størrelsen logges per dag i `feiljakt_storrelse`),
+   databasejobber som feiler eller har stoppet, nye krasj/heng-rapporter, banksynk som feiler. Den rydder også loggen over databasejobber (vokste ~5000 rader i døgnet).
+3. **Claude-gjennomgang (planlagt oppgave «Feiljakt i appene», onsdag og søndag kveld):** starter med en billig sjekk og avslutter med en gang hvis ingenting er nytt.
+   Ellers leser den **bare det som er endret siden sist** – `git diff <siste gjennomgåtte commit>..HEAD` (lagret i `feiljakt_status` id `kode`) og Edge-funksjoner med ny versjon (id `edge`) –
+   pluss nye rader i `feiljakt_funn` og hva Tor har klaget på. Kostnaden følger mengden ny kode, ikke størrelsen på hele kodebasen.
+
+### Hva gjennomgangen ser etter
+- Mønstrene i tabellen over (`feil-sjekk.py --siden <commit>`).
+- I selve diffen, også det skriptet ikke kan se: logikkfeil, feil i kø/synk uten nett, data som kan gå tapt, dobbeltsending, tidssone/dato, ting som ikke er bygget i alle utgavene (iPhone/Mac/nett), sikkerhet (nøkler i koden, tabeller uten RLS, Edge-funksjoner uten tilgangssjekk), og om en feil Tor har meldt finnes i andre apper også.
+- Om en retting faktisk holdt: klager Tor på det samme igjen, er det en tilbakefallsfeil – merk den høyt.
+
+### Regler for gjennomgangen
+- Rett bare ekte feil som er små og trygge, én app per commit, øk versjonen, `git pull --rebase` rett før push, følg BYGG.md. Aldri design, menyer, navigasjon eller oppsett (CLAUDE.md). Ikke rør Vaner eller Elisabeths data – foreslå heller.
+- Det som trenger Tor eller er stort: én liten oppgave i gjørelista (id `feil-…`, prosjekt `oppsett`), høyst 3 i uka. Sett funnet til `sett` i `feiljakt_funn` med notat.
+- Store differ: les etter risiko (nett, lagring/kø, sletting, synk, lister, innlogging), høyst ca. 4000 linjer; noter resten i ctx `p-feiljakt` til neste gang.
+- Avslutt med å lagre ny `kode`-commit og `edge`-versjoner i `feiljakt_status`, og én datert linje i `p-feiljakt-logg`.
+
+### Sjekkliste før push (alle app-chatter)
+- [ ] Lukkes ark/kort før nettkallet er ferdig? Har nettkallene tidsgrense?
+- [ ] Hentes lister fra Supabase med filter eller side for side?
+- [ ] Gjøres noe tungt (formatering, sortering, filtrering) per rad eller per tastetrykk på hovedtråden?
+- [ ] Har lister stabile ID-er (ikke `\.offset`)?
+- [ ] Vises knappene fortsatt med tastatur oppe, i smalt vindu og på den indre skjermen?
+- [ ] Er endringen gjort i alle utgavene av appen?
 
 ## Når du bygger noe nytt (alle app-chatter)
 - Kjør `python3 .github/scripts/feil-sjekk.py --nye <app>` før push. Nye treff: rett dem eller forklar i commit-meldingen hvorfor de er greie.

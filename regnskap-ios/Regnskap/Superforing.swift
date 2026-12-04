@@ -322,7 +322,7 @@ struct SuperforingView: View {
             .sheet(isPresented: $visInnlogging) { FikenInnlogging { Task { await m.last(samleNye: true) } } }
             .sheet(isPresented: $visLeggTilAlle) { LeggTilAlleView(kandidater: aktive) }
             .task {
-                if web.innlogget == nil { await web.sjekk() }
+                if web.innlogget == nil { await web.sjekk(forny: true) }
                 if web.innlogget == true, m.linjer.isEmpty { await m.last(samleNye: true) }
             }
             .onChange(of: m.valgt) { gammel, _ in if gammel != nil { m.detaljer = [:]; Task { await m.last() } } }

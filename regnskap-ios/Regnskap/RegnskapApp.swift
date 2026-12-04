@@ -60,7 +60,7 @@ struct Hovedvisning: View {
         .task {
             await store.last()
             // Fiken-innloggingen trengs for banklinjer og Superføring: spør ved oppstart hvis den mangler
-            await web.sjekk()
+            await web.sjekk(forny: true)
             if web.innlogget == false { fikenInnlogging = true }
         }
         .sheet(isPresented: $fikenInnlogging) { FikenInnlogging {} }

@@ -37,14 +37,42 @@ final class FikenWeb: ObservableObject {
 
     /// Sjekker innloggingen med et kall vi vet finnes (bankkontoene). «/data/bruker» fantes ikke,
     /// så sjekken svarte alltid «ikke innlogget» selv etter vellykket innlogging (feil 5.12.2026).
-    func sjekk() async {
+    /// forny: prøv «Husk meg» i bakgrunnen hvis sesjonen er gått ut (ved oppstart)
+    func sjekk(forny: Bool = false) async {
         await synkInformasjonskapsler()
         do {
-            let svar = try await get("bank/bkbf/kontoer")
+            let svar = try await kall("GET", "/data/foretak/\(Self.foretak)/bank/bkbf/kontoer", fornye: forny)
             innlogget = svar.finnes
         } catch {
             innlogget = false
         }
+    }
+
+
+    /// Fiken fornyer sesjonen med nye informasjonskapsler i svarene. De lagres også i nettvisningens lager,
+    /// ellers ville neste oppstart kopiert gamle informasjonskapsler over de nye.
+    private func lagreInformasjonskapsler() {
+        let lager = WKWebsiteDataStore.default().httpCookieStore
+        for c in HTTPCookieStorage.shared.cookies ?? [] where c.domain.contains("fiken.no") { lager.setCookie(c) }
+    }
+
+    private var fornyer: Task<Bool, Never>?
+
+    /// Når et kall blir avvist: er innloggingen fortsatt gyldig? Hvis ikke, prøv å fornye den usynlig
+    /// med «Husk meg» (åpner Fiken i en skjult nettvisning). Svarer true hvis innloggingen virker.
+    func fornyHvisNodvendig() async -> Bool {
+        if let f = fornyer { return await f.value }
+        let t = Task<Bool, Never> { @MainActor in
+            if (try? await self.kall("GET", "/data/foretak/\(Self.foretak)/bank/bkbf/kontoer", fornye: false))?.finnes == true { return true }
+            await SkjultFornyelse().kjor()
+            await self.synkInformasjonskapsler()
+            return (try? await self.kall("GET", "/data/foretak/\(Self.foretak)/bank/bkbf/kontoer", fornye: false))?.finnes == true
+        }
+        fornyer = t
+        let ok = await t.value
+        fornyer = nil
+        if ok { innlogget = true }
+        return ok
     }
 
     func loggUt() async {
@@ -61,7 +89,7 @@ final class FikenWeb: ObservableObject {
     @discardableResult func delete(_ sti: String) async throws -> J { try await kall("DELETE", "/data/foretak/\(Self.foretak)/\(sti)") }
 
     @discardableResult
-    func kall(_ metode: String, _ sti: String, _ body: Any? = nil) async throws -> J {
+    func kall(_ metode: String, _ sti: String, _ body: Any? = nil, fornye: Bool = true) async throws -> J {
         guard let url = URL(string: sti, relativeTo: rot) else { throw Feil(errorDescription: "Ugyldig adresse") }
         var req = URLRequest(url: url)
         req.httpMethod = metode
@@ -80,9 +108,16 @@ final class FikenWeb: ObservableObject {
         let html = (http?.value(forHTTPHeaderField: "Content-Type") ?? "").contains("text/html")
         let tilInnlogging = http?.url?.path.contains("logg-inn") == true
         if kode == 401 || kode == 403 || tilInnlogging || (html && (200..<400).contains(kode)) {
+            // Ett avvist kall betyr ikke at innloggingen er borte (Tor ble kastet ut midt i arbeidet 5.12.2026).
+            // Sjekk innloggingen for seg, prøv å fornye den i bakgrunnen, og logg bare ut hvis begge feiler.
+            guard fornye else { throw Feil(errorDescription: "Fiken avviste kallet (\(kode)).") }
+            if await fornyHvisNodvendig() {
+                return try await kall(metode, sti, body, fornye: false)
+            }
             innlogget = false
-            throw Feil(errorDescription: "Fiken-innloggingen har gått ut. Logg inn på Fiken igjen i Bank-fanen.")
+            throw Feil(errorDescription: "Fiken-innloggingen har gått ut. Logg inn på Fiken igjen.")
         }
+        lagreInformasjonskapsler()
         guard (200..<300).contains(kode) else {
             var melding = String(data: data, encoding: .utf8) ?? ""
             if let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
@@ -174,5 +209,42 @@ private struct FikenNettvisning: UIViewRepresentable {
         func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
             DispatchQueue.main.async { self.inne() }
         }
+    }
+}
+
+/// Åpner Fiken i en usynlig nettvisning, så «Husk meg» kan logge inn på nytt uten at Tor merker det
+@MainActor
+private final class SkjultFornyelse: NSObject, WKNavigationDelegate {
+    private var w: WKWebView?
+    private var ferdig: CheckedContinuation<Void, Never>?
+
+    func kjor() async {
+        let k = WKWebViewConfiguration()
+        k.websiteDataStore = .default()
+        let w = WKWebView(frame: .zero, configuration: k)
+        w.navigationDelegate = self
+        self.w = w
+        await withCheckedContinuation { c in
+            ferdig = c
+            w.load(URLRequest(url: URL(string: "https://fiken.no/foretak/\(FikenWeb.foretak)/")!, timeoutInterval: 15))
+            Task { try? await Task.sleep(for: .seconds(15)); self.slutt() }
+        }
+        self.w = nil
+    }
+
+    private func slutt() { ferdig?.resume(); ferdig = nil }
+
+    nonisolated func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
+        Task { @MainActor in
+            // La Fikens egen side få tid til å fornye sesjonen
+            try? await Task.sleep(for: .seconds(2))
+            self.slutt()
+        }
+    }
+    nonisolated func webView(_ w: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        Task { @MainActor in self.slutt() }
+    }
+    nonisolated func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        Task { @MainActor in self.slutt() }
     }
 }

@@ -155,6 +155,7 @@ jobs:
         run: |
           # Rydd først bort nøkkelringer som et avbrutt bygg har latt bli igjen (3.12.2026).
           bash .github/scripts/mac-nokkelring.sh rydd
+          bash .github/scripts/mac-nokkelring.sh rydd-login
           KC="$RUNNER_TEMP/bygg-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.keychain-db"; PW=$(uuidgen)
           echo "::add-mask::$PW"
           security list-keychains -d user | xargs > "$RUNNER_TEMP/gamle-nokkelringer"
@@ -163,9 +164,10 @@ jobs:
           security create-keychain -p "$PW" "$KC"
           security set-keychain-settings -lut 3600 "$KC"
           security unlock-keychain -p "$PW" "$KC"
-          # Bare byggets egen nøkkelring i søkelisten: gamle, tilbakekalte utviklersertifikater i login-nøkkelringen
-          # får ellers Xcode til å feile med «certificate for this machine … private key is not installed» (2.12.2026).
-          security list-keychains -d user -s "$KC"
+          # Byggets nøkkelring først, pålogging etter. Pålogging må være med, ellers spør Macens egne tjenester
+          # (Siri/assistantd) Tor om passordet til bygg-nøkkelringen mens bygget kjører (4.12.2026). Døde sertifikater
+          # i pålogging, som før fikk Xcode til å feile (2.12.2026), slettes av «rydd-login» over.
+          security list-keychains -d user -s "$KC" "$HOME/Library/Keychains/login.keychain-db"
           security default-keychain -d user -s "$KC"
           echo "BYGG_KC=$KC" >> "$GITHUB_ENV"
           echo "BYGG_KC_PW=$PW" >> "$GITHUB_ENV"

@@ -8,6 +8,7 @@
 #   rydd [behold]   Fjern alle midlertidige bygg-nøkkelringer (unntatt «behold») fra søkelisten og
 #                   som standard, og slett dem. Pålogging blir standard igjen. Kjøres før og etter bygget.
 #   fjern <kc>      Som over, men bare for én bestemt nøkkelring.
+#   rydd-login      Slett tilbakekalte/utløpte utviklersertifikater fra pålogging (aldri Distribution).
 #   vakt <kc> <sek> Kjører i bakgrunnen etter at jobben er ferdig; rydder <kc> hvis den fortsatt
 #                   henger igjen etter <sek> sekunder (målt på klokka, så søvn teller med).
 # Ikke «set -u»: Macens bash 3.2 regner tomme lister som ukjente variabler.
@@ -44,6 +45,20 @@ rydd() {
   return 0
 }
 
+# Slett døde utviklersertifikater (tilbakekalt eller utløpt) fra pålogging, så pålogging kan stå i søkelisten
+# under bygget uten at Xcode snubler i dem (4.12.2026). Døde sertifikater kan aldri brukes igjen. Aldri Distribution.
+rydd_login() {
+  n=0
+  while read -r hash; do
+    if security delete-identity -Z "$hash" "$LOGIN" >/dev/null 2>&1; then n=$((n+1)); echo "Slettet dødt utviklersertifikat ${hash:0:8}… fra pålogging"; fi
+  done < <(security find-identity -p codesigning "$LOGIN" 2>/dev/null \
+    | grep -E '"(Apple Development|iPhone Developer|Mac Developer|Development):' \
+    | grep -E 'CSSMERR_TP_CERT_(REVOKED|EXPIRED)' \
+    | grep -oE '[0-9A-F]{40}' | sort -u)
+  echo "Pålogging: $n døde utviklersertifikater slettet."
+  return 0
+}
+
 henger_igjen() {
   [ -f "$1" ] && return 0
   security list-keychains -d user | uten_anf | grep -qxF "$1" && return 0
@@ -52,6 +67,7 @@ henger_igjen() {
 
 case "${1:-}" in
   rydd) rydd alle "${2:-}" ;;
+  rydd-login) rydd_login ;;
   fjern) rydd en "$2" ;;
   vakt)
     kc="$2"; frist=$(( $(date +%s) + $3 ))

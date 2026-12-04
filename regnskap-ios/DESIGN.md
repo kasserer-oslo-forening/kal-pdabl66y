@@ -41,3 +41,8 @@
 - Lista har to seksjoner: «Trenger deg» (noe er klart til faktura, eller en kostnad er ikke lagt til viderefakturering) og «Ferdige og andre kurs». I tillegg er det en rad for «Annen viderefakturering».
 - Kurssiden har disse seksjonene: «Klar til faktura · kunde», «Kostnader», «Kontroll» og «E-post om kurset». Sveip eller hold inne for å rette det kontrollen finner.
 - Fakturasiden har kunde, sum og fakturatekst, deretter linjer med avkrysning og redigerbar tekst. «Lag faktura» står i verktøylinja og ber om bekreftelse. Etterpå kommer «Send test til meg» og «Send til kunden», og sendingen ber også om bekreftelse.
+
+## «Legg til alle klare» (0.5.1, Tor 5.12.2026)
+- Hver rad viser banklinjen øverst (dato, tekst, beløp) og kjøpet i Fiken den kobles mot under (leverandør, dato, beløp, beskrivelse), med grønne/oransje merker for hva som stemmer.
+- Alle klare er avkrysset til Tor tar dem ut – også linjer som blir klare mens arket er åpent. Overskriften sier «N av M blir lagt til»; mens forslag hentes, står det øverst.
+- Sirkelen tar en linje ut/inn; trykk på resten av raden åpner hele forslaget med bilag.

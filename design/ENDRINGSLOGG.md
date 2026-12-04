@@ -14,6 +14,7 @@ Nyeste øverst.
 
 | Dato | App | Endring | Hvorfor | Commit | Status |
 |---|---|---|---|---|---|
+| 05.12.2026 | Regnskap iOS | «Legg til alle klare»: hver rad viser banklinjen over kjøpet den kobles mot, med hva som stemmer; alle klare avkrysset også når de kommer inn etter at arket er åpnet; «N av M blir lagt til»; trykk på raden åpner forslaget. | Tor: bare 12 av 17 var avkrysset uten forklaring, og umulig å sjekke om forslagene var riktige | (denne) | Ny |
 | 04.12.2026 | Brev iOS | Har Brev vært i bakgrunnen i 10 minutter eller mer, åpnes innboksen i stedet for e-posten som sto åpen. Søket, skrivevinduet og e-post åpnet fra et varsel beholdes. Mac uendret (vinduet er synlig hele tiden). | Tor: appen husket e-posten fra flere timer siden | (denne) | Ny |
 | 04.12.2026 | Brev iOS | «Send senere» (klokkeknappen) åpner et ark med vanlig liste (halv høyde, kan dras opp) i stedet for en meny. Samme valg: tidspunkter, Velg tidspunkt, påminnelse, Send og arkiver. | Tor: menyen var for liten – den ble klemt mellom toppen og tastaturet og viste én linje | (denne) | Ny |
 | 04.12.2026 | Brev iOS og Mac | «Send til Fiken»: iPhone viser «Henter vedleggene og sender …» og eventuell feil i fakturakortet, og spør om Fiken-adressen der; Mac-knappen viser «Sender til Fiken …». Merkes som sendt først når serveren har tatt imot. | Tor fikk ingen respons på knappen | (denne) | Ny |

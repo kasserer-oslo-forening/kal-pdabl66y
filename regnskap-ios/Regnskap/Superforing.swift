@@ -320,7 +320,7 @@ struct SuperforingView: View {
                 }
             }
             .sheet(isPresented: $visInnlogging) { FikenInnlogging { Task { await m.last(samleNye: true) } } }
-            .sheet(isPresented: $visLeggTilAlle) { LeggTilAlleView(linjer: klare) }
+            .sheet(isPresented: $visLeggTilAlle) { LeggTilAlleView(kandidater: aktive) }
             .task {
                 if web.innlogget == nil { await web.sjekk() }
                 if web.innlogget == true, m.linjer.isEmpty { await m.last(samleNye: true) }
@@ -383,69 +383,130 @@ struct LinjeRad: View {
     }
 }
 
-/// «Legg til alle klare»: viser hva som kobles, så Tor kan ta bort det han vil se på selv
+/// Det appen kobler en klar linje mot, så Tor kan se at det stemmer
+struct Kobling {
+    let navn: String
+    /// «Kjøp» eller «Betaling av kjøp»
+    let hva: String
+    let dato: String?
+    let belop: Double?
+    let tekst: String
+    /// Hva som stemmer (grønt) og hva som avviker (oransje)
+    let sjekker: [(tekst: String, ok: Bool)]
+}
+
+extension SuperforingModell {
+    func kobling(_ l: Banklinje) -> Kobling? {
+        guard case .klar(let navn, let h) = status(l), let d = detaljer[l.id] else { return nil }
+        let a = d["aktivtForslag"]
+        switch h {
+        case .leggTil:
+            let e = a["eksisterendePosteringslinjeForslag"]
+            let pl = e["bkbfPosteringLinjer"].a
+            let sum = e["sumLinjer"].d
+            let dato = pl.first?["dato"].s
+            let tekst = pl.compactMap { $0["posteringTekst"].s }.filter { !$0.isEmpty }.joined(separator: " · ")
+            return Kobling(navn: navn, hva: "Registrert kjøp", dato: dato, belop: sum, tekst: tekst, sjekker: [
+                (abs((sum ?? 0) - l.belop) < 0.005 ? "Samme beløp" : "Annet beløp", abs((sum ?? 0) - l.belop) < 0.005),
+                (dato == l.dato ? "Samme dato" : "Annen dato", dato == l.dato),
+            ])
+        case .betaling(_, let rest, _):
+            let hd = a["handel"]
+            let tekst = hd["linjer"].a.compactMap { $0["beskrivelse"].s }.filter { !$0.isEmpty }.joined(separator: " · ")
+            let restOk = abs(rest - abs(l.belop)) < 0.005
+            return Kobling(navn: navn, hva: "Ubetalt kjøp", dato: hd["dato"].s, belop: hd["totalBruttoNok"].d, tekst: tekst, sjekker: [
+                (restOk ? "Beløpet dekker det som gjenstår" : "Gjenstår \(kr(rest))", restOk),
+                (a["motpartSammenligning"]["kortForklaring"].s ?? "Samme mottaker", true),
+            ])
+        }
+    }
+}
+
+/// «Legg til alle klare»: hver rad viser banklinjen og kjøpet den kobles mot, side om side,
+/// så Tor kan kontrollere forslaget. Alle klare er med til Tor tar dem bort – også de som blir
+/// klare mens arket er åpent (før ble de stående uten hake).
 struct LeggTilAlleView: View {
-    let linjer: [Banklinje]
+    /// Linjene som kan bli klare (alt unntatt kontingent og ignorerte)
+    let kandidater: [Banklinje]
     @EnvironmentObject var m: SuperforingModell
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) var lukk
-    @State private var valgt = Set<Int>()
+    @State private var fravalgt = Set<Int>()
     @State private var bekreft = false
     @State private var jobber = false
     @State private var ferdig = 0
+    @State private var antall = 0
     @State private var feil: [String] = []
+
+    private var klare: [Banklinje] { kandidater.filter { m.status($0).erKlar } }
+    private var henter: Int { kandidater.filter { if case .henter = m.status($0) { return true }; return false }.count }
+    private var valgte: [Banklinje] { klare.filter { !fravalgt.contains($0.id) } }
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    ForEach(linjer) { l in
-                        if case .klar(let navn, _) = m.status(l) {
-                            Button {
-                                if valgt.contains(l.id) { valgt.remove(l.id) } else { valgt.insert(l.id) }
-                            } label: {
-                                HStack {
-                                    Image(systemName: valgt.contains(l.id) ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(valgt.contains(l.id) ? Color.accentColor : .secondary)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(navn).foregroundStyle(.primary)
-                                        Text("\(datoTekst(l.dato)) · \(l.tekst)").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                                    }
-                                    Spacer()
-                                    Text(kr(l.belop)).monospacedDigit().foregroundStyle(.primary)
-                                }
-                            }
-                        }
+                if henter > 0 {
+                    Section {
+                        HStack { ProgressView(); Text("Henter Fikens forslag for \(henter) linjer til …").foregroundStyle(.secondary) }
+                    } footer: {
+                        Text("Blir noen av dem klare, kommer de med i lista – avkrysset.")
                     }
-                } footer: {
-                    Text("Hver linje føres mot det registrerte kjøpet Fiken har funnet, med samme beløp – «Legg til» eller betaling av kjøpet, som i Fiken.")
                 }
-                if jobber { Section { ProgressView(value: Double(ferdig), total: Double(max(valgt.count, 1))) } }
+                Section {
+                    ForEach(klare) { l in rad(l) }
+                } header: {
+                    Text("\(valgte.count) av \(klare.count) blir lagt til")
+                } footer: {
+                    Text("Øverst står banklinjen, under den kjøpet i Fiken den kobles mot. Trykk på sirkelen for å ta en linje ut, eller på linjen for å se hele forslaget med bilag.")
+                }
+                if jobber { Section { ProgressView(value: Double(ferdig), total: Double(max(antall, 1))) } }
                 if !feil.isEmpty { Section("Feilet") { ForEach(feil, id: \.self) { Text($0).foregroundStyle(.red) } } }
             }
             .navigationTitle("Legg til alle klare")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: Banklinje.self) { BanklinjeView(linje: $0) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Lukk") { lukk() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Legg til \(valgt.count)") { bekreft = true }.disabled(valgt.isEmpty || jobber)
+                    Button("Legg til \(valgte.count)") { bekreft = true }.disabled(valgte.isEmpty || jobber)
                 }
             }
-            .confirmationDialog("Legge til \(valgt.count) linjer?", isPresented: $bekreft, titleVisibility: .visible) {
-                Button("Legg til \(valgt.count)") { Task { await kjor() } }
+            .confirmationDialog("Legge til \(valgte.count) linjer?", isPresented: $bekreft, titleVisibility: .visible) {
+                Button("Legg til \(valgte.count)") { Task { await kjor() } }
                 Button("Avbryt", role: .cancel) {}
             }
-            .onAppear { valgt = Set(linjer.map(\.id)) }
             .interactiveDismissDisabled(jobber)
         }
     }
 
+    @ViewBuilder private func rad(_ l: Banklinje) -> some View {
+        let med = !fravalgt.contains(l.id)
+        HStack(alignment: .top, spacing: 12) {
+            Button {
+                if med { fravalgt.insert(l.id) } else { fravalgt.remove(l.id) }
+            } label: {
+                Image(systemName: med ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(med ? Color.accentColor : .secondary)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(med ? "Tas med – trykk for å ta ut" : "Tas ikke med – trykk for å ta med")
+            .sensoryFeedback(.selection, trigger: med)
+
+            NavigationLink(value: l) { KoblingVisning(l: l, k: m.kobling(l)) }
+        }
+        .opacity(med ? 1 : 0.55)
+    }
+
     private func kjor() async {
+        let liste = valgte
         jobber = true
         defer { jobber = false }
         ferdig = 0
+        antall = liste.count
         feil = []
-        for l in linjer where valgt.contains(l.id) {
+        for l in liste {
             guard case .klar(let navn, let h) = m.status(l) else { continue }
             do { try await m.utfor(l, h) } catch { feil.append("\(navn) \(kr(l.belop)): \(error.localizedDescription)") }
             ferdig += 1
@@ -453,6 +514,60 @@ struct LeggTilAlleView: View {
         let ok = ferdig - feil.count
         store.melding = feil.isEmpty ? "\(ok) linjer lagt til og kvittert ut." : "\(ok) lagt til, \(feil.count) feilet."
         if feil.isEmpty { lukk() }
+    }
+}
+
+/// Banklinjen over kjøpet den kobles mot
+struct KoblingVisning: View {
+    let l: Banklinje
+    let k: Kobling?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("Banken", systemImage: "building.columns").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(datoTekst(l.dato)).font(.caption).foregroundStyle(.secondary)
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    Text(l.tittel).lineLimit(2)
+                    Spacer()
+                    Text(kr(l.belop)).monospacedDigit()
+                }
+                if !l.tekst.isEmpty {
+                    Text(l.tekst).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                }
+            }
+            if let k {
+                Divider()
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Label(k.hva, systemImage: "doc.text").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(datoTekst(k.dato)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(k.navn).lineLimit(2)
+                        Spacer()
+                        Text(kr(k.belop)).monospacedDigit()
+                    }
+                    if !k.tekst.isEmpty {
+                        Text(k.tekst).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                    }
+                    HStack(spacing: 10) {
+                        ForEach(k.sjekker.indices, id: \.self) { i in
+                            let s = k.sjekker[i]
+                            Label(s.tekst, systemImage: s.ok ? "checkmark" : "exclamationmark.triangle")
+                                .foregroundStyle(s.ok ? .green : .orange)
+                        }
+                    }
+                    .font(.caption)
+                    .labelStyle(.titleAndIcon)
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 

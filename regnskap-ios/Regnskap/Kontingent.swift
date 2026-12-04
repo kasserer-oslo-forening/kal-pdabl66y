@@ -318,10 +318,11 @@ struct KontingentView: View {
                 ])
                 let b = String(format: "%.2f", belop)
                 try await web.post("handelsutkast/\(uuid)?cmd=opprettPosteringer&totalbelopKontrollsumBrutto=\(b)&totalbelopKontrollsumNetto=\(b)")
+                m.gi(l, pts: Okttype.klare.poeng)
                 m.linjer.removeAll { $0.id == l.id }
                 ferdig += 1
             }
-            store.melding = "\(ferdig) kontingentutbetalinger registrert med arket som bilag."
+            store.melding = "\(ferdig) kontingentutbetalinger registrert med arket som bilag. +\(ferdig * Okttype.klare.poeng) poeng"
             Task { await store.last() }
             lukk()
         } catch {

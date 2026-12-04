@@ -97,6 +97,11 @@ final class SuperforingModell: ObservableObject {
     @Published var detaljer: [Int: J] = [:]
     @Published var laster = false
     @Published var feil: String?
+    /// Poeng i samme system som Gjøreliste (wins)
+    @Published var poeng = RegnskapPoeng()
+    @Published var dagsmalNaadd = false
+    /// Måneden som nettopp ble à jour («yyyy-MM»), for feiring
+    @Published var maanedFerdig: String?
     private var henter = Set<Int>()
 
     let web = FikenWeb.delt
@@ -165,6 +170,7 @@ final class SuperforingModell: ObservableObject {
 
     /// Fører en klar linje med ett trykk: «Legg til» eller betaling av registrert kjøp
     func utfor(_ l: Banklinje, _ h: Klarhandling) async throws {
+        let pts = poengFor(l)
         switch h {
         case .leggTil(let ider):
             let pl = ider.map(String.init).joined(separator: ",")
@@ -184,6 +190,7 @@ final class SuperforingModell: ObservableObject {
                 ] as [String: Any],
             ])
         }
+        gi(l, pts: pts)
         linjer.removeAll { $0.id == l.id }
         detaljer[l.id] = nil
     }
@@ -194,19 +201,17 @@ final class SuperforingModell: ObservableObject {
     }
 }
 
-/// Superføring – som i Fiken, men på telefonen: linjene sortert etter hvor lite jobb de er.
+/// Superføring: forsiden er en arbeidsliste med økter (Tor 5.12.2026: «den inviterer over hodet ikke til å
+/// komme i gang»). Poengtoppen øverst, så øktene sortert etter hvor lite jobb de er, og «Start» der tommelen hviler.
+/// Alle linjene ligger bak «Alle linjer».
 struct SuperforingView: View {
     @EnvironmentObject var web: FikenWeb
     @EnvironmentObject var store: Store
     @EnvironmentObject var m: SuperforingModell
     @State private var visInnlogging = false
-    @State private var visLeggTilAlle = false
-    @State private var sok = ""
+    @State private var sti = NavigationPath()
 
-    private func passer(_ l: Banklinje) -> Bool {
-        sok.isEmpty || "\(l.tittel) \(l.tekst) \(belopTekst(abs(l.belop)))".localizedCaseInsensitiveContains(sok)
-    }
-    private var alleAktive: [Banklinje] { m.linjer.filter { !$0.ignorert && passer($0) } }
+    private var alleAktive: [Banklinje] { m.linjer.filter { !$0.ignorert } }
     /// Overføringer til klubbene (kontingent) samles per dag og føres mot månedsarket
     private func erKontingent(_ l: Banklinje) -> Bool {
         l.belop < 0 && !m.status(l).erKlar &&
@@ -215,16 +220,26 @@ struct SuperforingView: View {
     private var kontingent: [KontingentValg] {
         Dictionary(grouping: alleAktive.filter(erKontingent), by: \.dato)
             .map { KontingentValg(dato: $0.key, linjer: $0.value) }
-            .sorted { $0.dato > $1.dato }
+            .sorted { $0.dato < $1.dato }
     }
     private var aktive: [Banklinje] { alleAktive.filter { !erKontingent($0) } }
-    private var klare: [Banklinje] { aktive.filter { m.status($0).erKlar } }
-    private var medBilag: [Banklinje] { aktive.filter { m.status($0).harBilag } }
-    private var andre: [Banklinje] { aktive.filter { !m.status($0).erKlar && !m.status($0).harBilag } }
-    private var ignorerte: [Banklinje] { m.linjer.filter { $0.ignorert && passer($0) } }
+    private func okt(_ t: Okttype) -> OktStart {
+        OktStart(type: t, ider: aktive.filter { m.okttype($0) == t }.sorted { $0.dato < $1.dato }.map(\.id))
+    }
+    private var henter: Int { aktive.filter { if case .henter = m.status($0) { return true }; return false }.count }
+    private var andre: Int {
+        aktive.count - Okttype.allCases.reduce(0) { $0 + okt($1).ider.count } - henter
+    }
+    /// Åpner den letteste økta med linjer igjen – det «Start» gjør
+    private var start: (() -> Void)? {
+        if !okt(.klare).ider.isEmpty { let o = okt(.klare); return { sti.append(o) } }
+        if let k = kontingent.first { return { sti.append(k) } }
+        for t in [Okttype.bilag, .trenger] where !okt(t).ider.isEmpty { let o = okt(t); return { sti.append(o) } }
+        return nil
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $sti) {
             List {
                 if web.innlogget != true {
                     Section {
@@ -236,52 +251,50 @@ struct SuperforingView: View {
                     }
                 } else {
                     if let f = m.feil { Section { Text(f).foregroundStyle(.red) } }
-                    if m.linjer.isEmpty && !m.laster && m.feil == nil {
-                        ContentUnavailableView("Alt er ført", systemImage: "checkmark.circle").listRowBackground(Color.clear)
+                    Section { RegnskapTopp(igjen: alleAktive.count) }
+
+                    if alleAktive.isEmpty && !m.laster && m.feil == nil {
+                        ContentUnavailableView("Alt er ført", systemImage: "star.fill",
+                                               description: Text("Regnskapet er à jour. Godt jobba!"))
+                            .listRowBackground(Color.clear)
                     }
-                    if !kontingent.isEmpty {
-                        Section {
-                            ForEach(kontingent) { k in
-                                NavigationLink(value: k) {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text("Kontingent \(datoTekst(k.dato))")
-                                            Text("\(k.linjer.count) klubber").font(.subheadline).foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Text(kr(k.linjer.reduce(0) { $0 + $1.belop })).monospacedDigit()
+
+                    Section {
+                        oktRad(.klare)
+                        ForEach(kontingent) { k in
+                            NavigationLink(value: k) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "person.3.fill")
+                                        .font(.callout).foregroundStyle(.white)
+                                        .frame(width: 36, height: 36)
+                                        .background(Color.purple.gradient, in: RoundedRectangle(cornerRadius: 9))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Kontingent \(datoTekst(k.dato))").font(.headline)
+                                        Text("\(k.linjer.count) klubber · ett trykk · +\(k.linjer.count * Okttype.klare.poeng) p")
+                                            .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                                        Text("Føres mot månedsarket på Google Disk").font(.footnote).foregroundStyle(.secondary)
                                     }
                                 }
+                                .padding(.vertical, 2)
                             }
-                        } header: {
-                            Text("Kontingent til klubbene (\(kontingent.count))")
-                        } footer: {
-                            Text("Føres mot månedsarket på Google Disk, med arket som bilag.")
                         }
+                        oktRad(.bilag)
+                        oktRad(.trenger)
+                    } header: {
+                        if !alleAktive.isEmpty { Text("Økter – eldste linjer først") }
+                    } footer: {
+                        if henter > 0 { Text("Henter Fikens forslag for \(henter) linjer …") }
                     }
-                    if !klare.isEmpty {
+
+                    if !m.linjer.isEmpty {
                         Section {
-                            ForEach(klare) { rad($0) }
-                        } header: {
-                            Text("Klare – bare legg til (\(klare.count))")
-                        } footer: {
-                            Text("Fiken har funnet et registrert kjøp med samme beløp. Ett trykk fører linjen.")
-                        }
-                    }
-                    if !medBilag.isEmpty {
-                        Section("Bilag funnet (\(medBilag.count))") { ForEach(medBilag) { rad($0) } }
-                    }
-                    if !andre.isEmpty {
-                        Section("Trenger deg (\(andre.count))") { ForEach(andre) { rad($0) } }
-                    }
-                    if !ignorerte.isEmpty {
-                        Section("Ignorert") {
-                            ForEach(ignorerte) { l in
-                                NavigationLink(value: l) { LinjeRad(l: l, status: .trenger).opacity(0.5) }
-                                    .swipeActions(edge: .trailing) {
-                                        Button { Task { try? await m.ignorer(l, false) } } label: { Label("Vis igjen", systemImage: "eye") }
-                                    }
+                            NavigationLink {
+                                AlleLinjerView(erKontingent: erKontingent)
+                            } label: {
+                                LabeledContent("Alle linjer", value: "\(alleAktive.count)")
                             }
+                        } footer: {
+                            if andre > 0 { Text("\(andre) innbetalinger og andre linjer passer ikke i en økt – de ligger her.") }
                         }
                     }
                 }
@@ -290,8 +303,13 @@ struct SuperforingView: View {
             .navigationSubtitle(m.laster ? "Henter fra Fiken …" : (m.valgt?.navn ?? ""))
             .navigationDestination(for: Banklinje.self) { BanklinjeView(linje: $0) }
             .navigationDestination(for: KontingentValg.self) { KontingentView(dato: $0.dato, linjer: $0.linjer) }
-            .searchable(text: $sok, prompt: "Tekst eller beløp")
-            .refreshable { await m.last(samleNye: true) }
+            .navigationDestination(for: OktStart.self) { s in
+                OktView(start: s) { neste in
+                    sti = NavigationPath()
+                    if let neste { sti.append(neste) }
+                }
+            }
+            .refreshable { await m.last(samleNye: true); await m.hentPoeng() }
             .toolbar {
                 if web.innlogget == true {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -311,23 +329,101 @@ struct SuperforingView: View {
                             Label("Bankkonto", systemImage: "building.columns")
                         }
                     }
-                    if !klare.isEmpty {
+                    if let start {
                         ToolbarItem(placement: .bottomBar) {
-                            Button("Legg til alle klare (\(klare.count))", systemImage: "checkmark.circle") { visLeggTilAlle = true }
+                            Button("Start", systemImage: "play.fill") { start() }
                                 .buttonStyle(.borderedProminent)
                         }
                     }
                 }
             }
             .sheet(isPresented: $visInnlogging) { FikenInnlogging { Task { await m.last(samleNye: true) } } }
-            .sheet(isPresented: $visLeggTilAlle) { LeggTilAlleView(kandidater: aktive) }
             .task {
                 if web.innlogget == nil { await web.sjekk(forny: true) }
                 if web.innlogget == true, m.linjer.isEmpty { await m.last(samleNye: true) }
+                await m.hentPoeng()
             }
             .onChange(of: m.valgt) { gammel, _ in if gammel != nil { m.detaljer = [:]; Task { await m.last() } } }
             .onChange(of: web.innlogget) { _, ny in if ny == true, m.linjer.isEmpty { Task { await m.last(samleNye: true) } } }
+            .sensoryFeedback(.success, trigger: m.maanedFerdig)
+            .alert(m.maanedFerdig.map { "\(maanedTekst($0).capitalized) er ført! +50 poeng" } ?? "",
+                   isPresented: Binding(get: { m.maanedFerdig != nil && sti.isEmpty }, set: { if !$0 { m.maanedFerdig = nil } })) {
+                Button("Videre", role: .cancel) {}
+            } message: {
+                if let e = m.eldsteMaaned { Text("Neste: \(maanedTekst(e)) – \(m.igjenI(e)) linjer igjen.") }
+            }
         }
+    }
+
+    @ViewBuilder private func oktRad(_ t: Okttype) -> some View {
+        let o = okt(t)
+        if !o.ider.isEmpty {
+            NavigationLink(value: o) { OktRad(type: t, antall: o.ider.count) }
+        }
+    }
+}
+
+/// Alle linjene, som før: sortert etter hvor lite jobb de er, med søk, sveip og «Legg til alle klare»
+struct AlleLinjerView: View {
+    let erKontingent: (Banklinje) -> Bool
+    @EnvironmentObject var m: SuperforingModell
+    @State private var visLeggTilAlle = false
+    @State private var sok = ""
+
+    private func passer(_ l: Banklinje) -> Bool {
+        sok.isEmpty || "\(l.tittel) \(l.tekst) \(belopTekst(abs(l.belop)))".localizedCaseInsensitiveContains(sok)
+    }
+    private var aktive: [Banklinje] { m.linjer.filter { !$0.ignorert && passer($0) && !erKontingent($0) } }
+    private var klare: [Banklinje] { aktive.filter { m.status($0).erKlar } }
+    private var medBilag: [Banklinje] { aktive.filter { m.status($0).harBilag } }
+    private var andre: [Banklinje] { aktive.filter { !m.status($0).erKlar && !m.status($0).harBilag } }
+    private var kontingentLinjer: [Banklinje] { m.linjer.filter { !$0.ignorert && passer($0) && erKontingent($0) } }
+    private var ignorerte: [Banklinje] { m.linjer.filter { $0.ignorert && passer($0) } }
+
+    var body: some View {
+        List {
+            if !klare.isEmpty {
+                Section {
+                    ForEach(klare) { rad($0) }
+                } header: {
+                    Text("Klare – bare legg til (\(klare.count))")
+                } footer: {
+                    Text("Fiken har funnet et registrert kjøp med samme beløp. Ett trykk fører linjen.")
+                }
+            }
+            if !medBilag.isEmpty {
+                Section("Bilag funnet (\(medBilag.count))") { ForEach(medBilag) { rad($0) } }
+            }
+            if !andre.isEmpty {
+                Section("Trenger deg (\(andre.count))") { ForEach(andre) { rad($0) } }
+            }
+            if !kontingentLinjer.isEmpty {
+                Section("Kontingent til klubbene (\(kontingentLinjer.count))") {
+                    ForEach(kontingentLinjer) { l in NavigationLink(value: l) { LinjeRad(l: l, status: m.status(l)) } }
+                }
+            }
+            if !ignorerte.isEmpty {
+                Section("Ignorert") {
+                    ForEach(ignorerte) { l in
+                        NavigationLink(value: l) { LinjeRad(l: l, status: .trenger).opacity(0.5) }
+                            .swipeActions(edge: .trailing) {
+                                Button { Task { try? await m.ignorer(l, false) } } label: { Label("Vis igjen", systemImage: "eye") }
+                            }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Alle linjer")
+        .searchable(text: $sok, prompt: "Tekst eller beløp")
+        .refreshable { await m.last(samleNye: true) }
+        .toolbar {
+            if !klare.isEmpty {
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Legg til alle klare (\(klare.count))", systemImage: "checkmark.circle") { visLeggTilAlle = true }
+                }
+            }
+        }
+        .sheet(isPresented: $visLeggTilAlle) { LeggTilAlleView(kandidater: aktive) }
     }
 
     @ViewBuilder private func rad(_ l: Banklinje) -> some View {

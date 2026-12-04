@@ -46,3 +46,12 @@
 - Hver rad viser banklinjen øverst (dato, tekst, beløp) og kjøpet i Fiken den kobles mot under (leverandør, dato, beløp, beskrivelse), med grønne/oransje merker for hva som stemmer.
 - Alle klare er avkrysset til Tor tar dem ut – også linjer som blir klare mens arket er åpent. Overskriften sier «N av M blir lagt til»; mens forslag hentes, står det øverst.
 - Sirkelen tar en linje ut/inn; trykk på resten av raden åpner hele forslaget med bilag.
+
+## Superføring som økter (0.6, Tor 5.12.2026: «Ja bygg som dette», med Gjørelistes fokus på dopamin)
+Bakgrunn: forsiden med alle 104 linjene var en passiv dump som ikke inviterte til å komme i gang.
+- **Forsiden:** poengtoppen (unntak fra «ingen hero-bokser», som Gjøreliste-toppen): poeng i dag (stort tall), «N igjen», stripe mot dagsmålet (10 linjer, eller færre om det er færre igjen; grønn og «alt nå er bonus» når det er nådd), brikker på én linje som ruller sideveis: «À jour til <måned>», dager på rad, ført i dag, rekord.
+- Under: **økter**, eldste linjer først: «Ferdige forslag» (+5 p/linje), «Kontingent <dato>», «Bilag funnet» (+10), «Trenger deg» (+20). Hver rad: antall, tidsanslag og poeng. «Alle linjer» (den gamle lista med søk, sveip og «Legg til alle klare») ligger bak egen rad.
+- **«Start»** nederst i søylen (uthevet, der tommelen hviler) åpner den letteste økta.
+- **Én linje om gangen:** tittel «3 av 17». Klare linjer viser banklinja over kjøpet, med **Godkjenn** øverst (bekreft-plassen, ingen ekstra dialog – trykket er godkjenningen) og **Hopp over** nederst. Andre linjer bruker Banklinje-siden (Registrer med bekreftelse som før) og går videre av seg selv. «+N» spretter opp, haptikk ved hver førte linje.
+- **Ferdig-skjermen:** poeng i økta, linjer ført, hvor à jour regnskapet nå er, rekke, konfetti, og «Fortsett med» neste økt.
+- **Poeng** i samme system som Gjøreliste (tabellen `wins`, `src` `regnskap`/`regnskap-bonus`, RPC `regnskap_poeng`): teller i det store tallet i Gjøreliste. Bonus: dagsmål +25, økt med minst 5 førte +25, måned ført +50 (melding «Mai 2026 er ført!»).

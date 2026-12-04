@@ -4,6 +4,8 @@ import SwiftUI
 /// det beste bilaget valgt. Feltene heter det samme som i Fiken.
 struct BanklinjeView: View {
     let linje: Banklinje
+    /// Satt når siden brukes i en økt: da går den videre til neste linje i stedet for å lukke
+    var okt: OktKobling? = nil
 
     @EnvironmentObject var web: FikenWeb
     @EnvironmentObject var store: Store
@@ -171,7 +173,7 @@ struct BanklinjeView: View {
 
             if let feil { Section { Text(feil).foregroundStyle(.red) } }
         }
-        .navigationTitle(linje.tittel)
+        .navigationTitle(okt?.tittel ?? linje.tittel)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if linje.belop < 0 && !status.erKlar && !status.erBetaling {
@@ -185,7 +187,10 @@ struct BanklinjeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button(linje.ignorert ? "Vis igjen" : "Ignorer linjen", systemImage: linje.ignorert ? "eye" : "eye.slash") {
-                        Task { try? await m.ignorer(linje, !linje.ignorert); lukk() }
+                        Task {
+                            try? await m.ignorer(linje, !linje.ignorert)
+                            if let okt { okt.ferdig(nil) } else { lukk() }
+                        }
                     }
                 } label: { Label("Mer", systemImage: "ellipsis") }
             }
@@ -334,10 +339,12 @@ struct BanklinjeView: View {
     private func utfor(_ h: Klarhandling) async {
         jobber = true
         defer { jobber = false }
+        let pts = m.poengFor(linje)
         do {
             try await m.utfor(linje, h)
-            store.melding = "Ført. Linjen er kvittert ut."
             Task { await store.last() }
+            if let okt { okt.ferdig(pts); return }
+            store.melding = "Ført. Linjen er kvittert ut. +\(pts) poeng"
             lukk()
         } catch { feil = error.localizedDescription }
     }
@@ -375,10 +382,12 @@ struct BanklinjeView: View {
             // Lær av valget (og av rettelsen, hvis Tor byttet konto)
             store.laer(laeringsnokler, konto: konto.kode, tekst: beskrivelse)
             guard ferdig else {
+                if let okt { okt.ferdig(nil); return }
                 store.melding = "Lagret som utkast i Fiken."
                 lukk()
                 return
             }
+            let pts = m.poengFor(linje)
             let b = String(format: "%.2f", belop)
             let r = try await web.post("handelsutkast/\(uuid)?cmd=opprettPosteringer&totalbelopKontrollsumBrutto=\(b)&totalbelopKontrollsumNetto=\(b)")
             var melding = "Registrert. Linjen er kvittert ut."
@@ -399,9 +408,16 @@ struct BanklinjeView: View {
                     melding += " Men viderefaktureringen feilet: \(error.localizedDescription)"
                 }
             }
+            m.gi(linje, pts: pts)
             m.linjer.removeAll { $0.id == linje.id }
-            store.melding = melding
             Task { await store.last() }
+            if let okt {
+                // Bare feil i viderefaktureringen trenger en melding midt i økta
+                if melding.contains("feilet") { store.melding = melding }
+                okt.ferdig(pts)
+                return
+            }
+            store.melding = melding + " +\(pts) poeng"
             lukk()
         } catch {
             feil = error.localizedDescription

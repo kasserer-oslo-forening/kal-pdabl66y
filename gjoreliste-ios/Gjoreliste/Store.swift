@@ -285,7 +285,7 @@ final class Store: ObservableObject {
 
     func load() async {
         if let pagar = Store.lasting { await pagar.value; return }
-        let jobb = Task { [weak self] in await self?.lastInnhold() }
+        let jobb = Task { [weak self] () -> Void in await self?.lastInnhold() }
         Store.lasting = jobb
         await jobb.value
         Store.lasting = nil

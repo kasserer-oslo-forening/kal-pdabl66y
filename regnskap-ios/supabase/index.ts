@@ -9,6 +9,7 @@
 //   send_faktura    – sender en faktura til kunden
 //   ny_kontakt      – ny leverandør eller kunde
 //   kjop_linjer     – linje-id-ene i et kjøp (til viderefakturering)
+//   last_opp        – fil fra appen (base64) til Fiken-innboksen
 // Ingenting skjer uten at Tor har trykket på knappen i appen (og bekreftet der det ikke kan angres).
 // Nøkkelen ligger i Vault (fiken_api_token) og hentes med fiken.token(). Ingen hemmeligheter i koden.
 import postgres from "npm:postgres@3.4.5";
@@ -258,6 +259,16 @@ async function kjopLinjer(b: any) {
   return { ok: true, linjer: (k.lines ?? []).map((l: any) => ({ id: l.lineId, belop: ((l.netPrice ?? 0) + (l.vat ?? 0)) / 100, tekst: l.description })) };
 }
 
+/** Laster opp en fil appen har laget (f.eks. kontingentarket som PDF) til Fiken-innboksen */
+async function lastOppFil(b: any) {
+  if (!b.navn || !b.base64) throw new Feil("Mangler fil");
+  const bytes = Uint8Array.from(atob(String(b.base64)), (c) => c.charCodeAt(0));
+  if (bytes.length > 15_000_000) throw new Feil("Filen er for stor");
+  await lastOpp("inbox", { bytes, type: String(b.type || "application/pdf"), filnavn: String(b.navn) },
+                { name: String(b.navn), description: String(b.beskrivelse ?? "").slice(0, 200) });
+  return { ok: true };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   try {
@@ -279,6 +290,7 @@ Deno.serve(async (req) => {
       case "send_faktura": return json(await sendFaktura(b));
       case "ny_kontakt": return json(await nyKontakt(b));
       case "kjop_linjer": return json(await kjopLinjer(b));
+      case "last_opp": return json(await lastOppFil(b));
       case "oppdater": { await sql`select fiken.kjor()`; return json({ ok: true }); }
       default: throw new Feil("Ukjent handling", 404);
     }

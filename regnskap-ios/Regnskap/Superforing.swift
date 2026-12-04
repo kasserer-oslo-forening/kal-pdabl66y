@@ -206,7 +206,18 @@ struct SuperforingView: View {
     private func passer(_ l: Banklinje) -> Bool {
         sok.isEmpty || "\(l.tittel) \(l.tekst) \(belopTekst(abs(l.belop)))".localizedCaseInsensitiveContains(sok)
     }
-    private var aktive: [Banklinje] { m.linjer.filter { !$0.ignorert && passer($0) } }
+    private var alleAktive: [Banklinje] { m.linjer.filter { !$0.ignorert && passer($0) } }
+    /// Overføringer til klubbene (kontingent) samles per dag og føres mot månedsarket
+    private func erKontingent(_ l: Banklinje) -> Bool {
+        l.belop < 0 && !m.status(l).erKlar &&
+            (l.tekst.lowercased().contains("til: klubb") || l.tittel.lowercased().contains("klubb"))
+    }
+    private var kontingent: [KontingentValg] {
+        Dictionary(grouping: alleAktive.filter(erKontingent), by: \.dato)
+            .map { KontingentValg(dato: $0.key, linjer: $0.value) }
+            .sorted { $0.dato > $1.dato }
+    }
+    private var aktive: [Banklinje] { alleAktive.filter { !erKontingent($0) } }
     private var klare: [Banklinje] { aktive.filter { m.status($0).erKlar } }
     private var medBilag: [Banklinje] { aktive.filter { m.status($0).harBilag } }
     private var andre: [Banklinje] { aktive.filter { !m.status($0).erKlar && !m.status($0).harBilag } }
@@ -227,6 +238,26 @@ struct SuperforingView: View {
                     if let f = m.feil { Section { Text(f).foregroundStyle(.red) } }
                     if m.linjer.isEmpty && !m.laster && m.feil == nil {
                         ContentUnavailableView("Alt er ført", systemImage: "checkmark.circle").listRowBackground(Color.clear)
+                    }
+                    if !kontingent.isEmpty {
+                        Section {
+                            ForEach(kontingent) { k in
+                                NavigationLink(value: k) {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Kontingent \(datoTekst(k.dato))")
+                                            Text("\(k.linjer.count) klubber").font(.subheadline).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Text(kr(k.linjer.reduce(0) { $0 + $1.belop })).monospacedDigit()
+                                    }
+                                }
+                            }
+                        } header: {
+                            Text("Kontingent til klubbene (\(kontingent.count))")
+                        } footer: {
+                            Text("Føres mot månedsarket på Google Disk, med arket som bilag.")
+                        }
                     }
                     if !klare.isEmpty {
                         Section {
@@ -258,6 +289,7 @@ struct SuperforingView: View {
             .navigationTitle("Superføring")
             .navigationSubtitle(m.laster ? "Henter fra Fiken …" : (m.valgt?.navn ?? ""))
             .navigationDestination(for: Banklinje.self) { BanklinjeView(linje: $0) }
+            .navigationDestination(for: KontingentValg.self) { KontingentView(dato: $0.dato, linjer: $0.linjer) }
             .searchable(text: $sok, prompt: "Tekst eller beløp")
             .refreshable { await m.last(samleNye: true) }
             .toolbar {
@@ -431,4 +463,10 @@ extension Klarhandling {
         case .betaling: "Betaling"
         }
     }
+}
+
+struct KontingentValg: Identifiable, Hashable {
+    let dato: String
+    let linjer: [Banklinje]
+    var id: String { dato }
 }

@@ -30,3 +30,8 @@
 - Linjen: Fikens forslag øverst med «Legg til i …», ellers ferdig utfylt kjøp med beste bilag valgt («Andre bilag» kan foldes ut). Feltene heter som i Fiken: Dato, Beskrivelse, Konto, Mva, Beløp, Betalt fra, Viderefakturer. «Registrer» øverst (bekreft-plassen), «Lagre som utkast» som rad.
 - Konto foreslås fra det appen har lært (org.nr., mottaker, ord) og leverandørhistorikken, med en linje som sier hvorfor. Retter Tor kontoen, lærer appen det.
 - «Registrert, ikke betalt» i Oversikt kan åpnes (linjer, bilag, KID).
+
+## Kontingent (0.4)
+- Overføringer til klubbene («Til: Klubb …») tas ut av de vanlige seksjonene og samles per utbetalingsdag i seksjonen «Kontingent til klubbene» øverst i Superføring.
+- Siden for én utbetaling viser arket (velges automatisk ut fra datoen, kan byttes), klubbene med ✓/⚠, en «Kontroll»-seksjon med avvik og banklinjer som ikke står i arket. «Registrer» står i verktøylinja og spør først.
+- Google-innloggingen vises som første rad på siden når den mangler (aldri bare i innstillinger).

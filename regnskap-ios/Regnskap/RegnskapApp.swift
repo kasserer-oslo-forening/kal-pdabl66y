@@ -8,7 +8,12 @@ struct RegnskapApp: App {
     @StateObject var superforing = SuperforingModell()
     @Environment(\.scenePhase) var fase
 
-    init() { Krasjrapport.start(app: "regnskap") }
+    @StateObject var disk = GoogleDisk.delt
+
+    init() {
+        Krasjrapport.start(app: "regnskap")
+        GoogleDisk.start()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -22,6 +27,7 @@ struct RegnskapApp: App {
             .environmentObject(store)
             .environmentObject(web)
             .environmentObject(superforing)
+            .environmentObject(disk)
             .alert("Noe gikk galt", isPresented: Binding(get: { store.feil != nil }, set: { if !$0 { store.feil = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(store.feil ?? "") }

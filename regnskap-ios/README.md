@@ -21,3 +21,8 @@ Fiken-API-et har ikke banklinjene og kan ikke kvittere dem ut. Tor valgte 4.12.2
 - Ulempe: uoffisielt. Endrer Fiken nettsiden, kan Bank-fanen slutte å virke til den er rettet.
 
 Status og historikk: ctx `p-regnskap` i Supabase.
+
+## Kontingent til klubbene (0.4)
+- Appen leser månedsarkene («Kontingentutbetaling <måned>») på den delte disken «Kontingentutbetaling». Logg inn med Google (kasserer-kontoen) på kontingentsiden; appen ber bare om lesetilgang til Disk, og innloggingen ligger i nøkkelringen på telefonen.
+- Kontrollen sjekker grunnbeløp × medlemmer × faktor, fordelingsnøkkelen (<50 → 2, <90 → 1,25, <125 → 1, ellers 0,75), summene i arket, at banklinjene har samme beløp som arket, og at Fikens navn på linjen stemmer med klubben i bankteksten.
+- «Registrer» laster arket som PDF opp i Fiken-innboksen (én kopi per klubb, Edge-handlingen `last_opp`), og fører hver klubb som kontantkjøp på kontoen klubben pleier å bli ført på (7450–7457), betalt fra banklinjen.

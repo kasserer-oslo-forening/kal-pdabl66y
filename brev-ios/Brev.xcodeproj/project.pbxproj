@@ -441,7 +441,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.73;
+				MARKETING_VERSION = 0.74;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.brev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -507,7 +507,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.73;
+				MARKETING_VERSION = 0.74;
 				PRODUCT_BUNDLE_IDENTIFIER = no.sparhell.brev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

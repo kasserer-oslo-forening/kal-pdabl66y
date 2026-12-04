@@ -2180,6 +2180,28 @@ final class MailStore: ObservableObject {
         PendingAction.saveAll(pendingActions)
     }
 
+    /// Kopier av samme automatiske varsel i en annen konto: samme avsender, høyst 15 minutter fra hverandre,
+    /// og det ene emnet begynner med det andre («Sikkerhetsvarsel» / «Sikkerhetsvarsel for kasserer@…»).
+    /// Bare fra innboksen og bare fra avsendere som ikke er personer (no-reply o.l.), så vanlige e-poster aldri tas med.
+    func sammeVarselIAndreInnbokser(_ item: MailItem) -> [MailItem] {
+        guard settings.mirrorArchive, item.folder == "INBOX" else { return [] }
+        let fra = item.senderAddress.lowercased()
+        let lokal = fra.split(separator: "@").first.map(String.init) ?? ""
+        guard ["no-reply", "noreply", "do-not-reply", "donotreply", "no_reply", "notifications", "notification", "alerts", "security"]
+            .contains(where: { lokal.contains($0) }) else { return [] }
+        let emne = item.subject.trimmingCharacters(in: .whitespaces).lowercased()
+        guard emne.count >= 6 else { return [] }
+        return items.filter { m in
+            m.id != item.id && m.accountID != item.accountID && m.folder == "INBOX"
+                && m.senderAddress.lowercased() == fra
+                && abs(m.date.timeIntervalSince(item.date)) < 15 * 60
+                && {
+                    let annet = m.subject.trimmingCharacters(in: .whitespaces).lowercased()
+                    return annet.hasPrefix(emne) || emne.hasPrefix(annet)
+                }()
+        }
+    }
+
     /// E-post som venter på å bli arkivert/slettet/flyttet skal ikke dukke opp igjen ved oppdatering
     private var queuedItemIDs: Set<String> { Set(pendingActions.map(\.itemID)) }
 
@@ -2190,6 +2212,12 @@ final class MailStore: ObservableObject {
         // køen med «ikke før»-tid, så den utføres selv om appen legges ned eller drepes. Regler: med en gang.
         if undoable ?? !quiet {
             removeWithUndo(item, kind: kind, target: target)
+            // Samme varsel i en annen innboks (f.eks. Googles sikkerhetsvarsel til kasserer-kontoen og kopien
+            // til tor@sparhell.no) har egen Message-ID, så speilingen finner den ikke. Den følger med her,
+            // i samme angre-boble (Tor 4.12.2026).
+            if kind != .move {
+                for kopi in sammeVarselIAndreInnbokser(item) { removeWithUndo(kopi, kind: kind, target: target) }
+            }
             return
         }
         guard let svc = service(item.accountID) else { return }

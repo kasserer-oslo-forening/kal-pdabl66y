@@ -999,6 +999,7 @@ struct MacChoreHistory: View {
         .formStyle(.grouped)
     }
 
+    private static let inn = ISO8601DateFormatter()   // lages én gang (4.12.2026)
     private static let out: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "nb_NO")
@@ -1007,7 +1008,7 @@ struct MacChoreHistory: View {
     }()
     static func when(_ iso: String) -> String {
         let clean = iso.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
-        guard let d = ISO8601DateFormatter().date(from: clean) else { return "" }
+        guard let d = inn.date(from: clean) else { return "" }
         return out.string(from: d)
     }
 }

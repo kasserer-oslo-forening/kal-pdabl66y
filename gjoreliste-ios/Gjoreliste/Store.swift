@@ -302,7 +302,7 @@ final class Store: ObservableObject {
         await sendKo()
         if !loggedIn { return }
         do {
-            async let t: [TaskRow] = API.shared.select("tasks")
+            async let t: [TaskRow] = API.shared.selectAlle("tasks")
             async let w: [WaitRow] = API.shared.select("waiting")
             async let wi: [Win] = API.shared.select("wins", [URLQueryItem(name: "d", value: "gte.\(since)")])
             async let m: [Meeting] = API.shared.select("meetings")
@@ -940,8 +940,9 @@ enum Chains {
 extension Store {
     static func isoDate(_ s: String) -> Date? {
         let clean = s.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
-        return ISO8601DateFormatter().date(from: clean)
+        return isoInn.date(from: clean)
     }
+    private static let isoInn = ISO8601DateFormatter()   // lages én gang (4.12.2026)
     static func hm(_ d: Date) -> String {
         let c = Calendar.current.dateComponents([.hour, .minute], from: d)
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)

@@ -1405,17 +1405,19 @@ function lesKopi(){try{const k=JSON.parse(localStorage.getItem("gl-kopi")||"null
   ROWS=k.ROWS||ROWS;Object.assign(DATA,k.DATA||{});WINS=k.WINS||{};CTX=k.CTX||{};NOTES=k.NOTES||{};CONFIG=k.CONFIG||{};return k.t||1}catch(e){return 0}}
 const klokke=t=>new Date(t).toLocaleString("nb-NO",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 window.addEventListener("online",()=>{koSend().then(()=>Object.keys(TABLES).forEach(reloadLater))});
+/* Henter alle radene side for side (4.12.2026): Supabase gir høyst 1000 rader per kall og kutter resten uten å si fra. tasks passerer 1000 i slutten av desember. */
+async function alleSider(lag){const alle=[];for(let fra=0;;fra+=500){const {data,error}=await lag().order("id").range(fra,fra+499);if(error)throw error;alle.push(...data);if(data.length<500||fra>50000)return alle}}
 const TABLES={
-  tasks:async()=>{const {data,error}=await sb.from("tasks").select("*");if(error)throw error;ROWS.tasks={};data.forEach(r=>ROWS.tasks[r.id]=r)},
+  tasks:async()=>{const alle=await alleSider(()=>sb.from("tasks").select("*"));ROWS.tasks={};alle.forEach(r=>ROWS.tasks[r.id]=r)},
   waiting:async()=>{const {data,error}=await sb.from("waiting").select("*");if(error)throw error;ROWS.waiting={};data.forEach(r=>ROWS.waiting[r.id]=r)},
   projects:async()=>{const {data,error}=await sb.from("projects").select("*").order("ord");if(error)throw error;DATA.projects=data.map(p=>[p.k,p.n,p.s||""])},
   events:async()=>{const {data,error}=await sb.from("events").select("d,t,w").order("d");if(error)throw error;DATA.events=data},
   meetings:async()=>{const {data,error}=await sb.from("meetings").select("*").order("d");if(error)throw error;DATA.meetings=data},
-  wins:async()=>{const {data,error}=await sb.from("wins").select("*");if(error)throw error;const m={};data.forEach(w=>m[w.id]={t:w.t,d:w.d,pts:w.pts,src:w.src});WINS=m},
-  ctx:async()=>{const {data,error}=await sb.from("ctx").select("*");if(error)throw error;const m={};data.forEach(c=>m[c.id]={tekst:c.tekst,oppdatert:c.oppdatert});CTX=m},
+  wins:async()=>{const data=await alleSider(()=>sb.from("wins").select("*"));const m={};data.forEach(w=>m[w.id]={t:w.t,d:w.d,pts:w.pts,src:w.src});WINS=m},
+  ctx:async()=>{/* bare det siden viser: historikk (-logg) og dok-* er ~250 kB som ble lastet og lagret ved hver åpning (4.12.2026) */const {data,error}=await sb.from("ctx").select("id,tekst,oppdatert").not("id","like","%-logg").not("id","like","dok-%");if(error)throw error;const m={};data.forEach(c=>m[c.id]={tekst:c.tekst,oppdatert:c.oppdatert});CTX=m},
   notes:async()=>{const {data,error}=await sb.from("notes").select("*");if(error)throw error;const m={};data.forEach(n=>m[n.id]=n.data||{});NOTES=m},
   spill:async()=>{const {data,error}=await sb.from("spill_logg").select("*").gte("dag",add(TODAY,-30));if(!error)SPILL=data||[]},
-  config:async()=>{const {data,error}=await sb.from("config").select("id,tekst,oppdatert").neq("id","instruks");if(error)throw error;const m={};data.forEach(c=>m[c.id]=c);CONFIG=m}
+  config:async()=>{const {data,error}=await sb.from("config").select("id,tekst,oppdatert").in("id",["gjoreliste-innstillinger","dagsmal-plan","bakgrunn"]);if(error)throw error;const m={};data.forEach(c=>m[c.id]=c);CONFIG=m}
 };
 const busy=()=>{const a=document.activeElement;return document.querySelector(".toast")||(a&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT"))};
 let pending=new Set(), reloadT=null;

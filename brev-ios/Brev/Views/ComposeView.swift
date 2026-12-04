@@ -214,13 +214,18 @@ struct ComposeView: View {
                     .disabled(!canSend)
                     .accessibilityLabel("Send")
                 }
-                // Send senere: egen klokkeknapp rett under Send, som i Spark (Tor 2.12.2026)
-                ToolbarItem(placement: .topBarTrailing) {
-                    sendLaterMenu
-                }
-                // Ved Send-knappen: legg ved og minimer (Tor 30.11.2026)
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    attachButtons
+                // Med tastaturet oppe er søylen så kort (særlig med en Live Activity) at alt havnet i «…»,
+                // også Send. Da står bare Send i søylen; de andre knappene flytter ned i linja «Til: …»
+                // over teksten (Tor 4.12.2026: «Send-knappen må alltid være synlig, uansett»).
+                if !tastaturOppe {
+                    // Send senere: egen klokkeknapp rett under Send, som i Spark (Tor 2.12.2026)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        sendLaterMenu
+                    }
+                    // Ved Send-knappen: legg ved og minimer (Tor 30.11.2026)
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        attachButtons
+                    }
                 }
             }
             .onAppear {
@@ -363,6 +368,44 @@ struct ComposeView: View {
 
     /// Én linje i stedet for Til/Kopi/Fra/Emne mens du skriver; trykk for å se alt igjen
     private var collapsedHeader: some View {
+        HStack(spacing: 0) {
+            collapsedHeaderButton
+            // Tastaturet oppe: knappene som ellers står i søylen, står her (Tor 4.12.2026)
+            if tastaturOppe {
+                Menu {
+                    Button { pickingPhotos = true } label: { Label("Bilder", systemImage: "photo.on.rectangle") }
+                    Button { pickingFiles = true } label: { Label("Filer", systemImage: "folder") }
+                } label: {
+                    Image(systemName: "paperclip").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Legg ved")
+                sendLaterMenu
+                    .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
+                Menu {
+                    Button {
+                        context.richText.toggle()
+                        if !context.richText { context.richHTML = nil }
+                    } label: {
+                        Label(context.richText ? "Ren tekst" : "Formatering",
+                              systemImage: context.richText ? "textformat.alt" : "textformat")
+                    }
+                    Button { minimize() } label: {
+                        Label("Minimer", systemImage: "arrow.down.right.and.arrow.up.left")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Mer")
+                .padding(.trailing, 8)
+            }
+        }
+    }
+
+    /// Tastaturet er oppe (teksten eller et av feltene har fokus)
+    private var tastaturOppe: Bool { bodyFocused || focus != nil }
+
+    private var collapsedHeaderButton: some View {
         Button {
             headerOpen = true
         } label: {
@@ -383,7 +426,8 @@ struct ComposeView: View {
                 Image(systemName: "chevron.down").font(.footnote).foregroundStyle(.tertiary)
             }
             .font(.subheadline)
-            .padding(.horizontal, 16)
+            .padding(.leading, 16)
+            .padding(.trailing, tastaturOppe ? 4 : 16)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }

@@ -518,7 +518,7 @@ struct JobbWidgetData: Codable, Equatable {
 
     @MainActor
     static func publiser(_ list: [NextTrain]) {
-        let p = { (s: String) -> Date? in iso(s) }
+        let p = { (s: String) -> Date? in WebStore.iso(s) }
         let tog = list.compactMap { t -> JobbWidgetTog? in
             guard let a = p(t.start), let b = p(t.end) else { return nil }
             return JobbWidgetTog(id: t.id, start: a, slutt: b, oppmote: t.oppmoteDate, fra: t.fra, til: t.til, dv: t.dv)

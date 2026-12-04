@@ -80,27 +80,6 @@ enum API {
         return (try? JSONDecoder().decode(Svar.self, from: data)) ?? Svar(ok: true)
     }
 
-    // MARK: Gjøremål (Gjøreliste, prosjekt «oko»)
-
-    static func oppgaver() async throws -> [Oppgave] {
-        let t = try await tilgang()
-        var c = URLComponents(url: Supabase.url.appendingPathComponent("rest/v1/tasks"), resolvingAgainstBaseURL: false)!
-        c.queryItems = [
-            URLQueryItem(name: "select", value: "id,t,d,frist,note,done,dropped"),
-            URLQueryItem(name: "p", value: "eq.oko"),
-            URLQueryItem(name: "done", value: "not.is.true"),
-            URLQueryItem(name: "dropped", value: "not.is.true"),
-            URLQueryItem(name: "order", value: "d.asc.nullslast,id"),
-        ]
-        var req = URLRequest(url: c.url!)
-        req.setValue(Supabase.nokkel, forHTTPHeaderField: "apikey")
-        req.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization")
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        let kode = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(kode) else { throw Feil(errorDescription: feiltekst(data, kode)) }
-        return try JSONDecoder().decode([Oppgave].self, from: data)
-    }
-
     /// Merker et e-postvedlegg som ferdig uten å sende det til Fiken (eller angrer det)
     static func ignorer(vedlegg: Int, angre: Bool = false) async throws {
         let t = try await tilgang()
@@ -118,8 +97,4 @@ enum API {
         guard (200..<300).contains(kode) else { throw Feil(errorDescription: feiltekst(data, kode)) }
     }
 
-    /// Samme funksjon som Brev bruker, så poengene i Gjøreliste telles likt
-    static func fullfor(_ id: String, _ gjort: Bool) async throws {
-        _ = try await rpc("brev_fullfor_oppgave", ["p_id": id, "p_done": gjort])
-    }
 }

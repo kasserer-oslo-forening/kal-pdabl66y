@@ -5,6 +5,7 @@ import SwiftUI
 struct RegnskapApp: App {
     @StateObject var store = Store()
     @StateObject var web = FikenWeb.delt
+    @StateObject var superforing = SuperforingModell()
     @Environment(\.scenePhase) var fase
 
     init() { Krasjrapport.start(app: "regnskap") }
@@ -20,6 +21,7 @@ struct RegnskapApp: App {
             }
             .environmentObject(store)
             .environmentObject(web)
+            .environmentObject(superforing)
             .alert("Noe gikk galt", isPresented: Binding(get: { store.feil != nil }, set: { if !$0 { store.feil = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(store.feil ?? "") }
@@ -36,15 +38,17 @@ struct RegnskapApp: App {
 struct Hovedvisning: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var web: FikenWeb
+    @EnvironmentObject var superforing: SuperforingModell
     @State private var fikenInnlogging = false
 
     var body: some View {
         TabView {
-            Tab("Oversikt", systemImage: "chart.bar.doc.horizontal") { OversiktView() }
+            Tab("Superføring", systemImage: "building.columns") { SuperforingView() }
+                .badge(superforing.linjer.filter { !$0.ignorert }.count)
             Tab("Innboks", systemImage: "tray") { InnboksView() }
                 .badge(store.innboksAntall)
-            Tab("Bank", systemImage: "building.columns") { BankView() }
             Tab("Salg", systemImage: "doc.text") { SalgView() }
+            Tab("Oversikt", systemImage: "chart.bar.doc.horizontal") { OversiktView() }
         }
         .overlay(alignment: .bottom) { AngreBoble().padding(.bottom, 56) }
         .task {

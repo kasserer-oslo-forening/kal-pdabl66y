@@ -12,9 +12,10 @@ struct RegnskapData: Codable {
     var kontakter: [Kontakt]
     var salg: [Faktura]
     var epost: [Epost]
+    var laering: [Laering]?
 
     static let tom = RegnskapData(hentet: nil, bank: [], a_betale: [], utestaende: [], innboks: [], monstre: [],
-                                  kontoer: [], kontakter: [], salg: [], epost: [])
+                                  kontoer: [], kontakter: [], salg: [], epost: [], laering: [])
 }
 
 struct Bankkonto: Codable, Identifiable, Hashable {
@@ -35,7 +36,31 @@ struct ABetale: Codable, Identifiable, Hashable {
     var forfall: String?
     var dager_til_forfall: Int?
     var beskrivelse: String?
+    var linjer: [ABetaleLinje]?
+    var kid: String?
+    var type: String?
+    var bilag: [FilRef]?
     var id: Int { purchase_id }
+}
+
+struct ABetaleLinje: Codable, Hashable {
+    var tekst: String?
+    var konto: String?
+    var belop: Double?
+}
+
+/// Et bilag som ligger i Fiken (åpnes med Fiken-innloggingen)
+struct FilRef: Codable, Hashable {
+    var navn: String?
+    var sti: String
+}
+
+/// Det appen har lært av hvordan Tor registrerer (org.nr., mottaker, ord → konto)
+struct Laering: Codable, Hashable {
+    var nokkel: String
+    var konto: String
+    var tekst: String?
+    var antall: Int
 }
 
 struct Utestaende: Codable, Identifiable, Hashable {
@@ -148,17 +173,6 @@ struct Vedlegg: Codable, Identifiable, Hashable {
         return m.hasPrefix("application/pdf") || m.hasPrefix("image/") || n.hasSuffix(".pdf") || n.hasSuffix(".xml")
             || n.hasSuffix(".jpg") || n.hasSuffix(".jpeg") || n.hasSuffix(".png")
     }
-}
-
-/// Et gjøremål i Gjøreliste (prosjekt «oko», Økonomi og frikjøp)
-struct Oppgave: Codable, Identifiable, Hashable {
-    var id: String
-    var t: String
-    var d: String?
-    var frist: String?
-    var note: String?
-    var done: Bool?
-    var dropped: Bool?
 }
 
 /// MVA-typene i Fiken, med norske navn

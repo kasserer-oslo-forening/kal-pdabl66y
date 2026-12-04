@@ -23,3 +23,10 @@
 - Linje: beløp/dato/tekst, «Fikens forslag» (beste først, stjerne), «Bilag som kan passe» med eget søkefelt, «I e-posten, med samme beløp».
 - «Legg til» og «Registrer» krever bekreftelse. «Registrer» ligger øverst (bekreft-plassen); «Lagre som utkast» er en vanlig rad.
 - Fiken-innlogging spørres ved oppstart hvis den mangler, og står som første rad i Bank-fanen så lenge den mangler.
+
+## Endret av Tor 4.12.2026 kl. 23:29 (0.3) – fokus: Superføring og regnskapet à jour
+- Fanene: **Superføring** (først, med antall linjer), **Innboks**, **Salg**, **Oversikt**. Gjøremål er fjernet fra appen (Tor: «Fjern dem helt»).
+- Superføring er sortert etter hvor lite jobb linjen er: «Klare – bare legg til» (samme beløp og dato som et registrert kjøp), «Bilag funnet», «Trenger deg», «Ignorert». Sveip til høyre på en klar linje = Legg til. «Legg til alle klare (N)» nederst (uthevet), med liste der hver linje kan tas bort, og bekreftelse.
+- Linjen: Fikens forslag øverst med «Legg til i …», ellers ferdig utfylt kjøp med beste bilag valgt («Andre bilag» kan foldes ut). Feltene heter som i Fiken: Dato, Beskrivelse, Konto, Mva, Beløp, Betalt fra, Viderefakturer. «Registrer» øverst (bekreft-plassen), «Lagre som utkast» som rad.
+- Konto foreslås fra det appen har lært (org.nr., mottaker, ord) og leverandørhistorikken, med en linje som sier hvorfor. Retter Tor kontoen, lærer appen det.
+- «Registrert, ikke betalt» i Oversikt kan åpnes (linjer, bilag, KID).

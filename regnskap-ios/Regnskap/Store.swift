@@ -4,7 +4,6 @@ import SwiftUI
 @MainActor
 final class Store: ObservableObject {
     @Published var data = RegnskapData.tom
-    @Published var oppgaver: [Oppgave] = []
     @Published var laster = false
     @Published var feil: String?
     /// Kort beskjed etter noe som er gjort (f.eks. «Bokført»)
@@ -30,12 +29,9 @@ final class Store: ObservableObject {
         laster = true
         defer { laster = false }
         do {
-            async let d = API.hentData()
-            async let o = API.oppgaver()
-            let (ny, opp) = try await (d, o)
+            let ny = try await API.hentData()
             data = ny
             gjettLager = [:]
-            oppgaver = opp
             sistHentet = Date()
             Mellomlager.lagre(ny)
         } catch let e as URLError where e.code == .notConnectedToInternet || e.code == .networkConnectionLost {
@@ -57,21 +53,7 @@ final class Store: ObservableObject {
         API.innlogging.loggUt()
         innlogget = false
         data = .tom
-        oppgaver = []
         Mellomlager.slett()
-    }
-
-    // MARK: Gjøremål
-
-    func fullfor(_ o: Oppgave) {
-        oppgaver.removeAll { $0.id == o.id }
-        Task {
-            do { try await API.fullfor(o.id, true) } catch { feil = error.localizedDescription; await last() }
-        }
-        vis(Angre(tekst: "Fullført") { [weak self] in
-            try? await API.fullfor(o.id, false)
-            await self?.last()
-        })
     }
 
     func vis(_ a: Angre) {
@@ -80,6 +62,45 @@ final class Store: ObservableObject {
         Task {
             try? await Task.sleep(for: .seconds(6))
             if angre?.id == id { withAnimation(.spring) { angre = nil } }
+        }
+    }
+
+    // MARK: Læring (som Fiken: husker hvordan Tor har registrert før, og lærer når han retter)
+
+    /// Nøkler for et bilag/en linje: org.nr., mottaker og noen ord fra teksten
+    static func laeringsnokler(orgnr: String?, navn: String?, tekster: [String?]) -> [String] {
+        var n: [String] = []
+        if let o = orgnr?.filter(\.isNumber), o.count == 9 { n.append("org:\(o)") }
+        if let m = navn?.trimmingCharacters(in: .whitespaces).lowercased(), m.count >= 3 { n.append("navn:\(m)") }
+        let stopp: Set<String> = ["oppgave", "betaling", "overføring", "til", "fra", "kvittering", "faktura", "image", "jpeg", "varekjøp", "kortkjøp"]
+        let ord = tekster.compactMap { $0 }.joined(separator: " ").lowercased()
+            .split { !$0.isLetter }.map(String.init).filter { $0.count >= 4 && !stopp.contains($0) }
+        var sett = Set<String>()
+        for o in ord where sett.insert(o).inserted && sett.count <= 4 { n.append("ord:\(o)") }
+        return n
+    }
+
+    /// Beste konto ut fra det appen har lært: org.nr. og mottaker veier mest, så ord
+    func laertKonto(_ nokler: [String]) -> (konto: String, tekst: String?, hvorfor: String)? {
+        let alle = Dictionary((data.laering ?? []).map { ($0.nokkel, $0) }, uniquingKeysWith: { a, _ in a })
+        for n in nokler where !n.hasPrefix("ord:") {
+            if let l = alle[n] { return (l.konto, l.tekst, n.hasPrefix("org:") ? "Samme org.nr. som før" : "Samme mottaker som før") }
+        }
+        let ord = nokler.filter { $0.hasPrefix("ord:") }.compactMap { alle[$0] }.sorted { $0.antall > $1.antall }
+        if let l = ord.first { return (l.konto, l.tekst, "Ordet «\(l.nokkel.dropFirst(4))» har gått til \(l.konto) før") }
+        return nil
+    }
+
+    func laer(_ nokler: [String], konto: String, tekst: String?) {
+        Task { _ = try? await API.rpc("regnskap_laer", ["p_nokler": nokler, "p_konto": konto, "p_tekst": tekst ?? ""]) }
+        for n in nokler {
+            if let i = data.laering?.firstIndex(where: { $0.nokkel == n }) {
+                let lik = data.laering![i].konto == konto
+                data.laering![i].antall = lik ? data.laering![i].antall + 1 : 1
+                data.laering![i].konto = konto
+            } else {
+                data.laering = (data.laering ?? []) + [Laering(nokkel: n, konto: konto, tekst: tekst, antall: 1)]
+            }
         }
     }
 

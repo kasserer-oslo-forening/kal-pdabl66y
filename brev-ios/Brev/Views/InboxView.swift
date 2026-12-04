@@ -307,7 +307,10 @@ struct InboxView: View {
                 }
             }
             // Utboks: e-post som venter på nett. Trykk = åpne Utboks, sveip = slett.
-            ForEach(mail.outbox.filter { $0.id != mail.pendingSend?.entryID }) { entry in
+            // Bare det som trenger deg (feil, uten nett, planlagt) – ikke e-post som sendes helt vanlig akkurat nå.
+            // Ellers dukket «Venter på å bli sendt» opp øverst et par sekunder etter Send og arkiver og skjøv
+            // lista ned og opp igjen (Tor 4.12.2026).
+            ForEach(mail.outbox.filter { $0.id != mail.pendingSend?.entryID && Self.visesIUtboksLinja($0) }) { entry in
                 Button {
                     showOutbox = true
                 } label: {
@@ -452,6 +455,14 @@ struct InboxView: View {
                 }
             }
         }
+    }
+
+    /// Utboks-linja øverst i lista: bare e-post som har feilet, venter på nett eller er planlagt.
+    /// (Under en vanlig sending er e-posten også «levert» en liten stund mens kopien lagres i Sendt – den vises ikke.)
+    static func visesIUtboksLinja(_ e: OutboxEntry) -> Bool {
+        if e.lastError != nil || e.attempts > 0 { return true }
+        if e.scheduled == true, let t = e.sendAfter, t > Date() { return true }
+        return false
     }
 
     // MARK: Rad

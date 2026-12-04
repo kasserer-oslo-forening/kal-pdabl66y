@@ -63,7 +63,7 @@ final class FikenWeb: ObservableObject {
         guard let url = URL(string: sti, relativeTo: rot) else { throw Feil(errorDescription: "Ugyldig adresse") }
         var req = URLRequest(url: url)
         req.httpMethod = metode
-        req.timeoutInterval = 60
+        req.timeoutInterval = 20
         req.httpShouldHandleCookies = true
         req.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
         req.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
@@ -126,7 +126,7 @@ private struct FikenNettvisning: UIViewRepresentable {
         let w = WKWebView(frame: .zero, configuration: k)
         w.navigationDelegate = context.coordinator
         w.allowsBackForwardNavigationGestures = true
-        w.load(URLRequest(url: URL(string: "https://fiken.no/logg-inn/")!))
+        w.load(URLRequest(url: URL(string: "https://fiken.no/logg-inn/")!, timeoutInterval: 20))
         return w
     }
     func updateUIView(_ w: WKWebView, context: Context) {}

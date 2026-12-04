@@ -198,3 +198,4 @@ Nyeste øverst.
 - 4.12.2026 Regnskap iOS 0.1: ny app (foreningens Fiken på iPhone) – Oversikt, Innboks, Bank (plassholder for Superføring), Salg. Valg i `regnskap-ios/DESIGN.md`. Tor ba om appen.
 - 4.12.2026 Regnskap iOS 0.2: Bank-fanen er Superføring (banklinjer, Fikens forslag, bilagssøk, Legg til, Registrer/utkast, viderefakturering) og Fiken-innlogging ved oppstart. Tor ba om banklinjer.
 - 4.12.2026 Regnskap iOS 0.3: Superføring er første fane og sortert i Klare/Bilag funnet/Trenger deg, «Legg til alle klare», ferdig utfylt linje med beste bilag og Fiken-feltnavn, læring av konto, gjøremål fjernet, «Registrert, ikke betalt» kan åpnes. Tor ba om det.
+- 4.12.2026 Regnskap iOS 0.3.1: Superføring kan registrere betaling av kjøp som allerede er ført (som i Fiken); sikre treff (samme beløp og leverandør) er med i «Legg til alle klare». Tor ba om det.

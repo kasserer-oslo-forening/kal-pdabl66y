@@ -30,22 +30,31 @@ struct Bankkontovalg: Identifiable, Hashable {
     let nye: Int
 }
 
+/// Det ene trykket som fører en klar linje
+enum Klarhandling: Hashable {
+    /// «Legg til»: koble linjen til registrerte posteringslinjer
+    case leggTil(ider: [Int])
+    /// Registrer betaling av et kjøp som allerede er ført
+    case betaling(handelId: Int, rest: Double, antallBetalinger: Int)
+}
+
 /// Hva appen mener om en linje, ut fra Fikens forslag
 enum Linjestatus {
     case henter
-    /// Fiken har funnet et registrert kjøp med samme beløp og dato: bare «Legg til»
-    case klar(navn: String, ider: [Int])
+    /// Fiken har funnet et registrert kjøp med samme beløp (og dato/leverandør): bare ett trykk
+    case klar(navn: String, handling: Klarhandling)
     /// Fiken foreslår et registrert kjøp, men noe avviker – se over først
     case kobleSjekk(navn: String, ider: [Int], hvorfor: String)
     /// Fiken har funnet bilaget i innboksen
     case bilag(dokument: J, hvorfor: String)
-    /// Betaling av et kjøp som allerede er registrert
-    case betaling(hvorfor: String)
+    /// Betaling av et kjøp som allerede er registrert, men noe avviker
+    case betaling(navn: String, handling: Klarhandling, hvorfor: String)
     /// Ingen forslag – trenger Tor
     case trenger
 
     var erKlar: Bool { if case .klar = self { return true }; return false }
     var harBilag: Bool { if case .bilag = self { return true }; return false }
+    var erBetaling: Bool { if case .betaling = self { return true }; return false }
 
     static func fra(_ d: J, linje: Banklinje) -> Linjestatus {
         let a = d["aktivtForslag"]
@@ -56,13 +65,23 @@ enum Linjestatus {
             let navn = e["evtKontakt"]["navn"].s ?? d["motpartInfo"]["tekst"].s ?? "registrert kjøp"
             let likBelop = abs((e["sumLinjer"].d ?? 0) - linje.belop) < 0.005
             let likDato = a["datoTreff"].s == "PERFEKT_LIKHET"
-            if likBelop && likDato && !ider.isEmpty { return .klar(navn: navn, ider: ider) }
+            if likBelop && likDato && !ider.isEmpty { return .klar(navn: navn, handling: .leggTil(ider: ider)) }
             return .kobleSjekk(navn: navn, ider: ider, hvorfor: likBelop ? "Annen dato" : "Annet beløp")
         case "nyBetalingForNyHandel" where a["innboksDel"].finnes:
             let f = ["belopSammenligning", "datoSammenligning"].compactMap { a[$0]["kortForklaring"].s }.joined(separator: " · ")
             return .bilag(dokument: a["innboksDel"]["dokument"], hvorfor: f)
         case "nyBetalingTilEksisterendeHandel":
-            return .betaling(hvorfor: "Betaling av kjøp \(a["handel"]["nummer"].s ?? "")")
+            let h = a["handel"]
+            guard let id = h["id"].i else { return .trenger }
+            let navn = a["motpartSammenligning"]["forslagMotpart"]["tekst"].s ?? d["motpartInfo"]["tekst"].s ?? "registrert kjøp"
+            let handling = Klarhandling.betaling(handelId: id, rest: h["restbelopNok"].d ?? 0,
+                                                 antallBetalinger: h["ikkeAnnullerteBetalingerMotSammeKonto"].a.count)
+            let belopOk = a["belopSammenligning"]["treff"].s == "PERFEKT_LIKHET" && abs((h["restbelopNok"].d ?? 0) - abs(linje.belop)) < 0.005
+            let motpartOk = (a["motpartSammenligning"]["treff"].s ?? "").hasPrefix("PERFEKT")
+            if belopOk && motpartOk { return .klar(navn: navn, handling: handling) }
+            let hvorfor = ["belopSammenligning", "motpartSammenligning", "datoSammenligning"]
+                .compactMap { a[$0]["kortForklaring"].s }.joined(separator: " · ")
+            return .betaling(navn: navn, handling: handling, hvorfor: hvorfor)
         default:
             return .trenger
         }
@@ -144,10 +163,27 @@ final class SuperforingModell: ObservableObject {
 
     func glem(_ id: Int) { detaljer[id] = nil }
 
-    /// «Legg til»: koble banklinjen til registrerte posteringslinjer
-    func leggTil(_ l: Banklinje, _ ider: [Int]) async throws {
-        let pl = ider.map(String.init).joined(separator: ",")
-        try await web.post("bank/bkbf/kontoutskrift?cmd=knyttKontoutskriftlinjeTilFlerePosteringslinjer&kal=\(l.id)&posteringslinjer=\(pl)&sjekkAtAlleErISammePostering=true")
+    /// Fører en klar linje med ett trykk: «Legg til» eller betaling av registrert kjøp
+    func utfor(_ l: Banklinje, _ h: Klarhandling) async throws {
+        switch h {
+        case .leggTil(let ider):
+            let pl = ider.map(String.init).joined(separator: ",")
+            try await web.post("bank/bkbf/kontoutskrift?cmd=knyttKontoutskriftlinjeTilFlerePosteringslinjer&kal=\(l.id)&posteringslinjer=\(pl)&sjekkAtAlleErISammePostering=true")
+        case .betaling(let handelId, let rest, let antall):
+            guard let konto = valgt else { return }
+            let belop = abs(l.belop)
+            try await web.post("handel/\(handelId)?cmd=nyBetaling", [
+                "avrunde": false,
+                "totaltAntallBetalingerKontroll": antall,
+                "delbetaling": [
+                    "kontoutskriftAnalysertLinje": l.id,
+                    "kontokode": konto.kontokode,
+                    "dato": l.dato,
+                    "dekkerHeleBelopet": belop >= rest - 0.005,
+                    "handelValutaBelop": belop,
+                ] as [String: Any],
+            ])
+        }
         linjer.removeAll { $0.id == l.id }
         detaljer[l.id] = nil
     }
@@ -198,7 +234,7 @@ struct SuperforingView: View {
                         } header: {
                             Text("Klare – bare legg til (\(klare.count))")
                         } footer: {
-                            Text("Fiken har funnet et registrert kjøp med samme beløp og dato.")
+                            Text("Fiken har funnet et registrert kjøp med samme beløp. Ett trykk fører linjen.")
                         }
                     }
                     if !medBilag.isEmpty {
@@ -269,9 +305,9 @@ struct SuperforingView: View {
                     .tint(.gray)
             }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                if case .klar(_, let ider) = m.status(l) {
-                    Button { Task { try? await m.leggTil(l, ider) } } label: {
-                        Label("Legg til", systemImage: "checkmark")
+                if case .klar(_, let h) = m.status(l) {
+                    Button { Task { try? await m.utfor(l, h) } } label: {
+                        Label(h.etikett, systemImage: "checkmark")
                     }
                     .tint(.green)
                 }
@@ -286,10 +322,10 @@ struct LinjeRad: View {
     private var hint: (String, Color)? {
         switch status {
         case .henter: nil
-        case .klar(let navn, _): ("Legg til i \(navn)", .green)
+        case .klar(let navn, let h): ("\(h.etikett): \(navn)", .green)
         case .kobleSjekk(let navn, _, let hvorfor): ("\(navn)? \(hvorfor)", .orange)
         case .bilag(let d, _): ("Bilag: \(d["beskrivelse"].s.flatMap { $0.isEmpty ? nil : $0 } ?? d["navn"].s ?? "")", .blue)
-        case .betaling(let h): (h, .secondary)
+        case .betaling(let navn, _, let h): ("Betaling til \(navn)? \(h)", .orange)
         case .trenger: nil
         }
     }
@@ -350,7 +386,7 @@ struct LeggTilAlleView: View {
                         }
                     }
                 } footer: {
-                    Text("Hver linje kobles til det registrerte kjøpet Fiken har funnet, med samme beløp og dato – det samme som «Legg til» i Fiken.")
+                    Text("Hver linje føres mot det registrerte kjøpet Fiken har funnet, med samme beløp – «Legg til» eller betaling av kjøpet, som i Fiken.")
                 }
                 if jobber { Section { ProgressView(value: Double(ferdig), total: Double(max(valgt.count, 1))) } }
                 if !feil.isEmpty { Section("Feilet") { ForEach(feil, id: \.self) { Text($0).foregroundStyle(.red) } } }
@@ -378,12 +414,21 @@ struct LeggTilAlleView: View {
         ferdig = 0
         feil = []
         for l in linjer where valgt.contains(l.id) {
-            guard case .klar(let navn, let ider) = m.status(l) else { continue }
-            do { try await m.leggTil(l, ider) } catch { feil.append("\(navn) \(kr(l.belop)): \(error.localizedDescription)") }
+            guard case .klar(let navn, let h) = m.status(l) else { continue }
+            do { try await m.utfor(l, h) } catch { feil.append("\(navn) \(kr(l.belop)): \(error.localizedDescription)") }
             ferdig += 1
         }
         let ok = ferdig - feil.count
         store.melding = feil.isEmpty ? "\(ok) linjer lagt til og kvittert ut." : "\(ok) lagt til, \(feil.count) feilet."
         if feil.isEmpty { lukk() }
+    }
+}
+
+extension Klarhandling {
+    var etikett: String {
+        switch self {
+        case .leggTil: "Legg til"
+        case .betaling: "Betaling"
+        }
     }
 }

@@ -123,7 +123,7 @@ struct KjopDetaljView: View {
             }
             if let l = k.linjer, !l.isEmpty {
                 Section("Linjer") {
-                    ForEach(Array(l.enumerated()), id: \.offset) { _, x in
+                    ForEach(l, id: \.self) { x in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading) {
                                 Text(x.tekst ?? "")

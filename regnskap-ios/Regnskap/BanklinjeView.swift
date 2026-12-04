@@ -25,7 +25,7 @@ struct BanklinjeView: View {
     @State private var kunde: Kontakt?
     // Handlinger
     @State private var bekreftRegistrer = false
-    @State private var bekreftLeggTil: (navn: String, ider: [Int])?
+    @State private var bekreftLeggTil: (navn: String, handling: Klarhandling)?
     @State private var jobber = false
     @State private var feil: String?
     @State private var utfylt = false
@@ -50,11 +50,11 @@ struct BanklinjeView: View {
 
             // Fiken har funnet et registrert kjøp: «Legg til»
             switch status {
-            case .klar(let navn, let ider), .kobleSjekk(let navn, let ider, _):
+            case .klar(let navn, .leggTil(let ider)), .kobleSjekk(let navn, let ider, _):
                 Section {
                     eksisterende
                     Button {
-                        bekreftLeggTil = (navn, ider)
+                        bekreftLeggTil = (navn, .leggTil(ider: ider))
                     } label: {
                         Label("Legg til i \(navn)", systemImage: "link")
                             .frame(maxWidth: .infinity)
@@ -65,17 +65,27 @@ struct BanklinjeView: View {
                 } footer: {
                     if case .kobleSjekk(_, _, let hvorfor) = status { Text("\(hvorfor) enn kjøpet – sjekk at det er riktig.") }
                 }
-            case .betaling(let h):
-                Section("Fikens forslag") {
-                    Label(h, systemImage: "creditcard")
-                    Text("Betaling av registrerte kjøp føres i Fiken foreløpig.").font(.footnote).foregroundStyle(.secondary)
+            case .klar(let navn, let h), .betaling(let navn, let h, _):
+                Section {
+                    betalingsforslag
+                    Button {
+                        bekreftLeggTil = (navn, h)
+                    } label: {
+                        Label("Registrer betaling til \(navn)", systemImage: "creditcard")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                } header: {
+                    Text("Fikens forslag: betaling av registrert kjøp")
+                } footer: {
+                    if case .betaling(_, _, let hvorfor) = status, !hvorfor.isEmpty { Text("Fiken: \(hvorfor)") }
                 }
             default:
                 EmptyView()
             }
 
             // Nytt kjøp med bilag (som «Registrer» i Fiken)
-            if linje.belop < 0 && !status.erKlar {
+            if linje.belop < 0 && !status.erKlar && !status.erBetaling {
                 Section {
                     if let b = bilag {
                         NavigationLink {
@@ -89,8 +99,8 @@ struct BanklinjeView: View {
                         Label("Fant ikke bilaget – velg under", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     }
                     DisclosureGroup("Andre bilag (\(max(treff.count - (bilag == nil ? 0 : 1), 0)))") {
-                        ForEach(Array(treff.enumerated()), id: \.offset) { _, t in
-                            let d = t["dokument"]
+                        ForEach(treffRader) { rad in
+                            let d = rad.d
                             if d["id"].i != bilag?["id"].i {
                                 Button { velgBilag(d) } label: { BilagRad(d: d, valgt: false) }
                                     .foregroundStyle(.primary)
@@ -164,7 +174,7 @@ struct BanklinjeView: View {
         .navigationTitle(linje.tittel)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if linje.belop < 0 && !status.erKlar {
+            if linje.belop < 0 && !status.erKlar && !status.erBetaling {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { bekreftRegistrer = true } label: {
                         if jobber { ProgressView() } else { Label("Registrer", systemImage: "checkmark") }
@@ -186,12 +196,16 @@ struct BanklinjeView: View {
         } message: {
             Text("\(konto?.visning ?? "") · \(beskrivelse)\(bilag == nil ? "\nUten bilag" : "")\(viderefakturer ? "\nViderefaktureres til \(kunde?.navn ?? "")" : "")\nBanklinjen kvitteres ut.")
         }
-        .confirmationDialog("Legg til?", isPresented: Binding(get: { bekreftLeggTil != nil }, set: { if !$0 { bekreftLeggTil = nil } }),
+        .confirmationDialog("Føre linjen?", isPresented: Binding(get: { bekreftLeggTil != nil }, set: { if !$0 { bekreftLeggTil = nil } }),
                             titleVisibility: .visible, presenting: bekreftLeggTil) { k in
-            Button("Legg til i \(k.navn)") { Task { await leggTil(k.ider) } }
+            Button("\(k.handling.etikett): \(k.navn)") { Task { await utfor(k.handling) } }
             Button("Avbryt", role: .cancel) {}
-        } message: { _ in
-            Text("Banklinjen kobles til det registrerte kjøpet og forsvinner fra Superføring.")
+        } message: { k in
+            if case .betaling = k.handling {
+                Text("Betalingen registreres på kjøpet, og banklinjen forsvinner fra Superføring.")
+            } else {
+                Text("Banklinjen kobles til det registrerte kjøpet og forsvinner fra Superføring.")
+            }
         }
         .disabled(jobber)
         .task { await forbered() }
@@ -201,12 +215,31 @@ struct BanklinjeView: View {
 
     @ViewBuilder private var eksisterende: some View {
         let e = detaljer?["aktivtForslag"]["eksisterendePosteringslinjeForslag"]
-        ForEach(Array((e?["bkbfPosteringLinjer"].a ?? []).enumerated()), id: \.offset) { _, p in
+        ForEach((e?["bkbfPosteringLinjer"].a ?? []).compactMap { p in p["id"].i.map { JRad(id: $0, d: p) } }) { rad in
+            let p = rad.d
             VStack(alignment: .leading, spacing: 2) {
                 Text(e?["evtKontakt"]["navn"].s ?? "Registrert kjøp")
                 Text("\(datoTekst(p["dato"].s)) · \(kr(p["belop"].d))").font(.subheadline).monospacedDigit()
                 Text(p["posteringTekst"].s ?? "").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
             }
+        }
+    }
+
+    @ViewBuilder private var betalingsforslag: some View {
+        let h = detaljer?["aktivtForslag"]["handel"]
+        VStack(alignment: .leading, spacing: 2) {
+            Text((h?["linjer"].a.compactMap { $0["beskrivelse"].s }.joined(separator: ", ")).flatMap { $0.isEmpty ? nil : $0 } ?? "Registrert kjøp")
+            Text("Kjøp \(datoTekst(h?["dato"].s)) · \(kr(h?["totalBruttoNok"].d)) · gjenstår \(kr(h?["restbelopNok"].d))")
+                .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+        }
+    }
+
+    /// Bilagstreffene med dokument-id som ID, så listen ikke hopper
+    private var treffRader: [JRad] {
+        var sett = Set<Int>()
+        return treff.compactMap { t in
+            guard let id = t["dokument"]["id"].i, sett.insert(id).inserted else { return nil }
+            return JRad(id: id, d: t["dokument"])
         }
     }
 
@@ -232,7 +265,7 @@ struct BanklinjeView: View {
     private func forbered() async {
         if detaljer == nil, let d = try? await web.get("bank/bkbf/linjer/\(linje.id)") { m.detaljer[linje.id] = d }
         try? await web.post("bank/bkbf/hentEventuellManglendeFolioMetadata/\(linje.id)", [String: Any]())
-        guard linje.belop < 0, !status.erKlar else { return }
+        guard linje.belop < 0, !status.erKlar, !status.erBetaling else { return }
         if case .bilag(let d, _) = status, bilag == nil { bilag = d }
         await sok(linje.tekst)
         if bilag == nil, let beste = treff.first(where: { $0["belopTreff"].b }) { bilag = beste["dokument"] }
@@ -288,18 +321,23 @@ struct BanklinjeView: View {
         sendtEpost.insert(v.id)
         do {
             _ = try await API.handling("send_til_innboks", ["vedlegg_id": v.id])
-            try? await Task.sleep(for: .seconds(4))
-            await sok(linje.tekst)
+            // Fiken trenger noen sekunder på å ta imot filen i innboksen; søk til den dukker opp (maks ca. 12 s)
+            for _ in 0..<6 {
+                try? await Task.sleep(for: .seconds(2))
+                await sok(linje.tekst)
+                if treff.contains(where: { ($0["dokument"]["navn"].s ?? "") == (v.filnavn ?? "-") }) { break }
+            }
             if let ny = treff.first(where: { ($0["dokument"]["navn"].s ?? "") == (v.filnavn ?? "-") }) { velgBilag(ny["dokument"]) }
         } catch { feil = error.localizedDescription }
     }
 
-    private func leggTil(_ ider: [Int]) async {
+    private func utfor(_ h: Klarhandling) async {
         jobber = true
         defer { jobber = false }
         do {
-            try await m.leggTil(linje, ider)
-            store.melding = "Lagt til. Linjen er kvittert ut."
+            try await m.utfor(linje, h)
+            store.melding = "Ført. Linjen er kvittert ut."
+            Task { await store.last() }
             lukk()
         } catch { feil = error.localizedDescription }
     }
@@ -416,4 +454,10 @@ struct FikenBilagVisning: View {
             } catch { feil = error.localizedDescription }
         }
     }
+}
+
+/// En JSON-rad fra Fiken med stabil ID (til ForEach)
+struct JRad: Identifiable {
+    let id: Int
+    let d: J
 }

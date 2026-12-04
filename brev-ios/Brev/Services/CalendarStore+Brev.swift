@@ -61,6 +61,18 @@ extension CalendarStore {
         case nothing
     }
 
+    /// Henter kalenderen på nytt før Brev sier «nytt» eller legger noe inn, så møter du har lagt inn
+    /// et annet sted (en annen e-post, Almanakk, Google) synes og ikke blir lagt inn dobbelt (Tor 4.12.2026).
+    /// Høyst én gang per 20 sekunder.
+    func oppdaterFersk(around dato: Date) async {
+        if Date().timeIntervalSince(Self.sistFersk) > 20 {
+            Self.sistFersk = Date()
+            await reloadEvents()
+        }
+        await ensureLoaded(around: dato)
+    }
+    private static var sistFersk = Date.distantPast
+
     /// Ja/Kanskje: legg møtet i standardkalenderen (én gang). Nei: ta bort det Brev la inn.
     func applyInvitation(_ inv: Invitation, response: Invitation.Response, sourceItemID: String,
                          accountID: UUID, attendee: String) async throws -> InvitationResult {
@@ -81,6 +93,8 @@ extension CalendarStore {
             return .alreadyThere(target.name)
         }
         await loadCalendarsIfNeeded()
+        Self.sistFersk = .distantPast
+        await oppdaterFersk(around: inv.start)
         // Står møtet der allerede (samme start og tittel)? Gmail legger ofte invitasjoner inn selv.
         // Bare i dine egne kalendere – ikke i kalendere andre har delt med deg
         if let existing = allEvents.values.first(where: {
@@ -103,7 +117,22 @@ extension CalendarStore {
         let draft = EventDraft(title: inv.title, start: inv.start, end: end, allDay: inv.allDay,
                                location: inv.location ?? "", notes: inv.notes ?? "", sourceItemID: sourceItemID)
         let fields = GoogleCalendarAPI.fields(for: draft, start: draft.start, end: draft.end)
-        let created = try await GoogleCalendarAPI.create(fields, in: target, send: false)
+        let created: CalEvent
+        do {
+            created = try await GoogleCalendarAPI.create(fields, in: target, send: false)
+        } catch let feil as URLError where [.networkConnectionLost, .timedOut, .notConnectedToInternet].contains(feil.code) {
+            // Forbindelsen brøt (Tor 4.12.2026): kom møtet inn likevel? Ellers prøv én gang til.
+            try? await Task.sleep(for: .seconds(1.5))
+            await reloadEvents()
+            if let kom = allEvents.values.first(where: {
+                $0.calendarKey == target.id && abs($0.start.timeIntervalSince(inv.start)) < 60
+                    && $0.title.trimmingCharacters(in: .whitespaces).lowercased() == inv.title.trimmingCharacters(in: .whitespaces).lowercased()
+            }) {
+                created = kom
+            } else {
+                created = try await GoogleCalendarAPI.create(fields, in: target, send: false)
+            }
+        }
         allEvents[created.id] = created
         rebuild()
         UserDefaults.standard.set(target.id + "||" + created.eventID, forKey: key)

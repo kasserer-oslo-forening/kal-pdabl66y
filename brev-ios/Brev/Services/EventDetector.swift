@@ -44,7 +44,7 @@ enum EventDetector {
         (f.eks. «Jernbaneforum arrangeres på Oslo Kongressenter 3. mars 2027» → found = true, hele dagen). \
         Svar found = false for ren reklame for varer, salg og tilbud, kvitteringer, fakturaer, \
         forfallsdatoer, påmeldingsfrister alene og datoer som allerede har vært. \
-        Regn ut riktig dato ut fra når e-posten ble sendt (f.eks. «tirsdag» = førstkommende tirsdag etter sendedatoen). \
+        Sendedatoen er aldri møtedatoen i seg selv – bruk bare en dato som står i teksten. Regn ut riktig dato ut fra når e-posten ble sendt (f.eks. «tirsdag» = førstkommende tirsdag etter sendedatoen). \
         Gjett aldri et klokkeslett: står det ikke i teksten, la time være tom.
         """
         let prompt = """

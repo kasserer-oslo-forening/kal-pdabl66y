@@ -60,7 +60,9 @@ struct MessageDetailView: View {
                             .padding(.horizontal, 4)
                             .padding(.bottom, 4)
 
-                        if let suggestion = mail.suggestion(for: item.id) {
+                        if !thread.contains(where: { messages[$0.id].map(Invitation.finnes) ?? false }),
+                           let suggestion = mail.suggestion(for: item.id) {
+                            // Ikke når e-posten har en invitasjon – den har sitt eget kort (Tor 4.12.2026)
                             // Én boble: forslaget, «Samme dag: …», og uka bak «Vis uka» (Tor 3.12.2026)
                             SuggestionBanner(suggestion: suggestion,
                                              altIKalenderen: suggestion.iKalenderen ?? kalenderen.samme(som: suggestion)?.title,

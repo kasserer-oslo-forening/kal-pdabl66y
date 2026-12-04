@@ -1795,6 +1795,15 @@ final class MailStore: ObservableObject {
     }
 
     private func scan(_ item: MailItem, _ message: Message) async {
+        // Invitasjoner har sitt eget kort med riktig dato – ikke gjett et forslag i tillegg (Tor 4.12.2026)
+        if Invitation.finnes(i: message) {
+            suggestions[item.id] = nil
+            scanCache.found[item.id] = nil
+            scanCache.none.append(item.id)
+            scanCache.trim()
+            scanCache.save()
+            return
+        }
         let text = message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? ""
         let vedlegg = HendelseAI.vedleggTekst(message)
         var found = await EventDetector.detect(subject: item.subject, body: text,
@@ -2370,6 +2379,16 @@ final class MailStore: ObservableObject {
     }
 
     static func describe(_ error: Error) -> String {
+        // Nettfeil på norsk, ikke hele NSError-dumpen (Tor 4.12.2026)
+        if let url = error as? URLError {
+            switch url.code {
+            case .networkConnectionLost: return "Forbindelsen brøt underveis. Prøv igjen."
+            case .notConnectedToInternet, .dataNotAllowed: return "Ingen nettforbindelse."
+            case .timedOut: return "Det tok for lang tid. Prøv igjen."
+            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "Fikk ikke kontakt med serveren."
+            default: return "Nettfeil (\(url.code.rawValue)). Prøv igjen."
+            }
+        }
         if let local = error as? LocalizedError, let text = local.errorDescription { return text }
         return String(describing: error)
     }

@@ -162,7 +162,7 @@ struct InvitationWeek: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5)
         }
-        .task { await calendar.ensureLoaded(around: month) }
+        .task { await calendar.oppdaterFersk(around: month) }
         .sheet(isPresented: $open) {
             CalendarSheet(focus: event.start, proposal: proposal)
         }

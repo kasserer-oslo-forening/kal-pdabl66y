@@ -202,3 +202,14 @@ struct Invitation: Equatable, Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
+
+extension Invitation {
+    /// Har e-posten en kalenderinvitasjon (.ics)? Da viser Brev invitasjonskortet, ikke et gjettet forslag.
+    static func finnes(i message: Message) -> Bool {
+        message.attachments.contains { part in
+            guard part.contentType.lowercased().hasPrefix("text/calendar") || part.suggestedFilename.lowercased().hasSuffix(".ics"),
+                  let data = part.decodedData(), let text = String(data: data, encoding: .utf8) else { return false }
+            return Invitation.parse(text) != nil
+        }
+    }
+}

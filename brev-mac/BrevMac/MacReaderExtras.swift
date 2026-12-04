@@ -157,7 +157,7 @@ struct MacCalendarDay: View {
                 .font(.callout)
             }
         }
-        .task(id: date) { await calendar.ensureLoaded(around: date) }
+        .task(id: date) { await calendar.oppdaterFersk(around: date) }
     }
 }
 
@@ -806,7 +806,7 @@ struct MacUkeKalender: View {
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.secondary.opacity(0.2), lineWidth: 0.5))
         }
-        .task(id: CalendarMath.startOfMonth(start)) { await calendar.ensureLoaded(around: start) }
+        .task(id: CalendarMath.startOfMonth(start)) { await calendar.oppdaterFersk(around: start) }
     }
 
     private func dag(_ d: Date, finnes alt: CalEvent?) -> some View {

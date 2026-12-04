@@ -683,17 +683,21 @@ struct MacMottakerLinje: View {
     var body: some View {
         FlytLayout(avstand: 4, linjeavstand: 2) {
             Text("\(etikett):").foregroundStyle(.secondary)
-            ForEach(Array(adresser.enumerated()), id: \.offset) { i, a in
+            ForEach(Array(adresser.enumerated()), id: \.offset) { _, a in
                 Menu {
                     PersonMeny(adresse: a, nyEpost: nyEpost)
                 } label: {
-                    Text((a.name?.isEmpty == false ? a.name! : a.address) + (i < adresser.count - 1 ? "," : ""))
+                    // Navnene som bobler, som på iPhone (Tor 4.12.2026)
+                    Text(a.name?.isEmpty == false ? a.name! : a.address)
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 1)
+                        .background(Theme.accent.opacity(0.15), in: Capsule())
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .foregroundStyle(.secondary)
                 .help(a.address)
                 .accessibilityLabel("\(a.name ?? a.address), \(a.address)")
             }
@@ -896,6 +900,10 @@ struct MacGjoremalPopover: View {
     let task: GjorelisteAPI.LinkedTask
     let kanArkivere: Bool
     let arkiver: () -> Void
+    @EnvironmentObject var tasks: TaskStore
+    /// Tittelen redigeres rett i feltet, som på iPhone (Tor 4.12.2026)
+    @State private var tittel = ""
+    @FocusState private var redigerer: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -903,7 +911,15 @@ struct MacGjoremalPopover: View {
                 Image(systemName: task.done == true ? "checkmark.circle.fill" : "circle")
                     .font(.title2).foregroundStyle(task.isOpen ? Color.orange : Color.green)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(task.t).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    TextField("Tittel", text: $tittel, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(.headline)
+                        .focused($redigerer)
+                        .onSubmit { lagre() }
+                        .onChange(of: redigerer) { _, fokus in if !fokus { lagre() } }
+                        .onAppear { if tittel.isEmpty { tittel = task.t } }
+                        .onDisappear { lagre() }
+                    if let feil = tasks.error { Text(feil).font(.callout).foregroundStyle(.red) }
                     Text(task.done == true ? "Gjort" : (task.d.map { "I Gjøreliste – frist \($0)" } ?? "I Gjøreliste"))
                         .font(.callout).foregroundStyle(.secondary)
                 }
@@ -928,5 +944,13 @@ struct MacGjoremalPopover: View {
         }
         .padding(16)
         .frame(width: 360)
+    }
+
+    private func lagre() {
+        let ny = tittel.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ny.isEmpty else { tittel = task.t; return }
+        guard ny != task.t else { return }
+        tasks.error = nil
+        Task { await tasks.rename(task, to: ny) }
     }
 }

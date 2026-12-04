@@ -201,6 +201,9 @@ struct GjoremalArk: View {
     let arkiver: () -> Void
     @EnvironmentObject var tasks: TaskStore
     @Environment(\.dismiss) private var dismiss
+    /// Tittelen redigeres rett i feltet, som i Påminnelser (Tor 4.12.2026)
+    @State private var tittel = ""
+    @FocusState private var redigerer: Bool
 
     var body: some View {
         NavigationStack {
@@ -212,7 +215,18 @@ struct GjoremalArk: View {
                                 .font(.title2)
                                 .foregroundStyle(t.isOpen ? Color.orange : Theme.archive)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(t.t).font(.headline)
+                                TextField("Tittel", text: $tittel, axis: .vertical)
+                                    .font(.headline)
+                                    .focused($redigerer)
+                                    .submitLabel(.done)
+                                    .onSubmit { lagre(t) }
+                                    .onChange(of: redigerer) { _, fokus in if !fokus { lagre(t) } }
+                                    // Linjeskift = ferdig (feltet har flere linjer bare for å vise lange titler)
+                                    .onChange(of: tittel) { _, ny in
+                                        if ny.contains("\n") { tittel = ny.replacingOccurrences(of: "\n", with: ""); redigerer = false }
+                                    }
+                                    .onAppear { if tittel.isEmpty { tittel = t.t } }
+                                    .accessibilityHint("Trykk for å endre gjøremålet")
                                 Text(status(t)).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 4)
@@ -225,7 +239,11 @@ struct GjoremalArk: View {
                         }
                         .padding(.vertical, 4)
                     } footer: {
-                        if t.isOpen { Text("Arkiverer du e-posten, er gjøremålet gjort og du får poengene.") }
+                        if let feil = tasks.error {
+                            Text(feil).foregroundStyle(.red)
+                        } else if t.isOpen {
+                            Text("Arkiverer du e-posten, er gjøremålet gjort og du får poengene.")
+                        }
                     }
                     if t.isOpen, t.gjentar != true, item.folder == "INBOX" {
                         Section {
@@ -253,9 +271,22 @@ struct GjoremalArk: View {
             .navigationTitle("Gjøremål")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Ferdig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Ferdig") {
+                        if let t = tasks.task(for: item) { lagre(t) }
+                        dismiss()
+                    }
+                }
             }
         }
+    }
+
+    private func lagre(_ t: GjorelisteAPI.LinkedTask) {
+        let ny = tittel.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ny.isEmpty else { tittel = t.t; return }
+        guard ny != t.t else { return }
+        tasks.error = nil
+        Task { await tasks.rename(t, to: ny) }
     }
 
     private func status(_ t: GjorelisteAPI.LinkedTask) -> String {

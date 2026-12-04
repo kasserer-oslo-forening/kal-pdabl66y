@@ -563,9 +563,12 @@ private struct MessageCard: View {
     /// Hver person er en knapp: trykk for å se hvor navnet kommer fra og gi adressen ditt eget navn (Tor 1.12.2026)
     private var details: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let from = item.sender { personRow("Fra", from) }
-            ForEach(Array(MailItem.all(item.info.toAddresses).enumerated()), id: \.offset) { _, a in personRow("Til", a) }
-            ForEach(Array(MailItem.all(item.info.ccAddresses).enumerated()), id: \.offset) { _, a in personRow("Kopi", a) }
+            // Navnene som bobler, som i skrivevinduet – adressen ligger bak trykk og langt trykk (Tor 4.12.2026)
+            if let from = item.sender { personRow("Fra", [from]) }
+            let til = MailItem.all(item.info.toAddresses)
+            if !til.isEmpty { personRow("Til", til) }
+            let kopi = MailItem.all(item.info.ccAddresses)
+            if !kopi.isEmpty { personRow("Kopi", kopi) }
             if let acc = accounts.account(item.accountID) {
                 Text("Konto: \(acc.label)").frame(minHeight: 28)
             }
@@ -581,20 +584,32 @@ private struct MessageCard: View {
         }
     }
 
-    private func personRow(_ label: String, _ a: EmailAddress) -> some View {
-        Button { editingName = a } label: {
-            HStack(spacing: 4) {
-                Text("\(label):")
-                Text(NameBook.display(a)).foregroundStyle(Theme.accent)
-                if NameBook.display(a) != a.address {
-                    Text("<\(a.address)>").lineLimit(1).truncationMode(.middle)
-                }
+    private func personRow(_ label: String, _ adresser: [EmailAddress]) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("\(label):")
+            MottakerLayout {
+                ForEach(Array(adresser.enumerated()), id: \.offset) { _, a in personBoble(a) }
             }
-            .frame(minHeight: 28, alignment: .leading)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 3)
+    }
+
+    private func personBoble(_ a: EmailAddress) -> some View {
+        Button { editingName = a } label: {
+            Text(NameBook.display(a))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .foregroundStyle(Theme.accent)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(Theme.accent.opacity(0.15), in: Capsule())
+                .frame(minHeight: 28)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Viser hvor navnet kommer fra. Hold for å kopiere adressen eller legge personen i Kontakter.")
+        .accessibilityLabel(NameBook.display(a))
+        .accessibilityHint("Viser adressen og hvor navnet kommer fra. Hold for å kopiere adressen eller legge personen i Kontakter.")
         // Langt trykk: kopier adressen, ny e-post, legg til i Kontakter (Tor 2.12.2026, som på Mac)
         .contextMenu {
             PersonMeny(adresse: a) { adresse in

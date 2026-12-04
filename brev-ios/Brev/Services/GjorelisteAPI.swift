@@ -19,7 +19,7 @@ enum GjorelisteAPI {
     struct LinkedTask: Decodable, Hashable {
         var mid: String?
         let id: String
-        let t: String
+        var t: String
         var done: Bool?
         let dropped: Bool?
         let d: String?
@@ -97,6 +97,13 @@ enum GjorelisteAPI {
     @discardableResult
     static func complete(taskID: String, done: Bool) async throws -> Completed? {
         let data = try await rpc("brev_fullfor_oppgave", ["p_id": taskID, "p_done": done])
+        return try? JSONDecoder().decode(Completed.self, from: data)
+    }
+
+    /// Ny tittel på et gjøremål (Tor 4.12.2026: trykk på tittelen i Gjøremål-arket)
+    @discardableResult
+    static func rename(taskID: String, title: String) async throws -> Completed? {
+        let data = try await rpc("brev_endre_oppgave", ["p_id": taskID, "p_t": title])
         return try? JSONDecoder().decode(Completed.self, from: data)
     }
 

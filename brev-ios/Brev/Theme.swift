@@ -207,12 +207,17 @@ enum DateSections {
     static func group(_ items: [MailItem], enabled: Bool = true, byYear: Bool = false, now: Date = Date()) -> [DateSection] {
         guard enabled else { return [DateSection(id: "alle", title: nil, items: items)] }
         var sections: [DateSection] = []
+        // ID-en må ikke avhenge av hvor mange seksjoner som står over (Tor 4.12.2026): forsvant den siste
+        // e-posten i «I går», fikk alle seksjonene under ny ID, ble bygget på nytt og lista hoppet.
+        var seen: [String: Int] = [:]
         for item in items {
             let title = byYear ? Self.searchTitle(for: item.date, now: now) : Self.title(for: item.date, now: now)
             if sections.last?.title == title {
                 sections[sections.count - 1].items.append(item)
             } else {
-                sections.append(DateSection(id: title + "\(sections.count)", title: title, items: [item]))
+                let n = seen[title, default: 0]
+                seen[title] = n + 1
+                sections.append(DateSection(id: n == 0 ? title : title + "#\(n)", title: title, items: [item]))
             }
         }
         return sections

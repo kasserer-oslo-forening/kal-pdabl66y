@@ -45,6 +45,24 @@ final class TaskStore: ObservableObject {
         if done, let title { showDoneBubble(id: id, title: title) }
     }
 
+    /// Ny tittel fra Gjøremål-arket: vises med en gang, og settes tilbake hvis lagringen feiler
+    func rename(_ task: GjorelisteAPI.LinkedTask, to title: String) async {
+        let ny = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ny.isEmpty, ny != task.t else { return }
+        setTitle(task.id, ny)
+        do {
+            guard try await GjorelisteAPI.rename(taskID: task.id, title: ny) != nil else { throw GjorelisteAPI.APIError.server("fant ikke gjøremålet") }
+        } catch {
+            setTitle(task.id, task.t)
+            self.error = "Fikk ikke endret gjøremålet: \(error.localizedDescription)"
+        }
+    }
+
+    private func setTitle(_ id: String, _ title: String) {
+        for (k, v) in linked where v.id == id { var n = v; n.t = title; linked[k] = n }
+        for (k, v) in linkedByThread where v.id == id { var n = v; n.t = title; linkedByThread[k] = n }
+    }
+
     private func showDoneBubble(id: String, title: String) {
         doneBubble = (id, title)
         Task {

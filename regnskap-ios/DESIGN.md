@@ -110,3 +110,13 @@ Bakgrunn: 0.7-forsiden var en statusrapport låst til eldste måned. I mars fant
 - Alle banklinjer må ha bilag, også innbetalinger.
 - Bilag foreslås bare som kort når appen kan si hvorfor (samme beløp, dato nær banklinja, samme navn) – grunnen står på kortet. Resten ligger under «Andre bilag».
 - Kontingent: «Føres nå» viser per klubb banklinje, konto, bilag og betalt fra (Fikens ord); «Ført fra før» for seg.
+
+## Presist føringsskjema (0.15, Tor 5.12.2026: «UTROLIG vanskelig å skjønne … et regnskapsprogram må ha et mer nøyaktig og presist design»)
+Bakgrunn: en kontingentinnbetaling fra forbundet ble foreslått som «SAFETEC rapport» på 7798 (kostnad), og det var ikke lett å se at det var feil – beskrivelsen hadde ingen etikett, og alle felt så like ut.
+- **Banklinja øverst er fakta:** «Penger inn» (grønn) / «Penger ut» (rød) med pil, beløpet stort i samme farge, «Fra/Til <motpart>», bankkontoen og bankteksten. Footer: «Fra nettbanken – kan ikke endres.»
+- **Overskriften sier hva som føres:** «Inntekt – føres som salg» (grønn) eller «Kjøp – føres som kostnad» (oransje).
+- **Endrebart vs. fast:** felt du kan endre har verdien i appens farge (blågrønn) og pil; Beskrivelse har etikett med blyant. Felt fra banklinja (Dato, Mva, Beløp, Betalt til/fra) er grå med lås. Mangler en verdi, står «Velg» i oransje.
+- **Kontoen med kontoklasse:** kontonummeret som farget merke (inntekt grønn, kostnad oransje, balanse grå, finans lilla), navnet og klassen under, og «✦ <hvorfor appen foreslo den>» bare når kontoen er appens forslag.
+- **Advarsel i rødt** når kontoklassen ikke passer retningen (penger inn på kostnadskonto, penger ut på inntektskonto). Innbetaling på annet enn inntekts-/finanskonto stopper ✓ («✓ er grå til … en inntektskonto»).
+- **«Slik føres det i Fiken»:** posteringen som debet/kredit-tabell (bankkonto og valgt konto) før ✓, med én linje om hva som skjer.
+- Byggeklossene ligger i `Foringsdesign.swift` og skal brukes på andre føringssider også (økta, kontingent, bokfør kjøp).

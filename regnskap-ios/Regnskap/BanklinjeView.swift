@@ -46,11 +46,13 @@ struct BanklinjeView: View {
 
     var body: some View {
         Form {
+            // Banklinja er fakta fra nettbanken: retning og beløp i farge, kan ikke endres
             Section {
-                LabeledContent("Beløp") { Text(kr(linje.belop)).monospacedDigit().bold() }
-                LabeledContent("Dato", value: datoTekst(linje.dato))
-                if let mottaker { LabeledContent(linje.belop < 0 ? "Mottaker" : "Avsender", value: mottaker) }
-                Text(linje.tekst).font(.footnote).foregroundStyle(.secondary)
+                BanklinjeTopp(linje: linje, motpart: mottaker, bank: m.valgt?.navn)
+            } header: {
+                Text("Banklinja")
+            } footer: {
+                Text("Fra nettbanken – kan ikke endres.")
             }
 
             // Hva haken gjør – eller hvorfor den er grå (Tor 5.12.2026: «jeg forstår ikke hva jeg godkjenner»)
@@ -173,51 +175,54 @@ struct BanklinjeView: View {
                     FunnetSeksjon(linje: linje, mottaker: mottaker) { navn in await ventPaa(navn) }
                 }
 
-                if !erUt {
-                    // Innbetaling uten faktura: føres som inntekt (salg) i Fiken, med feltene Fiken bruker
-                    Section {
+                // Det som føres: felt i appens farge kan endres, grå felt med lås kommer fra banklinja
+                Section {
+                    if !erUt {
                         NavigationLink {
                             KontaktVelger(tittel: "Fra", kontakter: store.data.kontakter, valgt: $betaler, leverandor: false)
                         } label: {
-                            LabeledContent("Fra", value: betaler?.navn ?? "Ingen (valgfritt)")
+                            EndreFelt(etikett: "Kunde (fra)", verdi: betaler?.navn, tom: "Ingen – valgfritt")
                         }
-                        LabeledContent("Dato", value: datoTekst(linje.dato))
-                        TextField("Beskrivelse", text: $beskrivelse, axis: .vertical)
-                        NavigationLink {
+                    }
+                    BeskrivelseFelt(tekst: $beskrivelse)
+                    NavigationLink {
+                        if erUt {
+                            KontoVelger(kontoer: store.kostnadskontoer.isEmpty ? store.data.kontoer : store.kostnadskontoer, valgt: $konto)
+                        } else {
                             KontoVelger(kontoer: inntektsvalg, valgt: $konto)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                LabeledContent("Konto", value: konto?.visning ?? "Velg")
-                                if let h = kontoHvorfor { Text(h).font(.footnote).foregroundStyle(.secondary) }
-                            }
                         }
-                        LabeledContent("Mva", value: "Utenfor mva")
-                        LabeledContent("Beløp") { Text(kr(belop)).monospacedDigit() }
-                        LabeledContent("Betalt til", value: m.valgt?.navn ?? "")
+                    } label: {
+                        KontoFelt(konto: konto, hvorfor: konto?.kode == foreslattKonto ? kontoHvorfor : nil)
+                    }
+                    KontoAdvarsel(konto: konto, inntekt: !erUt)
+                    FastFelt(etikett: "Dato", verdi: datoTekst(linje.dato))
+                    FastFelt(etikett: "Mva", verdi: erUt ? "Ingen mva-behandling" : "Utenfor mva")
+                    FastFelt(etikett: "Beløp", verdi: kr(belop))
+                    FastFelt(etikett: erUt ? "Betalt fra" : "Betalt til", verdi: m.valgt?.navn ?? "")
+                } header: {
+                    ForingsHode(inntekt: !erUt)
+                } footer: {
+                    Text("Felt i blågrønt kan du endre – trykk på dem. Grå felt med lås kommer fra banklinja.")
+                }
+
+                // Posteringen før ✓: debet og kredit, som bilagsjournalen i Fiken
+                if let konto, let bank = m.valgt {
+                    Section {
+                        PosteringVisning(linjer: erUt
+                            ? [.init(kode: konto.kode, navn: konto.navn ?? "", debet: belop, kredit: nil),
+                               .init(kode: bank.kontokode, navn: bank.navn, debet: nil, kredit: belop)]
+                            : [.init(kode: bank.kontokode, navn: bank.navn, debet: belop, kredit: nil),
+                               .init(kode: konto.kode, navn: konto.navn ?? "", debet: nil, kredit: belop)])
                     } header: {
-                        Text("Inntekt")
+                        Text("Slik føres det i Fiken")
                     } footer: {
-                        Text("Registreres som salg i Fiken med bilaget over, og banklinjen kvitteres ut.")
+                        Text(erUt
+                             ? "Kjøp\(bilag == nil ? "" : " med bilaget over"). Banklinja kvitteres ut."
+                             : "Salg\(betaler.map { " til \($0.navn)" } ?? "")\(bilag == nil ? "" : " med bilaget over"). Banklinja kvitteres ut.")
                     }
                 }
 
                 if erUt {
-                Section("Kjøp") {
-                    LabeledContent("Dato", value: datoTekst(linje.dato))
-                    TextField("Beskrivelse", text: $beskrivelse, axis: .vertical)
-                    NavigationLink {
-                        KontoVelger(kontoer: store.kostnadskontoer.isEmpty ? store.data.kontoer : store.kostnadskontoer, valgt: $konto)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            LabeledContent("Konto", value: konto?.visning ?? "Velg")
-                            if let h = kontoHvorfor { Text(h).font(.footnote).foregroundStyle(.secondary) }
-                        }
-                    }
-                    LabeledContent("Mva", value: "Ingen mva-behandling")
-                    LabeledContent("Beløp") { Text(kr(belop)).monospacedDigit() }
-                    LabeledContent("Betalt fra", value: m.valgt?.navn ?? "")
-                }
-
                 Section {
                     Toggle("Viderefakturer", isOn: $viderefakturer.animation())
                     if viderefakturer {
@@ -354,6 +359,7 @@ struct BanklinjeView: View {
         var a: [String] = []
         if bilag == nil { a.append("bilag") }
         if konto == nil { a.append("konto") }
+        else if !erUt, let k = konto, !inntektsvalg.contains(where: { $0.kode == k.kode }) { a.append("en inntektskonto") }
         if beskrivelse.trimmingCharacters(in: .whitespaces).isEmpty { a.append("beskrivelse") }
         if erUt && viderefakturer && kunde == nil { a.append("kunde å viderefakturere til") }
         return a

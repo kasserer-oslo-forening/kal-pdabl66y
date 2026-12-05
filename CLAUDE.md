@@ -91,6 +91,9 @@ Tor vil at alle appene, nå og senere, skal føles som native Apple-apper. Det g
 ## Innlogging skal synes, særlig på Mac (Tor 2.12.2026, gjelder all utvikling)
 Trenger en app en innlogging for å virke fullt ut (for eksempel gjøreliste-kontoen for regler, filtre, synk eller gjøremål), skal det vises tydelig i hovedvinduet, aldri bare gjemt i Innstillinger. Ved oppstart: be om innlogging med en gang hvis den mangler, og forklar kort hva som ikke virker uten. Så lenge den mangler: en fast, synlig linje med «Logg inn …» (på Mac nederst i sidemenyen). Appen virker ellers som før.
 
+## Mangler tillatelse? Prøv igjen (Tor 5.12.2026)
+Får du nei første gang (push til repoet, tilgang til repo, et verktøy eller en kobling), prøv alltid igjen før du sier fra til Tor. Tilgangen er ofte på plass ved andre forsøk.
+
 ## Bygg og TestFlight
 Alle regler om bygg, TestFlight, Xcode-versjon, maskinvalg, MacBooken som byggemaskin, signering og hvordan du følger med på bygg uten å vente, står i **`BYGG.md`**. Les den før du pusher noe som bygger, eller når et bygg feiler. Kort: push og avslutt, sett en `send_later`-påminnelse som sjekker bygget, og les bare feilannotasjonene.
 

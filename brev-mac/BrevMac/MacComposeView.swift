@@ -243,6 +243,17 @@ struct MacComposeView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .overlay(alignment: .trailing) {
+                        // Synlig vei til «Endre navn», som på iPhone (Tor 5.12.2026)
+                        Button {
+                            endrerNavn = EmailAddress(name: kontakt.name.isEmpty ? nil : kontakt.name, address: kontakt.address)
+                        } label: {
+                            Image(systemName: "info.circle").foregroundStyle(Theme.accent)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Endre navn")
+                        .padding(.trailing, 16)
+                    }
                     .contextMenu {
                         Button("Endre navn …") {
                             endrerNavn = EmailAddress(name: kontakt.name.isEmpty ? nil : kontakt.name, address: kontakt.address)

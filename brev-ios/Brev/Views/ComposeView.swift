@@ -599,6 +599,7 @@ struct ComposeView: View {
 
     private func suggestionList(_ list: [ContactDirectory.Contact], apply: @escaping (String) -> Void) -> some View {
         List(list, id: \.address) { contact in
+            HStack(spacing: 4) {
             Button {
                 let current = focus == .cc ? context.cc : focus == .bcc ? context.bcc : context.to
                 apply(ContactDirectory.complete(current, with: contact))
@@ -614,10 +615,22 @@ struct ComposeView: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            // Endre navn og velg hvor det synkes (Tor 5.12.2026): langt trykk eller sveip
+            // Synlig vei til «Endre navn» (Tor 5.12.2026): ⓘ til høyre, som i Apples apper
+            Button { endreNavn(contact) } label: {
+                Image(systemName: "info.circle")
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Endre navn på \(contact.name.isEmpty ? contact.address : contact.name)")
+            }
+            // Endre navn og velg hvor det synkes (Tor 5.12.2026): ⓘ, langt trykk eller sveip
             .contextMenu {
                 Button { endreNavn(contact) } label: { Label("Endre navn …", systemImage: "pencil") }
                 Button { Utklipp.kopier(contact.address) } label: { Label("Kopier adressen", systemImage: "doc.on.doc") }

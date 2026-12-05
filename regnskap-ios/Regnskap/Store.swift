@@ -74,7 +74,8 @@ final class Store: ObservableObject {
     static func laeringsnokler(orgnr: String?, navn: String?, tekster: [String?]) -> [String] {
         var n: [String] = []
         if let o = orgnr?.filter(\.isNumber), o.count == 9 { n.append("org:\(o)") }
-        if let m = navn?.trimmingCharacters(in: .whitespaces).lowercased(), m.count >= 3 { n.append("navn:\(m)") }
+        // «Ukjent» er Fikens tekst når avsenderen ikke er gjenkjent – ikke et navn å lære av
+        if let m = navn?.trimmingCharacters(in: .whitespaces).lowercased(), m.count >= 3, m != "ukjent" { n.append("navn:\(m)") }
         let stopp: Set<String> = ["oppgave", "betaling", "overføring", "til", "fra", "kvittering", "faktura", "image", "jpeg", "varekjøp", "kortkjøp"]
         let ord = tekster.compactMap { $0 }.joined(separator: " ").lowercased()
             .split { !$0.isLetter }.map(String.init).filter { $0.count >= 4 && !stopp.contains($0) }

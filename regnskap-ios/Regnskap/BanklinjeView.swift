@@ -25,6 +25,8 @@ struct BanklinjeView: View {
     @State private var foreslattKonto: String?
     @State private var viderefakturer = false
     @State private var kunde: Kontakt?
+    /// Innbetaling: hvem pengene kom fra (valgfritt, som «Kunde» i Fiken)
+    @State private var betaler: Kontakt?
     // Handlinger
     @State private var bekreftRegistrer = false
     @State private var bekreftLeggTil: (navn: String, handling: Klarhandling)?
@@ -37,6 +39,10 @@ struct BanklinjeView: View {
     private var status: Linjestatus { m.status(linje) }
     private var belop: Double { abs(linje.belop) }
     private var mottaker: String? { detaljer?["motpartInfo"]["tekst"].s ?? linje.mottaker }
+    /// Utbetaling (kjøp) eller innbetaling (inntekt)
+    private var erUt: Bool { linje.belop < 0 }
+    /// Ingen registrert handel å koble til: føres som nytt kjøp eller ny inntekt
+    private var nyHandel: Bool { !status.erKlar && !status.erBetaling }
 
     var body: some View {
         Form {
@@ -87,8 +93,8 @@ struct BanklinjeView: View {
                 EmptyView()
             }
 
-            // Nytt kjøp med bilag (som «Registrer» i Fiken)
-            if linje.belop < 0 && !status.erKlar && !status.erBetaling {
+            // Nytt kjøp eller ny inntekt (som «Registrer» i Fiken). Bilag er valgfritt for innbetalinger.
+            if nyHandel {
                 Section {
                     // Appen leter, Tor velger: bilagene som kanskje passer som kort med miniatyr (designskissen 5.12.2026)
                     if !kort.isEmpty {
@@ -112,6 +118,8 @@ struct BanklinjeView: View {
                         }
                     } else if soker {
                         HStack { ProgressView(); Text("Leter etter bilag …").foregroundStyle(.secondary) }
+                    } else if !erUt {
+                        Label("Ingen bilag valgt – valgfritt for innbetalinger", systemImage: "doc").foregroundStyle(.secondary)
                     } else {
                         Label("Fant ikke bilaget – velg under", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                         Button("Be om kvittering …", systemImage: "envelope") {
@@ -138,16 +146,45 @@ struct BanklinjeView: View {
                         }
                     }
                 } header: {
-                    Text("Bilag")
+                    Text(erUt ? "Bilag" : "Bilag (valgfritt)")
                 } footer: {
                     if case .bilag(_, let h) = status, !h.isEmpty { Text("Fiken: \(h)") }
                 }
 
                 // Når bilaget mangler: det som er funnet i kasserer-e-posten og i meldingene (0.9)
-                if bilag == nil && !soker {
+                if erUt && bilag == nil && !soker {
                     FunnetSeksjon(linje: linje, mottaker: mottaker) { navn in await ventPaa(navn) }
                 }
 
+                if !erUt {
+                    // Innbetaling uten faktura: føres som inntekt (salg) i Fiken, med feltene Fiken bruker
+                    Section {
+                        NavigationLink {
+                            KontaktVelger(tittel: "Fra", kontakter: store.data.kontakter, valgt: $betaler, leverandor: false)
+                        } label: {
+                            LabeledContent("Fra", value: betaler?.navn ?? "Ingen (valgfritt)")
+                        }
+                        LabeledContent("Dato", value: datoTekst(linje.dato))
+                        TextField("Beskrivelse", text: $beskrivelse, axis: .vertical)
+                        NavigationLink {
+                            KontoVelger(kontoer: inntektsvalg, valgt: $konto)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                LabeledContent("Konto", value: konto?.visning ?? "Velg")
+                                if let h = kontoHvorfor { Text(h).font(.footnote).foregroundStyle(.secondary) }
+                            }
+                        }
+                        LabeledContent("Mva", value: "Utenfor mva")
+                        LabeledContent("Beløp") { Text(kr(belop)).monospacedDigit() }
+                        LabeledContent("Betalt til", value: m.valgt?.navn ?? "")
+                    } header: {
+                        Text("Inntekt")
+                    } footer: {
+                        Text("Registreres som salg i Fiken, og banklinjen kvitteres ut.")
+                    }
+                }
+
+                if erUt {
                 Section("Kjøp") {
                     LabeledContent("Dato", value: datoTekst(linje.dato))
                     TextField("Beskrivelse", text: $beskrivelse, axis: .vertical)
@@ -174,6 +211,7 @@ struct BanklinjeView: View {
                         }
                     }
                 }
+                }
 
                 Section {
                     Button("Lagre som utkast") { Task { await registrer(ferdig: false) } }
@@ -199,21 +237,25 @@ struct BanklinjeView: View {
         .navigationTitle(okt?.tittel ?? linje.tittel)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if linje.belop < 0 && !status.erKlar && !status.erBetaling {
+            if nyHandel {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { bekreftRegistrer = true } label: {
                         if jobber { ProgressView() } else { Label("Registrer", systemImage: "checkmark") }
                     }
-                    .disabled(jobber || konto == nil || beskrivelse.isEmpty || (viderefakturer && kunde == nil))
+                    .disabled(jobber || konto == nil || beskrivelse.isEmpty || (erUt && viderefakturer && kunde == nil))
                 }
             }
         }
         .sheet(item: $kvittering) { KvitteringArk(f: $0) }
-        .confirmationDialog("Registrere kjøpet?", isPresented: $bekreftRegistrer, titleVisibility: .visible) {
+        .confirmationDialog(erUt ? "Registrere kjøpet?" : "Registrere inntekten?", isPresented: $bekreftRegistrer, titleVisibility: .visible) {
             Button("Registrer \(kr(belop))") { Task { await registrer(ferdig: true) } }
             Button("Avbryt", role: .cancel) {}
         } message: {
-            Text("\(konto?.visning ?? "") · \(beskrivelse)\(bilag == nil ? "\nUten bilag" : "")\(viderefakturer ? "\nViderefaktureres til \(kunde?.navn ?? "")" : "")\nBanklinjen kvitteres ut.")
+            if erUt {
+                Text("\(konto?.visning ?? "") · \(beskrivelse)\(bilag == nil ? "\nUten bilag" : "")\(viderefakturer ? "\nViderefaktureres til \(kunde?.navn ?? "")" : "")\nBanklinjen kvitteres ut.")
+            } else {
+                Text("\(konto?.visning ?? "") · \(beskrivelse)\(betaler.map { "\nFra \($0.navn)" } ?? "")\(bilag == nil ? "\nUten bilag" : "")\nBanklinjen kvitteres ut.")
+            }
         }
         .confirmationDialog("Føre linjen?", isPresented: Binding(get: { bekreftLeggTil != nil }, set: { if !$0 { bekreftLeggTil = nil } }),
                             titleVisibility: .visible, presenting: bekreftLeggTil) { k in
@@ -298,7 +340,7 @@ struct BanklinjeView: View {
     private func forbered() async {
         if detaljer == nil, let d = try? await web.get("bank/bkbf/linjer/\(linje.id)") { m.detaljer[linje.id] = d }
         try? await web.post("bank/bkbf/hentEventuellManglendeFolioMetadata/\(linje.id)", [String: Any]())
-        guard linje.belop < 0, !status.erKlar, !status.erBetaling else { return }
+        guard nyHandel else { return }
         if case .bilag(let d, _) = status, bilag == nil { bilag = d }
         await sok(linje.tekst)
         if bilag == nil, let beste = treff.first(where: { $0["belopTreff"].b }) { bilag = beste["dokument"] }
@@ -318,6 +360,7 @@ struct BanklinjeView: View {
         let b = bilag
         beskrivelse = b?["beskrivelse"].s.flatMap { $0.isEmpty ? nil : $0 } ?? mottaker ?? linje.tittel
         let nokler = laeringsnokler
+        if !erUt { fyllUtInntekt(nokler); return }
         if let l = store.laertKonto(nokler), let k = store.konto(l.konto) {
             konto = k
             kontoHvorfor = l.hvorfor
@@ -332,6 +375,43 @@ struct BanklinjeView: View {
         if let id = UserDefaults.standard.object(forKey: "viderefaktureringKunde") as? Int {
             kunde = store.data.kontakter.first { $0.id == id }
         }
+    }
+
+    /// Inntektskontoene, de foreningen bruker mest først
+    private var inntektsvalg: [Konto] {
+        let forst = ["3910", "3908", "3901", "3900", "3291", "3602", "3906", "3907", "8040"]
+        let alle = store.inntektskontoer + store.data.kontoer.filter { ("8000"..."8099").contains($0.kode) }
+        return forst.compactMap { k in alle.first { $0.kode == k } } + alle.filter { !forst.contains($0.kode) }
+    }
+
+    /// Innbetaling: konto og avsender fra det appen har lært, ellers fra kjente avsendere.
+    /// Kjente mønstre (Fiken-historikken 2026): kontingenten fra forbundet føres som salg til Norsk Lokomotivførerforbund på 3910.
+    private func fyllUtInntekt(_ nokler: [String]) {
+        let tekst = [mottaker, linje.tittel, linje.tekst].compactMap { $0 }.joined(separator: " ").lowercased()
+        let ren = linje.tekst.replacingOccurrences(of: "OPPGAVE ", with: "").replacingOccurrences(of: "OVERFØRT ", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        if bilag == nil || beskrivelse.lowercased() == "ukjent" { beskrivelse = ren }
+        if betaler == nil, let navn = mottaker?.lowercased(), navn != "ukjent", navn.count >= 3 {
+            betaler = store.data.kontakter.first { $0.navn.lowercased() == navn }
+        }
+        if let l = store.laertKonto(nokler), let k = store.konto(l.konto) {
+            konto = k
+            kontoHvorfor = l.hvorfor
+            if let t = l.tekst, !t.isEmpty { beskrivelse = t }
+        } else if tekst.contains("lokomotivførerforbund") {
+            konto = store.konto("3910")
+            kontoHvorfor = "Kontingenten fra forbundet føres på 3910"
+            beskrivelse = "Kontingent forbundet"
+            if betaler == nil { betaler = store.data.kontakter.first { $0.navn.lowercased().contains("lokomotivførerforbund") } }
+        } else if tekst.contains("vipps") {
+            konto = store.konto("3908")
+            kontoHvorfor = "Utbetaling fra Vipps – sjekk hva salget gjaldt"
+            beskrivelse = "Vipps-salg"
+        } else {
+            konto = nil
+            kontoHvorfor = "Velg kontoen – appen husker valget til neste gang"
+        }
+        foreslattKonto = konto?.kode
     }
 
     private var laeringsnokler: [String] {
@@ -399,10 +479,12 @@ struct BanklinjeView: View {
         defer { jobber = false }
         feil = nil
         let uuid = UUID().uuidString.lowercased()
-        let body: [String: Any] = [
+        // Innbetaling: salg med samme mva-kode som foreningen har brukt i Fiken (kontingent fra forbundet 2026)
+        var body: [String: Any] = [
             "uuid": uuid,
-            "type": "KJOP",
-            "linjer": [["brutto": belop, "netto": belop, "mvaKode": "KJØP_INGEN_MVABEHANDLING",
+            "type": erUt ? "KJOP" : "SALG",
+            "linjer": [["brutto": belop, "netto": belop,
+                        "mvaKode": erUt ? "KJØP_INGEN_MVABEHANDLING" : "SALG_FRITATT_FOR_MVA_UTENFOR_AVGIFTSOMRÅDET",
                         "kontokode": konto.kode, "tekst": beskrivelse, "dimensjoner": [String: Any]()]],
             "bilag": bilag.flatMap { $0["fil"].v }.map { [$0] } ?? [Any](),
             "betalt": true,
@@ -421,6 +503,7 @@ struct BanklinjeView: View {
             "dato": linje.dato,
             "brukForholdsmessigMvaFradrag": false,
         ]
+        if !erUt, let betaler { body["kontakt"] = ["id": betaler.id] }
         do {
             try await web.post("handelsutkast/\(uuid)", body)
             // Lær av valget (og av rettelsen, hvis Tor byttet konto)
@@ -435,7 +518,7 @@ struct BanklinjeView: View {
             let b = String(format: "%.2f", belop)
             let r = try await web.post("handelsutkast/\(uuid)?cmd=opprettPosteringer&totalbelopKontrollsumBrutto=\(b)&totalbelopKontrollsumNetto=\(b)")
             var melding = "Registrert. Linjen er kvittert ut."
-            if viderefakturer, let kunde, let kjop = r["handelId"].i {
+            if erUt, viderefakturer, let kunde, let kjop = r["handelId"].i {
                 UserDefaults.standard.set(kunde.id, forKey: "viderefaktureringKunde")
                 do {
                     let (data, _) = try await API.funksjon("kjop_linjer", ["kjop_id": kjop])

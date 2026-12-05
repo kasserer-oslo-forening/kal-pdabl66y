@@ -17,7 +17,8 @@ struct Kontingentark {
     var grunnbelop: Double?
     var totalMedlemmer: Int?
     var totalUtbetaling: Double?
-    var beregnetTotal: Int?
+    /// Σ medlemmer × faktor (vektet antall, f.eks. 814,75) – ikke et medlemstall
+    var beregnetTotal: Double?
 
     static func nokkel(_ s: String) -> String {
         let l = s.lowercased().replacingOccurrences(of: " ", with: "")
@@ -52,7 +53,7 @@ struct Kontingentark {
                         totalMedlemmer = Int(Tolker.tall(celle(kol!.medl)) ?? 0)
                         totalUtbetaling = Tolker.tall(celle(kol!.utb))
                     } else if rad.contains(where: { $0.trimmingCharacters(in: .whitespaces) == "Beregnet total" }) {
-                        beregnetTotal = Int(Tolker.tall(celle(kol!.medl)) ?? 0)
+                        beregnetTotal = Tolker.tall(celle(kol!.medl))
                     } else if !rader.isEmpty && navn.isEmpty && totalMedlemmer != nil {
                         break
                     }
@@ -79,7 +80,11 @@ struct Kontingentark {
         let sumU = rader.reduce(0) { $0 + $1.utbetaling }
         if let t = totalMedlemmer, t != sumM { a.append("Totalt antall medlemmer er \(t), men klubbene summerer til \(sumM)") }
         if let t = totalUtbetaling, abs(t - sumU) > 0.5 { a.append("Total utbetaling er \(kr(t)), men klubbene summerer til \(kr(sumU))") }
-        if let b = beregnetTotal, let t = totalMedlemmer, b != t { a.append("«Beregnet total» (\(b)) er ikke lik «Total» (\(t)) i arket") }
+        // «Beregnet total» er medlemmer × faktor summert (vektet), ikke antall medlemmer
+        let vektet = rader.reduce(0.0) { $0 + Double($1.medlemmer) * $1.faktor }
+        if let b = beregnetTotal, abs(b - vektet) > 0.01 {
+            a.append("«Beregnet total» er \(belopTekst(b)) i arket, men medlemmer × faktor summerer til \(belopTekst(vektet))")
+        }
         return a
     }
 
@@ -129,8 +134,14 @@ struct KontingentView: View {
     /// Fant ikke noe ark laget nær utbetalingsdagen – trolig ikke lastet opp ennå
     @State private var arkMangler = false
 
+    /// Kontingentlinja for en klubb: samme klubb (i bankteksten eller Fikens tittel) og samme beløp som arket.
+    /// Andre overføringer til klubbene samme dag (f.eks. til klubbens andre konto, eller stoppet ved taket)
+    /// er ikke kontingent og føres for seg (Tor 5.12.2026).
     private func linje(for r: Kontingentark.Rad) -> Banklinje? {
-        linjer.first { Kontingentark.nokkel(klubbFraBank($0)) == r.nokkel }
+        linjer.first { l in
+            abs(abs(l.belop) - r.utbetaling) <= 0.5 &&
+                (Kontingentark.nokkel(klubbFraBank(l)) == r.nokkel || Kontingentark.nokkel(l.tittel) == r.nokkel)
+        }
     }
     /// Klubben står i bankteksten («OPPGAVE Til: Klubb SJ»); tittelen kan være feil gjenkjent av Fiken
     private func klubbFraBank(_ l: Banklinje) -> String {
@@ -143,26 +154,24 @@ struct KontingentView: View {
     }
     private var bankUtenRad: [Banklinje] {
         guard let i = innhold else { return [] }
-        return linjer.filter { l in !i.rader.contains { $0.nokkel == Kontingentark.nokkel(klubbFraBank(l)) } }
+        return linjer.filter { l in !i.rader.contains { linje(for: $0)?.id == l.id } }
     }
     private var bankAvvik: [String] {
         guard let i = innhold else { return [] }
         var a: [String] = []
         for r in i.rader {
             guard let l = linje(for: r) else { continue }
-            if abs(abs(l.belop) - r.utbetaling) > 0.5 { a.append("\(r.klubb): banken \(kr(abs(l.belop))), arket \(kr(r.utbetaling))") }
             let tittelNokkel = Kontingentark.nokkel(l.tittel)
             if ["flytoget", "cargonet", "banenor", "onrail", "sj", "vy"].contains(tittelNokkel), tittelNokkel != r.nokkel {
                 a.append("Fiken kaller linjen til \(r.klubb) «\(l.tittel)» – teksten i banken sier \(klubbFraBank(l))")
             }
         }
-        for l in bankUtenRad { a.append("\(klubbFraBank(l)) \(kr(l.belop)) står ikke i arket") }
         return a
     }
     private var klareLinjer: [(Banklinje, Kontingentark.Rad, Konto)] {
         guard let i = innhold else { return [] }
         return i.rader.compactMap { r in
-            guard let l = linje(for: r), let k = konto(for: r.nokkel), abs(abs(l.belop) - r.utbetaling) <= 0.5 else { return nil }
+            guard let l = linje(for: r), let k = konto(for: r.nokkel) else { return nil }
             return (l, r, k)
         }
     }
@@ -208,24 +217,21 @@ struct KontingentView: View {
                 Section("Klubbene") {
                     ForEach(i.rader) { r in
                         let l = linje(for: r)
-                        let ok = l.map { abs(abs($0.belop) - r.utbetaling) <= 0.5 } ?? false
                         HStack(alignment: .firstTextBaseline) {
-                            Image(systemName: l == nil ? "minus.circle" : ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                                .foregroundStyle(l == nil ? Color.secondary : ok ? Color.green : Color.orange)
+                            Image(systemName: l == nil ? "checkmark.circle" : "circle")
+                                .foregroundStyle(l == nil ? Color.secondary : Color.accentColor)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(r.klubb)
                                 Text("\(r.medlemmer) medlemmer · faktor \(belopTekst(r.faktor)) · konto \(konto(for: r.nokkel)?.kode ?? "?")")
                                     .font(.footnote).foregroundStyle(.secondary)
                                 if l == nil {
-                                    Text(r.merknad.isEmpty ? "Ikke utbetalt denne gangen" : "Ikke utbetalt: \(r.merknad)")
+                                    Text(r.merknad.isEmpty ? "Ført fra før – ingen åpen banklinje" : "Ingen åpen banklinje · \(r.merknad)")
                                         .font(.footnote).foregroundStyle(.secondary)
                                 }
                             }
                             Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(kr(r.utbetaling)).monospacedDigit()
-                                if let l, !ok { Text("Bank \(kr(abs(l.belop)))").font(.footnote).foregroundStyle(.orange).monospacedDigit() }
-                            }
+                            Text(kr(r.utbetaling)).monospacedDigit()
+                                .foregroundStyle(l == nil ? Color.secondary : Color.primary)
                         }
                     }
                 }
@@ -239,13 +245,19 @@ struct KontingentView: View {
                 } header: {
                     Text("Kontroll")
                 } footer: {
-                    Text("Sjekker formelen (grunnbeløp × medlemmer × faktor), fordelingsnøkkelen, summene i arket og at hver banklinje har samme beløp som arket.")
+                    Text(klareLinjer.isEmpty
+                         ? "Sjekker formelen, fordelingsnøkkelen og summene i arket. Alle klubbene er ført fra før, så det er ingenting å registrere her."
+                         : "Sjekker formelen (grunnbeløp × medlemmer × faktor), fordelingsnøkkelen og summene i arket. \(klareLinjer.count) klubber har åpen banklinje med samme beløp som arket.")
                 }
             }
 
             if !bankUtenRad.isEmpty {
-                Section("Ikke i arket – før dem for seg") {
+                Section {
                     ForEach(bankUtenRad) { l in NavigationLink(value: l) { LinjeRad(l: l, status: m.status(l)) } }
+                } header: {
+                    Text("Andre overføringer til klubbene samme dag")
+                } footer: {
+                    Text("Ikke kontingent – beløpet er et annet enn i arket. Føres for seg.")
                 }
             }
 

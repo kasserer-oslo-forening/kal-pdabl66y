@@ -425,7 +425,6 @@ struct KursOversikt: View {
             }
         }
         .navigationTitle("Kurs")
-        .navigationDestination(for: Kurs.self) { KursView(kurs: $0).environmentObject(m) }
         .refreshable { await m.last(web: web, disk: disk) }
         .task { if m.kurs.isEmpty { await m.last(web: web, disk: disk) } }
         .environmentObject(m)
@@ -439,7 +438,11 @@ struct KursRad: View {
     var body: some View {
         let klar = m.ventende(for: k)
         let ikke = k.kostnader.filter { m.status[$0.handel] == .ikkeLagtTil }.count
-        NavigationLink(value: k) {
+        // Lenke med innhold, ikke verdi-lenke: Kurs åpnes med lenke med innhold fra Salg, og en verdi-lenke
+        // etter det får iOS til å hoppe rett tilbake (Tor 5.12.2026: «går umiddelbart tilbake til samme siden»)
+        NavigationLink {
+            KursView(kurs: k).environmentObject(m)
+        } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(k.tittel).lineLimit(1)

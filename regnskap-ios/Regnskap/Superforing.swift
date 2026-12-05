@@ -105,6 +105,8 @@ final class SuperforingModell: ObservableObject {
     /// Kjøpet (med bilag) som klare linjer føres mot, fra fiken.kjop
     @Published var kjop: [Int: KjopInfo] = [:]
     private var henter = Set<Int>()
+    /// Overføringer til klubbene som kontingentarket viste ikke er kontingent (annet beløp) – føres som vanlige linjer
+    @Published var ikkeKontingent = Set<Int>()
 
     let web = FikenWeb.delt
 

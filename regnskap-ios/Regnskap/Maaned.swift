@@ -295,9 +295,14 @@ struct MaanedFortInnhold: View {
 
 extension SuperforingModell {
     /// Overføringer til klubbene (kontingent) samles per dag og føres mot månedsarket
+    /// Overføringer til et kontonummer («Til: 1440.54.65788») er ikke kontingentutbetalingen, selv om Fiken kaller
+    /// dem «Klubb …»: kontingenten går til klubbens navn. Det samme gjelder linjer arket har vist at ikke er kontingent.
+    /// De føres som vanlige linjer, så Tor slipper å se en kontingentside med ingenting å gjøre (Tor 5.12.2026).
     func erKontingent(_ l: Banklinje) -> Bool {
-        l.belop < 0 && !status(l).erKlar &&
-            (l.tekst.lowercased().contains("til: klubb") || l.tittel.lowercased().contains("klubb"))
+        let t = l.tekst.lowercased()
+        let tilKontonummer = t.range(of: #"til:\s*\d{4}\.\d{2}\.\d{5}"#, options: .regularExpression) != nil
+        return l.belop < 0 && !status(l).erKlar && !ikkeKontingent.contains(l.id) && !tilKontonummer &&
+            (t.contains("til: klubb") || l.tittel.lowercased().contains("klubb"))
     }
 
     func klareI(_ ym: String) -> Int { linjer.filter { !$0.ignorert && $0.dato.hasPrefix(ym) && status($0).erKlar }.count }

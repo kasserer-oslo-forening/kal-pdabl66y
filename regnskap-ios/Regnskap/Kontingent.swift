@@ -307,7 +307,15 @@ struct KontingentView: View {
     private func lesArk(_ a: GoogleDisk.Ark) async {
         laster = true
         defer { laster = false }
-        do { innhold = Kontingentark(csv: try await disk.csv(a.id)) } catch { feil = error.localizedDescription }
+        do {
+            innhold = Kontingentark(csv: try await disk.csv(a.id))
+            // Linjer med annet beløp enn arket er ikke kontingent: ut av kontingentgruppen, inn blant vanlige linjer.
+            // Er det da ingenting å registrere i en økt, går vi rett videre uten å vise siden.
+            let andre = bankUtenRad.map(\.id)
+            if !andre.isEmpty { m.ikkeKontingent.formUnion(andre) }
+            if klareLinjer.isEmpty, let naarFerdig { naarFerdig(0) }
+            else if klareLinjer.isEmpty, linjer.allSatisfy({ m.ikkeKontingent.contains($0.id) }) { lukk() }
+        } catch { feil = error.localizedDescription }
     }
 
     private func registrer() async {

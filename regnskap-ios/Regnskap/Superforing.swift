@@ -279,14 +279,12 @@ struct SuperforingView: View {
 
                     if !m.linjer.isEmpty {
                         Section {
-                            NavigationLink {
-                                AlleLinjerView(erKontingent: m.erKontingent)
-                            } label: {
+                            // Verdi-lenker, ikke lenker med innhold: stien er bundet til «sti», og en lenke med innhold
+                            // ble kastet ut når en linje inni ble åpnet (Tor 5.12.2026: «flasher og tilbake til start»)
+                            NavigationLink(value: SuperforingSide.alleLinjer) {
                                 LabeledContent("Alle linjer", value: "\(alleAktive.count)")
                             }
-                            NavigationLink {
-                                BankavstemmingView()
-                            } label: {
+                            NavigationLink(value: SuperforingSide.bankavstemming) {
                                 Text("Kontroll mot banksaldo")
                             }
                         } footer: {
@@ -301,6 +299,12 @@ struct SuperforingView: View {
             .navigationSubtitle(m.laster ? "Henter fra Fiken …" : (m.valgt?.navn ?? ""))
             .navigationDestination(for: Banklinje.self) { BanklinjeView(linje: $0) }
             .navigationDestination(for: KontingentValg.self) { KontingentView(dato: $0.dato, linjer: $0.linjer) }
+            .navigationDestination(for: SuperforingSide.self) { side in
+                switch side {
+                case .alleLinjer: AlleLinjerView(erKontingent: m.erKontingent)
+                case .bankavstemming: BankavstemmingView()
+                }
+            }
             .navigationDestination(for: OktStart.self) { s in
                 OktView(start: s) { neste in
                     sti = NavigationPath()
@@ -680,6 +684,9 @@ extension Klarhandling {
         }
     }
 }
+
+/// Undersider i Superføring som åpnes med verdi-lenker (så de blir i stien)
+enum SuperforingSide: Hashable { case alleLinjer, bankavstemming }
 
 struct KontingentValg: Identifiable, Hashable {
     let dato: String

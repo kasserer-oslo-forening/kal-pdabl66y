@@ -209,3 +209,6 @@ Nyeste øverst.
 - 5.12.2026 Regnskap iOS 0.7.1: kontroll mot banksaldo (Måned ført-skjermen og egen side) og «Be om kvittering» (e-postvindu, Tor sender selv). Tor ba om det. Tilbake: `git revert` på commiten.
 - 5.12.2026 Regnskap iOS 0.8: Oversikt – «Kunder som ikke har betalt» er blitt «Penger vi venter på» med neste steg på hver rad (kanskje betalt / send påminnelse / påminnelse sendt), restbeløp i stedet for fakturabeløp, ikke-forfalte samlet i én rad. Nye sider: ubetalt faktura og påminnelse. Registrerte kjøp viser banklinja som kan være betalingen, bankkontoene fører til Superføring. Tor ba om det. Tilbake: `git revert` på commiten.
 - 5.12.2026 Regnskap iOS 0.9: banklinja viser «Funnet i e-post og meldinger» når bilaget mangler (kasserer-e-post og kvitteringer fra meldinger, «Hent til Fiken-innboksen»); e-postlista under «Andre bilag» er fjernet. Tor ba om det. Tilbake: `git revert` på commiten.
+
+## 5.12.2026 – Regnskap 0.12: Utlegg og utbetalinger
+- Ny seksjon i Oversikt med én rad «Utlegg og utbetalinger», og ny side med Ikke betalt / Betalt to ganger? / Betalt i år. Tor ba om siden. Se `regnskap-ios/DESIGN.md`.

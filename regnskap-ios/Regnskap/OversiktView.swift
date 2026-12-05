@@ -9,6 +9,7 @@ struct OversiktView: View {
     @EnvironmentObject var m: SuperforingModell
     @State private var loggUt = false
     @State private var paminnelse: Utestaende?
+    @StateObject private var utlegg = UtleggModell()
 
     private var forfalte: [Utestaende] { store.data.utestaende.filter(\.forfalt) }
     private var ikkeForfalt: [Utestaende] { store.data.utestaende.filter { !$0.forfalt } }
@@ -64,6 +65,12 @@ struct OversiktView: View {
                     }
                 }
 
+                Section {
+                    NavigationLink { UtleggView(m: utlegg) } label: { UtleggOversiktRad(m: utlegg) }
+                } footer: {
+                    Text("Utlegg og fakturaer folk har bedt deg betale, sjekket mot alle utbetalinger i år.")
+                }
+
                 if !store.data.bank.isEmpty {
                     Section {
                         ForEach(store.data.bank) { b in
@@ -111,6 +118,7 @@ struct OversiktView: View {
             .task {
                 // Banklinjene trengs for «kanskje betalt»
                 if m.linjer.isEmpty, web.innlogget == true { await m.last() }
+                if utlegg.krav.isEmpty { await utlegg.last(web: web, kontoer: m.kontoer) }
             }
         }
     }

@@ -214,24 +214,62 @@ struct KontingentView: View {
             }
 
             if let i = innhold {
-                Section("Klubbene") {
-                    ForEach(i.rader) { r in
-                        let l = linje(for: r)
-                        HStack(alignment: .firstTextBaseline) {
-                            Image(systemName: l == nil ? "checkmark.circle" : "circle")
-                                .foregroundStyle(l == nil ? Color.secondary : Color.accentColor)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(r.klubb)
-                                Text("\(r.medlemmer) medlemmer · faktor \(belopTekst(r.faktor)) · konto \(konto(for: r.nokkel)?.kode ?? "?")")
-                                    .font(.footnote).foregroundStyle(.secondary)
-                                if l == nil {
-                                    Text(r.merknad.isEmpty ? "Ført fra før – ingen åpen banklinje" : "Ingen åpen banklinje · \(r.merknad)")
+                // Hva haken gjør (Tor 5.12.2026: «jeg forstår ikke hva som skjer når jeg trykker på den grønne knappen»)
+                Section {
+                    if klareLinjer.isEmpty {
+                        Label("Alle klubbene er ført fra før – ingenting å føre her.", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Label {
+                            Text("✓ øverst fører \(klareLinjer.count == 1 ? "ett kjøp" : "\(klareLinjer.count) kjøp") i Fiken – ett per klubb under «Føres nå». Du får spørsmål først.")
+                        } icon: { Image(systemName: "info.circle.fill").foregroundStyle(Color.accentColor) }
+                    }
+                }
+
+                let fores = i.rader.filter { linje(for: $0) != nil }
+                let fort = i.rader.filter { linje(for: $0) == nil }
+                if !fores.isEmpty {
+                    Section {
+                        ForEach(fores) { r in
+                            let l = linje(for: r)!
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(r.klubb).font(.headline)
+                                    Spacer()
+                                    Text(kr(r.utbetaling)).monospacedDigit().font(.headline)
+                                }
+                                Group {
+                                    LabeledContent("Banklinje", value: "\(datoTekst(l.dato)) · \(kr(l.belop))")
+                                    Text(l.tekst).foregroundStyle(.secondary).lineLimit(2)
+                                    LabeledContent("Konto", value: konto(for: r.nokkel)?.visning ?? "Ukjent – kan ikke føres")
+                                    LabeledContent("Bilag", value: ark?.navn ?? "–")
+                                    LabeledContent("Betalt fra", value: m.valgt?.navn ?? "")
+                                    Text("\(r.medlemmer) medlemmer × faktor \(belopTekst(r.faktor)) × grunnbeløp")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .font(.footnote)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    } header: {
+                        Text("Føres nå")
+                    } footer: {
+                        Text("Hver klubb blir et kontantkjøp på sin kontingentkonto, med arket som bilag. Banklinja kvitteres ut, som «Legg til» i Superføring.")
+                    }
+                }
+                if !fort.isEmpty {
+                    Section("Ført fra før") {
+                        ForEach(fort) { r in
+                            HStack(alignment: .firstTextBaseline) {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(r.klubb)
+                                    Text(r.merknad.isEmpty ? "Ingen åpen banklinje – allerede ført" : "Ingen åpen banklinje · \(r.merknad)")
                                         .font(.footnote).foregroundStyle(.secondary)
                                 }
+                                Spacer()
+                                Text(kr(r.utbetaling)).monospacedDigit().foregroundStyle(.secondary)
                             }
-                            Spacer()
-                            Text(kr(r.utbetaling)).monospacedDigit()
-                                .foregroundStyle(l == nil ? Color.secondary : Color.primary)
                         }
                     }
                 }
@@ -278,7 +316,7 @@ struct KontingentView: View {
             Button("Registrer \(klareLinjer.count)") { Task { await registrer() } }
             Button("Avbryt", role: .cancel) {}
         } message: {
-            Text("Hver klubb føres på sin kontingentkonto med «\(ark?.navn ?? "")» som bilag, og banklinjene kvitteres ut.\((innhold?.avvik.count ?? 0) + bankAvvik.count > 0 ? "\nNB: Kontrollen fant avvik." : "")")
+            Text("\(klareLinjer.map { "\($0.1.klubb) \(kr($0.1.utbetaling)) → \($0.2.kode)" }.joined(separator: "\n"))\n\nKontantkjøp med «\(ark?.navn ?? "")» som bilag. Banklinjene kvitteres ut.\((innhold?.avvik.count ?? 0) + bankAvvik.count > 0 ? "\nNB: Kontrollen fant avvik." : "")")
         }
         .disabled(jobber)
         .refreshable { alleArk = []; await last() }

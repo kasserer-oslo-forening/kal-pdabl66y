@@ -212,3 +212,7 @@ Nyeste øverst.
 
 ## 5.12.2026 – Regnskap 0.12: Utlegg og utbetalinger
 - Ny seksjon i Oversikt med én rad «Utlegg og utbetalinger», og ny side med Ikke betalt / Betalt to ganger? / Betalt i år. Tor ba om siden. Se `regnskap-ios/DESIGN.md`.
+
+## 5.12.2026 – Regnskap 0.14: tydelig hva ✓ gjør
+- Banklinja: rad rett under banklinja sier hva ✓ gjør, eller hva som mangler når den er grå. Bilag må med også på innbetalinger. Bilagskortene viser bare bilag med en grunn (samme beløp, dato nær banklinja, samme navn), og grunnen står på kortet. Tor: «jeg forstår ikke hva jeg godkjenner». Tilbake: `git revert` på commiten.
+- Kontingent: «Føres nå» (banklinje, konto, bilag, betalt fra per klubb) og «Ført fra før» som egne seksjoner; rad øverst sier hva ✓ gjør. Erstatter sirkel/hake-ikonene.

@@ -53,6 +53,21 @@ struct BanklinjeView: View {
                 Text(linje.tekst).font(.footnote).foregroundStyle(.secondary)
             }
 
+            // Hva haken gjør – eller hvorfor den er grå (Tor 5.12.2026: «jeg forstår ikke hva jeg godkjenner»)
+            if nyHandel {
+                Section {
+                    if mangler.isEmpty {
+                        Label {
+                            Text("Klar. ✓ øverst fører \(erUt ? "kjøpet" : "inntekten") i Fiken – du får spørsmål først.")
+                        } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                    } else {
+                        Label {
+                            Text("✓ er grå til dette er på plass: \(listeTekst(mangler)).")
+                        } icon: { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange) }
+                    }
+                }
+            }
+
             if case .henter = status {
                 Section { HStack { ProgressView(); Text("Henter Fikens forslag …").foregroundStyle(.secondary) } }
             }
@@ -119,9 +134,9 @@ struct BanklinjeView: View {
                     } else if soker {
                         HStack { ProgressView(); Text("Leter etter bilag …").foregroundStyle(.secondary) }
                     } else if !erUt {
-                        Label("Ingen bilag valgt – valgfritt for innbetalinger", systemImage: "doc").foregroundStyle(.secondary)
+                        Label("Ingen bilag valgt – velg et under. Alle linjer må ha bilag.", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     } else {
-                        Label("Fant ikke bilaget – velg under", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Label("Ingen bilag valgt – velg et under. Alle linjer må ha bilag.", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                         Button("Be om kvittering …", systemImage: "envelope") {
                             Task {
                                 let til = await m.epost(for: mottaker)
@@ -146,9 +161,11 @@ struct BanklinjeView: View {
                         }
                     }
                 } header: {
-                    Text(erUt ? "Bilag" : "Bilag (valgfritt)")
+                    Text("Bilag")
                 } footer: {
                     if case .bilag(_, let h) = status, !h.isEmpty { Text("Fiken: \(h)") }
+                    else if kort.isEmpty && !soker { Text("Ingen bilag i innboksen har samme beløp, en dato nær banklinja eller samme navn. Søk under «Andre bilag».") }
+                    else { Text("Forslagene over passer på beløp, dato eller navn – det står under hvert kort. Trykk for å velge.") }
                 }
 
                 // Når bilaget mangler: det som er funnet i kasserer-e-posten og i meldingene (0.9)
@@ -180,7 +197,7 @@ struct BanklinjeView: View {
                     } header: {
                         Text("Inntekt")
                     } footer: {
-                        Text("Registreres som salg i Fiken, og banklinjen kvitteres ut.")
+                        Text("Registreres som salg i Fiken med bilaget over, og banklinjen kvitteres ut.")
                     }
                 }
 
@@ -242,7 +259,7 @@ struct BanklinjeView: View {
                     Button { bekreftRegistrer = true } label: {
                         if jobber { ProgressView() } else { Label("Registrer", systemImage: "checkmark") }
                     }
-                    .disabled(jobber || konto == nil || beskrivelse.isEmpty || (erUt && viderefakturer && kunde == nil))
+                    .disabled(jobber || !mangler.isEmpty)
                 }
             }
         }
@@ -252,9 +269,9 @@ struct BanklinjeView: View {
             Button("Avbryt", role: .cancel) {}
         } message: {
             if erUt {
-                Text("\(konto?.visning ?? "") · \(beskrivelse)\(bilag == nil ? "\nUten bilag" : "")\(viderefakturer ? "\nViderefaktureres til \(kunde?.navn ?? "")" : "")\nBanklinjen kvitteres ut.")
+                Text("\(konto?.visning ?? "") · \(beskrivelse)\(bilagNavn.map { "\nBilag: \($0)" } ?? "")\(viderefakturer ? "\nViderefaktureres til \(kunde?.navn ?? "")" : "")\nBanklinjen kvitteres ut.")
             } else {
-                Text("\(konto?.visning ?? "") · \(beskrivelse)\(betaler.map { "\nFra \($0.navn)" } ?? "")\(bilag == nil ? "\nUten bilag" : "")\nBanklinjen kvitteres ut.")
+                Text("\(konto?.visning ?? "") · \(beskrivelse)\(betaler.map { "\nFra \($0.navn)" } ?? "")\(bilagNavn.map { "\nBilag: \($0)" } ?? "")\nBanklinjen kvitteres ut.")
             }
         }
         .confirmationDialog("Føre linjen?", isPresented: Binding(get: { bekreftLeggTil != nil }, set: { if !$0 { bekreftLeggTil = nil } }),
@@ -302,11 +319,49 @@ struct BanklinjeView: View {
         if let b = bilag, let id = b["id"].i, sett.insert(id).inserted {
             ut.append(BilagKortRad(id: id, d: b, hvorfor: status.harBilag ? "Fikens forslag" : "Valgt"))
         }
+        // Bare bilag appen kan forklare (beløp, dato, navn). Resten ligger under «Andre bilag».
         for t in treff.sorted(by: { $0["belopTreff"].b && !$1["belopTreff"].b }) {
-            guard let id = t["dokument"]["id"].i, sett.insert(id).inserted else { continue }
-            ut.append(BilagKortRad(id: id, d: t["dokument"], hvorfor: t["belopTreff"].b ? "Samme beløp" : nil))
+            guard let id = t["dokument"]["id"].i, let grunn = grunn(t), sett.insert(id).inserted else { continue }
+            ut.append(BilagKortRad(id: id, d: t["dokument"], hvorfor: grunn))
         }
         return Array(ut.prefix(8))
+    }
+
+    /// Hvorfor et bilag kan passe: samme beløp, dato nær banklinja eller samme navn. nil = ingen grunn.
+    private func grunn(_ t: J) -> String? {
+        let d = t["dokument"]
+        if t["belopTreff"].b { return "Samme beløp" }
+        if let b = d["gjettetInfo"]["belop"].d, abs(b - belop) < 0.01 { return "Samme beløp" }
+        if let bd = dag(d["gjettetInfo"]["dato"].s), let ld = dag(linje.dato) {
+            let dager = Int((abs(bd.timeIntervalSince(ld)) / 86_400).rounded())
+            if dager <= 5 { return dager == 0 ? "Samme dato" : "Dato \(dager) d. fra banklinja" }
+        }
+        if let navn = mottaker?.lowercased() {
+            let tekst = [d["navn"].s, d["beskrivelse"].s, d["fil"]["name"].s].compactMap { $0 }.joined(separator: " ").lowercased()
+            if let ord = navn.split(whereSeparator: { !$0.isLetter }).map(String.init).first(where: { $0.count > 3 && tekst.contains($0) }) {
+                return "Navnet «\(ord.capitalized)»"
+            }
+        }
+        return nil
+    }
+
+    private func listeTekst(_ a: [String]) -> String {
+        a.count <= 1 ? (a.first ?? "") : a.dropLast().joined(separator: ", ") + " og " + a.last!
+    }
+
+    /// Det som må på plass før ✓ kan trykkes
+    private var mangler: [String] {
+        var a: [String] = []
+        if bilag == nil { a.append("bilag") }
+        if konto == nil { a.append("konto") }
+        if beskrivelse.trimmingCharacters(in: .whitespaces).isEmpty { a.append("beskrivelse") }
+        if erUt && viderefakturer && kunde == nil { a.append("kunde å viderefakturere til") }
+        return a
+    }
+
+    private var bilagNavn: String? {
+        guard let b = bilag else { return nil }
+        return b["beskrivelse"].s.flatMap { $0.isEmpty ? nil : $0 } ?? b["fil"]["name"].s ?? b["navn"].s ?? "Bilag"
     }
 
     /// Bilagstreffene med dokument-id som ID, så listen ikke hopper

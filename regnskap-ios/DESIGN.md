@@ -104,3 +104,9 @@ Bakgrunn: 0.7-forsiden var en statusrapport låst til eldste måned. I mars fant
 - Utlegg som betales fra en konto utenfor Fiken (`annen_konto`, Tor 5.12.: Stigen og Snapa i Klubb Banenor) står grått i egen seksjon **Betales fra en annen konto**, ikke som ikke betalt.
 - Seksjonene: **Ikke betalt · sum** (person, hva, når det ble bedt om; sveip til høyre = «Betalt» med angre-boble), **Betalt to ganger?** (to utbetalinger av nesten samme beløp til samme mottaker innen 60 dager), **Betalt i år** (én rad per person, trykk = alle utleggene).
 - Kravsiden: beløpet stort, status i farge, Gjelder/Bedt om av/Betales til/Bedt om/Kontonummer (hold inne = kopier), utbetalingen(e) som banklinjer (trykk åpner linja), «Åpne e-posten», «Kopier kontonummeret» og «Marker som betalt».
+
+## Tydelig hva ✓ gjør (0.14, Tor 5.12.2026)
+- Alle sider med ✓ (Registrer) har en rad øverst i innholdet som sier hva ✓ gjør, eller hva som mangler når den er grå. ✓ blir aldri grå uten forklaring.
+- Alle banklinjer må ha bilag, også innbetalinger.
+- Bilag foreslås bare som kort når appen kan si hvorfor (samme beløp, dato nær banklinja, samme navn) – grunnen står på kortet. Resten ligger under «Andre bilag».
+- Kontingent: «Føres nå» viser per klubb banklinje, konto, bilag og betalt fra (Fikens ord); «Ført fra før» for seg.

@@ -522,6 +522,8 @@ struct InboxView: View {
                    ruleFailure: mail.ruleFailures[item.id],
                    fiken: fikenState(item),
                    onFiken: { Task { await mail.sendToFiken(item) } })
+            // Første linje hentes når raden vises, også langt nede i søk og mapper (Tor 5.12.2026)
+            .onAppear { mail.ensurePreview(item) }
             .background {
                 if mail.scope != .folder(.drafts) && !deltVisning {
                     NavigationLink(value: item) { EmptyView() }.opacity(0)
@@ -1186,7 +1188,7 @@ struct MessageRow: View {
                         .foregroundStyle(.red)
                         .lineLimit(2)
                 }
-                Text(item.preview ?? " ")
+                Text(item.preview.flatMap { $0.isEmpty ? nil : $0 } ?? " ")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

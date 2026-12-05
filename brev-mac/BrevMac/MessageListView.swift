@@ -239,6 +239,8 @@ struct MessageListView: View {
                       showAccount: mail.accountFilter == nil && accounts.active.count > 1,
                       showRecipient: showsRecipient,
                       snoozedUntil: mail.snoozeDate(for: item))
+            // Første linje hentes når raden vises, også langt nede i søk og mapper (Tor 5.12.2026)
+            .onAppear { mail.ensurePreview(item) }
             .modifier(UtgangsAnimasjon(handling: state.utgang[item.id]))
             .modifier(sveip(item))
             .id("\(item.id)#\(lukk[item.id] ?? 0)")
@@ -525,7 +527,7 @@ struct MacMessageRow: View {
                 if let account, account.inboxHidden, item.folder == "INBOX" {
                     SkjultInnboksMerke(konto: account.label)
                 }
-                Text(item.preview ?? " ")
+                Text(item.preview.flatMap { $0.isEmpty ? nil : $0 } ?? " ")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

@@ -592,7 +592,7 @@ final class MailStore: ObservableObject {
                 if case .success(let mails) = result { fetched += mails }
             }
         }
-        let previews = Dictionary((folderItems[folder] ?? []).compactMap { i in i.preview.map { (i.id, $0) } },
+        let previews = Dictionary((folderItems[folder] ?? []).compactMap { i in i.preview.flatMap { $0.isEmpty ? nil : (i.id, $0) } },
                                   uniquingKeysWith: { a, _ in a })
         folderItems[folder] = fetched.map { var i = $0; i.preview = previews[i.id] ?? PreviewDisk.get(i); return i }
             .sorted { $0.date > $1.date }
@@ -1508,7 +1508,7 @@ final class MailStore: ObservableObject {
         // Behold det vi allerede har for kontoer som feilet, og gjenbruk forhåndsvisninger
         let shown = Set(accounts.active.map(\.id))
         let kept = items.filter { failed.contains($0.accountID) && shown.contains($0.accountID) }
-        let previews = Dictionary(items.compactMap { i in i.preview.map { (i.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        let previews = Dictionary(items.compactMap { i in i.preview.flatMap { $0.isEmpty ? nil : (i.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let queued = queuedItemIDs
         let kopier = EgenKopi.ids
         // Det en regel skal arkivere, slette eller flytte, vises aldri i innboksen – heller ikke et øyeblikk
@@ -2333,6 +2333,47 @@ final class MailStore: ObservableObject {
             if let i = folderItems[folder]?.firstIndex(where: { $0.id == id }) {
                 change(&folderItems[folder]![i])
                 return
+            }
+        }
+    }
+
+    /// Henter forhåndsvisningen for en rad når den vises på skjermen (Tor 5.12.2026: grå strek i
+    /// stedet for første linje, i søk og mapper lenger ned enn de første treffene). Før ble bare de
+    /// øverste 8–25 hentet, og en e-post som ikke kunne hentes sto med grå strek for alltid.
+    /// Nå hentes alle rader du ser, med høyst tre samtidig, og feiler det blir raden tom i stedet for grå.
+    private var previewQueue: [MailItem] = []
+    private var previewWorkers = 0
+    func ensurePreview(_ item: MailItem) {
+        guard item.preview == nil, !previewLoading.contains(item.id) else { return }
+        if let p = previewCache[item.id] ?? PreviewDisk.get(item) {
+            update(item.id) { $0.preview = p }
+            return
+        }
+        if let message = bodies[item.id] {
+            setPreview(item, message)
+            return
+        }
+        previewLoading.insert(item.id)
+        // Nyeste rad du ser først: lista ruller ofte forbi mange rader på vei ned
+        previewQueue.insert(item, at: 0)
+        while previewWorkers < 3, !previewQueue.isEmpty {
+            previewWorkers += 1
+            Task { await runPreviewQueue() }
+        }
+    }
+
+    private func runPreviewQueue() async {
+        defer { previewWorkers -= 1 }
+        while !previewQueue.isEmpty {
+            let item = previewQueue.removeFirst()
+            defer { previewLoading.remove(item.id) }
+            if let message = try? await message(for: item) {
+                let p = Self.preview(of: message)
+                previewCache[item.id] = p
+                setPreview(item, message)
+            } else {
+                // Kunne ikke hentes nå: ingen grå strek. Prøves igjen neste gang lista lastes.
+                update(item.id) { $0.preview = "" }
             }
         }
     }

@@ -72,7 +72,7 @@ final class GoogleDisk: ObservableObject {
     func kontingentark() async throws -> [Ark] {
         var c = URLComponents(string: "https://www.googleapis.com/drive/v3/files")!
         c.queryItems = [
-            URLQueryItem(name: "q", value: "mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and name contains 'ontingentutbetaling'"),
+            URLQueryItem(name: "q", value: "mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and name contains 'Kontingentutbetaling'"),
             URLQueryItem(name: "corpora", value: "drive"),
             URLQueryItem(name: "driveId", value: Self.kontingentDisk),
             URLQueryItem(name: "includeItemsFromAllDrives", value: "true"),

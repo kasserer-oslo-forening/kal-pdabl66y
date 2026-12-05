@@ -24,11 +24,13 @@ struct Utlegg: Decodable, Identifiable, Hashable {
     let betalt_dato: String?
     let betalt_belop: Double?
     let markert_betalt: String?
+    /// Betales fra en konto som ikke er i Fiken (Tor 5.12.2026: Stigen og Snapa i Klubb Banenor)
+    let annen_konto: String?
 }
 
 /// Hva siden fant for ett krav
 struct UtleggTreff: Hashable {
-    enum Tilstand: Hashable { case betalt, betaltToGanger, ikkeBetalt, markertBetalt }
+    enum Tilstand: Hashable { case betalt, betaltToGanger, ikkeBetalt, markertBetalt, annenKonto }
     var tilstand: Tilstand
     var linje: Banklinje?
     var ekstra: Banklinje?
@@ -93,9 +95,9 @@ enum UtleggSjekk {
                 svar[u.id] = t
             }
         }
-        // 4) Resten: ikke betalt (eller Tor har sagt at det er betalt)
+        // 4) Resten: ikke betalt (eller Tor har sagt at det er betalt, eller det betales fra en konto utenfor Fiken)
         for u in sortert where svar[u.id] == nil {
-            svar[u.id] = .init(tilstand: u.markert_betalt != nil ? .markertBetalt : .ikkeBetalt)
+            svar[u.id] = .init(tilstand: u.markert_betalt != nil ? .markertBetalt : u.annen_konto != nil ? .annenKonto : .ikkeBetalt)
         }
         return svar
     }
@@ -104,6 +106,7 @@ enum UtleggSjekk {
     static func fraDatabasen(_ krav: [Utlegg]) -> [Int: UtleggTreff] {
         Dictionary(uniqueKeysWithValues: krav.map { u in
             (u.id, UtleggTreff(tilstand: u.markert_betalt != nil ? .markertBetalt
+                               : u.betalt_dato == nil && u.annen_konto != nil ? .annenKonto
                                : u.betalt_dato != nil ? (u.merknad?.contains("to ganger") == true ? .betaltToGanger : .betalt) : .ikkeBetalt))
         })
     }
@@ -129,6 +132,7 @@ final class UtleggModell: ObservableObject {
     var ikkeBetalt: [Utlegg] { krav.filter { treff[$0.id]?.tilstand == .ikkeBetalt } }
     var toGanger: [Utlegg] { krav.filter { treff[$0.id]?.tilstand == .betaltToGanger } }
     var betalt: [Utlegg] { krav.filter { t in treff[t.id].map { $0.tilstand == .betalt || $0.tilstand == .markertBetalt } ?? false } }
+    var annenKonto: [Utlegg] { krav.filter { treff[$0.id]?.tilstand == .annenKonto } }
     var sumIkkeBetalt: Double { ikkeBetalt.reduce(0) { $0 + $1.belop } }
 
     func last(web: FikenWeb, kontoer: [Bankkontovalg]) async {
@@ -250,6 +254,21 @@ struct UtleggView: View {
                     Text("Betalt to ganger?")
                 } footer: {
                     Text("To utbetalinger av samme beløp til samme mottaker. Sjekk om det er samme regning, og be om pengene tilbake.")
+                }
+            }
+
+            if !m.annenKonto.isEmpty {
+                Section {
+                    ForEach(m.annenKonto) { u in
+                        NavigationLink(value: u) {
+                            RadInnhold(prikk: .gray, tittel: u.person,
+                                       under: "\(u.beskrivelse) · bedt om \(kortDato(u.dato))", belop: u.belop)
+                        }
+                    }
+                } header: {
+                    Text("Betales fra en annen konto")
+                } footer: {
+                    Text("Kontoen er ikke i Fiken, så appen kan ikke se betalingen.")
                 }
             }
 
@@ -387,6 +406,7 @@ struct UtleggDetaljView: View {
         case .betalt: return "Betalt \(datoTekst(t?.linje?.dato ?? u.betalt_dato))"
         case .betaltToGanger: return "Betalt to ganger? \(kortDato(t?.linje?.dato ?? u.betalt_dato)) og \(t?.ekstra.map { kortDato($0.dato) } ?? "senere")"
         case .markertBetalt: return "Markert som betalt av deg"
+        case .annenKonto: return u.annen_konto ?? "Betales fra en annen konto"
         default: return "Ikke betalt – ingen utbetaling funnet"
         }
     }
@@ -394,6 +414,7 @@ struct UtleggDetaljView: View {
     private func farge(_ t: UtleggTreff?) -> Color {
         switch t?.tilstand {
         case .betalt, .markertBetalt: return .green
+        case .annenKonto: return .secondary
         default: return .orange
         }
     }

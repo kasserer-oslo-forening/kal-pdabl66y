@@ -139,8 +139,25 @@ enum Day {
         idag = (dag, midnatt)
         return dag
     }
+    /// Som iso(), men husker svaret (lokalDag spør om de samme tidspunktene om og om igjen).
+    private static var isoMinne: [Date: String] = [:]
+    static func isoHusket(_ d: Date) -> String {
+        las.lock(); defer { las.unlock() }
+        if let s = isoMinne[d] { return s }
+        let s = f.string(from: d)
+        if isoMinne.count > 20000 { isoMinne.removeAll() }
+        isoMinne[d] = s
+        return s
+    }
+    private static var addMinne: [String: String] = [:]
     static func add(_ s: String, _ n: Int) -> String {
-        iso(Calendar.current.date(byAdding: .day, value: n, to: parse(s)) ?? Date())
+        let k = String(s.prefix(10)) + "|" + String(n)
+        las.lock()
+        if let r = addMinne[k] { las.unlock(); return r }
+        las.unlock()
+        let r = iso(Calendar.current.date(byAdding: .day, value: n, to: parse(s)) ?? Date())
+        las.lock(); if addMinne.count > 5000 { addMinne.removeAll() }; addMinne[k] = r; las.unlock()
+        return r
     }
     static func diff(_ a: String, _ b: String) -> Int {
         Calendar.current.dateComponents([.day], from: parse(b), to: parse(a)).day ?? 0
@@ -191,10 +208,16 @@ enum LocalCache {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(CacheFile.self, from: data)
     }
+    /// Skrives i rekkefølge i bakgrunnen, så avkryssing og rulling aldri venter på disken (Tor 5.12.2026).
+    private static let ko = DispatchQueue(label: "no.sparhell.gjoreliste.cache", qos: .utility)
     static func write(_ c: CacheFile) {
-        if let data = try? JSONEncoder().encode(c) { try? data.write(to: url, options: .atomic) }
+        ko.async {
+            if let data = try? JSONEncoder().encode(c) { try? data.write(to: url, options: .atomic) }
+        }
     }
-    static func clear() { try? FileManager.default.removeItem(at: url) }
+    /// Venter til alt som er sendt til skriving er på disken.
+    static func flush() { ko.sync {} }
+    static func clear() { ko.sync { try? FileManager.default.removeItem(at: url) } }
 }
 
 // MARK: - Store

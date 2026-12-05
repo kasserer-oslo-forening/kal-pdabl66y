@@ -123,7 +123,7 @@ extension Store {
     /// Lokal dag (yyyy-MM-dd) for et tidspunkt fra databasen.
     func lokalDag(_ iso: String?) -> String? {
         guard let iso else { return nil }
-        if let d = ISO8601DateFormatter.flex(iso) { return Day.iso(d) }
+        if let d = ISO8601DateFormatter.flex(iso) { return Day.isoHusket(d) }
         return String(iso.prefix(10))
     }
     /// Nye gjøremål en dag. Biter av en oppgave som er delt opp (origin «oppdelt») er ikke nye.

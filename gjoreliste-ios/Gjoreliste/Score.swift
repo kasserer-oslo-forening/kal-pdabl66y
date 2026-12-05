@@ -170,12 +170,23 @@ extension Store {
 
 extension ISO8601DateFormatter {
     /// Leser tidspunkt fra Supabase, med eller uten brøkdeler av sekunder.
+    /// Tor 5.12.2026: «Gjort» tok sekunder og lista hakket. Før ble en ny tolker laget for hver dato,
+    /// tusenvis av ganger per opptegning (dagsmål, ajour-dato, merket). Nå gjenbrukes tolkerne og svarene.
+    private static let medBrok: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+    private static let utenBrok: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f
+    }()
+    private static let flexLas = NSLock()
+    private static var flexMinne: [String: Date?] = [:]
     static func flex(_ s: String) -> Date? {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: s) { return d }
-        f.formatOptions = [.withInternetDateTime]
-        return f.date(from: s)
+        flexLas.lock(); defer { flexLas.unlock() }
+        if let d = flexMinne[s] { return d }
+        let d = medBrok.date(from: s) ?? utenBrok.date(from: s)
+        if flexMinne.count > 20000 { flexMinne.removeAll() }
+        flexMinne[s] = d
+        return d
     }
 }
 

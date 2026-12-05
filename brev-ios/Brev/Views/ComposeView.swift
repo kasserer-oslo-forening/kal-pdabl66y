@@ -42,6 +42,8 @@ struct ComposeView: View {
     @State private var missingAttachmentFor: PendingSendChoice?
     /// Ugyldig mottakeradresse funnet før sending (Tor 2.12.2026)
     @State private var ugyldigAdresse: String?
+    /// Kontakten du endrer navn på fra forslagene (Tor 5.12.2026)
+    @State private var endrerNavn: EmailAddress?
     struct PendingSendChoice: Identifiable { let id = UUID(); let date: Date? }
 
     init(context: ComposeContext) {
@@ -311,6 +313,12 @@ struct ComposeView: View {
                     }
                 }
                 .presentationDetents([.large])
+            }
+            // Endre navn fra forslagene (Tor 5.12.2026). Her, ikke på lista, for lista forsvinner når feltet mister fokus.
+            .sheet(item: $endrerNavn) { a in
+                EndreNavnArk(adresse: a.address, navnNå: a.name)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
             }
         }
     }
@@ -609,9 +617,22 @@ struct ComposeView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // Endre navn og velg hvor det synkes (Tor 5.12.2026): langt trykk eller sveip
+            .contextMenu {
+                Button { endreNavn(contact) } label: { Label("Endre navn …", systemImage: "pencil") }
+                Button { Utklipp.kopier(contact.address) } label: { Label("Kopier adressen", systemImage: "doc.on.doc") }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button { endreNavn(contact) } label: { Label("Endre navn", systemImage: "pencil") }
+                    .tint(Theme.accent)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+    }
+
+    private func endreNavn(_ contact: ContactDirectory.Contact) {
+        endrerNavn = EmailAddress(name: contact.name.isEmpty ? nil : contact.name, address: contact.address)
     }
 
     private var bodyEditor: some View {

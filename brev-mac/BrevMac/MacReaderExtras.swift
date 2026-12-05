@@ -538,51 +538,23 @@ struct MacTaskSheet: View {
 
 // MARK: - Hvor navnet kommer fra
 
-/// Klikk på avsendernavnet: se hvor navnet kommer fra og gi adressen ditt eget navn (som på iPhone)
+/// Klikk på avsendernavnet: endre navnet og velg hvor det synkes (Tor 5.12.2026, som på iPhone)
 struct MacSenderName: View {
     let item: MailItem
     @State private var viser = false
-    @State private var nytt = ""
     @State private var oppdater = 0
 
     var body: some View {
         let _ = oppdater
-        Button { nytt = item.senderName; viser = true } label: {
+        Button { viser = true } label: {
             Text(item.senderName).fontWeight(.semibold)
         }
         .buttonStyle(.plain)
-        .help("Hvor kommer navnet fra?")
-        .popover(isPresented: $viser, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(kilde).font(.callout).foregroundStyle(.secondary)
-                TextField("Navn", text: $nytt).textFieldStyle(.roundedBorder).frame(width: 260)
-                HStack {
-                    if NameBook.name(for: item.senderAddress) != nil {
-                        Button("Bruk navnet fra e-posten") {
-                            NameBook.set(nil, for: item.senderAddress)
-                            oppdater += 1
-                            viser = false
-                        }
-                    }
-                    Spacer()
-                    Button("Lagre") {
-                        NameBook.set(nytt, for: item.senderAddress)
-                        oppdater += 1
-                        viser = false
-                    }
-                    .keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding(14)
+        .help("Endre navn")
+        .onReceive(NotificationCenter.default.publisher(for: .brevNavnEndret)) { _ in oppdater += 1 }
+        .sheet(isPresented: $viser) {
+            EndreNavnArk(adresse: item.senderAddress, navnNå: item.sender.flatMap(NameBook.headerName))
         }
-    }
-
-    private var kilde: String {
-        if NameBook.name(for: item.senderAddress) != nil { return "Ditt eget navn på \(item.senderAddress)." }
-        if let s = item.sender, NameBook.headerName(s) != nil {
-            return "Navnet står i e-posten, slik avsenderen (eller adresseboka deres) har skrevet det. Gi adressen ditt eget navn her, så brukes det overalt i Brev."
-        }
-        return "E-posten har bare adressen, uten navn. Gi den et navn her."
     }
 }
 

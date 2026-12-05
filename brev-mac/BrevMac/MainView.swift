@@ -181,6 +181,8 @@ struct MainView: View {
             Task { await RegelSynk.synk(settings) }
             // Standardsignatur på kontoer som ikke har egen (som på iPhone)
             Task { await accounts.fillDefaultSignatures() }
+            // Dine egne navn på adresser deles mellom iPhone og Mac (Tor 5.12.2026)
+            Task { await NavnSynk.hent() }
             await refreshLoop()
         }
     }

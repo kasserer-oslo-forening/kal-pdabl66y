@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftMail
 
 /// Til/Kopi/Bcc med adressene som bobler, som i Apple Mail og Gmail (Tor 4.12.2026).
 ///
@@ -24,6 +25,8 @@ struct MottakerFelt<Felt: View>: View {
     @ObservedObject private var kontakter = ContactDirectory.shared
     /// Boblen som er markert med ⌫ (fjernes ved neste ⌫)
     @State private var markert: Int?
+    /// Boblen du endrer navn på (Tor 5.12.2026)
+    @State private var endrerNavn: EmailAddress?
 
     /// Usynlig tegn foran det du skriver, så ⌫ i tomt felt merkes (tekstfeltet sier ellers ikke fra)
     private static var vakt: String { "\u{200B}" }
@@ -44,6 +47,13 @@ struct MottakerFelt<Felt: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { fokuser() }
+        .sheet(item: $endrerNavn) { a in
+            EndreNavnArk(adresse: a.address, navnNå: a.name)
+                #if os(iOS)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                #endif
+        }
         .onChange(of: aktiv) { _, nå in
             markert = nil
             // Forlater du feltet, blir det du skrev en boble
@@ -61,6 +71,10 @@ struct MottakerFelt<Felt: View>: View {
         let valgt = markert == indeks
         return Menu {
             Section(visning == adresse ? adresse : "\(visning)\n\(adresse)") {
+                Button { endrerNavn = EmailAddress(name: visning == adresse ? nil : visning, address: adresse) } label: {
+                    Label("Endre navn …", systemImage: "pencil")
+                }
+                .disabled(!gyldig)
                 Button { Utklipp.kopier(adresse) } label: { Label("Kopier adressen", systemImage: "doc.on.doc") }
                 Button(role: .destructive) { fjern(indeks) } label: { Label("Fjern", systemImage: "xmark.circle") }
             }
@@ -159,6 +173,7 @@ extension ContactDirectory {
     /// Navnet til en adresse, fra kontaktene eller folk du har hatt e-post med
     func navn(for adresse: String) -> String? {
         let nøkkel = adresse.lowercased()
+        if let eget = NameBook.name(for: nøkkel) { return eget }
         if let k = kjente[nøkkel], !k.name.isEmpty, k.name.lowercased() != nøkkel { return k.name }
         if let k = stored.first(where: { $0.address.lowercased() == nøkkel }), !k.name.isEmpty { return k.name }
         return nil

@@ -191,6 +191,8 @@ struct InboxView: View {
                     mail.wakeScheduledSends()
                     // Standardsignatur på kontoer som ikke har egen (Tor 2.12.2026)
                     Task { await accounts.fillDefaultSignatures() }
+                    // Dine egne navn på adresser deles mellom iPhone og Mac (Tor 5.12.2026)
+                    Task { await NavnSynk.hent() }
                     // Regler laget på Macen kommer hit, og omvendt (Tor 2.12.2026)
                     Task { await RegelSynk.synk(settings) }
                     if !savedSearch.isEmpty {

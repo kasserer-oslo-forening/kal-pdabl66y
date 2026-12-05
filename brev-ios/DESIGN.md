@@ -67,3 +67,7 @@
 - I lista (iPhone og Mac) får e-post og samtaler med vedlegg et merke under første linje: binders + filnavn (+ antall flere) i appens farge (`VedleggMerke` i Models). Gjelder hele samtalen, så vedlegg i en eldre e-post i samtalen også synes.
 - Sammenfoldede kort i samtalen viser binders + antall i appens farge, ikke en liten grå binders.
 - Kalenderinvitasjoner (.ics) og bilder inni teksten regnes ikke som vedlegg her.
+
+## Vedtatt (Tor 5.12.2026) – endre navn og signaturvarsel
+- **Endre navn på en kontakt** fra adresseforslagene i skrivevinduet (langt trykk eller sveip mot venstre → «Endre navn»), fra boblene i Til/Kopi (trykk → «Endre navn …») og fra navnene i leseren. Arket «Endre navn» (`Models/EndreNavnArk.swift`, felles med Mac) har navnet øverst og under «Synk navnet til» et valg per sted: Brev på iPhone og Mac (tabellen `brev_navn`), Kontakter (iCloud) og Google-kontakter for hver Gmail-konto. Valgene huskes. Finnes ikke kontakten, lages den.
+- **Signaturvarsel:** når navnet på avsenderen ikke stemmer med navnet i signaturen (f.eks. «Nestleder Foreningen» signert «Janne L. Håkonsen»), vises en oransje rad over teksten i e-posten med «Endre navn» (navnet i signaturen er fylt inn) og «…» → «Ikke vis igjen for adressen». Finnes på enheten uten KI (`Models/Signaturnavn.swift`).

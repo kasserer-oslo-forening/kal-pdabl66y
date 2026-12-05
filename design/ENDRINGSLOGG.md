@@ -221,3 +221,8 @@ Nyeste øverst.
 - 5.12.2026 Regnskap iOS 0.15.1: bilagskort åpner bilaget (Velg/Fjern valget), «Fjern valgt bilag», forslag med annet beløp eller leverandørfaktura på innbetaling vises ikke som kort, «Påbegynt i Fiken» henter bilaget tilbake fra feilede utkast. Tor ba om det. Tilbake: `git revert` på commiten.
 - 5.12.2026 Regnskap iOS 0.16: føringsmønsteret fra 0.15 brukt i økta (klar linje), Kontingent og Bokfør kjøp. Tor ba om det. Tilbake: `git revert` på commiten.
 - 5.12.2026 Brev iOS 0.83 / Mac 0.48: vedleggsmerke (binders + filnavn i appens farge) på rader med vedlegg i lista, og tydeligere binders med antall på sammenfoldede kort i samtalen. Tor ba om det («vedlegg skulle være mye mer synlige»). Tilbake: `git revert` på commiten.
+
+
+## 5.12.2026 – Brev: endre navn med synk-valg, signaturvarsel
+- Ny: arket «Endre navn» erstatter «Navn»-arket (NameSourceSheet) på iPhone og popoveren på Mac. Nås også fra adresseforslagene og boblene i skrivevinduet.
+- Ny: oransje rad i leseren når avsendernavnet ikke stemmer med signaturen. Tilbake: fjern `SignaturVarsel` i MessageDetailView og ReaderView.

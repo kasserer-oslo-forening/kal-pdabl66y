@@ -587,8 +587,9 @@ private struct MessageCard: View {
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
         .sheet(item: $editingName) { a in
-            NameSourceSheet(address: a)
-                .presentationDetents([.medium])
+            // Endre navn og velg hvor det synkes (Tor 5.12.2026)
+            EndreNavnArk(adresse: a.address, navnNå: NameBook.headerName(a))
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
     }
@@ -636,6 +637,9 @@ private struct MessageCard: View {
         if let message {
             VStack(alignment: .leading, spacing: 10) {
                 UnsubscribeStatusRow(item: item)
+                // Navnet stemmer ikke med signaturen (Tor 5.12.2026)
+                SignaturVarsel(item: item) { message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? "" }
+                    .padding(.horizontal, 14)
                 // Vises også før Fiken-adressen er lagt inn; «Send til Fiken» spør da om den (Tor 2.12.2026)
                 if Fiken.sentDate(item) != nil || Fiken.looksLikeInvoice(item) {
                     FikenCard(item: item, files: attachments(message))

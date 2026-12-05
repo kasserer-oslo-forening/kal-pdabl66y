@@ -32,6 +32,8 @@ struct MacComposeView: View {
     /// Ugyldig mottakeradresse funnet før sending (Tor 2.12.2026)
     @State private var ugyldigAdresse: String?
     @State private var slipperFil = false
+    /// Kontakten du endrer navn på fra forslagene (Tor 5.12.2026)
+    @State private var endrerNavn: EmailAddress?
 
     private enum Field { case to, cc, bcc, subject, body }
 
@@ -216,6 +218,9 @@ struct MacComposeView: View {
             history = mail.peopleHistory()
             await directory.refresh(accounts: accounts.active)
         }
+        .sheet(item: $endrerNavn) { a in
+            EndreNavnArk(adresse: a.address, navnNå: a.name)
+        }
     }
 
     @ViewBuilder
@@ -238,6 +243,12 @@ struct MacComposeView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("Endre navn …") {
+                            endrerNavn = EmailAddress(name: kontakt.name.isEmpty ? nil : kontakt.name, address: kontakt.address)
+                        }
+                        Button("Kopier adressen") { Utklipp.kopier(kontakt.address) }
+                    }
                 }
             }
             .padding(.vertical, 4)

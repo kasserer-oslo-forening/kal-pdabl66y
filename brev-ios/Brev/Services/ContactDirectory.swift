@@ -62,7 +62,8 @@ final class ContactDirectory: ObservableObject {
         func add(_ name: String, _ address: String, points: Int) {
             let key = address.lowercased()
             guard key.contains("@"), !exclude.contains(key) else { return }
-            let clean = name.trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+            // Ditt eget navn på adressen går foran (Tor 5.12.2026)
+            let clean = NameBook.name(for: key) ?? name.trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
             guard Self.matches(needle, name: clean, address: key) else { return }
             if var existing = score[key] {
                 existing.points += points
@@ -164,6 +165,20 @@ final class ContactDirectory: ObservableObject {
         guard !stored.contains(where: { $0.address.lowercased() == c.address.lowercased() }) else { return }
         stored.append(c)
         if let data = try? JSONEncoder().encode(stored) { try? data.write(to: Self.fileURL, options: .atomic) }
+    }
+
+    /// Nytt navn lagt i Kontakter/Google fra Brev: forslagene viser det med en gang (Tor 5.12.2026)
+    func oppdaterNavn(_ navn: String, for adresse: String) {
+        let nøkkel = adresse.lowercased()
+        var funnet = false
+        for i in stored.indices where stored[i].address.lowercased() == nøkkel {
+            stored[i].name = navn
+            funnet = true
+        }
+        if !funnet { stored.append(Contact(name: navn, address: adresse)) }
+        if let data = try? JSONEncoder().encode(stored) { try? data.write(to: Self.fileURL, options: .atomic) }
+        lastKjente()
+        if var k = kjente[nøkkel] { k.name = navn; kjente[nøkkel] = k }
     }
 
     // MARK: Telefonens kontakter

@@ -359,6 +359,10 @@ struct ReaderView: View {
                 }
             }
             MacUnsubscribeRow(item: item)
+            // Navnet stemmer ikke med signaturen (Tor 5.12.2026)
+            if let message {
+                SignaturVarsel(item: item) { message.textBody ?? message.htmlBody.map(HTMLText.plain) ?? "" }
+            }
             if let invitation {
                 MacInvitationCard(item: item, invitation: invitation)
             } else if let suggestion = mail.suggestion(for: item.id) {

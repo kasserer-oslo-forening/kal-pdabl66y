@@ -12,12 +12,22 @@ enum NameBook {
         return all?[address.lowercased()]
     }
 
-    static func set(_ name: String?, for address: String) {
+    /// `synk`: send navnet til serveren, så iPhone og Mac har de samme navnene (Tor 5.12.2026)
+    static func set(_ name: String?, for address: String, synk: Bool = true) {
         var all = (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]
         let clean = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         all[address.lowercased()] = clean.isEmpty ? nil : clean
         UserDefaults.standard.set(all, forKey: key)
         NotificationCenter.default.post(name: .brevNavnEndret, object: nil)
+        if synk {
+            let navn: String? = clean.isEmpty ? nil : clean
+            Task.detached(priority: .utility) { await NavnSynk.lastOpp(navn, for: address) }
+        }
+    }
+
+    /// Alle dine egne navn (adresse → navn)
+    static var alle: [String: String] {
+        (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]
     }
 
     /// Navnet som står i selve e-posten (uten ditt eget)

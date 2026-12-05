@@ -86,4 +86,5 @@ Skissen: rad 2 på lerretet «Regnskap – designskisse» (hele appen: behov, l�
 ## Funnet i e-post og meldinger (0.9, Tor 5.12.2026: «Når det mangler bilag så søk på kasserereposten … Og sjekk meldingsappene», også private chatter med dem det gjelder)
 - På banklinja, når bilaget mangler: egen seksjon **«Funnet i e-post og meldinger»** rett under Bilag (ikke gjemt under «Andre bilag»). Rader med ikon (binders = vedlegg, konvolutt = kvitteringen står i e-posten, snakkeboble = melding), avsender, dato, chat/emne og grønt «Samme beløp». Trykk viser bilaget (Hurtigvisning) eller e-posten. Under hvert funn: «Hent til Fiken-innboksen» (e-post uten vedlegg: «Lagre e-posten som bilag», PDF laget på telefonen). Etterpå velges bilaget på linja av seg selv.
 - Den gamle e-postlista under «Andre bilag» er erstattet av seksjonen.
-- Meldinger: den daglige gjennomgangen leter i foreningschattene og i samtaler med den linja gjelder, og legger kvitteringer klare (aldri rett i Fiken).
+- E-post: hele kasserer-postkassen søkes (Gmail-søk, også PDF-innhold), ikke bare kopien fra november.
+- Meldinger: den daglige gjennomgangen leter i foreningschattene og i samtaler med den linja gjelder, og noterer funnet (aldri rett i Fiken). Raden viser hvem, hvilken chat og dato; knappen er «Velg bildet fra Bilder» (Tor lagrer bildet fra chatten først).

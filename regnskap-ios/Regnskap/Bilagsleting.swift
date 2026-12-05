@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -50,6 +51,27 @@ struct FunnetMelding: Decodable, Identifiable, Hashable {
     var filnavn: String?
     var mime: String?
     var sendt_fiken: String?
+    /// false: den daglige gjennomgangen fant kvitteringen, men kunne ikke ta med fila – Tor velger bildet fra Bilder
+    var har_fil: Bool?
+}
+
+/// Treff i HELE kasserer-postkassen (Gmail-søk via Edge-funksjonen regnskap-mottak, også innholdet i PDF-er)
+struct FunnetPost: Decodable, Identifiable, Hashable {
+    var uid: Int
+    var dato: String?
+    var fra_navn: String?
+    var fra: String?
+    var emne: String?
+    var tekst: String?
+    var belop_treff: Bool?
+    var vedlegg: [PostVedlegg]
+    var id: Int { uid }
+    var avsender: String { fra_navn?.isEmpty == false ? fra_navn! : (fra ?? "Ukjent") }
+    struct PostVedlegg: Decodable, Hashable { var indeks: Int; var filnavn: String; var mime: String }
+    struct Svar: Decodable { var epost: [FunnetPost] }
+    /// Som FunnetEpost, så PDF-en av teksten kan lages likt
+    var somEpost: FunnetEpost { FunnetEpost(id: "\(uid)", dato: dato, fra_navn: fra_navn, fra: fra, emne: emne, tekst: tekst,
+                                            belop_treff: belop_treff, i_teksten: belop_treff, vedlegg: []) }
 }
 
 /// Seksjonen «Funnet i e-post og meldinger» på banklinja
@@ -60,6 +82,9 @@ struct FunnetSeksjon: View {
     let hentet: (String) async -> Void
 
     @State private var funnet: FunnetBilag?
+    @State private var post: [FunnetPost]?
+    @State private var bildeFor: FunnetMelding?
+    @State private var bildeValg: PhotosPickerItem?
     @State private var jobber: Set<String> = []
     @State private var ferdig: Set<String> = []
     @State private var feil: String?
@@ -79,9 +104,17 @@ struct FunnetSeksjon: View {
         } header: {
             Text("Funnet i e-post og meldinger")
         } footer: {
-            Text("Kasserer-e-posten fra november og kvitteringer den daglige gjennomgangen har funnet i meldingene. «Hent» legger bilaget i Fiken-innboksen.")
+            Text("Hele kasserer-e-posten (også innholdet i PDF-er) og kvitteringer den daglige gjennomgangen har funnet i meldingene. «Hent» legger bilaget i Fiken-innboksen.")
         }
         .task { await last() }
+        .photosPicker(isPresented: Binding(get: { bildeFor != nil }, set: { if !$0 && bildeValg == nil { bildeFor = nil } }),
+                      selection: $bildeValg, matching: .images)
+        .onChange(of: bildeValg) { _, valg in
+            guard let valg, let m = bildeFor else { return }
+            bildeValg = nil
+            bildeFor = nil
+            Task { await kjor("m\(m.id)") { try await lastOppBilde(valg, for: m) } }
+        }
     }
 
     // MARK: Rader
@@ -90,11 +123,15 @@ struct FunnetSeksjon: View {
         case vedlegg(FunnetEpost, FunnetVedlegg)
         case epost(FunnetEpost)
         case melding(FunnetMelding)
+        case post(FunnetPost, FunnetPost.PostVedlegg)
+        case postTekst(FunnetPost)
         var id: String {
             switch self {
             case .vedlegg(_, let v): "v\(v.id)"
             case .epost(let e): "e\(e.id)"
             case .melding(let m): "m\(m.id)"
+            case .post(let p, let v): "p\(p.uid)-\(v.indeks)"
+            case .postTekst(let p): "t\(p.uid)"
             }
         }
     }
@@ -102,6 +139,14 @@ struct FunnetSeksjon: View {
     private var rader: [Rad] {
         guard let f = funnet else { return [] }
         var ut: [Rad] = f.meldinger.map { .melding($0) }
+        // Hele postkassen (Gmail-søk) når den svarer; ellers kopien i Supabase (fra november)
+        if let post {
+            for p in post {
+                if !p.vedlegg.isEmpty { ut += p.vedlegg.map { .post(p, $0) } }
+                else if p.belop_treff == true { ut.append(.postTekst(p)) }
+            }
+            return ut
+        }
         for e in f.epost {
             let bilag = (e.vedlegg ?? []).filter(\.erBilag)
             let medTreff = bilag.filter { $0.treff == true }
@@ -116,14 +161,41 @@ struct FunnetSeksjon: View {
         switch r {
         case .melding(let m):
             let samme = m.belop.map { abs($0 - belop) < 0.005 } ?? false
-            NavigationLink {
-                MeldingsbilagVisning(m: m)
-            } label: {
-                Linje(ikon: "message", tittel: m.avsender ?? "Melding",
-                      under: [m.chat, kortDato(m.dato), m.beskrivelse].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
-                      merke: samme ? "Samme beløp" : nil)
+            let visning = Linje(ikon: "message", tittel: m.avsender ?? "Melding",
+                              under: [m.chat, kortDato(m.dato), m.beskrivelse].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+                              merke: samme ? "Samme beløp" : nil)
+            if m.har_fil == false {
+                visning
+                if jobber.contains(r.id) {
+                    HStack { ProgressView(); Text("Legger i Fiken-innboksen …").foregroundStyle(.secondary) }
+                } else if ferdig.contains(r.id) {
+                    Label("Lagt i Fiken-innboksen", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                } else {
+                    Button("Velg bildet fra Bilder", systemImage: "photo.on.rectangle") { bildeFor = m }
+                }
+            } else {
+                NavigationLink { MeldingsbilagVisning(m: m) } label: { visning }
+                knappRad(r.id, sendt: m.sendt_fiken != nil) { try await hentMelding(m) }
             }
-            knappRad(r.id, sendt: m.sendt_fiken != nil) { try await hentMelding(m) }
+        case .post(let p, let v):
+            NavigationLink {
+                PostVedleggVisning(uid: p.uid, indeks: v.indeks, navn: v.filnavn)
+            } label: {
+                Linje(ikon: "paperclip", tittel: v.filnavn, under: "E-post fra \(p.avsender) · \(kortDato(p.dato)) · \(p.emne ?? "")",
+                      merke: p.belop_treff == true ? "Samme beløp" : nil)
+            }
+            knappRad(r.id, sendt: false) {
+                try await API.mottak("epost-til-fiken", ["uid": p.uid, "indeks": v.indeks])
+                await hentet(v.filnavn)
+            }
+        case .postTekst(let p):
+            NavigationLink {
+                EpostVisning(e: p.somEpost)
+            } label: {
+                Linje(ikon: "envelope", tittel: p.emne ?? "E-post",
+                      under: "\(p.avsender) · \(kortDato(p.dato)) · kvitteringen står i e-posten", merke: "Samme beløp")
+            }
+            knappRad(r.id, sendt: false, tekst: "Lagre e-posten som bilag") { try await hentEpostSomPDF(p.somEpost) }
         case .vedlegg(let e, let v):
             NavigationLink {
                 FilVisning(vedlegg: v.id, navn: v.filnavn ?? "Vedlegg")
@@ -175,14 +247,32 @@ struct FunnetSeksjon: View {
     // MARK: Handlinger
 
     private func last() async {
+        let dato = String(linje.dato.prefix(10)), navn = mottaker ?? linje.tittel
+        async let gmail = hentPost(dato: dato, navn: navn)
         do {
-            let d = try await API.rpc("regnskap_bilagsok", ["p_belop": belop, "p_dato": String(linje.dato.prefix(10)),
-                                                             "p_navn": mottaker ?? linje.tittel])
+            let d = try await API.rpc("regnskap_bilagsok", ["p_belop": belop, "p_dato": dato, "p_navn": navn])
             funnet = try JSONDecoder().decode(FunnetBilag.self, from: d)
         } catch {
             funnet = FunnetBilag(epost: [], meldinger: [])
             feil = error.localizedDescription
         }
+        post = await gmail
+    }
+
+    private func hentPost(dato: String, navn: String) async -> [FunnetPost]? {
+        guard let svar = try? await API.mottak("epost-sok", ["belop": belop, "dato": dato, "navn": navn]) else { return nil }
+        return try? JSONDecoder().decode(FunnetPost.Svar.self, from: svar.0).epost
+    }
+
+    /// Tor har lagret bildet fra chatten i Bilder og valgt det her: lastes opp til Fiken-innboksen som JPEG
+    private func lastOppBilde(_ valg: PhotosPickerItem, for m: FunnetMelding) async throws {
+        guard let data = try await valg.loadTransferable(type: Data.self) else { throw API.Feil(errorDescription: "Fikk ikke tak i bildet") }
+        let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.85) ?? data
+        let navn = "Kvittering \(m.avsender ?? "") \(kortDato(m.dato)).jpg".replacingOccurrences(of: "/", with: "-")
+        try await API.funksjon("last_opp", ["navn": navn, "base64": jpeg.base64EncodedString(), "type": "image/jpeg",
+                                            "beskrivelse": [m.avsender, m.chat, m.beskrivelse].compactMap { $0 }.joined(separator: " – ")])
+        _ = try? await API.rpc("regnskap_meldingsbilag_sendt", ["p_id": m.id])
+        await hentet(navn)
     }
 
     private func kjor(_ id: String, _ handling: @escaping () async throws -> Void) async {
@@ -239,6 +329,34 @@ struct MeldingsbilagVisning: View {
                 var navn = (m.filnavn ?? "bilag").replacingOccurrences(of: "/", with: "-")
                 if !navn.contains(".") { navn += (m.mime ?? "").contains("pdf") ? ".pdf" : ".jpg" }
                 let fil = mappe.appendingPathComponent(navn)
+                try data.write(to: fil)
+                url = fil
+            } catch { feil = error.localizedDescription }
+        }
+    }
+}
+
+/// Vedlegg fra kasserer-postkassen (hentes direkte fra Gmail når det åpnes)
+struct PostVedleggVisning: View {
+    let uid: Int
+    let indeks: Int
+    let navn: String
+    @State private var url: URL?
+    @State private var feil: String?
+    var body: some View {
+        Group {
+            if let url { Hurtigvisning(url: url).ignoresSafeArea(edges: .bottom) }
+            else if let feil { ContentUnavailableView("Kunne ikke åpne vedlegget", systemImage: "doc.questionmark", description: Text(feil)) }
+            else { ProgressView("Henter fra e-posten …") }
+        }
+        .navigationTitle(navn)
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            do {
+                let (data, _) = try await API.mottak("epost-fil", ["uid": uid, "indeks": indeks])
+                let mappe = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: mappe, withIntermediateDirectories: true)
+                let fil = mappe.appendingPathComponent(navn.replacingOccurrences(of: "/", with: "-"))
                 try data.write(to: fil)
                 url = fil
             } catch { feil = error.localizedDescription }

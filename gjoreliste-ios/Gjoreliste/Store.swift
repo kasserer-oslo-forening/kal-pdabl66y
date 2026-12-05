@@ -457,6 +457,7 @@ final class Store: ObservableObject {
                                            lukket: dm ? lukket(on: today) : nil, mal: dm ? dagsmal : nil,
                                            ajour: aktiv(.ajour) ? ajourTekst() : nil))
         WidgetCenter.shared.reloadAllTimelines()
+        oppdaterMerke()
         // Klokka (4.12.2026): samme øyeblikksbilde til Supabase og rett til klokka.
         if let d = try? JSONEncoder().encode(Shared.loadSnapshot()) {
             API.shared.lastOppKlokke(d)

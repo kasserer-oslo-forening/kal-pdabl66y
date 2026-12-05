@@ -25,7 +25,7 @@ struct GjorelisteMacApp: App {
             .frame(minWidth: 860, minHeight: 520)
             .task { if store.loggedIn { await store.load() } }
             .onChange(of: phase) { _, p in
-                if p == .active, store.loggedIn { Task { await store.load() } }
+                if p == .active, store.loggedIn { Task { await store.load(); await store.merkeVedAapning() } }
             }
             .onOpenURL { store.handle($0) }
         }

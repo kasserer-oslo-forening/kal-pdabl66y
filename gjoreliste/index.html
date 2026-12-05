@@ -686,7 +686,11 @@ const EKS=[
   ["ajour","Ajour-dato","🎯","Datoen du er ajour med alt hvis du når dagsmålet hver dag (eller tidligere, hvis du allerede går fortere). Hver oppgave du gjør eller stryker flytter den nærmere.",false],
   ["gull","Gull ×3","✨","Av og til (ca. hver åttende) gir en oppgave tredobbelt poeng.",true],
   ["kombo","Kombo","⚡","Tre eller flere oppgaver med under 10 minutter mellom gir bonus: +5, +10, +15, +20.",true],
-  ["sortering","Sorteringsrunde","🗂","Nye oppgaver fra Claude sorteres som kort: behold, i morgen eller stryk. 20 om gangen.",false]];
+  ["sortering","Sorteringsrunde","🗂","Nye oppgaver fra Claude sorteres som kort: behold, i morgen eller stryk. 20 om gangen.",false],
+  ["merke","Merke på ikonet","🔢","Et lite tall på app-ikonet (her: i nettleserfanen) med hvor mange oppgaver som er igjen til dagsmålet. Det synker for hver oppgave og forsvinner når målet er nådd. Aldri hele bunken. Krever at dagsmålet er på.",false]];
+/* Merket (Tor 5.12.2026): app-ikonet på iPhone/Mac, tittelen på fanen her */
+function merkeTall(){if(!aktiv("merke")||!aktiv("dagsmal"))return 0;const s=malStatus();return Math.max(0,s.mal-s.verdi)}
+function oppdaterMerke(){const n=merkeTall();document.title=n>0?"("+n+") Gjøreliste":"Gjøreliste"}
 const eksOf=k=>EKS.find(e=>e[0]===k);
 function modus(k){return (SET().spill||{})[k]||"auto"}
 function aktiv(k,dag){const m=modus(k);if(m==="av")return false;if(m==="pa")return true;if(!eksOf(k)[4])return true;
@@ -714,6 +718,7 @@ function spillVedLukk(t,gjort){
   if(k>=3&&aktiv("kombo")){const b=Math.min(20,5*(k-2));bonus+=b;deler.push("Kombo ×"+k+" +"+b);loggSpill("kombo","utlost",k,t.id);if(k===3)sporSenere("kombo","Kombo! Fikk det deg til å ta én til?")}
   if(gjort&&!isChore(t)&&aktiv("gull")&&Math.random()<0.12){const b=ptsTask(t)*2;bonus+=b;deler.push("Gull ×3 +"+b);loggSpill("gull","utlost",b,t.id);sporSenere("gull","Gull ×3 på den! Ga det deg lyst til å ta flere?")}
   if(aktiv("dagsmal")&&lukket(TODAY)+1===dagsmal())sporSenere("dagsmal","Dagsmålet er nådd. Hjalp «mer ut enn inn» deg i dag?",1);
+  else if(aktiv("merke")&&aktiv("dagsmal")&&Math.random()<0.3)sporSenere("merke","Hjelper tallet på fanen deg, eller maser det?",1);
   else if(aktiv("ajour"))sporSenere("ajour","Gir ajour-datoen deg driv, eller stresser den?",0.25);
   if(!bonus)return{bonus:0};
   const id="spill-"+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)),tekst=deler.join(" · ");
@@ -747,7 +752,7 @@ function spillStat(k){const L=SPILL.filter(x=>x.eksperiment===k),s={opp:0,ned:0,
   return s}
 function eksperimentBox(f,o,row,sel){
   f.insertAdjacentHTML("beforeend",'<div class="lbl">Spill og eksperimenter</div>');
-  EKS.forEach(([k,navn,ik,forkl,tilf])=>{o.spill=o.spill||{};row(ik+" "+navn,sel([["auto","Auto"],["pa","På"],["av","Av"]],modus(k),v=>{o.spill=Object.assign({},o.spill,{[k]:v});saveSet(o)}));
+  EKS.forEach(([k,navn,ik,forkl,tilf])=>{o.spill=o.spill||{};row(ik+" "+navn,sel([["auto","Auto"],["pa","På"],["av","Av"]],modus(k),v=>{o.spill=Object.assign({},o.spill,{[k]:v});saveSet(o);oppdaterMerke()}));
     const s=spillStat(k),d=[];if(tilf&&modus(k)==="auto")d.push(aktiv(k)?"på i dag":"av i dag");d.push("👍 "+s.opp+" · 👎 "+s.ned);if(s.utlost)d.push("skjedd "+s.utlost+" ganger");
     if(s.fortsatte!=null)d.push("fortsatte "+Math.round(s.fortsatte*100)+" %"+(s.vanlig!=null?" (vanlig "+Math.round(s.vanlig*100)+" %)":""));
     if(s.snittPa!=null&&s.snittAv!=null)d.push(s.snittPa.toFixed(1).replace(".",",")+" oppgaver på dager med, "+s.snittAv.toFixed(1).replace(".",",")+" uten");
@@ -1304,7 +1309,7 @@ function render(){
   {const g=document.querySelector("body>.nbark>div");NBRULL=g?g.scrollTop:0;document.querySelectorAll("body>.nbark").forEach(x=>x.remove())}
   document.body.classList.toggle("nb",NETTBRETT);
   if(NETTBRETT)document.getElementById("app").classList.remove("bred");
-  header();
+  header();try{oppdaterMerke()}catch(e){}
   document.querySelectorAll('#tabs button[role="tab"]').forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
   const root=document.getElementById("view");root.innerHTML="";root.className="";root.style.display="flex";root.style.flexDirection="column";root.style.gap="10px";
   if(NETTBRETT){vNettbrett(root);return}

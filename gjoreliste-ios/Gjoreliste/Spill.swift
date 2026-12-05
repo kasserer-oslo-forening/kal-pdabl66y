@@ -1,4 +1,8 @@
 import Foundation
+import UserNotifications
+#if os(macOS)
+import AppKit
+#endif
 
 // MARK: - Spill og eksperimenter (Tor 3.12.2026)
 //
@@ -11,7 +15,7 @@ import Foundation
 // Alt lagres i tabellen spill_logg. Innstillingene (Auto/På/Av) ligger i config-raden «gjoreliste-innstillinger».
 
 enum Eksperiment: String, CaseIterable, Identifiable {
-    case dagsmal, ajour, gull, kombo, sortering
+    case dagsmal, ajour, gull, kombo, sortering, merke
     var id: String { rawValue }
 
     var navn: String {
@@ -21,6 +25,7 @@ enum Eksperiment: String, CaseIterable, Identifiable {
         case .gull: return "Gull ×3"
         case .kombo: return "Kombo"
         case .sortering: return "Sorteringsrunde"
+        case .merke: return "Merke på ikonet"
         }
     }
     var symbol: String {
@@ -30,6 +35,7 @@ enum Eksperiment: String, CaseIterable, Identifiable {
         case .gull: return "sparkles"
         case .kombo: return "bolt.fill"
         case .sortering: return "rectangle.stack"
+        case .merke: return "app.badge"
         }
     }
     var forklaring: String {
@@ -39,6 +45,7 @@ enum Eksperiment: String, CaseIterable, Identifiable {
         case .gull: return "Av og til (ca. hver åttende) gir en oppgave tredobbelt poeng."
         case .kombo: return "Tre eller flere oppgaver med under 10 minutter mellom gir bonus: +5, +10, +15, +20."
         case .sortering: return "Nye oppgaver fra Claude sorteres som kort: behold, i morgen eller stryk. 20 om gangen."
+        case .merke: return "Et lite tall på app-ikonet med hvor mange oppgaver som er igjen til dagsmålet. Det synker for hver oppgave og forsvinner når målet er nådd. Aldri hele bunken. Krever at dagsmålet er på."
         }
     }
     /// Gull og kombo er på noen dager og av andre i Auto, så vi kan sammenligne dagene.
@@ -206,6 +213,8 @@ extension Store {
         }
         if aktiv(.dagsmal) && lukket(on: today) + 1 == dagsmal {
             sporSenere(.dagsmal, "Dagsmålet er nådd. Hjalp «mer ut enn inn» deg i dag?", sannsynlighet: 1)
+        } else if aktiv(.merke) && aktiv(.dagsmal) && Double.random(in: 0..<1) < 0.3 {
+            sporSenere(.merke, "Hjelper tallet på ikonet deg, eller maser det?", sannsynlighet: 1)
         } else if aktiv(.ajour) {
             sporSenere(.ajour, "Gir ajour-datoen deg driv, eller stresser den?", sannsynlighet: 0.25)
         }
@@ -215,6 +224,42 @@ extension Store {
         wins.append(Win(id: id, d: today, pts: bonus))
         await iKo(.settInn("wins", id, ["id": id, "t": tekst, "d": today, "pts": bonus, "src": "spill"]))
         return (bonus, tekst, id)
+    }
+
+    // MARK: Merke på ikonet (Tor 5.12.2026)
+
+    /// Hvor mange oppgaver som er igjen til dagsmålet. 0 = ikke noe merke (målet nådd, eller merket/dagsmålet er av).
+    var merkeTall: Int {
+        guard aktiv(.merke), aktiv(.dagsmal) else { return 0 }
+        let s = malStatus()
+        return max(0, s.mal - s.verdi)
+    }
+
+    /// Setter tallet på app-ikonet (iPhone) eller i Dock (Mac). Kalles hver gang lista endres.
+    func oppdaterMerke() {
+        let n = merkeTall
+        #if os(iOS)
+        let senter = UNUserNotificationCenter.current()
+        if n > 0 && !UserDefaults.standard.bool(forKey: "merkeSpurt") {
+            UserDefaults.standard.set(true, forKey: "merkeSpurt")
+            senter.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
+                senter.setBadgeCount(n)
+            }
+        }
+        senter.setBadgeCount(n)
+        #elseif os(macOS)
+        NSApp?.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
+        #endif
+    }
+
+    /// Når appen åpnes mens det står et tall på ikonet: loggføres, så vi ser om han fortsatte innen 10 min.
+    func merkeVedAapning() async {
+        let n = merkeTall
+        guard n > 0 else { return }
+        let sist = UserDefaults.standard.double(forKey: "merkeSistLogget")
+        guard Date().timeIntervalSince1970 - sist > 1800 else { return }
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "merkeSistLogget")
+        await loggSpill(.merke, "utlost", verdi: n)
     }
 
     // MARK: Logg og spørsmål

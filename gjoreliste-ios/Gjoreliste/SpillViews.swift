@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 // MARK: - Skjermene for spill og eksperimenter (delt mellom iPhone og Mac, Tor 3.12.2026)
 
@@ -257,6 +258,7 @@ struct SorteringView: View {
 
 struct EksperimentSections: View {
     @EnvironmentObject var store: Store
+    @State private var merkeTillatt = true
 
     var body: some View {
         Section {
@@ -266,13 +268,19 @@ struct EksperimentSections: View {
         } footer: {
             Text("Appen spør av og til med 👍/👎 om en funksjon hjalp deg. I Auto er gull og kombo på noen dager og av andre, så vi kan se hva som får deg til å gjøre mer. «Fortsatte» er hvor ofte du tok en ny oppgave innen 10 minutter etterpå.")
         }
+        #if os(iOS)
+        .task {
+            let s = await UNUserNotificationCenter.current().notificationSettings()
+            merkeTillatt = s.badgeSetting != .disabled
+        }
+        #endif
     }
 
     private func rad(_ e: Eksperiment) -> some View {
         let st = store.spillStat(e)
         return VStack(alignment: .leading, spacing: 6) {
             Picker(selection: Binding(get: { store.modus(e) }, set: { v in
-                var s = store.settings; s.spill[e.rawValue] = v; store.saveSettings(s)
+                var s = store.settings; s.spill[e.rawValue] = v; store.saveSettings(s); store.oppdaterMerke()
             })) {
                 Text("Auto").tag("auto")
                 Text("På").tag("pa")
@@ -281,6 +289,14 @@ struct EksperimentSections: View {
                 Label(e.navn, systemImage: e.symbol)
             }
             Text(e.forklaring).font(.footnote).foregroundStyle(.secondary)
+            #if os(iOS)
+            if e == .merke && store.aktiv(.merke) && !merkeTillatt {
+                Button("Merker er slått av for Gjøreliste i iPhone-varslene – slå på") {
+                    if let u = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) }
+                }
+                .font(.footnote)
+            }
+            #endif
             Text(statTekst(e, st)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             if !st.siste.isEmpty {
                 HStack(spacing: 3) {

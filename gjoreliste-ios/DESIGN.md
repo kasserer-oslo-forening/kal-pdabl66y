@@ -41,6 +41,7 @@ Tor vil ha mer dopamin og teste hva som virker. Hver spillfunksjon er et eksperi
 - **Widget «Dagsmålet»** (Tor 3.12.2026): låseskjerm rund (ring med antall unna), låseskjerm rektangel («9 av 14 unna», stripe, 🎯 ajour) og liten på hjemskjermen.
 - **Kombo-nedtelling i Dynamic Island** (Live Activity): starter etter to oppgaver med under 10 minutter mellom, viser ×k og nedtelling til komboen ryker, og hva neste gir. Ingen varsler.
 - **Brev** har poeng i samme system (Brev iOS 0.59 / Mac 0.24, se `brev-ios/README.md`): svar på e-post (`brev-svar-…`) teller som unna i dagsmålet her; arkiv og tom innboks er bare bonuspoeng.
+- **Merke på ikonet** (Tor 5.12.2026): systemets røde merke på app-ikonet (iPhone) og i Dock (Mac) viser hvor mange oppgaver som er igjen **til dagsmålet** – aldri hele bunken – og forsvinner når målet er nådd. Nettsiden viser det samme som «(N) Gjøreliste» i fanen. Eget eksperiment (`merke`) med Auto/På/Av og 👍/👎; åpning av appen mens tallet står logges som «utløst», så «fortsatte» måler om det fikk ham i gang. Ingen varsler eller lyder.
 - **Flagget for sorteringsrunden er `tasks.sorteres`**, ikke `needs_triage` (som er Claudes triage av det Tor skriver inn).
 
 ## Prioritet i stedet for viktighet 1–5 (Tor 3.12.2026)

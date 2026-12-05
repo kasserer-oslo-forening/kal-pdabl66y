@@ -166,6 +166,19 @@ final class SuperforingModell: ObservableObject {
                 neste()
             }
         }
+        if !mangler.isEmpty { await lagreMangler() }
+    }
+
+    /// Utbetalinger uten bilag lagres i Supabase, så den daglige gjennomgangen kan lete etter kvitteringen
+    /// i kasserer-e-posten og i meldingene (regnskap_mangler). Bare dataene om linja – ingen innlogging.
+    func lagreMangler() async {
+        guard let konto = valgt?.kontokode else { return }
+        let liste: [[String: Any]] = linjer.filter { l in
+            guard !l.ignorert, l.belop < 0, detaljer[l.id] != nil else { return false }
+            if case .trenger = status(l) { return true }
+            return false
+        }.map { ["id": $0.id, "dato": $0.dato, "belop": $0.belop, "tekst": $0.tekst, "mottaker": $0.mottaker ?? $0.tittel] }
+        _ = try? await API.rpc("regnskap_mangler_lagre", ["p_konto": konto, "p_linjer": liste])
     }
 
     func glem(_ id: Int) { detaljer[id] = nil }

@@ -82,3 +82,8 @@ Skissen: rad 2 på lerretet «Regnskap – designskisse» (hele appen: behov, l�
 - Påminnelse: ark med Til, ferdig skrevet melding, «Send test til meg» (Fikens forhåndsvisning – regnes ikke som sendt). «Send» øverst (bekreft-plassen) og bekreftelse. Sendes som e-post fra Fiken med PDF-en.
 - Registrert kjøp: viser utbetalingen i Superføring som kan være betalingen («Kanskje betalt»), trykk åpner banklinja.
 - Bankkonto: trykk bytter til Superføring med den kontoen valgt.
+
+## Funnet i e-post og meldinger (0.9, Tor 5.12.2026: «Når det mangler bilag så søk på kasserereposten … Og sjekk meldingsappene», også private chatter med dem det gjelder)
+- På banklinja, når bilaget mangler: egen seksjon **«Funnet i e-post og meldinger»** rett under Bilag (ikke gjemt under «Andre bilag»). Rader med ikon (binders = vedlegg, konvolutt = kvitteringen står i e-posten, snakkeboble = melding), avsender, dato, chat/emne og grønt «Samme beløp». Trykk viser bilaget (Hurtigvisning) eller e-posten. Under hvert funn: «Hent til Fiken-innboksen» (e-post uten vedlegg: «Lagre e-posten som bilag», PDF laget på telefonen). Etterpå velges bilaget på linja av seg selv.
+- Den gamle e-postlista under «Andre bilag» er erstattet av seksjonen.
+- Meldinger: den daglige gjennomgangen leter i foreningschattene og i samtaler med den linja gjelder, og legger kvitteringer klare (aldri rett i Fiken).

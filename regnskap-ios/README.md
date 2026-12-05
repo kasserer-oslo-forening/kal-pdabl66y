@@ -49,3 +49,9 @@ Status og historikk: ctx `p-regnskap` i Supabase.
 - «Kanskje betalt»: appen ser etter en banklinje i Superføring (kontoen som er valgt der) med samme beløp etter fakturadatoen, og vekter samme KID, samme navn og Fikens eget forslag. Det samme for registrerte kjøp som ikke er betalt.
 - Påminnelse: Edge-handlingen `send_faktura` med `metode: "email"` og en melding (fakturaen sendes på nytt med PDF). «Send test til meg» bruker Fikens forhåndsvisning (`faktura/{nr}?cmd=sendForhandsvisningAvForretningsdokument`) og regnes ikke som sendt.
 - Kreditering: Edge-handlingen `krediter` (`creditNotes/full` i Fiken-API-et), bare etter bekreftelse.
+
+## Bilag som mangler: e-post og meldinger (0.9)
+- Appen lagrer utbetalinger uten bilag i `public.regnskap_mangler` (RPC `regnskap_mangler_lagre`, per bankkonto) når Superføring har hentet Fikens forslag.
+- Banklinja søker med RPC `regnskap_bilagsok(beløp, dato, navn)`: kasserer-e-posten i `innsamling` (tekst i e-posten og i PDF-vedlegg, beløpet i flere skrivemåter via `regnskap_belopregex`) og `public.regnskap_meldingsbilag`.
+- Edge-funksjonen `regnskap-mottak` (kilde: `supabase/mottak/index.ts`): Mac-en laster opp kvitteringer fra Beeper med nøkkelen `regnskap_mottak` i Vault (Storage-bøtta `regnskap`); appen henter fila (`/fil`) og legger den i Fiken-innboksen (`/til-fiken`) når Tor trykker.
+- Den daglige gjennomgangen (config `instruks-innboks`, «Bilag som mangler») leter i kasserer-e-posten på Mac-en (også eldre enn november) og i Beeper.

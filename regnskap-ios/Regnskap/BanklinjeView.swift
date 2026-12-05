@@ -133,20 +133,6 @@ struct BanklinjeView: View {
                             TextField("Søk i innboksen", text: $egetSok).submitLabel(.search)
                                 .onSubmit { Task { await sok(egetSok) } }
                         }
-                        ForEach(epostTreff) { e in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(e.v.filnavn ?? "Vedlegg").lineLimit(1)
-                                    Text("E-post: \(e.e.avsender)").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer()
-                                if sendtEpost.contains(e.v.id) {
-                                    ProgressView()
-                                } else {
-                                    Button("Hent") { Task { await hentFraEpost(e.v) } }.buttonStyle(.bordered)
-                                }
-                            }
-                        }
                         if bilag != nil {
                             Button("Uten bilag", role: .destructive) { bilag = nil }
                         }
@@ -155,6 +141,11 @@ struct BanklinjeView: View {
                     Text("Bilag")
                 } footer: {
                     if case .bilag(_, let h) = status, !h.isEmpty { Text("Fiken: \(h)") }
+                }
+
+                // Når bilaget mangler: det som er funnet i kasserer-e-posten og i meldingene (0.9)
+                if bilag == nil && !soker {
+                    FunnetSeksjon(linje: linje, mottaker: mottaker) { navn in await ventPaa(navn) }
                 }
 
                 Section("Kjøp") {
@@ -357,6 +348,22 @@ struct BanklinjeView: View {
             let r = try await web.post("ai?cmd=sokEtterBilag", ["belop": linje.belop, "dato": linje.dato, "linjetekst": tekst])
             treff = r.a.sorted { ($0["poengsum"].d ?? 0) > ($1["poengsum"].d ?? 0) }
         } catch { feil = error.localizedDescription }
+    }
+
+    /// Fiken trenger noen sekunder på å ta imot en fil i innboksen: søk til den dukker opp (maks ca. 12 s) og velg den
+    private func ventPaa(_ navn: String) async {
+        let n = navn.lowercased()
+        func passer(_ t: J) -> Bool {
+            let d = (t["dokument"]["navn"].s ?? t["dokument"]["fil"]["name"].s ?? "").lowercased()
+            return !n.isEmpty && (d == n || d.hasPrefix(String(n.prefix(20))))
+        }
+        for _ in 0..<6 {
+            try? await Task.sleep(for: .seconds(2))
+            await sok(linje.tekst)
+            if treff.contains(where: passer) { break }
+        }
+        if let ny = treff.first(where: passer) { velgBilag(ny["dokument"]) }
+        else { await sok("") }
     }
 
     private func hentFraEpost(_ v: Vedlegg) async {

@@ -64,6 +64,12 @@ struct FunnetPost: Decodable, Identifiable, Hashable {
     var emne: String?
     var tekst: String?
     var belop_treff: Bool?
+    /// 0.11: beløpet er sjekket av oss (hovedbeløpet i e-posten/PDF-en), ikke bare av Gmail-søket
+    var sjekket: Bool?
+    /// Dokumentets hovedbeløp når det IKKE er likt banklinja (f.eks. strømregningen på 3 238,33 mot en linje på 580)
+    var annet_belop: Double?
+    /// Én linje om hva dette er: «Strømregning fra Entelios AS for feriehjemmet Granholtet … · videresendt av deg til …»
+    var kontekst: String?
     var vedlegg: [PostVedlegg]
     var id: Int { uid }
     var avsender: String { fra_navn?.isEmpty == false ? fra_navn! : (fra ?? "Ukjent") }
@@ -104,7 +110,7 @@ struct FunnetSeksjon: View {
         } header: {
             Text("Funnet i e-post og meldinger")
         } footer: {
-            Text("Hele kasserer-e-posten (også innholdet i PDF-er) og kvitteringer den daglige gjennomgangen har funnet i meldingene. «Hent» legger bilaget i Fiken-innboksen.")
+            Text("Hele kasserer-e-posten (også innholdet i PDF-er – beløpet sjekkes mot det som faktisk skal betales) og kvitteringer den daglige gjennomgangen har funnet i meldingene. «Hent» legger bilaget i Fiken-innboksen.")
         }
         .task { await last() }
         .photosPicker(isPresented: Binding(get: { bildeFor != nil }, set: { if !$0 && bildeValg == nil { bildeFor = nil } }),
@@ -181,8 +187,8 @@ struct FunnetSeksjon: View {
             NavigationLink {
                 PostVedleggVisning(uid: p.uid, indeks: v.indeks, navn: v.filnavn)
             } label: {
-                Linje(ikon: "paperclip", tittel: v.filnavn, under: "E-post fra \(p.avsender) · \(kortDato(p.dato)) · \(p.emne ?? "")",
-                      merke: p.belop_treff == true ? "Samme beløp" : nil)
+                Linje(ikon: "paperclip", tittel: v.filnavn, under: postUnder(p), kontekst: p.kontekst,
+                      merke: postMerke(p), merkeFarge: p.belop_treff == true ? .green : .orange)
             }
             knappRad(r.id, sendt: false) {
                 try await API.mottak("epost-til-fiken", ["uid": p.uid, "indeks": v.indeks])
@@ -193,7 +199,7 @@ struct FunnetSeksjon: View {
                 EpostVisning(e: p.somEpost)
             } label: {
                 Linje(ikon: "envelope", tittel: p.emne ?? "E-post",
-                      under: "\(p.avsender) · \(kortDato(p.dato)) · kvitteringen står i e-posten", merke: "Samme beløp")
+                      under: "\(p.avsender) · \(kortDato(p.dato)) · kvitteringen står i e-posten", kontekst: p.kontekst, merke: "Samme beløp")
             }
             knappRad(r.id, sendt: false, tekst: "Lagre e-posten som bilag") { try await hentEpostSomPDF(p.somEpost) }
         case .vedlegg(let e, let v):
@@ -227,18 +233,39 @@ struct FunnetSeksjon: View {
         }
     }
 
+    /// Avsender og dato (konteksten står på egen linje)
+    private func postUnder(_ p: FunnetPost) -> String {
+        p.kontekst == nil ? "E-post fra \(p.avsender) · \(kortDato(p.dato)) · \(p.emne ?? "")" : "E-post fra \(p.avsender) · \(kortDato(p.dato))"
+    }
+
+    /// 0.11: «Samme beløp» bare når vi selv har sjekket hovedbeløpet. Ellers sier vi hva dokumentet faktisk gjelder.
+    private func postMerke(_ p: FunnetPost) -> String? {
+        if p.belop_treff == true { return "Samme beløp" }
+        if let a = p.annet_belop { return "Annet beløp: \(kr(a)) – ikke \(kr(belop))" }
+        return p.sjekket == false ? "Fra samme person – beløpet står ikke i e-posten" : "Fra samme person – annet beløp"
+    }
+
+    private func kr(_ v: Double) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "nb_NO"); f.numberStyle = .decimal; f.minimumFractionDigits = 2; f.maximumFractionDigits = 2
+        return (f.string(from: NSNumber(value: v)) ?? String(format: "%.2f", v)) + " kr"
+    }
+
     private struct Linje: View {
         let ikon: String
         let tittel: String
         let under: String
+        var kontekst: String? = nil
         let merke: String?
+        var merkeFarge: Color = .green
         var body: some View {
             HStack(spacing: 12) {
                 Image(systemName: ikon).foregroundStyle(.tint).frame(width: 24).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tittel).lineLimit(1)
+                    if let kontekst { Text(kontekst).font(.subheadline).lineLimit(3) }
                     Text(under).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-                    if let merke { Text(merke).font(.caption.weight(.semibold)).foregroundStyle(.green) }
+                    if let merke { Text(merke).font(.caption.weight(.semibold)).foregroundStyle(merkeFarge) }
                 }
             }
         }

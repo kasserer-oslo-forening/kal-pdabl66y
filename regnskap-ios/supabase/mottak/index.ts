@@ -9,12 +9,14 @@
 // Fra appen (Tors innlogging, samme regel som is_owner()):
 //   POST /regnskap-mottak/fil        { id }  – fila (til forhåndsvisning)
 //   POST /regnskap-mottak/til-fiken  { id }  – legger fila i Fiken-innboksen (Tor har trykket «Hent»)
-//   POST /regnskap-mottak/epost-sok  { belop, dato, navn }  – søker i HELE kasserer-postkassen (Gmail-søk, også PDF-innhold)
+//   POST /regnskap-mottak/epost-sok  { belop, dato, navn }  – søker i HELE kasserer-postkassen; beløpet sjekkes selv (analyse.ts) og kontekst legges ved
 //   POST /regnskap-mottak/epost-fil  { uid, indeks }        – et vedlegg (forhåndsvisning)
 //   POST /regnskap-mottak/epost-til-fiken { uid, indeks }   – vedlegget til Fiken-innboksen
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import PostalMime from "npm:postal-mime@2.4.4";
+import { extractText, getDocumentProxy } from "npm:unpdf@2.2.3";
+import { analyser, type Kjent } from "./analyse.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2 });
 const lager = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } })
@@ -132,6 +134,15 @@ function belopTekster(b: number): string[] {
 }
 const gDato = (d: Date) => `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 
+async function pdfTekst(bytes: ArrayBuffer): Promise<string> {
+  try {
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true });
+    return String(text ?? "").slice(0, 20000);
+  } catch { return ""; }
+}
+
+// 0.11: Gmail-søket er bare grovsortering. Hvert treff sjekkes nøyaktig (analyse.ts): hovedbeløpet i e-posten/PDF-en
+// må være likt banklinja. E-poster funnet på beløp som ikke stemmer, tas ut. E-poster fra personen vises med «Annet beløp».
 async function epostSok(inn: { belop: number; dato: string; navn?: string }) {
   const d = new Date(inn.dato + "T12:00:00Z");
   const etter = gDato(new Date(d.getTime() - 150 * 864e5)), for_ = gDato(new Date(d.getTime() + 60 * 864e5));
@@ -139,16 +150,18 @@ async function epostSok(inn: { belop: number; dato: string; navn?: string }) {
   const navn = String(inn.navn ?? "").split(/\s+/)[0]?.replace(/[^\p{L}\-]/gu, "");
   const sok = [`{${belop}} after:${etter} before:${for_}`];
   if (navn && navn.length >= 3 && /^[A-Za-z\-]+$/.test(navn)) sok.push(`from:${navn} (has:attachment OR kvittering OR utlegg OR faktura) after:${gDato(new Date(d.getTime() - 30 * 864e5))} before:${gDato(new Date(d.getTime() + 30 * 864e5))}`);
+  const kjente = (await sql`select monster, hvem, gjelder from public.regnskap_kjente_adresser`) as unknown as Kjent[];
   const imap = await kassererPostkasse();
   try {
-    const funnet = new Map<number, boolean>();
+    const funnet = new Map<number, number>(); // uid -> hvilket søk (0 = beløp, 1 = person)
     for (const [i, q] of sok.entries()) {
       const r = await imap.cmd(`UID SEARCH X-GM-RAW "${q.replace(/"/g, '\\"')}"`);
       const uids = r.flatMap((s) => s.tekst.match(/^\* SEARCH(.*)$/i)?.[1].trim().split(/\s+/).filter(Boolean).map(Number) ?? []);
-      for (const u of uids.sort((a, b) => b - a).slice(0, 8)) if (!funnet.has(u)) funnet.set(u, i === 0);
+      for (const u of uids.sort((a, b) => b - a).slice(0, i === 0 ? 14 : 8)) if (!funnet.has(u)) funnet.set(u, i);
     }
     const ut = [];
-    for (const [uid, belopTreff] of [...funnet.entries()].slice(0, 8)) {
+    let pdfer = 0;
+    for (const [uid, fraSok] of funnet.entries()) {
       const meta = await imap.cmd(`UID FETCH ${uid} (RFC822.SIZE)`);
       const str = Number(meta.map((s) => s.tekst).join(" ").match(/RFC822\.SIZE (\d+)/i)?.[1] ?? 0);
       const del = str > 8_000_000 ? "BODY.PEEK[HEADER]" : "BODY.PEEK[]";
@@ -157,14 +170,30 @@ async function epostSok(inn: { belop: number; dato: string; navn?: string }) {
       if (!raw) continue;
       // deno-lint-ignore no-explicit-any
       const e: any = await PostalMime.parse(raw);
-      const tekst = String(e.text ?? (e.html ?? "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
-      const vedlegg = (e.attachments ?? []).map((a: { filename?: string; mimeType?: string; content: ArrayBuffer; related?: boolean }, i: number) =>
+      const tekst = String(e.text ?? (e.html ?? "").replace(/<br\s*\/?>|<\/(p|div|tr)>/gi, "\n").replace(/<[^>]+>/g, " "))
+        .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+      type A = { filename?: string; mimeType?: string; content: ArrayBuffer; related?: boolean };
+      const alleVedlegg: A[] = e.attachments ?? [];
+      const vedlegg = alleVedlegg.map((a, i) =>
         ({ indeks: i, filnavn: a.filename ?? `vedlegg-${i + 1}`, mime: a.mimeType ?? "", storrelse: a.content?.byteLength ?? 0, related: !!a.related }))
-        .filter((a: { mime: string; filnavn: string; storrelse: number; related: boolean }) =>
-          (/pdf|image\//i.test(a.mime) || /\.(pdf|jpe?g|png|xml)$/i.test(a.filnavn)) && !(a.related && a.storrelse < 60000));
+        .filter((a) => (/pdf|image\//i.test(a.mime) || /\.(pdf|jpe?g|png|xml)$/i.test(a.filnavn)) && !(a.related && a.storrelse < 60000));
+      // Tekst fra PDF-er og EHF-XML (maks 8 PDF-er per søk, under 3 MB, for å holde oss innenfor CPU-grensen)
+      const vedleggTekst: string[] = [];
+      for (const v of vedlegg) {
+        const a = alleVedlegg[v.indeks];
+        if (/xml/i.test(v.mime) || /\.xml$/i.test(v.filnavn)) vedleggTekst.push(dec.decode(a.content).replace(/<[^>]+>/g, " ").slice(0, 20000));
+        else if ((/pdf/i.test(v.mime) || /\.pdf$/i.test(v.filnavn)) && v.storrelse < 3_000_000 && pdfer < 8) { pdfer++; vedleggTekst.push(await pdfTekst(a.content)); }
+      }
+      const til = [...(e.to ?? []), ...(e.cc ?? [])].map((t: { name?: string; address?: string }) => ({ navn: t.name ?? "", adresse: t.address ?? "" }));
+      const a = analyser({ mal: Number(inn.belop), emne: e.subject ?? "", tekst, vedleggTekst, fra: e.from?.address ?? "", fraNavn: e.from?.name ?? "", til, kjente });
+      // Funnet på beløp, men beløpet stemmer ikke: ikke vis den (det var dette som ga «Samme beløp» på en strømregning)
+      if (fraSok === 0 && !a.treff) continue;
       ut.push({ uid, dato: e.date ?? null, fra_navn: e.from?.name ?? null, fra: e.from?.address ?? null, emne: e.subject ?? null,
-        tekst: tekst.slice(0, 3000), belop_treff: belopTreff, stor: str > 8_000_000, vedlegg });
+        tekst: tekst.slice(0, 3000), belop_treff: a.treff, sjekket: a.sjekket, annet_belop: a.hoved, kontekst: a.kontekst,
+        stor: str > 8_000_000, vedlegg: vedlegg.map(({ indeks, filnavn, mime }) => ({ indeks, filnavn, mime })) });
+      if (ut.length >= 8) break;
     }
+    ut.sort((x, y) => Number(y.belop_treff) - Number(x.belop_treff));
     return { epost: ut };
   } finally { await imap.ut(); }
 }
@@ -195,7 +224,7 @@ async function tilFikenInnboks(bytes: Uint8Array, mime: string, navn: string, be
 }
 
 const trygt = (s: string) => s.replace(/[æÆ]/g, "ae").replace(/[øØ]/g, "o").replace(/[åÅ]/g, "a")
-  .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._ -]/g, "_").slice(-80) || "fil";
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._ -]/g, "_").slice(-80) || "fil";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });

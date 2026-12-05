@@ -29,6 +29,9 @@ final class FikenWeb: ObservableObject {
 
     struct Feil: LocalizedError { let errorDescription: String? }
 
+    /// Samme identitet som Safari på iPhone, så Fiken behandler kallene som fra nettleseren
+    static let nettleser = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+
     /// Kopierer informasjonskapslene fra innloggingsvinduet til appens nettverkskall
     func synkInformasjonskapsler() async {
         let alle = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
@@ -97,6 +100,14 @@ final class FikenWeb: ObservableObject {
         req.httpShouldHandleCookies = true
         req.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
         req.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        // Fiken avviste POST fra appen med 403 selv med gyldig innlogging (5.12.2026, «Godkjenn» i Superføring).
+        // Nettleseren sender Origin/Referer og nettleser-identitet; det gjør vi også, pluss XSRF-token hvis Fiken har satt et.
+        req.setValue("https://fiken.no", forHTTPHeaderField: "Origin")
+        req.setValue("https://fiken.no/foretak/\(Self.foretak)/", forHTTPHeaderField: "Referer")
+        req.setValue(Self.nettleser, forHTTPHeaderField: "User-Agent")
+        if let t = HTTPCookieStorage.shared.cookies?.first(where: { $0.domain.contains("fiken.no") && ["XSRF-TOKEN", "CSRF-TOKEN", "csrftoken"].contains($0.name) })?.value {
+            req.setValue(t.removingPercentEncoding ?? t, forHTTPHeaderField: "X-XSRF-TOKEN")
+        }
         if metode != "GET" {
             req.setValue("application/json;charset=UTF-8", forHTTPHeaderField: "Content-Type")
             if let body { req.httpBody = try JSONSerialization.data(withJSONObject: body) }
@@ -107,10 +118,20 @@ final class FikenWeb: ObservableObject {
         // Uten innlogging sender Fiken oss videre til innloggingssiden (HTML), ikke en feilkode
         let html = (http?.value(forHTTPHeaderField: "Content-Type") ?? "").contains("text/html")
         let tilInnlogging = http?.url?.path.contains("logg-inn") == true
+        if kode == 403 && metode != "GET" && fornye {
+            // Innloggingen kan godt være gyldig selv om Fiken avviser et skrivekall herfra.
+            // Gjør da kallet inne i Fikens egen side (skjult nettvisning), akkurat som nettleseren gjør det.
+            if await fornyHvisNodvendig() {
+                return try await SkjultKall.delt.kjor(metode, sti, body)
+            }
+        }
         if kode == 401 || kode == 403 || tilInnlogging || (html && (200..<400).contains(kode)) {
             // Ett avvist kall betyr ikke at innloggingen er borte (Tor ble kastet ut midt i arbeidet 5.12.2026).
             // Sjekk innloggingen for seg, prøv å fornye den i bakgrunnen, og logg bare ut hvis begge feiler.
-            guard fornye else { throw Feil(errorDescription: "Fiken avviste kallet (\(kode)).") }
+            guard fornye else {
+                let tekst = String(data: data, encoding: .utf8).map { html ? "" : ": " + $0.prefix(200) } ?? ""
+                throw Feil(errorDescription: "Fiken avviste kallet (\(kode))\(tekst).")
+            }
             if await fornyHvisNodvendig() {
                 return try await kall(metode, sti, body, fornye: false)
             }
@@ -246,5 +267,74 @@ private final class SkjultFornyelse: NSObject, WKNavigationDelegate {
     }
     nonisolated func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         Task { @MainActor in self.slutt() }
+    }
+}
+
+/// Gjør et Fiken-kall inne i Fikens egen side i en skjult nettvisning (fetch med nettleserens innlogging,
+/// Origin og eventuelle sikkerhetstokens). Reserve når Fiken avviser skrivekall fra appen med 403 (5.12.2026).
+@MainActor
+final class SkjultKall: NSObject, WKNavigationDelegate {
+    static let delt = SkjultKall()
+    private var w: WKWebView?
+    private var klar = false
+    private var venter: [CheckedContinuation<Void, Never>] = []
+
+    private func side() async -> WKWebView {
+        if let w, klar { return w }
+        let w = self.w ?? {
+            let k = WKWebViewConfiguration()
+            k.websiteDataStore = .default()
+            let n = WKWebView(frame: .zero, configuration: k)
+            n.navigationDelegate = self
+            n.customUserAgent = FikenWeb.nettleser
+            self.w = n
+            n.load(URLRequest(url: URL(string: "https://fiken.no/foretak/\(FikenWeb.foretak)/")!, timeoutInterval: 20))
+            Task { try? await Task.sleep(for: .seconds(20)); self.ferdigLastet() }
+            return n
+        }()
+        if !klar { await withCheckedContinuation { venter.append($0) } }
+        return w
+    }
+
+    private func ferdigLastet() {
+        klar = true
+        let v = venter; venter = []
+        v.forEach { $0.resume() }
+    }
+
+    nonisolated func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
+        Task { @MainActor in self.ferdigLastet() }
+    }
+    nonisolated func webView(_ w: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        Task { @MainActor in self.ferdigLastet() }
+    }
+    nonisolated func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        Task { @MainActor in self.ferdigLastet() }
+    }
+
+    func kjor(_ metode: String, _ sti: String, _ body: Any?) async throws -> J {
+        let w = await side()
+        var tekst: String? = nil
+        if let body { tekst = String(data: try JSONSerialization.data(withJSONObject: body), encoding: .utf8) }
+        let js = """
+        const c = document.cookie.split('; ').find(x => /^(XSRF-TOKEN|CSRF-TOKEN|csrftoken)=/.test(x));
+        const m = document.querySelector('meta[name="_csrf"], meta[name="csrf-token"]');
+        const h = {'Accept': 'application/json, text/plain, */*', 'X-Requested-With': 'XMLHttpRequest'};
+        if (c) h['X-XSRF-TOKEN'] = decodeURIComponent(c.split('=').slice(1).join('='));
+        if (m) h[document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN'] = m.content;
+        if (body !== null) h['Content-Type'] = 'application/json;charset=UTF-8';
+        const r = await fetch(sti, {method: metode, headers: h, body: body, credentials: 'include'});
+        return {kode: r.status, tekst: await r.text()};
+        """
+        let svar = try await w.callAsyncJavaScript(js, arguments: ["metode": metode, "sti": sti, "body": tekst ?? NSNull()], contentWorld: .page)
+        let d = svar as? [String: Any]
+        let kode = (d?["kode"] as? NSNumber)?.intValue ?? 0
+        let innhold = d?["tekst"] as? String ?? ""
+        guard (200..<300).contains(kode) else {
+            if kode == 401 || kode == 403 { klar = false; self.w = nil }
+            throw FikenWeb.Feil(errorDescription: "Fiken avviste kallet (\(kode))\(innhold.isEmpty || innhold.hasPrefix("<") ? "" : ": " + innhold.prefix(200)).")
+        }
+        if innhold.isEmpty { return J(nil) }
+        return J(try? JSONSerialization.jsonObject(with: Data(innhold.utf8), options: [.fragmentsAllowed]))
     }
 }

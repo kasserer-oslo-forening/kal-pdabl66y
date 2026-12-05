@@ -118,7 +118,8 @@ struct MessageListView: View {
             ForEach(DateSections.group(samtaler.rows, enabled: mail.scope != .snoozed)) { section in
                 Section {
                     ForEach(section.items) { item in
-                        row(item, count: samtaler.members[item.id]?.count ?? 1)
+                        row(item, count: samtaler.members[item.id]?.count ?? 1,
+                            vedlegg: MailItem.vedleggNavn(i: samtaler.members[item.id] ?? [item]))
                     }
                 } header: {
                     if let title = section.title { Text(title) }
@@ -229,7 +230,7 @@ struct MessageListView: View {
         return Fiken.looksLikeInvoice(item) ? .kan : .ingen
     }
 
-    private func row(_ item: MailItem, count: Int = 1) -> some View {
+    private func row(_ item: MailItem, count: Int = 1, vedlegg: [String]? = nil) -> some View {
         MacMessageRow(item: item,
                       count: count,
                       task: tasks.task(for: item),
@@ -238,7 +239,8 @@ struct MessageListView: View {
                       account: accounts.account(item.accountID),
                       showAccount: mail.accountFilter == nil && accounts.active.count > 1,
                       showRecipient: showsRecipient,
-                      snoozedUntil: mail.snoozeDate(for: item))
+                      snoozedUntil: mail.snoozeDate(for: item),
+                      vedlegg: vedlegg ?? item.vedleggNavn)
             // Første linje hentes når raden vises, også langt nede i søk og mapper (Tor 5.12.2026)
             .onAppear { mail.ensurePreview(item) }
             .modifier(UtgangsAnimasjon(handling: state.utgang[item.id]))
@@ -476,6 +478,8 @@ struct MacMessageRow: View {
     var showAccount: Bool
     var showRecipient = false
     var snoozedUntil: Date?
+    /// Filnavnene på vedleggene i e-posten/samtalen
+    var vedlegg: [String] = []
 
     private var name: String { showRecipient ? item.recipientName : item.senderName }
 
@@ -531,6 +535,9 @@ struct MacMessageRow: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if !vedlegg.isEmpty {
+                    VedleggMerke(navn: vedlegg).padding(.top, 2)
+                }
                 switch fiken {
                 case .kan:
                     Button(action: onFiken) {

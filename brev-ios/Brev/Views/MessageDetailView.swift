@@ -505,8 +505,12 @@ private struct MessageCard: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
-                        if hasAttachments {
-                            Image(systemName: "paperclip").font(.footnote).foregroundStyle(.secondary)
+                        if !item.vedleggNavn.isEmpty {
+                            // Tydelig, ikke en liten grå binders (Tor 5.12.2026)
+                            Label("\(item.vedleggNavn.count)", systemImage: "paperclip")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.accent)
+                                .accessibilityLabel("\(item.vedleggNavn.count) vedlegg")
                         }
                     }
                 }
@@ -770,10 +774,6 @@ private struct MessageCard: View {
                 .frame(maxWidth: .infinity)
                 .padding(24)
         }
-    }
-
-    private var hasAttachments: Bool {
-        item.info.parts.contains { ($0.disposition?.lowercased() == "attachment") || ($0.filename != nil) }
     }
 
     /// Har meldingen tekst (ikke bare tomme linjer, som mange Outlook-invitasjoner)?

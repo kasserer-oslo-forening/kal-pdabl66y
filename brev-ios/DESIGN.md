@@ -62,3 +62,8 @@
 - Valget skjer gratis i Supabase (`brev_neste_gjoremal`, ingen KI). Tommel ned (netto −2) på en måte å velge på gjør at den hoppes over. Logg i `spill_logg`, eksperiment `brev_neste`.
 - Mac: samme rad øverst i lista, med avkrysningsboks, «…»-meny og «Gjort · Angre» i raden i noen sekunder.
 - Av/på: Innstillinger → Gjøremål (iPhone), Generelt (Mac).
+
+## Vedtatt (Tor 5.12.2026) – vedlegg skal synes
+- I lista (iPhone og Mac) får e-post og samtaler med vedlegg et merke under første linje: binders + filnavn (+ antall flere) i appens farge (`VedleggMerke` i Models). Gjelder hele samtalen, så vedlegg i en eldre e-post i samtalen også synes.
+- Sammenfoldede kort i samtalen viser binders + antall i appens farge, ikke en liten grå binders.
+- Kalenderinvitasjoner (.ics) og bilder inni teksten regnes ikke som vedlegg her.

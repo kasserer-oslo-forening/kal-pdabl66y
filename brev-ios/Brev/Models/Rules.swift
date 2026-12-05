@@ -234,6 +234,25 @@ enum SpecialFolder: String, CaseIterable, Hashable, Sendable, Codable {
 }
 
 extension MailItem {
+    /// Filnavnene på vedleggene, ut fra strukturen serveren oppgir (uten å hente innholdet).
+    /// Kalenderinvitasjoner (vises som invitasjonskort) og bilder inni teksten telles ikke.
+    /// Brukes til vedleggsmerket i lista (Tor 5.12.2026: vedlegg skal synes mye bedre).
+    var vedleggNavn: [String] {
+        info.parts.compactMap { part -> String? in
+            let disp = part.disposition?.lowercased()
+            guard disp == "attachment" || (part.filename != nil && disp != "inline") else { return nil }
+            let navn = part.filename ?? "Vedlegg"
+            if navn.lowercased().hasSuffix(".ics") || part.contentType.lowercased().hasPrefix("text/calendar") { return nil }
+            return navn
+        }
+    }
+
+    /// Vedleggene i en hel samtale, uten dubletter (samme fil videresendt flere ganger vises én gang)
+    static func vedleggNavn(i samtale: [MailItem]) -> [String] {
+        var sett = Set<String>()
+        return samtale.flatMap(\.vedleggNavn).filter { sett.insert($0.lowercased()).inserted }
+    }
+
     /// Har e-posten vedlegg (ut fra strukturen serveren oppgir, uten å hente innholdet)
     var hasAttachments: Bool {
         info.parts.contains { part in

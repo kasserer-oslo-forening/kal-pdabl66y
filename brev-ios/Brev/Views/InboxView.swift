@@ -521,7 +521,8 @@ struct InboxView: View {
                    task: tasks.task(for: item),
                    ruleFailure: mail.ruleFailures[item.id],
                    fiken: fikenState(item),
-                   onFiken: { Task { await mail.sendToFiken(item) } })
+                   onFiken: { Task { await mail.sendToFiken(item) } },
+                   vedlegg: MailItem.vedleggNavn(i: members(of: item)))
             // Første linje hentes når raden vises, også langt nede i søk og mapper (Tor 5.12.2026)
             .onAppear { mail.ensurePreview(item) }
             .background {
@@ -1132,6 +1133,8 @@ struct MessageRow: View {
     enum FikenState: Equatable { case none, available, sent(Date) }
     var fiken: FikenState = .none
     var onFiken: () -> Void = {}
+    /// Filnavnene på vedleggene i e-posten/samtalen
+    var vedlegg: [String] = []
 
     private var personName: String { showRecipient ? item.recipientName : item.senderName }
     @AppStorage(Theme.fontStyleKey) private var fontStyle = Theme.FontStyle.spark.rawValue
@@ -1193,6 +1196,9 @@ struct MessageRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .redacted(reason: item.preview == nil ? .placeholder : [])
+                if !vedlegg.isEmpty {
+                    VedleggMerke(navn: vedlegg).padding(.top, 2)
+                }
                 switch fiken {
                 case .available:
                     Button(action: onFiken) {

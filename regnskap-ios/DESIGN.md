@@ -73,3 +73,12 @@ Skissen: lerretet «Regnskap – designskisse» (claude.ai/artifact/3Rn7xGa4kHty
 - **Kontroll mot banksaldo (0.7.1):** saldoen i Fiken ved slutten av måneden (Fikens API, edge `saldo`) + linjer som ikke er ført ennå = det som skal stå i banken. Tor skriver saldoen fra nettbanken i feltet (huskes på telefonen), og appen viser «Stemmer med banken» eller avviket. På Måned ført-skjermen og som rad «Kontroll mot banksaldo» under «Alle linjer» (alle ferdige måneder i året).
 - **Be om kvittering (0.7.1):** rad under «Fant ikke bilaget». Åpner e-postvinduet fra systemet med ferdig tekst (mottakerens e-post fra Fiken-kontaktene hvis den finnes). Ingenting sendes før Tor trykker Send. Uten Mail: teksten med Del.
 - **Indre skjerm:** i en økt står linjene til venstre og linja til høyre, delt ved bretten. Trykk i lista hopper dit.
+
+## Oversikt som gjør noe (0.8, Tor 5.12.2026: «Hva er poenget med å liste opp de kundene her, jeg kan jo ikke gjøre noe med det?»)
+Skissen: rad 2 på lerretet «Regnskap – designskisse» (hele appen: behov, løsning, hensikt; Oversikt; ubetalt faktura; påminnelse). Regel: **ingen rad uten handling** – hver rad sier neste steg (grønn = kanskje løst allerede, oransje = trenger deg, grå = venter), og trykk eller sveip gjør noe.
+- Fanen heter fortsatt Oversikt. Seksjonene: **Penger vi venter på** (forfalte fakturaer, sum over forfall i overskriften; «Ikke forfalt ennå» samlet i én rad), **Regninger vi skal betale** (registrert, ikke betalt), **Bankkontoene**.
+- Beløpet er det som faktisk gjenstår (Fikens `outstandingBalance`), ikke fakturabeløpet.
+- Ubetalt faktura: sveip til høyre = Påminnelse; trykk = siden «Faktura N»: stort restbeløp, «Kanskje betalt allerede» (innbetaling i Superføring med samme beløp – og KID/navn/Fikens forslag – trykk åpner banklinja), fakturaen (gjelder, datoer, KID, når den er sendt, Vis fakturaen), kunden (e-post, hvordan de har betalt før), «Send påminnelse …» og «Krediter fakturaen …» (rød, med bekreftelse). «Send påminnelse» står også øverst i søylen.
+- Påminnelse: ark med Til, ferdig skrevet melding, «Send test til meg» (Fikens forhåndsvisning – regnes ikke som sendt). «Send» øverst (bekreft-plassen) og bekreftelse. Sendes som e-post fra Fiken med PDF-en.
+- Registrert kjøp: viser utbetalingen i Superføring som kan være betalingen («Kanskje betalt»), trykk åpner banklinja.
+- Bankkonto: trykk bytter til Superføring med den kontoen valgt.

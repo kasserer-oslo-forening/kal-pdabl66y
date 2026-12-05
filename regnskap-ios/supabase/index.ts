@@ -12,6 +12,7 @@
 //   last_opp        – fil fra appen (base64) til Fiken-innboksen
 //   finn_faktura    – nyeste faktura til en kunde med et gitt beløp (fakturanummer og API-id)
 //   saldo           – saldoen på en konto i Fiken på en dato (til kontroll mot banksaldo)
+//   krediter        – kreditnota for hele fakturaen (Oversikt → ubetalt faktura)
 // Ingenting skjer uten at Tor har trykket på knappen i appen (og bekreftet der det ikke kan angres).
 // Nøkkelen ligger i Vault (fiken_api_token) og hentes med fiken.token(). Ingen hemmeligheter i koden.
 import postgres from "npm:postgres@3.4.5";
@@ -218,7 +219,9 @@ async function lagFaktura(b: any) {
 /** Sender en faktura til kunden (e-post/EHF, Fiken velger). */
 async function sendFaktura(b: any) {
   if (!b.faktura_id) throw new Feil("Mangler faktura");
-  const body: Record<string, unknown> = { invoiceId: Number(b.faktura_id), method: ["auto"], includeDocumentAttachments: true };
+  // metode «email» brukes til påminnelser, så meldingen kommer fram (EHF har ingen melding)
+  const metode = ["email", "ehf", "efaktura", "sms", "auto"].includes(b.metode) ? b.metode : "auto";
+  const body: Record<string, unknown> = { invoiceId: Number(b.faktura_id), method: [metode], includeDocumentAttachments: true };
   if (b.epost) body.recipientEmail = String(b.epost);
   if (b.melding) body.message = String(b.melding);
   await fiken("invoices/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -271,6 +274,19 @@ async function lastOppFil(b: any) {
   return { ok: true };
 }
 
+/** Krediterer hele fakturaen (kreditnota i Fiken). Appen spør Tor først. */
+async function krediter(b: any) {
+  if (!b.faktura_id) throw new Feil("Mangler faktura");
+  const body = {
+    issueDate: new Date().toISOString().slice(0, 10),
+    invoiceId: Number(b.faktura_id),
+    creditNoteText: String(b.tekst ?? "").slice(0, 500) || undefined,
+  };
+  const r = await fiken("creditNotes/full", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  await sql`select fiken.kjor()`;
+  return { ok: true, kreditnota_id: idFraLocation(r) };
+}
+
 /** Finner fakturaen appen nettopp laget via Fiken-nettsiden (nyeste til kunden med samme beløp) */
 async function finnFaktura(b: any) {
   const kunde = Number(b.kunde_id), belop = ore(Number(b.belop));
@@ -316,6 +332,7 @@ Deno.serve(async (req) => {
       case "last_opp": return json(await lastOppFil(b));
       case "finn_faktura": return json(await finnFaktura(b));
       case "saldo": return json(await saldo(b));
+      case "krediter": return json(await krediter(b));
       case "oppdater": { await sql`select fiken.kjor()`; return json({ ok: true }); }
       default: throw new Feil("Ukjent handling", 404);
     }

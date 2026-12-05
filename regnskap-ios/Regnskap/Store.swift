@@ -11,6 +11,9 @@ final class Store: ObservableObject {
     @Published var innlogget = API.innlogging.les() != nil
     @Published var angre: Angre?
     @Published var sistHentet: Date?
+    /// Fanen som vises (så Oversikt kan sende Tor rett til Superføring)
+    @Published var fane: Fane = .superforing
+    enum Fane: Hashable { case superforing, innboks, salg, oversikt }
     /// Leverandørgjett per rad i Innboksen (regnes ut én gang per datasett)
     var gjettLager: [String: String] = [:]
 

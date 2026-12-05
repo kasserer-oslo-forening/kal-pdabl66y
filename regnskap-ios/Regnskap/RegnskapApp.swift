@@ -48,13 +48,13 @@ struct Hovedvisning: View {
     @State private var fikenInnlogging = false
 
     var body: some View {
-        TabView {
-            Tab("Superføring", systemImage: "building.columns") { SuperforingView() }
+        TabView(selection: $store.fane) {
+            Tab("Superføring", systemImage: "building.columns", value: Store.Fane.superforing) { SuperforingView() }
                 .badge(superforing.linjer.filter { !$0.ignorert }.count)
-            Tab("Innboks", systemImage: "tray") { InnboksView() }
+            Tab("Innboks", systemImage: "tray", value: Store.Fane.innboks) { InnboksView() }
                 .badge(store.innboksAntall)
-            Tab("Salg", systemImage: "doc.text") { SalgView() }
-            Tab("Oversikt", systemImage: "chart.bar.doc.horizontal") { OversiktView() }
+            Tab("Salg", systemImage: "doc.text", value: Store.Fane.salg) { SalgView() }
+            Tab("Oversikt", systemImage: "chart.bar.doc.horizontal", value: Store.Fane.oversikt) { OversiktView() }
         }
         .overlay(alignment: .bottom) { AngreBoble().padding(.bottom, 56) }
         .task {

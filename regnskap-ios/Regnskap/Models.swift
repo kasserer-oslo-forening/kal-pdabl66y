@@ -72,7 +72,34 @@ struct Utestaende: Codable, Identifiable, Hashable {
     var forfall: String?
     var dager_forfalt: Int?
     var tekst: String?
+    /// Det som faktisk gjenstår (kan være mindre enn beløpet etter delbetaling eller kreditering)
+    var rest: Double?
+    var kid: String?
+    var sale_id: Int?
+    var kunde_id: Int?
+    var epost: String?
+    var orgnr: String?
+    /// Datoene fakturaen er sendt (første = opprinnelig, resten = påminnelser/ny sending)
+    var sendt: [String]?
+    var linjer: [String]?
+    var bilag: [FilRef]?
+    var tidligere: Tidligere?
     var id: Int { invoice_id }
+
+    /// Hvordan kunden har betalt tidligere fakturaer
+    struct Tidligere: Codable, Hashable {
+        var antall: Int
+        var betalt: Int
+        var snitt_dager: Double?
+    }
+
+    var igjen: Double { rest ?? belop ?? 0 }
+    var forfalt: Bool { (dager_forfalt ?? 0) > 0 }
+    /// Hva fakturaen gjelder, kort
+    var gjelder: String {
+        if let l = linjer?.compactMap({ $0 }).filter({ !$0.isEmpty }), !l.isEmpty { return l.joined(separator: ", ") }
+        return tekst ?? ""
+    }
 }
 
 /// Et ubrukt bilag i Fiken-innboksen

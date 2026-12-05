@@ -43,3 +43,9 @@ Status og historikk: ctx `p-regnskap` i Supabase.
   4. Opprett.
   Edge-handlingen `finn_faktura` finner nummeret.
 - «Send test til meg» er Fikens forhåndsvisning. «Send» bruker API-et (`send_faktura`, EHF eller e-post).
+
+## Oversikt: ubetalte fakturaer og regninger (0.8)
+- `regnskap_data().utestaende` kommer fra `fiken.utestaende_json()`: restbeløp (`outstandingBalance`), KID, kundens e-post, når fakturaen er sendt, linjer, PDF-en og hvordan kunden har betalt før.
+- «Kanskje betalt»: appen ser etter en banklinje i Superføring (kontoen som er valgt der) med samme beløp etter fakturadatoen, og vekter samme KID, samme navn og Fikens eget forslag. Det samme for registrerte kjøp som ikke er betalt.
+- Påminnelse: Edge-handlingen `send_faktura` med `metode: "email"` og en melding (fakturaen sendes på nytt med PDF). «Send test til meg» bruker Fikens forhåndsvisning (`faktura/{nr}?cmd=sendForhandsvisningAvForretningsdokument`) og regnes ikke som sendt.
+- Kreditering: Edge-handlingen `krediter` (`creditNotes/full` i Fiken-API-et), bare etter bekreftelse.

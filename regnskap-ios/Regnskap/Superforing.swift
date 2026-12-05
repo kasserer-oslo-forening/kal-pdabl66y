@@ -284,6 +284,11 @@ struct SuperforingView: View {
                             } label: {
                                 LabeledContent("Alle linjer", value: "\(alleAktive.count)")
                             }
+                            NavigationLink {
+                                BankavstemmingView()
+                            } label: {
+                                Text("Kontroll mot banksaldo")
+                            }
                         } footer: {
                             let deler = [andreIMnd > 0 ? "\(andreIMnd) innbetalinger og andre linjer i \(maanedTekst(ym))" : nil,
                                          senere > 0 ? "\(senere) linjer i senere måneder" : nil].compactMap { $0 }

@@ -31,6 +31,7 @@ struct BanklinjeView: View {
     @State private var jobber = false
     @State private var feil: String?
     @State private var utfylt = false
+    @State private var kvittering: KvitteringForesporsel?
 
     private var detaljer: J? { m.detaljer[linje.id] }
     private var status: Linjestatus { m.status(linje) }
@@ -113,6 +114,12 @@ struct BanklinjeView: View {
                         HStack { ProgressView(); Text("Leter etter bilag …").foregroundStyle(.secondary) }
                     } else {
                         Label("Fant ikke bilaget – velg under", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Button("Be om kvittering …", systemImage: "envelope") {
+                            Task {
+                                let til = await m.epost(for: mottaker)
+                                kvittering = .lag(linje, mottaker: mottaker, epost: til)
+                            }
+                        }
                     }
                     DisclosureGroup("Andre bilag (\(max(treff.count - (bilag == nil ? 0 : 1), 0)))") {
                         ForEach(treffRader) { rad in
@@ -210,6 +217,7 @@ struct BanklinjeView: View {
                 }
             }
         }
+        .sheet(item: $kvittering) { KvitteringArk(f: $0) }
         .confirmationDialog("Registrere kjøpet?", isPresented: $bekreftRegistrer, titleVisibility: .visible) {
             Button("Registrer \(kr(belop))") { Task { await registrer(ferdig: true) } }
             Button("Avbryt", role: .cancel) {}

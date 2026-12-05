@@ -215,6 +215,14 @@ struct MaanedFortInnhold: View {
         .sensoryFeedback(.success, trigger: vis)
         .onAppear { vis = true }
 
+        Section {
+            BankavstemmingRad(ym: ym)
+        } header: {
+            Text("Kontroll mot banksaldo")
+        } footer: {
+            Text("Skriv inn saldoen fra nettbanken \(datoTekst(sisteDag(ym))). Stemmer den, er måneden riktig ført.")
+        }
+
         if let neste = m.eldsteMaaned {
             Section("Neste") {
                 let start = m.forsteOkt(i: neste)

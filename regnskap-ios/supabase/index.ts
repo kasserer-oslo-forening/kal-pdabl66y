@@ -11,6 +11,7 @@
 //   kjop_linjer     – linje-id-ene i et kjøp (til viderefakturering)
 //   last_opp        – fil fra appen (base64) til Fiken-innboksen
 //   finn_faktura    – nyeste faktura til en kunde med et gitt beløp (fakturanummer og API-id)
+//   saldo           – saldoen på en konto i Fiken på en dato (til kontroll mot banksaldo)
 // Ingenting skjer uten at Tor har trykket på knappen i appen (og bekreftet der det ikke kan angres).
 // Nøkkelen ligger i Vault (fiken_api_token) og hentes med fiken.token(). Ingen hemmeligheter i koden.
 import postgres from "npm:postgres@3.4.5";
@@ -281,6 +282,16 @@ async function finnFaktura(b: any) {
   return { ok: true, fakturanr: treff.invoiceNumber, faktura_id: treff.invoiceId };
 }
 
+/** Saldoen på en konto (f.eks. 1920:10001) i Fiken ved slutten av en dato, i kroner */
+async function saldo(b: any) {
+  const kode = String(b.kontokode ?? "");
+  const dato = String(b.dato ?? "");
+  if (!/^\d{4}(:\d+)?$/.test(kode) || !/^\d{4}-\d{2}-\d{2}$/.test(dato)) throw new Feil("Mangler konto eller dato");
+  const r = await fiken(`accountBalances/${encodeURIComponent(kode)}?date=${dato}`);
+  const j = await r.json();
+  return { ok: true, konto: j.code, navn: j.name, saldo: Number(j.balance ?? 0) / 100 };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   try {
@@ -304,6 +315,7 @@ Deno.serve(async (req) => {
       case "kjop_linjer": return json(await kjopLinjer(b));
       case "last_opp": return json(await lastOppFil(b));
       case "finn_faktura": return json(await finnFaktura(b));
+      case "saldo": return json(await saldo(b));
       case "oppdater": { await sql`select fiken.kjor()`; return json({ ok: true }); }
       default: throw new Feil("Ukjent handling", 404);
     }

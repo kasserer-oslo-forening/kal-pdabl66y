@@ -57,6 +57,11 @@ enum API {
         try await send(Supabase.url.appendingPathComponent("functions/v1/regnskap-mottak/\(handling)"), body, timeout: 120)
     }
 
+    /// Påbegynte utkast i Fiken med samme beløp (Edge-funksjonen `regnskap-utkast`)
+    static func utkast(belop: Double) async throws -> Data {
+        try await send(Supabase.url.appendingPathComponent("functions/v1/regnskap-utkast"), ["belop": belop], timeout: 60).0
+    }
+
     static func hentData() async throws -> RegnskapData {
         try JSONDecoder().decode(RegnskapData.self, from: try await rpc("regnskap_data"))
     }

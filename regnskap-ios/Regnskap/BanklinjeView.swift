@@ -34,6 +34,11 @@ struct BanklinjeView: View {
     @State private var feil: String?
     @State private var utfylt = false
     @State private var kvittering: KvitteringForesporsel?
+    /// Påbegynte utkast i Fiken med samme beløp (et feilet forsøk kan ha flyttet bilaget inn i et utkast)
+    @State private var utkastListe: [JRad] = []
+    @State private var bekreftUtkast: JRad?
+    /// Bilaget som vises i forhåndsvisningen (trykk på et kort)
+    @State private var forhandsvis: BilagKortRad?
 
     private var detaljer: J? { m.detaljer[linje.id] }
     private var status: Linjestatus { m.status(linje) }
@@ -110,6 +115,36 @@ struct BanklinjeView: View {
                 EmptyView()
             }
 
+            // Et tidligere forsøk kan ha laget et utkast i Fiken – bilaget ligger da i utkastet, ikke i innboksen
+            if nyHandel, !utkastListe.isEmpty {
+                Section {
+                    ForEach(utkastListe) { rad in
+                        let u = rad.d
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Label(u["type"].s == "SALG" ? "Utkast til salg" : "Utkast til kjøp", systemImage: "doc.badge.clock")
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+                                Spacer()
+                                if let k = u["konto"].s { KontoMerke(kode: k) }
+                            }
+                            if let t = u["tekst"].s, !t.isEmpty { Text(t).font(.subheadline) }
+                            ForEach(Array(u["bilag"].a.enumerated()), id: \.offset) { _, f in
+                                HStack(spacing: 10) {
+                                    BilagBilde(sti: f["url"].s ?? "", navn: f["navn"].s ?? "Bilag", hoyde: 60)
+                                        .frame(width: 48)
+                                    Text(f["navn"].s ?? "Bilag").font(.footnote).lineLimit(2)
+                                }
+                            }
+                        }
+                        Button("Legg bilaget tilbake og slett utkastet", systemImage: "arrow.uturn.backward") { bekreftUtkast = rad }
+                    }
+                } header: {
+                    Text("Påbegynt i Fiken")
+                } footer: {
+                    Text("Et tidligere forsøk på denne linja lagde et utkast i Fiken, og bilaget ligger i utkastet. Legg det tilbake, så blir det valgt her.")
+                }
+            }
+
             // Nytt kjøp eller ny inntekt (som «Registrer» i Fiken). Bilag er valgfritt for innbetalinger.
             if nyHandel {
                 Section {
@@ -118,10 +153,20 @@ struct BanklinjeView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(kort) { k in
-                                    Button { velgBilag(k.d) } label: {
-                                        BilagKort(d: k.d, hvorfor: k.hvorfor, valgt: k.d["id"].i == bilag?["id"].i)
+                                    let erValgt = k.d["id"].i == bilag?["id"].i
+                                    // Trykk viser bilaget (der velger eller fjerner du det); hold inne for snarveier
+                                    Button { forhandsvis = k } label: {
+                                        BilagKort(d: k.d, hvorfor: k.hvorfor, valgt: erValgt)
                                     }
                                     .buttonStyle(.plain)
+                                    .contextMenu {
+                                        if erValgt {
+                                            Button("Fjern valget", systemImage: "xmark.circle") { bilag = nil }
+                                        } else {
+                                            Button("Velg dette bilaget", systemImage: "checkmark.circle") { velgBilag(k.d) }
+                                        }
+                                        Button("Vis bilaget", systemImage: "doc.text.magnifyingglass") { forhandsvis = k }
+                                    }
                                 }
                             }
                         }
@@ -131,8 +176,11 @@ struct BanklinjeView: View {
                         NavigationLink {
                             FikenBilagVisning(sti: b["fil"]["url"].s ?? "", navn: b["fil"]["name"].s ?? "Bilag")
                         } label: {
-                            BilagRad(d: b, valgt: true)
+                            BilagRad(d: b, valgt: true, linjebelop: belop)
                         }
+                        .swipeActions { Button("Fjern", systemImage: "xmark", role: .destructive) { bilag = nil } }
+                        Button("Fjern valgt bilag", systemImage: "xmark.circle") { bilag = nil }
+                            .foregroundStyle(.red)
                     } else if soker {
                         HStack { ProgressView(); Text("Leter etter bilag …").foregroundStyle(.secondary) }
                     } else if !erUt {
@@ -150,16 +198,13 @@ struct BanklinjeView: View {
                         ForEach(treffRader) { rad in
                             let d = rad.d
                             if d["id"].i != bilag?["id"].i {
-                                Button { velgBilag(d) } label: { BilagRad(d: d, valgt: false) }
+                                Button { velgBilag(d) } label: { BilagRad(d: d, valgt: false, linjebelop: belop) }
                                     .foregroundStyle(.primary)
                             }
                         }
                         HStack {
                             TextField("Søk i innboksen", text: $egetSok).submitLabel(.search)
                                 .onSubmit { Task { await sok(egetSok) } }
-                        }
-                        if bilag != nil {
-                            Button("Uten bilag", role: .destructive) { bilag = nil }
                         }
                     }
                 } header: {
@@ -269,6 +314,29 @@ struct BanklinjeView: View {
             }
         }
         .sheet(item: $kvittering) { KvitteringArk(f: $0) }
+        .sheet(item: $forhandsvis) { k in
+            let erValgt = k.d["id"].i == bilag?["id"].i
+            NavigationStack {
+                FikenBilagVisning(sti: k.d["fil"]["url"].s ?? "", navn: k.d["fil"]["name"].s ?? "Bilag")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Lukk") { forhandsvis = nil } }
+                        ToolbarItem(placement: .confirmationAction) {
+                            if erValgt {
+                                Button("Fjern valget", role: .destructive) { bilag = nil; forhandsvis = nil }
+                            } else {
+                                Button("Velg") { velgBilag(k.d); forhandsvis = nil }
+                            }
+                        }
+                    }
+            }
+        }
+        .confirmationDialog("Legge bilaget tilbake?", isPresented: Binding(get: { bekreftUtkast != nil }, set: { if !$0 { bekreftUtkast = nil } }),
+                            titleVisibility: .visible, presenting: bekreftUtkast) { rad in
+            Button("Legg tilbake og slett utkastet") { Task { await hentFraUtkast(rad.d) } }
+            Button("Avbryt", role: .cancel) {}
+        } message: { _ in
+            Text("Bilaget flyttes tilbake til Fiken-innboksen og velges på denne linja. Utkastet slettes – ingenting er ført fra det.")
+        }
         .confirmationDialog(erUt ? "Registrere kjøpet?" : "Registrere inntekten?", isPresented: $bekreftRegistrer, titleVisibility: .visible) {
             Button("Registrer \(kr(belop))") { Task { await registrer(ferdig: true) } }
             Button("Avbryt", role: .cancel) {}
@@ -322,10 +390,10 @@ struct BanklinjeView: View {
         var sett = Set<Int>()
         var ut: [BilagKortRad] = []
         if let b = bilag, let id = b["id"].i, sett.insert(id).inserted {
-            ut.append(BilagKortRad(id: id, d: b, hvorfor: status.harBilag ? "Fikens forslag" : "Valgt"))
+            ut.append(BilagKortRad(id: id, d: b, hvorfor: motsier(b) ? "Valgt – annet beløp" : (status.harBilag ? "Fikens forslag" : "Valgt")))
         }
         // Bare bilag appen kan forklare (beløp, dato, navn). Resten ligger under «Andre bilag».
-        for t in treff.sorted(by: { $0["belopTreff"].b && !$1["belopTreff"].b }) {
+        for t in treff.sorted(by: { poeng($0) > poeng($1) }) {
             guard let id = t["dokument"]["id"].i, let grunn = grunn(t), sett.insert(id).inserted else { continue }
             ut.append(BilagKortRad(id: id, d: t["dokument"], hvorfor: grunn))
         }
@@ -333,8 +401,27 @@ struct BanklinjeView: View {
     }
 
     /// Hvorfor et bilag kan passe: samme beløp, dato nær banklinja eller samme navn. nil = ingen grunn.
+    /// Bilaget kan ikke høre til linja: kjent beløp som er et annet, eller en leverandørfaktura på en innbetaling
+    private func motsier(_ d: J) -> Bool {
+        if let b = d["gjettetInfo"]["belop"].d, b > 0, abs(b - belop) > 1 { return true }
+        if !erUt, d["faktura"].b, d["gjettetInfo"]["belop"].d == nil { return true }
+        return false
+    }
+
+    /// Hvor godt et bilag passer: samme beløp > samme navn > dato nær > ukjent; annet beløp nederst
+    private func poeng(_ t: J) -> Int {
+        let d = t["dokument"]
+        if motsier(d) { return -1 }
+        if t["belopTreff"].b { return 4 }
+        guard let g = grunn(t) else { return 0 }
+        if g.hasPrefix("Samme beløp") { return 4 }
+        if g.hasPrefix("Navnet") { return 3 }
+        return 1
+    }
+
     private func grunn(_ t: J) -> String? {
         let d = t["dokument"]
+        if motsier(d) { return nil }
         if t["belopTreff"].b { return "Samme beløp" }
         if let b = d["gjettetInfo"]["belop"].d, abs(b - belop) < 0.01 { return "Samme beløp" }
         if let bd = dag(d["gjettetInfo"]["dato"].s), let ld = dag(linje.dato) {
@@ -373,7 +460,7 @@ struct BanklinjeView: View {
     /// Bilagstreffene med dokument-id som ID, så listen ikke hopper
     private var treffRader: [JRad] {
         var sett = Set<Int>()
-        return treff.compactMap { t in
+        return treff.sorted(by: { poeng($0) > poeng($1) }).compactMap { t in
             guard let id = t["dokument"]["id"].i, sett.insert(id).inserted else { return nil }
             return JRad(id: id, d: t["dokument"])
         }
@@ -402,9 +489,14 @@ struct BanklinjeView: View {
         if detaljer == nil, let d = try? await web.get("bank/bkbf/linjer/\(linje.id)") { m.detaljer[linje.id] = d }
         try? await web.post("bank/bkbf/hentEventuellManglendeFolioMetadata/\(linje.id)", [String: Any]())
         guard nyHandel else { return }
-        if case .bilag(let d, _) = status, bilag == nil { bilag = d }
+        if let data = try? await API.utkast(belop: belop) {
+            utkastListe = J(try? JSONSerialization.jsonObject(with: data))["utkast"].a.enumerated().map { JRad(id: $0.offset, d: $0.element) }
+        }
+        // Fikens eget forslag velges bare når beløpet ikke motsier det (Tor 5.12.2026: Google-faktura på noen
+        // hundrelapper foreslått til en innbetaling på 184 000 kr)
+        if case .bilag(let d, _) = status, bilag == nil, !motsier(d) { bilag = d }
         await sok(linje.tekst)
-        if bilag == nil, let beste = treff.first(where: { $0["belopTreff"].b }) { bilag = beste["dokument"] }
+        if bilag == nil, let beste = treff.first(where: { $0["belopTreff"].b && !motsier($0["dokument"]) }) { bilag = beste["dokument"] }
         fyllUt()
     }
 
@@ -523,6 +615,27 @@ struct BanklinjeView: View {
         } catch { feil = error.localizedDescription }
     }
 
+    /// Flytter bilaget fra et påbegynt utkast tilbake til innboksen (Fikens eget valg ved sletting) og velger det
+    private func hentFraUtkast(_ u: J) async {
+        guard let uuid = u["uuid"].s else { return }
+        let navn = u["bilag"].a.first?["navn"].s
+        jobber = true
+        defer { jobber = false }
+        do {
+            try await web.delete("handelsutkast/\(uuid)?flyttBilagTilInnboks=true")
+            utkastListe.removeAll { $0.d["uuid"].s == uuid }
+            guard let navn else { return }
+            for _ in 0..<6 {
+                await sok(linje.tekst)
+                if let t = treff.first(where: { ($0["dokument"]["fil"]["name"].s ?? $0["dokument"]["navn"].s) == navn }) {
+                    velgBilag(t["dokument"]); return
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
+            store.melding = "Bilaget «\(navn)» er lagt tilbake i innboksen. Finn det under «Andre bilag»."
+        } catch { feil = error.localizedDescription }
+    }
+
     private func utfor(_ h: Klarhandling) async {
         jobber = true
         defer { jobber = false }
@@ -633,8 +746,10 @@ private struct BilagKortRad: Identifiable {
 private struct BilagRad: View {
     let d: J
     let valgt: Bool
+    var linjebelop: Double? = nil
     var body: some View {
         let g = d["gjettetInfo"]
+        let annet = linjebelop.flatMap { l in g["belop"].d.map { abs($0 - l) > 1 && $0 > 0 } } ?? false
         HStack(spacing: 12) {
             Image(systemName: valgt ? "checkmark.circle.fill" : (d["faktura"].b ? "doc.text" : "receipt"))
                 .foregroundStyle(valgt ? Color.accentColor : .secondary)
@@ -643,6 +758,9 @@ private struct BilagRad: View {
                 Text([g["dato"].s.map { datoTekst($0) }, g["belop"].d.map { kr($0) }, d["fil"]["name"].s ?? d["navn"].s]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                if annet, let b = g["belop"].d {
+                    Text("Annet beløp: \(kr(b))").font(.caption).foregroundStyle(.orange).monospacedDigit()
+                }
             }
         }
     }

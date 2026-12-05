@@ -120,3 +120,9 @@ Bakgrunn: en kontingentinnbetaling fra forbundet ble foreslått som «SAFETEC ra
 - **Advarsel i rødt** når kontoklassen ikke passer retningen (penger inn på kostnadskonto, penger ut på inntektskonto). Innbetaling på annet enn inntekts-/finanskonto stopper ✓ («✓ er grå til … en inntektskonto»).
 - **«Slik føres det i Fiken»:** posteringen som debet/kredit-tabell (bankkonto og valgt konto) før ✓, med én linje om hva som skjer.
 - Byggeklossene ligger i `Foringsdesign.swift` og skal brukes på andre føringssider også (økta, kontingent, bokfør kjøp).
+
+## Bilag på banklinja (0.15.1, Tor 5.12.2026)
+- **Trykk på et bilagskort viser bilaget** (ark med Lukk og Velg / Fjern valget øverst). Hold inne: Velg / Fjern valget / Vis bilaget.
+- **Valgt bilag kan fjernes:** rad «Fjern valgt bilag» (rød) rett under det valgte bilaget, og sveip på raden. («Uten bilag» inne i «Andre bilag» er borte.)
+- **Beløp og retning styrer forslagene:** et bilag med kjent beløp som er et annet enn banklinja, eller en leverandørfaktura på en innbetaling, blir aldri kort eller valgt av seg selv – heller ikke når Fiken foreslår det. I «Andre bilag» står de nederst med oransje «Annet beløp: X». Rekkefølge: samme beløp, samme navn, dato nær, resten.
+- **«Påbegynt i Fiken»:** finnes et utkast i Fiken med samme beløp (et feilet forsøk flytter bilaget inn i utkastet), vises det over Bilag med kontomerke, tekst og bilaget, og «Legg bilaget tilbake og slett utkastet» (med spørsmål) – bilaget velges da på linja. Edge-funksjonen `regnskap-utkast` (kilde `regnskap-ios/supabase/utkast/index.ts`).

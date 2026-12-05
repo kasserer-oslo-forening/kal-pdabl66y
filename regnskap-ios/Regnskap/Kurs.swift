@@ -99,8 +99,9 @@ struct Kurs: Identifiable, Hashable {
         }
     }
 
+    /// Snacks kjøpes ikke alltid inn (Tor 5.12.2026), så det regnes ikke som manglende
     var mangler: [String] {
-        forventet.compactMap { kat, antall in
+        forventet.filter { $0.0 != .snacks }.compactMap { kat, antall in
             let har = kostnader.filter { $0.kategori == kat }.count
             guard har < antall else { return nil }
             return antall > 1 ? "\(kat.rawValue): \(har) av \(antall) (én per kursdag)" : "\(kat.rawValue) er ikke kommet inn"

@@ -6,6 +6,8 @@ struct InnboksView: View {
     @EnvironmentObject var store: Store
     @State private var sok = ""
     @State private var sender: Int?
+    /// Ferdig utregnede gjett (fylles i bakgrunnen, så rullingen ikke hakker)
+    @State private var gjettVist: [String: String] = [:]
 
     private struct EpostRad: Identifiable, Hashable {
         let epost: Epost
@@ -84,21 +86,47 @@ struct InnboksView: View {
             .navigationDestination(for: Kilde.self) { BokforView(kilde: $0) }
             .searchable(text: $sok)
             .refreshable { await store.oppdaterFraFiken() }
+            .task(id: store.sistHentet) { await beregnGjett() }
         }
     }
 
-    /// Hvilken leverandør appen tror det er, ut fra det vi vet uten å åpne filen
+    /// Hvilken leverandør appen tror det er, ut fra det vi vet uten å åpne filen.
+    /// Bare oppslag her: selve gjenkjenningen kjøres i bakgrunnen (beregnGjett), ellers hakker rullingen
+    /// fordi hver ny rad kjørte mønstergjenkjenningen på hovedtråden (Tor 5.12.2026: «lagger å scrolle»).
     private func gjett(_ deler: String?...) -> String? {
         let tekst = deler.compactMap { $0 }.joined(separator: "\n")
-        if let lagret = store.gjettLager[tekst] { return lagret.isEmpty ? nil : lagret }
-        let f = Tolker.forslag(tekst: tekst, data: store.data)
-        var t = ""
-        if let navn = f.leverandornavn, f.sikkerhet >= 0.45 {
-            t = navn
-            if let k = f.konto { t += " · \(store.konto(k)?.navn ?? k)" }
+        guard let lagret = gjettVist[tekst] ?? store.gjettLager[tekst] else { return nil }
+        return lagret.isEmpty ? nil : lagret
+    }
+
+    /// Regner ut alle radenes gjett én gang per datasett, utenfor hovedtråden
+    private func beregnGjett() async {
+        let data = store.data
+        let lager = store.gjettLager
+        let kontonavn: [String: String] = Dictionary(data.kontoer.compactMap { k in k.navn.map { (k.kode, $0) } }, uniquingKeysWith: { a, _ in a })
+        var tekster: [String] = data.innboks.map { [$0.navn, $0.beskrivelse, $0.filnavn].compactMap { $0 }.joined(separator: "\n") }
+        for e in data.epost {
+            for v in e.ubehandlede {
+                tekster.append([e.fra_navn, e.fra, e.emne, v.filnavn, v.tekst].compactMap { $0 }.joined(separator: "\n"))
+            }
         }
-        store.gjettLager[tekst] = t
-        return t.isEmpty ? nil : t
+        let mangler = tekster.filter { lager[$0] == nil }
+        guard !mangler.isEmpty else { gjettVist = lager; return }
+        let nye = await Task.detached(priority: .userInitiated) { () -> [String: String] in
+            var ut: [String: String] = [:]
+            for tekst in mangler where ut[tekst] == nil {
+                let f = Tolker.forslag(tekst: tekst, data: data)
+                var t = ""
+                if let navn = f.leverandornavn, f.sikkerhet >= 0.45 {
+                    t = navn
+                    if let k = f.konto { t += " · \(kontonavn[k] ?? k)" }
+                }
+                ut[tekst] = t
+            }
+            return ut
+        }.value
+        store.gjettLager.merge(nye) { _, ny in ny }
+        gjettVist = store.gjettLager
     }
 
     private func tilFiken(_ v: Vedlegg) async {

@@ -449,7 +449,9 @@ struct BanklinjeView: View {
         if betaler == nil, let navn = mottaker?.lowercased(), navn != "ukjent", navn.count >= 3 {
             betaler = store.data.kontakter.first { $0.navn.lowercased() == navn }
         }
-        if let l = store.laertKonto(nokler), let k = store.konto(l.konto) {
+        // Læringen deles med kjøp: en kostnadskonto (f.eks. 7798) fra et kjøp hos samme mottaker
+        // passer ikke på en innbetaling – Fiken avviser den («Linje mangler mva-kode»). Bruk bare inntektskontoer.
+        if let l = store.laertKonto(nokler), let k = store.konto(l.konto), inntektsvalg.contains(where: { $0.kode == k.kode }) {
             konto = k
             kontoHvorfor = l.hvorfor
             if let t = l.tekst, !t.isEmpty { beskrivelse = t }
@@ -530,10 +532,15 @@ struct BanklinjeView: View {
 
     private func registrer(ferdig: Bool) async {
         guard let bank = m.valgt, let konto else { return }
+        if !erUt, !inntektsvalg.contains(where: { $0.kode == konto.kode }) {
+            feil = "\(konto.visning) er ikke en inntektskonto. Velg en inntektskonto for innbetalingen."
+            return
+        }
         jobber = true
         defer { jobber = false }
         feil = nil
         let uuid = UUID().uuidString.lowercased()
+        var utkastLaget = false
         // Innbetaling: salg med samme mva-kode som foreningen har brukt i Fiken (kontingent fra forbundet 2026)
         var body: [String: Any] = [
             "uuid": uuid,
@@ -561,6 +568,7 @@ struct BanklinjeView: View {
         if !erUt, let betaler { body["kontakt"] = ["id": betaler.id] }
         do {
             try await web.post("handelsutkast/\(uuid)", body)
+            utkastLaget = true
             // Lær av valget (og av rettelsen, hvis Tor byttet konto)
             store.laer(laeringsnokler, konto: konto.kode, tekst: beskrivelse)
             guard ferdig else {
@@ -602,6 +610,9 @@ struct BanklinjeView: View {
             store.melding = melding + " +\(pts) poeng"
             lukk()
         } catch {
+            // Feilet registreringen etter at utkastet ble laget: slett utkastet (bilaget tilbake i innboksen),
+            // så et nytt forsøk ikke etterlater dobbelt utkast i Fiken
+            if ferdig, utkastLaget { _ = try? await web.delete("handelsutkast/\(uuid)?flyttBilagTilInnboks=true") }
             feil = error.localizedDescription
         }
     }

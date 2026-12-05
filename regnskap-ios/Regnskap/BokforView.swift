@@ -36,6 +36,8 @@ enum Kilde: Hashable {
 /// Ingenting går til Fiken før Tor trykker «Bokfør» og bekrefter.
 struct BokforView: View {
     let kilde: Kilde
+    /// Føres på et kurs: konto 6864 og kursnavnet i teksten
+    var kursTekst: String? = nil
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) var lukk
 
@@ -217,6 +219,11 @@ struct BokforView: View {
         kid = f.kid ?? ""
         fakturanr = f.fakturanr ?? ""
         betaltFra = store.bankkontoer.first { $0.kontokode.hasPrefix("1920") } ?? store.bankkontoer.first
+        if let kt = kursTekst {
+            if let k = store.konto("6864") { konto = k }
+            let kat = Kurs.kategori(tekst: alt, leverandor: leverandor?.navn ?? "")
+            tekst = kat == .annet || kat == .lokale ? kt : "\(kt) \(kat.rawValue.lowercased())"
+        }
     }
 
     private func bokfor() async {

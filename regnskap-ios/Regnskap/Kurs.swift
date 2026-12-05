@@ -140,6 +140,8 @@ final class KursModell: ObservableObject {
     @Published var feil: String?
     @Published var kalenderFeil: String?
     @Published var minEpost: String?
+    /// Bilag i innboksen og e-posten som trolig hører til hvert kurs (kurs-id → bilag)
+    @Published var bilag: [String: [KursBilag]] = [:]
     private var kostnader: [Kurskostnad] = []
     private var epost: [Kursepost] = []
 
@@ -158,7 +160,14 @@ final class KursModell: ObservableObject {
 
     /// Kurs som trenger noe: noe å fakturere, noe som ikke er lagt til, eller vanlige kostnader som mangler
     func trengerDeg(_ k: Kurs) -> Bool {
-        !ventende(for: k).isEmpty || k.kostnader.contains { status[$0.handel] == .ikkeLagtTil }
+        !(bilag[k.id] ?? []).isEmpty || !ventende(for: k).isEmpty || k.kostnader.contains { status[$0.handel] == .ikkeLagtTil }
+    }
+
+    /// Finner bilagene som trolig hører til kursene, utenfor hovedtråden
+    func finnBilag(data: RegnskapData) async {
+        let k = kurs
+        guard !k.isEmpty else { return }
+        bilag = await Task.detached(priority: .userInitiated) { KursBilagFinner.finn(kurs: k, data: data) }.value
     }
 
     func last(web: FikenWeb, disk: GoogleDisk) async {
@@ -378,6 +387,7 @@ final class KursModell: ObservableObject {
 
 /// Oversikten: kurs som trenger noe først, så resten
 struct KursOversikt: View {
+    @EnvironmentObject var store: Store
     @EnvironmentObject var web: FikenWeb
     @EnvironmentObject var disk: GoogleDisk
     @StateObject private var m = KursModell()
@@ -428,6 +438,7 @@ struct KursOversikt: View {
         .navigationTitle("Kurs")
         .refreshable { await m.last(web: web, disk: disk) }
         .task { if m.kurs.isEmpty { await m.last(web: web, disk: disk) } }
+        .task(id: "\(m.kurs.count)-\(store.sistHentet?.timeIntervalSince1970 ?? 0)") { await m.finnBilag(data: store.data) }
         .environmentObject(m)
     }
 }
@@ -451,6 +462,10 @@ struct KursRad: View {
                     Text(kr(k.kostnader.reduce(0) { $0 + $1.belop })).monospacedDigit().foregroundStyle(.secondary)
                 }
                 Text(k.datoTekst + (k.fraKalender ? "" : " · ikke i kalenderen")).font(.subheadline).foregroundStyle(.secondary)
+                if let n = m.bilag[k.id]?.count, n > 0 {
+                    Label("\(n) bilag å føre", systemImage: "tray.full")
+                        .font(.footnote).foregroundStyle(.tint)
+                }
                 if !klar.isEmpty {
                     Label("\(kr(klar.reduce(0) { $0 + $1.netto })) klar til faktura", systemImage: "doc.badge.arrow.up")
                         .font(.footnote).foregroundStyle(.tint)
@@ -496,6 +511,22 @@ struct KursView: View {
                 LabeledContent("Dato", value: kurs.datoTekst)
                 if kurs.dager > 1 { LabeledContent("Kursdager", value: "\(kurs.dager)") }
                 LabeledContent("Kostnader", value: kr(kurs.kostnader.reduce(0) { $0 + $1.belop }))
+            }
+
+            if let funnet = m.bilag[kurs.id], !funnet.isEmpty {
+                Section {
+                    ForEach(funnet) { b in
+                        NavigationLink {
+                            BokforView(kilde: b.kilde, kursTekst: kurs.tittel)
+                        } label: {
+                            Rad(tittel: b.tittel, under: b.grunn, dato: datoTekst(b.dato), ikon: b.ikon)
+                        }
+                    }
+                } header: {
+                    Text("Bilag å føre")
+                } footer: {
+                    Text("Funnet i Fiken-innboksen og kasserer-e-posten ut fra datoer, navn og leverandør. Trykk for å føre det på kurset (6864).")
+                }
             }
 
             ForEach(kunder) { kunde in

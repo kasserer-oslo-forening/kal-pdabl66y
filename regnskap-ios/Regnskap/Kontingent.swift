@@ -109,6 +109,8 @@ struct Kontingentark {
 struct KontingentView: View {
     let dato: String
     let linjer: [Banklinje]
+    /// I en økt: kalles med antall registrerte i stedet for å lukke siden
+    var naarFerdig: ((Int) -> Void)? = nil
 
     @EnvironmentObject var disk: GoogleDisk
     @EnvironmentObject var web: FikenWeb
@@ -124,6 +126,8 @@ struct KontingentView: View {
     @State private var bekreft = false
     @State private var jobber = false
     @State private var framdrift = ""
+    /// Fant ikke noe ark laget nær utbetalingsdagen – trolig ikke lastet opp ennå
+    @State private var arkMangler = false
 
     private func linje(for r: Kontingentark.Rad) -> Banklinje? {
         linjer.first { Kontingentark.nokkel(klubbFraBank($0)) == r.nokkel }
@@ -179,8 +183,13 @@ struct KontingentView: View {
 
             Section {
                 if laster { HStack { ProgressView(); Text("Leter etter arket …").foregroundStyle(.secondary) } }
+                if arkMangler && ark == nil {
+                    Label("Fant ikke arket for denne utbetalingen", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
                 if !alleArk.isEmpty {
                     Picker("Ark", selection: $ark) {
+                        if ark == nil { Text("Velg ark").tag(GoogleDisk.Ark?.none) }
                         ForEach(alleArk) { a in Text(a.navn).tag(GoogleDisk.Ark?.some(a)) }
                     }
                 }
@@ -188,7 +197,11 @@ struct KontingentView: View {
                     LabeledContent("Grunnbeløp", value: kr(g))
                 }
             } header: {
-                Text("Utbetalt \(datoTekst(dato))")
+                Text("Utbetalt \(datoTekst(dato)) · \(linjer.count) klubber, samme bilag")
+            } footer: {
+                if arkMangler && ark == nil {
+                    Text("Ingen ark på den delte disken «Kontingentutbetaling» er laget nær \(datoTekst(dato)). Har du glemt å laste det opp? Legg det der og dra ned for å oppdatere – eller velg et ark over.")
+                }
             }
 
             if let i = innhold {
@@ -256,6 +269,7 @@ struct KontingentView: View {
             Text("Hver klubb føres på sin kontingentkonto med «\(ark?.navn ?? "")» som bilag, og banklinjene kvitteres ut.\((innhold?.avvik.count ?? 0) + bankAvvik.count > 0 ? "\nNB: Kontrollen fant avvik." : "")")
         }
         .disabled(jobber)
+        .refreshable { alleArk = []; await last() }
         .task { await last() }
         .onChange(of: ark) { _, ny in if let ny { Task { await lesArk(ny) } } }
     }
@@ -268,7 +282,13 @@ struct KontingentView: View {
             alleArk = try await disk.kontingentark()
             // Arket lages som regel samme dag som utbetalingen, eller noen dager før
             let d = dag(dato) ?? Date()
-            ark = alleArk.min { abs($0.laget.timeIntervalSince(d)) < abs($1.laget.timeIntervalSince(d)) }
+            let naermest = alleArk.min { abs($0.laget.timeIntervalSince(d)) < abs($1.laget.timeIntervalSince(d)) }
+            // Mer enn tre uker unna: trolig feil ark – la Tor velge, og si at arket kanskje ikke er lastet opp
+            if let n = naermest, abs(n.laget.timeIntervalSince(d)) <= 21 * 86_400 {
+                ark = n; arkMangler = false
+            } else {
+                ark = nil; innhold = nil; arkMangler = true
+            }
         } catch { feil = error.localizedDescription }
     }
 
@@ -322,9 +342,9 @@ struct KontingentView: View {
                 m.linjer.removeAll { $0.id == l.id }
                 ferdig += 1
             }
-            store.melding = "\(ferdig) kontingentutbetalinger registrert med arket som bilag. +\(ferdig * Okttype.klare.poeng) poeng"
+            store.melding = "\(ferdig) kontingentutbetalinger registrert med arket som bilag."
             Task { await store.last() }
-            lukk()
+            if let naarFerdig { naarFerdig(ferdig) } else { lukk() }
         } catch {
             feil = error.localizedDescription
         }

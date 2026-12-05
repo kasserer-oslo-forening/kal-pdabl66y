@@ -97,6 +97,51 @@ struct MaanedTopp: View {
     }
 }
 
+/// Året på forsiden: hvor à jour regnskapet er, og hvor linjene som er igjen ligger
+struct AaretTopp: View {
+    @EnvironmentObject var m: SuperforingModell
+
+    var body: some View {
+        let aktive = m.linjer.filter { !$0.ignorert }
+        let iDag = String(idagTekst().prefix(7))
+        let aar = String((m.eldsteMaaned ?? iDag).prefix(4))
+        let navn = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"]
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(aar).font(.title2.bold())
+                Spacer()
+                Text(aktive.count == 1 ? "1 linje igjen" : "\(aktive.count) linjer igjen")
+                    .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    .contentTransition(.numericText(value: Double(aktive.count)))
+            }
+            HStack(spacing: 3) {
+                ForEach(1...12, id: \.self) { mnd in
+                    let ym = "\(aar)-" + String(format: "%02d", mnd)
+                    let igjen = m.igjenI(ym)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(ym > iDag ? Color(.tertiarySystemFill) : igjen == 0 ? Color.green : Color(.systemGray3))
+                        if igjen > 0 {
+                            Text("\(igjen)").font(.caption2.weight(.semibold)).monospacedDigit()
+                                .minimumScaleFactor(0.5).lineLimit(1).padding(.horizontal, 1)
+                        }
+                    }
+                    .frame(height: 24)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(m.eldsteMaaned.flatMap { forrigeMaaned($0) }.map { "À jour til og med \(maanedTekst($0))" } ?? "")
+            HStack { Text("jan"); Spacer(); Text("jun"); Spacer(); Text("des") }
+                .font(.caption2).foregroundStyle(.secondary)
+            if let e = m.eldsteMaaned, let f = forrigeMaaned(e), f.hasPrefix(aar) {
+                Text("À jour til og med \(maanedTekst(f))").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .animation(.spring, value: aktive.count)
+    }
+}
+
 // MARK: Bilaget som miniatyr (gratis, på telefonen)
 
 /// Henter et bilag fra Fiken med innloggingen i appen og viser en miniatyr. Trykk åpner hele bilaget.
@@ -225,7 +270,7 @@ struct MaanedFortInnhold: View {
 
         if let neste = m.eldsteMaaned {
             Section("Neste") {
-                let start = m.forsteOkt(i: neste)
+                let start = m.forsteHandling
                 Button {
                     if let start { fortsett?(start) }
                 } label: {
@@ -262,6 +307,29 @@ extension SuperforingModell {
         OktStart(type: t, ider: linjer.filter { !$0.ignorert && $0.dato.hasPrefix(ym) && !utenom($0) && okttype($0) == t }
             .sorted { $0.dato < $1.dato }.map(\.id))
     }
+
+    /// Kontingentutbetalinger i hele året, per dag (samme bilag for alle klubbene den dagen)
+    var kontingentGrupper: [KontingentValg] {
+        Dictionary(grouping: linjer.filter { !$0.ignorert && erKontingent($0) }, by: \.dato)
+            .map { KontingentValg(dato: $0.key, linjer: $0.value) }
+            .sorted { $0.dato < $1.dato }
+    }
+
+    /// Én handling for hele året (Tor 5.12.2026: «arbeid med året»), eldste linjer først.
+    /// «Før med bilag» tar med kontingentutbetalingene først.
+    func oktAlle(_ t: Okttype) -> OktStart {
+        let ider = linjer.filter { !$0.ignorert && !erKontingent($0) && okttype($0) == t }
+            .sorted { $0.dato < $1.dato }.map(\.id)
+        return OktStart(type: t, ider: ider, kontingent: t == .bilag ? kontingentGrupper.map(\.dato) : [])
+    }
+
+    /// Antall banklinjer en handling gjelder (kontingent teller hver klubb)
+    func antall(_ o: OktStart) -> Int {
+        o.ider.count + o.kontingent.reduce(0) { n, d in n + linjer.filter { !$0.ignorert && $0.dato == d && erKontingent($0) }.count }
+    }
+
+    /// Den letteste handlingen med noe å gjøre, for hele året
+    var forsteHandling: OktStart? { Okttype.allCases.map { oktAlle($0) }.first { !$0.tom } }
 
     /// Den letteste økta med linjer i en måned
     func forsteOkt(i ym: String) -> OktStart? {

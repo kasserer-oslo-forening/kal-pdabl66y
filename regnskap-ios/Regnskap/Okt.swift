@@ -6,26 +6,29 @@ import SwiftUI
 
 /// Typene økter, sortert etter hvor lite jobb linjene er
 enum Okttype: String, Hashable, CaseIterable {
-    case klare, bilag, trenger
+    case klare, bilag, inn, trenger
 
     var tittel: String {
         switch self {
-        case .klare: "Klare til godkjenning"
-        case .bilag: "Bilag funnet"
-        case .trenger: "Mangler bilag"
+        case .klare: "Godkjenn klare linjer"
+        case .bilag: "Før med bilag"
+        case .inn: "Innbetalinger"
+        case .trenger: "Finn manglende bilag"
         }
     }
     var hva: String {
         switch self {
-        case .klare: "Samme beløp og dato som et kjøp"
-        case .bilag: "Sjekk konto og registrer"
-        case .trenger: "Søk, eller lagre som utkast"
+        case .klare: "Kjøpet finnes – bare se over og godkjenn"
+        case .bilag: "Bilaget er funnet, også kontingent – sjekk og registrer"
+        case .inn: "Koble til faktura eller før som inntekt"
+        case .trenger: "Søk i e-post og meldinger, eller lagre som utkast"
         }
     }
     var symbol: String {
         switch self {
-        case .klare: "bolt.fill"
-        case .bilag: "doc.viewfinder"
+        case .klare: "checkmark"
+        case .bilag: "doc.text.fill"
+        case .inn: "arrow.down"
         case .trenger: "magnifyingglass"
         }
     }
@@ -33,6 +36,7 @@ enum Okttype: String, Hashable, CaseIterable {
         switch self {
         case .klare: .green
         case .bilag: .blue
+        case .inn: .teal
         case .trenger: .orange
         }
     }
@@ -40,7 +44,7 @@ enum Okttype: String, Hashable, CaseIterable {
     var poeng: Int {
         switch self {
         case .klare: 5
-        case .bilag: 10
+        case .bilag, .inn: 10
         case .trenger: 20
         }
     }
@@ -49,14 +53,21 @@ enum Okttype: String, Hashable, CaseIterable {
         switch self {
         case .klare: 10
         case .bilag: 45
+        case .inn: 60
         case .trenger: 120
         }
     }
 }
 
+extension OktStart {
+    var tom: Bool { ider.isEmpty && kontingent.isEmpty }
+}
+
 struct OktStart: Hashable {
     let type: Okttype
     let ider: [Int]
+    /// Kontingentutbetalinger (datoer) som føres mot månedsarket før linjene – samme bilag for flere klubber
+    var kontingent: [String] = []
 }
 
 /// Poengene fra databasen (regnskap_poeng)
@@ -191,14 +202,24 @@ struct OktView: View {
     @State private var pluss: Int?
     @State private var startMaaned: String?
     @State private var bonusGitt = false
+    /// Hvor langt vi er kommet i kontingentutbetalingene (de kommer før linjene)
+    @State private var k = 0
 
     private var ider: [Int] { start.ider }
+    private var kSteg: [String] { start.kontingent }
     private var linje: Banklinje? { i < ider.count ? m.linjer.first { $0.id == ider[i] } : nil }
-    private var tittel: String { "\(min(i + 1, ider.count)) av \(ider.count)" }
+    private var tittel: String {
+        let alle = kSteg.count + ider.count
+        let her = k < kSteg.count ? k + 1 : kSteg.count + i + 1
+        return "\(min(her, alle)) av \(alle)"
+    }
+    private func kontingentLinjer(_ dato: String) -> [Banklinje] {
+        m.linjer.filter { !$0.ignorert && $0.dato == dato && m.erKontingent($0) }
+    }
 
     var body: some View {
         // Indre skjerm: linjene i økta til venstre, linja til høyre (skillet ved bretten)
-        if bredde == .regular && i < ider.count {
+        if bredde == .regular && k >= kSteg.count && i < ider.count {
             HStack(spacing: 0) {
                 oktListe.frame(maxWidth: .infinity)
                 Divider()
@@ -235,7 +256,27 @@ struct OktView: View {
 
     private var side: some View {
         Group {
-            if let l = linje {
+            if k < kSteg.count {
+                // Kontingent: én utbetaling = flere klubber med samme bilag (månedsarket)
+                let dato = kSteg[k]
+                KontingentView(dato: dato, linjer: kontingentLinjer(dato)) { n in
+                    fort += n
+                    withAnimation(redusert ? .default : .snappy) { k += 1 }
+                    hoppForbiBorte()
+                }
+                .id(dato)
+                .navigationTitle(tittel)
+                .navigationSubtitle("Kontingent \(datoTekst(dato)) · \(fort) ført")
+                .toolbar {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button("Hopp over", systemImage: "forward") {
+                            hoppet += 1
+                            withAnimation(redusert ? .default : .snappy) { k += 1 }
+                            hoppForbiBorte()
+                        }
+                    }
+                }
+            } else if let l = linje {
                 if case .klar = m.status(l) {
                     klarSide(l)
                 } else {
@@ -395,9 +436,10 @@ struct OktView: View {
 
     /// Hopper forbi linjer som er ført et annet sted eller ikke er klare lenger for denne økta
     private func hoppForbiBorte() {
+        while k < kSteg.count && kontingentLinjer(kSteg[k]).isEmpty { k += 1 }
         while i < ider.count && m.linjer.first(where: { $0.id == ider[i] && !$0.ignorert }) == nil { i += 1 }
         // Bonus for en hel økt med minst fem førte linjer
-        if i >= ider.count, fort >= 5, !bonusGitt {
+        if k >= kSteg.count, i >= ider.count, fort >= 5, !bonusGitt {
             bonusGitt = true
             let id = "okt-\(Int(Date().timeIntervalSince1970))"
             Task { if let p = try? await RegnskapPoeng.send("bonus", id: id, tekst: "Fullførte en økt i Regnskap", pts: 25) { m.poeng = p } }
@@ -434,10 +476,9 @@ struct OktFerdig: View {
 
     /// Neste økt med linjer igjen
     private var neste: OktStart? {
-        guard let e = m.eldsteMaaned else { return nil }
         for t in Okttype.allCases where t != type || hoppet == 0 {
-            let o = m.oktI(e, t, utenom: m.erKontingent)
-            if !o.ider.isEmpty { return o }
+            let o = m.oktAlle(t)
+            if !o.tom { return o }
         }
         return nil
     }
@@ -489,7 +530,7 @@ struct OktFerdig: View {
             if let n = neste {
                 Section {
                     Button { fortsett(n) } label: {
-                        OktRad(type: n.type, antall: n.ider.count)
+                        OktRad(type: n.type, antall: m.antall(n))
                     }
                     .foregroundStyle(.primary)
                 } header: {
@@ -522,7 +563,7 @@ extension SuperforingModell {
         case .henter: nil
         case .klar: .klare
         case .bilag: .bilag
-        default: l.belop < 0 ? .trenger : nil
+        default: l.belop < 0 ? .trenger : .inn
         }
     }
 }

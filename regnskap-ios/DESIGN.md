@@ -88,3 +88,12 @@ Skissen: rad 2 på lerretet «Regnskap – designskisse» (hele appen: behov, l�
 - Den gamle e-postlista under «Andre bilag» er erstattet av seksjonen.
 - E-post: hele kasserer-postkassen søkes (Gmail-søk, også PDF-innhold), ikke bare kopien fra november.
 - Meldinger: den daglige gjennomgangen leter i foreningschattene og i samtaler med den linja gjelder, og noterer funnet (aldri rett i Fiken). Raden viser hvem, hvilken chat og dato; knappen er «Velg bildet fra Bilder» (Tor lagrer bildet fra chatten først).
+
+## Forsiden er handlinger for hele året (0.10, Tor 5.12.2026: «Hvorfor er ikke forsiden noen store knapper … som gjør det lettere for meg å faktisk starte å gjøre noe?» – «arbeid med året»)
+Bakgrunn: 0.7-forsiden var en statusrapport låst til eldste måned. I mars fantes bare «Mangler bilag», så «letteste først» pekte på det tyngste, mens klare linjer i senere måneder var skjult.
+- **Øverst: store handlingsknapper** i to kolonner, som smartlistene i Påminnelser (farget symbol, stort antall, tittel, én linje om hvordan). Gjelder **hele året**, eldste linjer først. Knapper med 0 vises ikke. Rekkefølge: **Godkjenn klare linjer** (grønn), **Før med bilag** (blå, også kontingent), **Innbetalinger** (blågrønn), **Finn manglende bilag** (oransje). Trykk starter økta (én linje om gangen, som før).
+- **Kontingent er en del av «Før med bilag»** (Tor: «er jo bare Før kjøp fra innboksen, bortsett fra at vedlegget kan være likt for flere linjer»): økta tar kontingentutbetalingene først (én side per utbetalingsdag, samme ark som bilag for alle klubbene, Hopp over nederst), så de andre linjene. Finnes ikke noe ark laget innen tre uker fra utbetalingen, velges ikke noe ark: siden sier «Fant ikke arket for denne utbetalingen» og spør om det er glemt å laste opp (dra ned for å oppdatere, eller velg ark selv).
+- **Under: året** (ikke én måned): «2026 · N linjer igjen», tolv felt med antall igjen i hver måned (grønt = ført, grått = noe igjen), «À jour til og med <måned>».
+- **«Før året kan lukkes»:** Kontroll mot banksaldo, Fakturer kurs og viderefakturering (samme side som i Salg), Alle linjer.
+- **«Start»** nederst i søylen åpner den letteste handlingen (erstatter «Fortsett med <måned>»).
+- Ingen egen kontingent-rad på forsiden lenger. Ferdig-skjermen («Fortsett med») og «Måned ført» foreslår neste handling for hele året.

@@ -227,29 +227,13 @@ struct SuperforingView: View {
     @State private var sti = NavigationPath()
 
     private var alleAktive: [Banklinje] { m.linjer.filter { !$0.ignorert } }
-    private var ym: String? { m.eldsteMaaned }
-    private func iMnd(_ l: Banklinje) -> Bool { ym.map { l.dato.hasPrefix($0) } ?? false }
-    private var kontingent: [KontingentValg] {
-        Dictionary(grouping: alleAktive.filter { iMnd($0) && m.erKontingent($0) }, by: \.dato)
-            .map { KontingentValg(dato: $0.key, linjer: $0.value) }
-            .sorted { $0.dato < $1.dato }
-    }
-    private func okt(_ t: Okttype) -> OktStart {
-        guard let ym else { return OktStart(type: t, ider: []) }
-        return m.oktI(ym, t, utenom: m.erKontingent)
-    }
-    private var henter: Int { alleAktive.filter { iMnd($0) }.filter { if case .henter = m.status($0) { return true }; return false }.count }
-    private var andreIMnd: Int {
-        alleAktive.filter(iMnd).count - Okttype.allCases.reduce(0) { $0 + okt($1).ider.count }
-            - kontingent.reduce(0) { $0 + $1.linjer.count } - henter
-    }
-    private var senere: Int { alleAktive.filter { !iMnd($0) }.count }
-    /// Åpner den letteste økta i måneden – det «Fortsett» gjør
+    /// Handlingene for hele året, letteste først (Tor 5.12.2026: store knapper som får meg i gang, ikke en statusrapport)
+    private var handlinger: [OktStart] { Okttype.allCases.map { m.oktAlle($0) }.filter { !$0.tom } }
+    private var henter: Int { alleAktive.filter { if case .henter = m.status($0) { return true }; return false }.count }
+    /// «Start» åpner den letteste handlingen
     private var start: (() -> Void)? {
-        if !okt(.klare).ider.isEmpty { let o = okt(.klare); return { sti.append(o) } }
-        if let k = kontingent.first { return { sti.append(k) } }
-        for t in [Okttype.bilag, .trenger] where !okt(t).ider.isEmpty { let o = okt(t); return { sti.append(o) } }
-        return nil
+        guard let o = m.forsteHandling else { return nil }
+        return { sti.append(o) }
     }
 
     var body: some View {
@@ -266,44 +250,50 @@ struct SuperforingView: View {
                 } else {
                     if let f = m.feil { Section { Text(f).foregroundStyle(.red) } }
 
-                    if let ym {
-                        Section { MaanedTopp(ym: ym) }
-
+                    if !handlinger.isEmpty {
                         Section {
-                            oktRad(.klare)
-                            ForEach(kontingent) { k in
-                                NavigationLink(value: k) {
-                                    OktRadInnhold(farge: .purple, tittel: "Kontingent \(datoTekst(k.dato))",
-                                                  under: "\(k.linjer.count) klubber · føres mot månedsarket", antall: k.linjer.count)
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                                ForEach(handlinger, id: \.type) { o in
+                                    Button { sti.append(o) } label: {
+                                        HandlingFlis(type: o.type, antall: m.antall(o))
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
-                            oktRad(.bilag)
-                            oktRad(.trenger)
-                        } header: {
-                            Text("I \(maanedTekst(ym)) – letteste først")
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
                         } footer: {
                             if henter > 0 { Text("Henter Fikens forslag for \(henter) linjer …") }
                         }
-                    } else if !m.laster && m.feil == nil {
+                    } else if !m.laster && m.feil == nil && alleAktive.isEmpty && !m.kontoer.isEmpty {
                         ContentUnavailableView("Alt er ført", systemImage: "checkmark.circle",
                                                description: Text("Regnskapet er à jour."))
                             .listRowBackground(Color.clear)
                     }
 
                     if !m.linjer.isEmpty {
+                        Section { AaretTopp() }
+
                         Section {
                             // Verdi-lenker, ikke lenker med innhold: stien er bundet til «sti», og en lenke med innhold
                             // ble kastet ut når en linje inni ble åpnet (Tor 5.12.2026: «flasher og tilbake til start»)
-                            NavigationLink(value: SuperforingSide.alleLinjer) {
-                                LabeledContent("Alle linjer", value: "\(alleAktive.count)")
-                            }
                             NavigationLink(value: SuperforingSide.bankavstemming) {
-                                Text("Kontroll mot banksaldo")
+                                Label("Kontroll mot banksaldo", systemImage: "checkmark.seal")
                             }
+                            NavigationLink(value: SuperforingSide.kurs) {
+                                Label("Fakturer kurs og viderefakturering", systemImage: "paperplane")
+                            }
+                            NavigationLink(value: SuperforingSide.alleLinjer) {
+                                LabeledContent {
+                                    Text("\(alleAktive.count)")
+                                } label: {
+                                    Label("Alle linjer", systemImage: "list.bullet")
+                                }
+                            }
+                        } header: {
+                            Text("Før året kan lukkes")
                         } footer: {
-                            let deler = [andreIMnd > 0 ? "\(andreIMnd) innbetalinger og andre linjer i \(maanedTekst(ym))" : nil,
-                                         senere > 0 ? "\(senere) linjer i senere måneder" : nil].compactMap { $0 }
-                            if !deler.isEmpty { Text(deler.joined(separator: " · ") + ".") }
+                            Text("Regnskapet kan lukkes når alle linjene er ført, saldoen stemmer med banken og kursene er fakturert.")
                         }
                     }
                 }
@@ -316,6 +306,7 @@ struct SuperforingView: View {
                 switch side {
                 case .alleLinjer: AlleLinjerView(erKontingent: m.erKontingent)
                 case .bankavstemming: BankavstemmingView()
+                case .kurs: KursOversikt()
                 }
             }
             .navigationDestination(for: OktStart.self) { s in
@@ -344,9 +335,9 @@ struct SuperforingView: View {
                             Label("Bankkonto", systemImage: "building.columns")
                         }
                     }
-                    if let start, let ym {
+                    if let start {
                         ToolbarItem(placement: .bottomBar) {
-                            Button("Fortsett med \(maanedTekst(ym))", systemImage: "play.fill") { start() }
+                            Button("Start", systemImage: "play.fill") { start() }
                                 .buttonStyle(.borderedProminent)
                         }
                     }
@@ -377,11 +368,34 @@ struct SuperforingView: View {
         }
     }
 
-    @ViewBuilder private func oktRad(_ t: Okttype) -> some View {
-        let o = okt(t)
-        if !o.ider.isEmpty {
-            NavigationLink(value: o) { OktRad(type: t, antall: o.ider.count) }
+}
+
+/// En stor handlingsknapp på forsiden, som smartlistene øverst i Påminnelser: symbol, antall, hva og hvordan
+struct HandlingFlis: View {
+    let type: Okttype
+    let antall: Int
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top) {
+                Image(systemName: type.symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(type.farge, in: Circle())
+                Spacer()
+                Text("\(antall)").font(.title.bold()).monospacedDigit()
+                    .contentTransition(.numericText(value: Double(antall)))
+            }
+            Text(type.tittel).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+            Text(type.hva).font(.footnote).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Starter med én linje om gangen")
     }
 }
 
@@ -699,7 +713,7 @@ extension Klarhandling {
 }
 
 /// Undersider i Superføring som åpnes med verdi-lenker (så de blir i stien)
-enum SuperforingSide: Hashable { case alleLinjer, bankavstemming }
+enum SuperforingSide: Hashable { case alleLinjer, bankavstemming, kurs }
 
 struct KontingentValg: Identifiable, Hashable {
     let dato: String

@@ -317,17 +317,14 @@ struct OktView: View {
         let k = m.kobling(l)
         let kj = m.kjop[l.id]
         List {
+            // Banklinja som fakta (samme mønster som Banklinje-siden, 0.15)
             Section {
-                VStack(spacing: 2) {
-                    Text(kr(l.belop)).font(.largeTitle.bold()).monospacedDigit()
-                        .minimumScaleFactor(0.6).lineLimit(1)
-                    Text(k?.navn ?? l.tittel).font(.headline).multilineTextAlignment(.center)
-                    Text([datoTekst(l.dato), m.valgt.map { "betalt fra \($0.navn.lowercased())" }].compactMap { $0 }.joined(separator: " · "))
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
+                BanklinjeTopp(linje: l, motpart: k?.navn ?? l.mottaker, bank: m.valgt?.navn)
+            } header: {
+                Text("Banklinja")
+            } footer: {
+                Text("Fra nettbanken – kan ikke endres.")
             }
-            .listRowBackground(Color.clear)
 
             Section("Bilaget") {
                 if let url = kj?.url, !url.isEmpty {
@@ -341,27 +338,39 @@ struct OktView: View {
                 }
             }
 
+            // Det banklinja kobles til: et kjøp som allerede er registrert i Fiken (grå = allerede ført)
             Section {
-                LabeledContent("Føres mot") {
-                    Text([k?.hva, kj?.dato.map { datoTekst($0) } ?? k?.dato.map { datoTekst($0) }].compactMap { $0 }.joined(separator: " "))
-                }
+                FastFelt(etikett: l.belop < 0 ? "Registrert kjøp" : "Registrert salg", verdi: [k?.hva, kj?.dato.map { datoTekst($0) } ?? k?.dato.map { datoTekst($0) }]
+                    .compactMap { $0 }.joined(separator: " "))
                 if let tekst = kj?.beskrivelse ?? k?.tekst, !tekst.isEmpty {
-                    Text(tekst).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                    FastFelt(etikett: "Beskrivelse", verdi: tekst)
                 }
                 if let konto = kj?.konto {
-                    LabeledContent("Konto", value: [konto, kj?.kontonavn].compactMap { $0 }.joined(separator: " "))
+                    LabeledContent {
+                        HStack(spacing: 6) {
+                            KontoMerke(kode: konto)
+                            if let n = kj?.kontonavn { Text(n).foregroundStyle(.secondary) }
+                        }
+                    } label: { Text("Konto").foregroundStyle(.secondary) }
+                    KontoAdvarsel(konto: Konto(kode: konto, navn: kj?.kontonavn), inntekt: l.belop > 0)
                 }
+                if let k {
+                    ForEach(k.sjekker.indices, id: \.self) { n in
+                        let s = k.sjekker[n]
+                        Label(s.tekst, systemImage: s.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(s.ok ? .green : .orange)
+                    }
+                }
+            } header: {
+                HStack(spacing: 6) {
+                    Image(systemName: "link.circle.fill")
+                    Text(l.belop < 0 ? "Kobles til registrert kjøp" : "Kobles til registrert salg")
+                }
+                .foregroundStyle(.blue).font(.subheadline.weight(.semibold)).textCase(nil)
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let k {
-                        HStack(spacing: 12) {
-                            ForEach(k.sjekker.indices, id: \.self) { n in
-                                let s = k.sjekker[n]
-                                Label(s.tekst, systemImage: s.ok ? "checkmark" : "exclamationmark.triangle")
-                                    .foregroundStyle(s.ok ? .green : .orange)
-                            }
-                        }
-                    }
+                    Text("Godkjenn kobler banklinja til \(l.belop < 0 ? "kjøpet" : "salget") og kvitterer den ut. Ingenting nytt føres, og \(l.belop < 0 ? "kjøpet" : "salget") endres ikke.")
                     if let g = kj?.ganger, g > 1 { Text("\(kj?.leverandor ?? "Leverandøren") er ført slik \(g) ganger før.") }
                 }
             }

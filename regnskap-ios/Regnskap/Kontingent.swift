@@ -232,18 +232,27 @@ struct KontingentView: View {
                     Section {
                         ForEach(fores) { r in
                             let l = linje(for: r)!
+                            // Samme mønster som Banklinje-siden (0.15): beløp i retningsfarge, konto med kontoklasse, faste felt grå
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack(alignment: .firstTextBaseline) {
                                     Text(r.klubb).font(.headline)
                                     Spacer()
-                                    Text(kr(r.utbetaling)).monospacedDigit().font(.headline)
+                                    Text(kr(l.belop)).monospacedDigit().font(.headline).foregroundStyle(.red)
+                                }
+                                if let k = konto(for: r.nokkel) {
+                                    HStack(spacing: 6) {
+                                        KontoMerke(kode: k.kode)
+                                        Text(k.navn ?? "").font(.subheadline)
+                                    }
+                                } else {
+                                    Label("Ukjent konto – kan ikke føres", systemImage: "exclamationmark.triangle.fill")
+                                        .font(.subheadline).foregroundStyle(.red)
                                 }
                                 Group {
-                                    LabeledContent("Banklinje", value: "\(datoTekst(l.dato)) · \(kr(l.belop))")
+                                    FastFelt(etikett: "Banklinje", verdi: datoTekst(l.dato))
                                     Text(l.tekst).foregroundStyle(.secondary).lineLimit(2)
-                                    LabeledContent("Konto", value: konto(for: r.nokkel)?.visning ?? "Ukjent – kan ikke føres")
-                                    LabeledContent("Bilag", value: ark?.navn ?? "–")
-                                    LabeledContent("Betalt fra", value: m.valgt?.navn ?? "")
+                                    FastFelt(etikett: "Bilag", verdi: ark?.navn ?? "–")
+                                    FastFelt(etikett: "Betalt fra", verdi: m.valgt?.navn ?? "")
                                     Text("\(r.medlemmer) medlemmer × faktor \(belopTekst(r.faktor)) × grunnbeløp")
                                         .foregroundStyle(.secondary)
                                 }
@@ -252,9 +261,21 @@ struct KontingentView: View {
                             .padding(.vertical, 2)
                         }
                     } header: {
-                        Text("Føres nå")
+                        ForingsHode(inntekt: false)
                     } footer: {
                         Text("Hver klubb blir et kontantkjøp på sin kontingentkonto, med arket som bilag. Banklinja kvitteres ut, som «Legg til» i Superføring.")
+                    }
+
+                    // Posteringen før ✓: én debetlinje per klubb, banken i kredit
+                    if let bank = m.valgt {
+                        let poster = fores.compactMap { r -> PosteringVisning.Linje? in
+                            guard let k = konto(for: r.nokkel), let l = linje(for: r) else { return nil }
+                            return .init(kode: k.kode, navn: r.klubb, debet: abs(l.belop), kredit: nil)
+                        }
+                        let sum = poster.reduce(0) { $0 + ($1.debet ?? 0) }
+                        Section("Slik føres det i Fiken") {
+                            PosteringVisning(linjer: poster + [.init(kode: bank.kontokode, navn: bank.navn, debet: nil, kredit: sum)])
+                        }
                     }
                 }
                 if !fort.isEmpty {

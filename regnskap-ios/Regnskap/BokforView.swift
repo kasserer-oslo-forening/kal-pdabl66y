@@ -124,21 +124,39 @@ struct BokforView: View {
                 }
             }
 
-            Section("Hva er kjøpt") {
-                TextField("Beskrivelse", text: $tekst, axis: .vertical)
+            // Samme mønster som Banklinje-siden (0.15): type-overskrift, merket beskrivelse, konto med kontoklasse
+            Section {
+                BeskrivelseFelt(tekst: $tekst)
                 NavigationLink {
                     KontoVelger(kontoer: store.kostnadskontoer.isEmpty ? store.data.kontoer : store.kostnadskontoer, valgt: $konto)
                 } label: {
-                    LabeledContent("Konto", value: konto?.visning ?? "Velg")
+                    KontoFelt(konto: konto, hvorfor: nil)
                 }
+                KontoAdvarsel(konto: konto, inntekt: false)
                 Picker("MVA", selection: $mva) {
                     ForEach(MVA.allCases) { Text($0.navn).tag($0) }
                 }
+                .tint(Color.accentColor)
                 LabeledContent("Beløp inkl. mva") {
                     TextField("0,00", text: $belop)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .monospacedDigit()
+                        .foregroundStyle(.tint)
+                }
+            } header: {
+                ForingsHode(inntekt: false)
+            }
+
+            // Posteringen (uten mva – med mva fordeler Fiken beløpet på inngående mva, så vi viser ikke en tabell som ikke stemmer)
+            if let konto, let b = tolkBelop(belop), b != 0, [.NONE, .EXEMPT, .OUTSIDE].contains(mva) {
+                let motKode = (kontant || betalt) ? (betaltFra?.kontokode ?? "1920") : "2400"
+                let motNavn = (kontant || betalt) ? (betaltFra?.navn ?? "Bank") : "Leverandørgjeld"
+                Section("Slik føres det i Fiken") {
+                    PosteringVisning(linjer: [
+                        .init(kode: konto.kode, navn: konto.navn ?? "", debet: abs(b), kredit: nil),
+                        .init(kode: motKode, navn: motNavn, debet: nil, kredit: abs(b)),
+                    ])
                 }
             }
 
